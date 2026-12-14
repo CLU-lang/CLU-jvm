@@ -47,6 +47,8 @@ public final class Lower {
      * translating text of the analyzed file. Spans of literals refer to this text.
      */
     private SourceText equateSource;
+    /** The number of for statements over iterators written in CLU translated so far. */
+    private int sites;
 
     private Lower(ProgramIndex index, Ir.Instance instance) {
         this.index = index;
@@ -99,9 +101,6 @@ public final class Lower {
     }
 
     private Ir.Function function() {
-        if (routine.isIter()) {
-            throw new Unsupported("iterators written in CLU");
-        }
         Definition.Routine node = routine.node();
         if (!node.owns().isEmpty() || (routine.owner() != null && !routine.owner().node().owns().isEmpty())) {
             throw new Unsupported("own variables");
@@ -112,9 +111,10 @@ public final class Lower {
                 params.add(var((Symbol.Variable) analysis.symbol(n)));
             }
         }
-        List<Ir.Kind> results = kinds(signature.results());
+        List<Ir.Kind> results = routine.isIter() ? List.of() : kinds(signature.results());
+        List<Ir.Kind> yields = routine.isIter() ? kinds(signature.results()) : List.of();
         Ir.Stmt body = block(node.body(), node.span());
-        return new Ir.Function(instance, name(instance), params, results, body, source);
+        return new Ir.Function(instance, name(instance), params, results, yields, body, source);
     }
 
     // ---------------------------------------------------------------- types and variables
@@ -302,7 +302,14 @@ public final class Lower {
             case Stmt.TagCase t -> {
                 return tagCase(t);
             }
-            case Stmt.Yield y -> throw new Unsupported("yield");
+            case Stmt.Yield y -> {
+                List<Type> types = signature.results();
+                List<Ir.Expr> values = new ArrayList<>();
+                for (int i = 0; i < y.values().size(); i++) {
+                    values.add(coerce(y.values().get(i), types.get(i)));
+                }
+                return new Ir.Yield(values, origin(y.span()));
+            }
             case Stmt.Signal g -> {
                 Type.Signal declared = signature.signal(g.name().text());
                 List<Ir.Expr> values = new ArrayList<>();
@@ -420,7 +427,45 @@ public final class Lower {
                         origin(f.span()));
             }
         }
+        if (analysis.denotation(invoke.target()) instanceof Den.Routine routineDen) {
+            Ir.Instance iterator = userRoutine(routineDen.ref());
+            if (iterator != null) {
+                Type.ApplyType type = (Type.ApplyType) conc(routineDen.ref().type());
+                List<Ir.Var> loopVars = new ArrayList<>();
+                for (int i = 0; i < vars.size(); i++) {
+                    Ir.Var v = var(vars.get(i));
+                    if (v.type() == Type.ANY && conc(type.results().get(i)) != Type.ANY) {
+                        throw new Unsupported("conversion to any");
+                    }
+                    loopVars.add(v);
+                }
+                List<Ir.Expr> args = arguments(invoke.arguments(), routineDen.ref().type().args());
+                int site = sites++;
+                return new Ir.ForIter(loopVars, !f.decls().isEmpty(), iterator, args, body(f.body(), f.span()), site,
+                        origin(f.span()));
+            }
+        }
         throw new Unsupported("for statements over this iterator");
+    }
+
+    /**
+     * The routine instance a reference denotes if it is written in CLU, or {@code null} if it is
+     * implemented in Java.
+     */
+    private Ir.Instance userRoutine(OpRef ref) {
+        Type owner = ref.owner() == null ? null : conc(ref.owner());
+        List<TypeArg> typeArgs = new ArrayList<>();
+        for (TypeArg a : ref.typeArgs()) {
+            typeArgs.add(Type.substituteArg(a, bindings, rep));
+        }
+        if (owner instanceof Type.ClusterType ct) {
+            Symbol.Routine r = ref.routine() != null ? ref.routine() : ct.cluster().routine(ref.name());
+            return r == null || r.isSpecification() ? null : new Ir.Instance(r, ct.args(), typeArgs);
+        }
+        if (owner == null && ref.routine() != null && !ref.routine().isSpecification()) {
+            return new Ir.Instance(ref.routine(), List.of(), typeArgs);
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- expressions

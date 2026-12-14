@@ -293,6 +293,43 @@ they are the medians of the two measurement passes.
   one `yield` method per loop. That is decided during implementation by
   measuring class-loading cost.
 
+**As implemented (M4).**
+- **Classes.** A for statement over an iterator written in CLU gets a body
+  class, named after the routine instance that contains the statement and the
+  number of the statement in it. The iterator is specialized to the body
+  class in a class of its own, whose one static method takes the iterator's
+  arguments and the body and returns a status. Both are created by the loader
+  when the statement first runs. Body classes extend an abstract class per
+  list of yielded kinds, which declares `yield`.
+- **Status.** `yield` returns 0 to go on, or: `break`; `return` (the values in
+  the fields `rv0`, ...); an exception that left the body (in the field
+  `sig`, thrown again at the for statement, so the handlers of the iterator
+  never see it); `signal` of the routine (in `sig`); or a status of an outer
+  body to pass on (in `ps`). An iterator returns 0 when it ends and every
+  other status at once. A signal of the iterator uses the ABI of section 8.
+- **Shared variables.** Only the arguments of the routine and the variables
+  used both inside and outside the body are fields; the others are locals of
+  `yield`. The for statement copies the fields back after the iterator
+  returns, also when the iterator throws.
+- **Yield from a body.** A body inside an iterator that yields holds the body
+  of the iterator's own loop in the field `up` and yields to it through the
+  abstract class. A for statement whose body only passes on its values, as in
+  `for x: t in walk(left) do yield(x) end`, hands the iterator's own body to
+  the inner iterator, so a recursive iterator needs no further classes and
+  every `yield` stays monomorphic.
+- **No inlining of iterators yet.** Measured on the whole program
+  (interleaved, median of 5 runs, quiet machine): 200 million iterations of a
+  flat iterator took 6.9 s against 8.8 s for the same loop written with
+  `while` (one round: 7.0 s); 52 million elements of a recursive tree iterator
+  took 3.75 s against 3.88 s for a hand-written recursive procedure. Inlining
+  would save nothing measurable in these shapes; it is left to M9, to be
+  decided by the benchmark set.
+- **One body class per for statement.** 400 procedures with one loop each
+  took 1.12 s with loops over an iterator and 0.85 s with `while` loops
+  (median of 7 interleaved runs; 0.56 s for one procedure): about 0.65 ms per
+  for statement for its two classes. Sharing a class per routine would save
+  less than that, so it is not done.
+
 ## 8. Signals and failure
 
 The prototype (A.2) measured a signal that crosses one or three frames that are
@@ -645,45 +682,47 @@ back ends; the bytecode back end has pass lists of its own
 (`golden-jvm-pass.txt` and so on) and reports what keeps the other cases
 from running.
 
-**Status:** M3 done. With the operations of the interpreter behind it, the
-back end runs 134 of 210 corpus cases (135 of 212 with 64-bit `int`), 165 of
-194 solutions (165 of 192) and 8 of 14 programs of several units; no case
-gives a wrong result. The rest wait for iterators written in CLU (M4), own
-variables and procedure values (M5). `SpecTest` runs the conformance tests
+**Status:** M4 done. With the operations of the interpreter behind it, the
+back end runs 173 of 210 corpus cases (175 of 212 with 64-bit `int`), 191 of
+194 solutions (189 of 192) and 11 of 14 programs of several units; no case
+gives a wrong result. The rest wait for own variables and procedure values
+(M5). `SpecTest` runs the conformance tests
 on both back ends and skips those the bytecode back end does not support
 yet: `int_arith` and `int_iter` need procedure values (M5); `bigint_arith`,
 `hash` and `int_bits` have methods longer than 8000 bytes (M8).
 `PrimOpsTest` and `AggregateOpsTest` compare the two back ends on the
-operations the generator translates itself, at the edges of their domains.
+operations the generator translates itself, at the edges of their domains;
+`IteratorTest` on iterators written in CLU and every way out of a loop body.
 
 A first measurement, interleaved, median of three runs of the whole program
 (`Amicable_pairs`, which runs entirely in generated code since M1):
 interpreter 10.3 s, bytecode back end 1.5 s (1.46 to 2.80 s); the reference
 implementation needed 2.53 s for it when the golden case was made.
 
-After M3, against the reference implementation (oracle32, compiled with
+After M4, against the reference implementation (oracle32, compiled with
 `-opt`), interleaved: per round one run of the native program, timed inside
 WSL, and one run of `java -jar clu-jvm.jar --backend=jvm`, timed around the
 process, so the bytecode back end includes the start of the JVM, the front
 end and the code generation. Median and range of 5 rounds (3 for the last
-three programs), on a machine loaded by other work; every output equal to
-the golden output.
+three programs), on a machine without other load; every output equal to
+the golden output. None of these programs uses an iterator written in CLU,
+so the numbers measure the state of M3 as well.
 
 | Program | Reference | Bytecode back end |
 |---|---|---|
-| a program that prints one line | 0.02 s | 0.78 s (0.54–1.15) |
-| `Amicable_pairs` | 1.64 s (1.24–2.15) | 2.22 s (1.66–2.71) |
-| `Cut_a_rectangle` | 2.51 s (1.95–3.24) | 1.66 s (1.47–2.28) |
-| `Pancake_numbers` | 1.71 s (1.25–2.01) | 2.60 s (2.38–2.68) |
-| `Pierpont_primes` | 1.50 s (1.18–1.63) | 3.06 s (2.99–3.20) |
-| `Factorial_primes` | 0.83 s (0.81–0.94) | 2.35 s (2.29–2.47) |
-| `Legendre_prime_counting_function` | 0.57 s (0.54–0.74) | 1.11 s (1.06–1.19) |
-| `Paraffins` | 4.24 s (3.98–4.56) | 7.54 s (5.93–8.45) |
-| `Recaman_s_sequence` | 17.4 s (17.4–25.7) | 123.2 s (121.3–161.9) |
-| `Peaceful_chess_queen_armies` | 28.2 s (27.3–32.1) | 73.5 s (62.0–83.9) |
-| `Chowla_numbers` | 37.6 s (37.6–40.3) | 34.7 s (32.8–36.0) |
+| a program that prints one line | 0.01 s | 0.56 s (0.52–0.66) |
+| `Amicable_pairs` | 1.22 s (1.20–1.24) | 1.59 s (1.54–1.69) |
+| `Cut_a_rectangle` | 1.68 s (1.63–1.82) | 1.36 s (1.32–1.47) |
+| `Pancake_numbers` | 1.25 s (1.16–1.39) | 2.00 s (1.86–2.13) |
+| `Pierpont_primes` | 1.07 s (1.06–1.13) | 2.40 s (2.32–2.46) |
+| `Factorial_primes` | 0.60 s (0.58–0.71) | 1.88 s (1.70–1.91) |
+| `Legendre_prime_counting_function` | 0.47 s (0.44–0.50) | 0.86 s (0.83–1.08) |
+| `Paraffins` | 3.09 s (2.98–4.01) | 6.09 s (5.80–6.71) |
+| `Recaman_s_sequence` | 17.4 s (17.3–19.1) | 119.0 s (118.7–128.3) |
+| `Peaceful_chess_queen_armies` | 27.7 s (27.4–28.0) | 59.9 s (59.8–60.0) |
+| `Chowla_numbers` | 37.2 s (37.0–37.3) | 34.4 s (34.3–35.1) |
 
-Starting costs about 0.8 s. `Pierpont_primes`, `Factorial_primes` and
+Starting costs about 0.55 s. `Pierpont_primes`, `Factorial_primes` and
 `Paraffins` compute with `bigint`, whose operations still invoke `predict`,
 `fill` and `trim` through the bridge. `Recaman_s_sequence` spends its time in
 a loop over `array$elements` that compares each element with a value: each
@@ -707,9 +746,8 @@ then the bounds of `fetch` again. These are the first targets of M9.
 
 ## 15. Open questions
 
-- One body class per `for` statement or one per routine (section 7): decided
-  by measuring class-loading cost.
-- Where the size limit for inlining iterators lies, and whether recursive
+- Whether inlining iterators pays off at all (section 7, measured in M4: not
+  in the shapes tried), where its size limit would lie, and whether recursive
   iterators can be inlined one level deep.
 - `int` with 64 bits: how often loop counters can stay `int`.
 - Repeated `s := s || x` builds strings in quadratic time. A rope or a builder

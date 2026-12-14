@@ -170,6 +170,28 @@ public final class IrVerifier {
                 }
                 stmt(r.body());
             }
+            case Ir.ForIter f -> {
+                callees.add(f.iterator());
+                f.args().forEach(this::expr);
+                if (!f.iterator().routine().isIter()) {
+                    throw error("a for statement over " + f.iterator().routine().name() + ", which is no iterator");
+                }
+                loops++;
+                stmt(f.body());
+                loops--;
+            }
+            case Ir.Yield y -> {
+                if (!function.isIter()) {
+                    throw error("yield outside an iterator");
+                }
+                if (y.values().size() != function.yields().size()) {
+                    throw error("yield with " + y.values().size() + " values from an iterator that yields "
+                            + function.yields().size());
+                }
+                for (int i = 0; i < y.values().size(); i++) {
+                    expect(function.yields().get(i), y.values().get(i), "yielded value " + (i + 1));
+                }
+            }
             case Ir.Break b -> {
                 if (loops == 0) {
                     throw error("break outside a loop");

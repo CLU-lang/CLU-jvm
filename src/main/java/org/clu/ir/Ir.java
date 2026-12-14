@@ -528,6 +528,30 @@ public final class Ir {
     public record Continue(Origin origin) implements Stmt {
     }
 
+    /**
+     * {@code for vars in iterator(args) do body end} over an iterator written in CLU.
+     *
+     * @param declared whether the variables are declared by the for statement; else they are
+     *                 variables of the routine that keep their last values after the loop
+     * @param site     the number of the for statement in its routine, unique in the routine
+     */
+    public record ForIter(List<Var> vars, boolean declared, Instance iterator, List<Expr> args, Stmt body, int site,
+            Origin origin) implements Stmt {
+
+        public ForIter {
+            vars = List.copyOf(vars);
+            args = List.copyOf(args);
+        }
+    }
+
+    /** {@code yield(values)} in an iterator. */
+    public record Yield(List<Expr> values, Origin origin) implements Stmt {
+
+        public Yield {
+            values = List.copyOf(values);
+        }
+    }
+
     // ---------------------------------------------------------------- routines
 
     /**
@@ -535,16 +559,22 @@ public final class Ir {
      *
      * @param name    a readable name of the instance, such as {@code stack[int]$push}
      * @param params  the arguments, in order
-     * @param results the kinds of the results
+     * @param results the kinds of the results; none for an iterator
+     * @param yields  the kinds of the values an iterator yields; none for a procedure
      * @param body    the statements of the routine
      * @param source  the text of the unit that defines the routine
      */
-    public record Function(Instance instance, String name, List<Var> params, List<Kind> results, Stmt body,
-            SourceText source) {
+    public record Function(Instance instance, String name, List<Var> params, List<Kind> results, List<Kind> yields,
+            Stmt body, SourceText source) {
 
         public Function {
             params = List.copyOf(params);
             results = List.copyOf(results);
+            yields = List.copyOf(yields);
+        }
+
+        public boolean isIter() {
+            return instance.routine().isIter();
         }
     }
 }

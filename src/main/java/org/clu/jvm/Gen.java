@@ -25,6 +25,7 @@ import java.util.Map;
 
 import org.clu.ir.Ir;
 import org.clu.ir.Lower;
+import org.clu.ir.Uses;
 import org.clu.sema.Type;
 
 /**
@@ -71,17 +72,48 @@ final class Gen {
     static final String SIG_CLASS = "clu.Sig";
     static final ClassDesc CD_SIG = ClassDesc.of(SIG_CLASS);
 
-    /**
-     * The class-file context. The stack maps need the class hierarchy of the runtime classes,
-     * which is read from the loader of the back end.
+    /** What the generated class is for. */
+    private enum Mode {
+        /** a procedure: one static method */
+        ROUTINE,
+        /** an iterator specialized to one body class: one static method that returns a status */
+        CLONE,
+        /** the body of a for statement over an iterator: an object with the method {@code yield} */
+        BODY
+    }
+
+    /*
+     * The status that the method yield of a body returns to the iterator, which returns it at
+     * once to the for statement unless it is CONTINUE. An iterator returns CONTINUE when it ends.
      */
-    static final ClassFile CLASS_FILE = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
-            java.lang.classfile.ClassHierarchyResolver.defaultResolver().orElse(
-                    java.lang.classfile.ClassHierarchyResolver.ofResourceParsing(Gen.class.getClassLoader()))));
+    /** Go on with the next iteration. */
+    static final int CONTINUE = 0;
+    /** The body executed {@code break}. */
+    static final int BREAK = 1;
+    /** The body executed {@code return}; the values are in the fields {@code rv0}, ... */
+    static final int RETURN = 2;
+    /** An exception left the body; it is in the field {@code sig}, to be thrown at the for statement. */
+    static final int THROW = 3;
+    /**
+     * The body yielded to the body of the loop over its own iterator, which returned the
+     * status in the field {@code ps}: the iterator returns that status.
+     */
+    static final int PROPAGATE = 4;
+    /** The body executed {@code signal}: the routine ends with the exception in the field {@code sig}. */
+    static final int SIGNAL = 5;
 
     private final JvmProgram program;
+    private final Mode mode;
     private final Ir.Function function;
     private final ClassDesc self;
+    /** CLONE: the class of the body the iterator yields to. */
+    private final ClassDesc bodyType;
+    /** CLONE: the name of that class. */
+    private final String bodyClass;
+    /** CLONE: the slot of the body argument. */
+    private int bodySlot;
+    /** BODY: the body class. */
+    private final JvmProgram.BodySpec body;
     /** The constants the class uses: the field name of each constant number. */
     private final Map<Integer, String> constantFields = new LinkedHashMap<>();
     private final Map<Ir.Var, Integer> slots = new IdentityHashMap<>();
@@ -94,10 +126,46 @@ final class Gen {
     private Label failureExit;
     private CodeBuilder cb;
 
+    /** A generator for the class of a procedure instance. */
     Gen(JvmProgram program, Ir.Function function, String className) {
+        this(program, Mode.ROUTINE, function, className, null, null);
+    }
+
+    /** A generator for an iterator instance specialized to the body class {@code bodyClass}. */
+    Gen(JvmProgram program, Ir.Function iterator, String className, String bodyClass) {
+        this(program, Mode.CLONE, iterator, className, bodyClass, null);
+    }
+
+    /** A generator for the body class of a for statement over an iterator. */
+    Gen(JvmProgram program, JvmProgram.BodySpec body, String className) {
+        this(program, Mode.BODY, body.owner(), className, null, body);
+    }
+
+    private Gen(JvmProgram program, Mode mode, Ir.Function function, String className, String bodyClass,
+            JvmProgram.BodySpec body) {
         this.program = program;
+        this.mode = mode;
         this.function = function;
         this.self = ClassDesc.of(className);
+        this.bodyClass = bodyClass;
+        this.bodyType = bodyClass == null ? null : ClassDesc.of(bodyClass);
+        this.body = body;
+    }
+
+    /** An abstract base class of body classes: a constructor and the abstract method {@code yield}. */
+    static byte[] baseClass(JvmProgram program, String className, List<Ir.Kind> kinds) {
+        ClassDesc self = ClassDesc.of(className);
+        return program.classFile().build(self, clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_ABSTRACT | ClassFile.ACC_SUPER);
+            clb.withMethodBody("<init>", MethodTypeDesc.of(CD_void), ClassFile.ACC_PROTECTED, b -> {
+                b.aload(0);
+                b.invokespecial(CD_Object, "<init>", MethodTypeDesc.of(CD_void));
+                b.return_();
+            });
+            clb.withMethod("yield", methodType(kinds, List.of(Ir.Kind.INT)),
+                    ClassFile.ACC_PUBLIC | ClassFile.ACC_ABSTRACT, mb -> {
+                    });
+        });
     }
 
     static ClassDesc desc(Ir.Kind kind) {
@@ -124,7 +192,7 @@ final class Gen {
 
     /** The class {@code clu.Sig} of a program: one static field {@code pending}. */
     static byte[] signalClass() {
-        return CLASS_FILE.build(CD_SIG, clb -> {
+        return ClassFile.of().build(CD_SIG, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             clb.withField("pending", CD_SIGNAL, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
         });
@@ -148,23 +216,91 @@ final class Gen {
     }
 
     byte[] generate() {
+        if (mode == Mode.BODY) {
+            return generateBody();
+        }
         List<Ir.Kind> params = new ArrayList<>();
         for (Ir.Var v : function.params()) {
             params.add(v.kind());
         }
-        MethodTypeDesc type = methodType(params, function.results());
+        MethodTypeDesc type = mode == Mode.CLONE ? cloneType(params, bodyType)
+                : methodType(params, function.results());
         String methodName = function.instance().routine().name();
         // the method is generated first: it decides which constants the class needs
-        return CLASS_FILE.build(self, clb -> {
+        return program.classFile().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             clb.with(java.lang.classfile.attribute.SourceFileAttribute.of(sourceFileName()));
             clb.withMethodBody(methodName, type, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, b -> {
-                cb = b;
+                start(b);
                 body(params.size());
             });
             for (int i = 1; i < function.results().size(); i++) {
                 clb.withField("r" + i, desc(function.results().get(i)), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
             }
+            constants(clb);
+        });
+    }
+
+    /** The method type of an iterator specialized to a body class: its arguments, then the body. */
+    static MethodTypeDesc cloneType(List<Ir.Kind> args, ClassDesc body) {
+        ClassDesc[] params = new ClassDesc[args.size() + 1];
+        for (int i = 0; i < args.size(); i++) {
+            params[i] = desc(args.get(i));
+        }
+        params[args.size()] = body;
+        return MethodTypeDesc.of(CD_int, params);
+    }
+
+    /**
+     * The class of the body of a for statement: the shared variables of the routine, the body
+     * of the enclosing loop if it yields to it, the exception or values it leaves the loop with,
+     * and the method {@code yield}, which runs the body once with the values of the iterator.
+     */
+    private byte[] generateBody() {
+        MethodTypeDesc type = methodType(body.yields(), List.of(Ir.Kind.INT));
+        ClassDesc base = ClassDesc.of(body.base());
+        return program.classFile().build(self, clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
+            clb.withSuperclass(base);
+            clb.with(java.lang.classfile.attribute.SourceFileAttribute.of(sourceFileName()));
+            clb.withMethodBody("<init>", MethodTypeDesc.of(CD_void), ClassFile.ACC_PUBLIC, b -> {
+                b.aload(0);
+                b.invokespecial(base, "<init>", MethodTypeDesc.of(CD_void));
+                b.return_();
+            });
+            clb.withMethodBody("yield", type, ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL, b -> {
+                start(b);
+                body(body.yields().size());
+            });
+            for (Ir.Var v : body.shared()) {
+                clb.withField(body.field(v), desc(v.kind()), ClassFile.ACC_PUBLIC);
+            }
+            if (body.hasUp()) {
+                clb.withField("up", CD_Object, ClassFile.ACC_PUBLIC);
+            }
+            clb.withField("sig", CD_SIGNAL, ClassFile.ACC_PUBLIC);
+            clb.withField("ps", CD_int, ClassFile.ACC_PUBLIC);
+            for (int i = 0; i < function.results().size(); i++) {
+                clb.withField("rv" + i, desc(function.results().get(i)), ClassFile.ACC_PUBLIC);
+            }
+            constants(clb);
+        });
+    }
+
+    /**
+     * Starts the code of the method. The class-file library runs the code of a method a second
+     * time with a new builder when a jump turns out to be too long for its instruction, so no
+     * state of an earlier run may survive.
+     */
+    private void start(CodeBuilder b) {
+        cb = b;
+        slots.clear();
+        loops.clear();
+        failureExit = null;
+    }
+
+    /** The fields of the constants of the class and the initializer that sets them. */
+    private void constants(java.lang.classfile.ClassBuilder clb) {
             for (String field : constantFields.values()) {
                 clb.withField(field, CD_ROUTINE, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL);
             }
@@ -182,7 +318,6 @@ final class Gen {
                     b.return_();
                 });
             }
-        });
     }
 
     private String sourceFileName() {
@@ -194,10 +329,17 @@ final class Gen {
     // ---------------------------------------------------------------- method body
 
     private void body(int paramCount) {
+        if (mode == Mode.BODY) {
+            bodyMethod();
+            return;
+        }
         Label start = cb.newLabel();
         Label end = cb.newLabel();
         for (int i = 0; i < paramCount; i++) {
             slots.put(function.params().get(i), cb.parameterSlot(i));
+        }
+        if (mode == Mode.CLONE) {
+            bodySlot = cb.parameterSlot(paramCount);
         }
         // every other variable starts as zero or nil: the verifier demands that locals are
         // assigned before use, and the interpreter gives an unassigned variable that value too
@@ -216,7 +358,11 @@ final class Gen {
             cb.invokestatic(CD_CANCELLED, "check", MethodTypeDesc.of(CD_void));
         }
         stmt(function.body());
-        if (function.results().isEmpty()) {
+        if (mode == Mode.CLONE) {
+            // the iterator ends
+            cb.iconst_0();
+            cb.ireturn();
+        } else if (function.results().isEmpty()) {
             cb.return_();
         } else {
             failure("no return values");
@@ -253,6 +399,87 @@ final class Gen {
         for (var e : slots.entrySet()) {
             cb.localVariable(e.getValue(), e.getKey().name(), desc(e.getKey().kind()), start, end);
         }
+    }
+
+    /**
+     * The method {@code yield} of a body class. It copies the shared variables from the fields
+     * into locals, assigns the values of the iterator to the loop variables and runs the body.
+     * Every way out copies the locals back and returns a status; an exception that leaves the
+     * body is kept in the field {@code sig}, because the handlers of the iterator must not see
+     * it.
+     */
+    private void bodyMethod() {
+        Ir.ForIter site = body.site();
+        for (Ir.Var v : body.shared()) {
+            int slot = cb.allocateLocal(typeKind(v.kind()));
+            slots.put(v, slot);
+            cb.aload(0);
+            cb.getfield(self, body.field(v), desc(v.kind()));
+            store(v);
+        }
+        for (int i = 0; i < site.vars().size(); i++) {
+            Ir.Var v = site.vars().get(i);
+            cb.loadLocal(typeKind(v.kind()), cb.parameterSlot(i));
+            store(v);
+        }
+        for (Ir.Var v : Uses.count(site.body()).keySet()) {
+            if (!slots.containsKey(v)) {
+                slots.put(v, cb.allocateLocal(typeKind(v.kind())));
+                zero(v.kind());
+                store(v);
+            }
+        }
+        Label start = cb.newBoundLabel();
+        // an empty range is not allowed in the exception table
+        cb.nop();
+        Label breakExit = cb.newLabel();
+        Label continueExit = cb.newLabel();
+        loops.push(new Label[] { breakExit, continueExit });
+        stmt(site.body());
+        loops.pop();
+        Label end = cb.newBoundLabel();
+        exitBody(CONTINUE);
+        cb.labelBinding(breakExit);
+        exitBody(BREAK);
+        cb.labelBinding(continueExit);
+        exitBody(CONTINUE);
+        // an exception that leaves the body goes to the for statement
+        Label signal = cb.newBoundLabel();
+        Label keep = cb.newLabel();
+        cb.goto_(keep);
+        Label overflow = cb.newBoundLabel();
+        cb.pop();
+        cb.loadConstant("stack overflow");
+        cb.invokestatic(CD_SIGNAL, "failure", MethodTypeDesc.of(CD_SIGNAL, CD_STRING));
+        cb.goto_(keep);
+        Label arithmetic = cb.newBoundLabel();
+        cb.pop();
+        cb.new_(CD_SIGNAL);
+        cb.dup();
+        cb.loadConstant("overflow");
+        cb.invokespecial(CD_SIGNAL, "<init>", MethodTypeDesc.of(CD_void, CD_STRING));
+        cb.labelBinding(keep);
+        cb.aload(0);
+        cb.swap();
+        cb.putfield(self, "sig", CD_SIGNAL);
+        exitBody(THROW);
+        cb.exceptionCatch(start, end, signal, CD_SIGNAL);
+        cb.exceptionCatch(start, end, overflow, CD_STACK_OVERFLOW);
+        cb.exceptionCatch(start, end, arithmetic, CD_ARITHMETIC);
+        for (var e : slots.entrySet()) {
+            cb.localVariable(e.getValue(), e.getKey().name(), desc(e.getKey().kind()), start, end);
+        }
+    }
+
+    /** Leaves the method yield of a body: copies the shared variables back and returns a status. */
+    private void exitBody(int status) {
+        for (Ir.Var v : body.shared()) {
+            cb.aload(0);
+            load(v);
+            cb.putfield(self, body.field(v), desc(v.kind()));
+        }
+        cb.loadConstant(status);
+        cb.ireturn();
     }
 
     /** Throws {@code failure(message)}. */
@@ -311,6 +538,13 @@ final class Gen {
                 if (t.others() != null) {
                     collect(t.others(), out);
                 }
+            }
+            case Ir.ForIter f -> {
+                out.addAll(f.vars());
+                collect(f.body(), out);
+            }
+            case Ir.Yield y -> {
+                // assigns nothing
             }
             case Ir.Signal g -> {
                 // assigns nothing
@@ -431,6 +665,14 @@ final class Gen {
                 line(t);
                 tagCase(t);
             }
+            case Ir.ForIter f -> {
+                line(f);
+                forIter(f);
+            }
+            case Ir.Yield y -> {
+                line(y);
+                yieldStmt(y);
+            }
         }
     }
 
@@ -462,8 +704,18 @@ final class Gen {
 
     /** Ends the routine with the exception on the stack: it becomes the pending exception. */
     private void returnSignal() {
+        if (mode == Mode.BODY) {
+            cb.aload(0);
+            cb.swap();
+            cb.putfield(self, "sig", CD_SIGNAL);
+            exitBody(SIGNAL);
+            return;
+        }
         cb.putstatic(CD_SIG, "pending", CD_SIGNAL);
-        if (function.results().isEmpty()) {
+        if (mode == Mode.CLONE) {
+            cb.iconst_0();
+            cb.ireturn();
+        } else if (function.results().isEmpty()) {
             cb.return_();
         } else {
             Ir.Kind k = function.results().get(0);
@@ -478,7 +730,7 @@ final class Gen {
      */
     private void signal(Ir.Signal g) {
         newSignal(g.name(), g.values());
-        if (g.name().equals("failure")) {
+        if (g.name().equals("failure") && mode != Mode.BODY) {
             cb.putstatic(CD_SIG, "pending", CD_SIGNAL);
             if (failureExit == null) {
                 failureExit = cb.newLabel();
@@ -597,6 +849,33 @@ final class Gen {
 
     private void ret(Ir.Return r) {
         List<Ir.Expr> values = r.values();
+        if (mode == Mode.CLONE) {
+            // the iterator ends
+            cb.iconst_0();
+            cb.ireturn();
+            return;
+        }
+        if (mode == Mode.BODY) {
+            if (values.isEmpty() && !function.results().isEmpty()) {
+                failure("no return values");
+                return;
+            }
+            int[] temps = new int[values.size()];
+            for (int i = 0; i < values.size(); i++) {
+                Ir.Kind k = function.results().get(i);
+                expr(values.get(i));
+                temps[i] = cb.allocateLocal(typeKind(k));
+                cb.storeLocal(typeKind(k), temps[i]);
+            }
+            for (int i = 0; i < values.size(); i++) {
+                Ir.Kind k = function.results().get(i);
+                cb.aload(0);
+                cb.loadLocal(typeKind(k), temps[i]);
+                cb.putfield(self, "rv" + i, desc(k));
+            }
+            exitBody(RETURN);
+            return;
+        }
         if (values.isEmpty()) {
             if (!function.results().isEmpty()) {
                 failure("no return values");
@@ -1333,6 +1612,269 @@ final class Gen {
         cb.iinc(k, 1);
         cb.goto_(top);
         cb.labelBinding(end);
+    }
+
+    // ---------------------------------------------------------------- iterators
+
+    /**
+     * {@code yield(values)}. In an iterator, the values go to the method yield of its body; in
+     * a body of a loop inside an iterator, to the body of the loop over the iterator, in the
+     * field {@code up}. A status other than CONTINUE ends the iterator at once.
+     */
+    private void yieldStmt(Ir.Yield y) {
+        List<Ir.Kind> kinds = argKinds(y.values());
+        MethodTypeDesc type = methodType(kinds, List.of(Ir.Kind.INT));
+        Label next = cb.newLabel();
+        if (mode == Mode.CLONE) {
+            cb.aload(bodySlot);
+            for (Ir.Expr v : y.values()) {
+                expr(v);
+            }
+            cb.invokevirtual(bodyType, "yield", type);
+            cb.dup();
+            cb.ifeq(next);
+            cb.ireturn();
+            cb.labelBinding(next);
+            cb.pop();
+            return;
+        }
+        if (mode != Mode.BODY || !body.hasUp()) {
+            throw new IllegalStateException("yield outside an iterator in " + function.name());
+        }
+        ClassDesc up = ClassDesc.of(body.upBase());
+        cb.aload(0);
+        cb.getfield(self, "up", CD_Object);
+        cb.checkcast(up);
+        for (Ir.Expr v : y.values()) {
+            expr(v);
+        }
+        cb.invokevirtual(up, "yield", type);
+        cb.dup();
+        cb.ifeq(next);
+        int status = cb.allocateLocal(TypeKind.INT);
+        cb.istore(status);
+        cb.aload(0);
+        cb.iload(status);
+        cb.putfield(self, "ps", CD_int);
+        exitBody(PROPAGATE);
+        cb.labelBinding(next);
+        cb.pop();
+    }
+
+    /**
+     * Whether a for statement in an iterator passes on every value to the body of the iterator,
+     * as in {@code for x: t in it(...) do yield(x) end}: then the inner iterator can yield to
+     * that body directly.
+     */
+    private boolean forwards(Ir.ForIter f, List<Ir.Kind> yields) {
+        if (mode != Mode.CLONE || !f.declared() || !yields.equals(function.yields())) {
+            return false;
+        }
+        Ir.Stmt s = f.body();
+        while (s instanceof Ir.Block b && b.statements().size() == 1) {
+            s = b.statements().get(0);
+        }
+        if (!(s instanceof Ir.Yield y) || y.values().size() != f.vars().size()) {
+            return false;
+        }
+        for (int i = 0; i < f.vars().size(); i++) {
+            if (!(y.values().get(i) instanceof Ir.Local l) || l.var() != f.vars().get(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Throws the pending exception of an invoked routine that can signal. */
+    private void checkPending(Type.ApplyType signature) {
+        if (!signature.signals().isEmpty()) {
+            Label ok = cb.newLabel();
+            cb.getstatic(CD_SIG, "pending", CD_SIGNAL);
+            cb.ifnull(ok);
+            takePending();
+            cb.athrow();
+            cb.labelBinding(ok);
+        }
+    }
+
+    /**
+     * {@code for vars in iterator(args) do body end} over an iterator written in CLU. The body is
+     * an object of a class made for this statement, which holds the variables the body shares
+     * with the routine while the loop runs; the iterator is specialized to that class. The
+     * status the iterator returns says how the loop ended.
+     */
+    private void forIter(Ir.ForIter f) {
+        Type.ApplyType signature = Lower.signature(f.iterator());
+        List<Ir.Kind> params = kinds(signature.args());
+        List<Ir.Kind> yields = kinds(signature.results());
+        List<Ir.Kind> varKinds = f.vars().stream().map(Ir.Var::kind).toList();
+        if (!params.equals(argKinds(f.args())) || !yields.equals(varKinds)) {
+            throw new IllegalStateException("for statement over " + Lower.name(f.iterator()) + " with "
+                    + argKinds(f.args()) + " -> " + varKinds + " for " + params + " -> " + yields);
+        }
+        String iterName = f.iterator().routine().name();
+        if (forwards(f, yields)) {
+            ClassDesc clone = ClassDesc.of(program.clone(f.iterator(), bodyClass));
+            for (Ir.Expr a : f.args()) {
+                expr(a);
+            }
+            cb.aload(bodySlot);
+            cb.invokestatic(clone, iterName, cloneType(params, bodyType));
+            Label done = cb.newLabel();
+            cb.dup();
+            cb.ifeq(done);
+            cb.ireturn();
+            cb.labelBinding(done);
+            cb.pop();
+            checkPending(signature);
+            return;
+        }
+        JvmProgram.BodySpec spec = program.body(function, f);
+        String name = Names.className(spec.key());
+        ClassDesc type = ClassDesc.of(name);
+        ClassDesc clone = ClassDesc.of(program.clone(f.iterator(), name));
+        int b = cb.allocateLocal(TypeKind.REFERENCE);
+        cb.new_(type);
+        cb.dup();
+        cb.invokespecial(type, "<init>", MethodTypeDesc.of(CD_void));
+        cb.astore(b);
+        if (spec.hasUp()) {
+            cb.aload(b);
+            if (mode == Mode.CLONE) {
+                cb.aload(bodySlot);
+            } else {
+                cb.aload(0);
+                cb.getfield(self, "up", CD_Object);
+            }
+            cb.putfield(type, "up", CD_Object);
+        }
+        for (Ir.Var v : spec.shared()) {
+            cb.aload(b);
+            load(v);
+            cb.putfield(type, spec.field(v), desc(v.kind()));
+        }
+        for (Ir.Expr a : f.args()) {
+            expr(a);
+        }
+        Label start = cb.newBoundLabel();
+        cb.aload(b);
+        cb.invokestatic(clone, iterName, cloneType(params, type));
+        Label end = cb.newBoundLabel();
+        int status = cb.allocateLocal(TypeKind.INT);
+        cb.istore(status);
+        copyFrom(spec, b, type);
+        Label after = cb.newLabel();
+        Label normal = cb.newLabel();
+        Label returned = cb.newLabel();
+        Label thrown = cb.newLabel();
+        Label propagated = cb.newLabel();
+        Label signalled = cb.newLabel();
+        cb.iload(status);
+        cb.tableswitch(CONTINUE, SIGNAL, normal, List.of(
+                java.lang.classfile.instruction.SwitchCase.of(CONTINUE, normal),
+                java.lang.classfile.instruction.SwitchCase.of(BREAK, after),
+                java.lang.classfile.instruction.SwitchCase.of(RETURN, returned),
+                java.lang.classfile.instruction.SwitchCase.of(THROW, thrown),
+                java.lang.classfile.instruction.SwitchCase.of(PROPAGATE, propagated),
+                java.lang.classfile.instruction.SwitchCase.of(SIGNAL, signalled)));
+        // the iterator may itself have thrown: the variables the body changed are copied back
+        // before the exception goes on to the handlers of this routine
+        Label copyBack = cb.newBoundLabel();
+        int exception = cb.allocateLocal(TypeKind.REFERENCE);
+        cb.astore(exception);
+        copyFrom(spec, b, type);
+        cb.aload(exception);
+        cb.athrow();
+        cb.exceptionCatchAll(start, end, copyBack);
+        cb.labelBinding(normal);
+        checkPending(signature);
+        cb.goto_(after);
+        cb.labelBinding(returned);
+        switch (mode) {
+            case ROUTINE -> returnFields(b, type);
+            case CLONE -> {
+                cb.iconst_0();
+                cb.ireturn();
+            }
+            case BODY -> {
+                for (int i = 0; i < function.results().size(); i++) {
+                    ClassDesc d = desc(function.results().get(i));
+                    cb.aload(0);
+                    cb.aload(b);
+                    cb.getfield(type, "rv" + i, d);
+                    cb.putfield(self, "rv" + i, d);
+                }
+                exitBody(RETURN);
+            }
+        }
+        cb.labelBinding(thrown);
+        cb.aload(b);
+        cb.getfield(type, "sig", CD_SIGNAL);
+        cb.athrow();
+        cb.labelBinding(propagated);
+        switch (mode) {
+            case ROUTINE -> cb.goto_(after);
+            case CLONE -> {
+                cb.aload(b);
+                cb.getfield(type, "ps", CD_int);
+                cb.ireturn();
+            }
+            case BODY -> {
+                cb.aload(0);
+                cb.aload(b);
+                cb.getfield(type, "ps", CD_int);
+                cb.putfield(self, "ps", CD_int);
+                exitBody(PROPAGATE);
+            }
+        }
+        cb.labelBinding(signalled);
+        cb.aload(b);
+        cb.getfield(type, "sig", CD_SIGNAL);
+        if (mode == Mode.BODY) {
+            returnSignal();
+        } else {
+            // the routine ends with the exception; a failure goes past all its handlers
+            Label failed = cb.newLabel();
+            cb.dup();
+            cb.getfield(CD_SIGNAL, "name", CD_STRING);
+            cb.loadConstant("failure");
+            cb.invokevirtual(CD_STRING, "equals", MethodTypeDesc.of(CD_boolean, CD_Object));
+            cb.ifne(failed);
+            returnSignal();
+            cb.labelBinding(failed);
+            cb.putstatic(CD_SIG, "pending", CD_SIGNAL);
+            if (failureExit == null) {
+                failureExit = cb.newLabel();
+            }
+            cb.goto_(failureExit);
+        }
+        cb.labelBinding(after);
+    }
+
+    /** Copies the shared variables from the fields of the body in the local {@code b}. */
+    private void copyFrom(JvmProgram.BodySpec spec, int b, ClassDesc type) {
+        for (Ir.Var v : spec.shared()) {
+            cb.aload(b);
+            cb.getfield(type, spec.field(v), desc(v.kind()));
+            store(v);
+        }
+    }
+
+    /** Returns from a procedure with the values a body left in its fields {@code rv0}, ... */
+    private void returnFields(int b, ClassDesc type) {
+        List<Ir.Kind> results = function.results();
+        if (results.isEmpty()) {
+            cb.return_();
+            return;
+        }
+        for (int i = 1; i < results.size(); i++) {
+            cb.aload(b);
+            cb.getfield(type, "rv" + i, desc(results.get(i)));
+            cb.putstatic(self, "r" + i, desc(results.get(i)));
+        }
+        cb.aload(b);
+        cb.getfield(type, "rv0", desc(results.get(0)));
+        cb.return_(typeKind(results.get(0)));
     }
 
     /** {@code tagcase}: a table switch on the tag. */
