@@ -14,8 +14,9 @@ public final class Uses {
     }
 
     /**
-     * How often each variable is read or written in a statement, counting the variables of
-     * for statements and handlers as one use each.
+     * How often each local variable is read or written in a statement, counting the variables
+     * of for statements and handlers as one use each. Own variables are not counted: they are
+     * fields, which every piece of code reaches directly.
      */
     public static Map<Ir.Var, Integer> count(Ir.Stmt s) {
         Uses u = new Uses();
@@ -48,7 +49,9 @@ public final class Uses {
     }
 
     private void use(Ir.Var v) {
-        counts.merge(v, 1, Integer::sum);
+        if (v.own() == null) {
+            counts.merge(v, 1, Integer::sum);
+        }
     }
 
     private void stmt(Ir.Stmt s) {
@@ -95,6 +98,9 @@ public final class Uses {
             }
             case Ir.ForIter f -> {
                 f.vars().forEach(this::use);
+                if (f.target() != null) {
+                    expr(f.target());
+                }
                 f.args().forEach(this::expr);
                 stmt(f.body());
             }
@@ -148,6 +154,13 @@ public final class Uses {
             case Ir.Local l -> use(l.var());
             case Ir.CallUser c -> c.args().forEach(this::expr);
             case Ir.CallBuiltin c -> c.args().forEach(this::expr);
+            case Ir.CallValue c -> {
+                expr(c.target());
+                c.args().forEach(this::expr);
+            }
+            case Ir.RoutineValue v -> {
+                // the wrapper is code of its own
+            }
             case Ir.Prim p -> p.args().forEach(this::expr);
             case Ir.Cand c -> {
                 expr(c.left());

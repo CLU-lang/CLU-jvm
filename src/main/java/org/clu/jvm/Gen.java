@@ -79,7 +79,9 @@ final class Gen {
         /** an iterator specialized to one body class: one static method that returns a status */
         CLONE,
         /** the body of a for statement over an iterator: an object with the method {@code yield} */
-        BODY
+        BODY,
+        /** the home of own variables: their fields and the method {@code init}, which runs once */
+        HOLDER
     }
 
     /*
@@ -114,6 +116,10 @@ final class Gen {
     private int bodySlot;
     /** BODY: the body class. */
     private final JvmProgram.BodySpec body;
+    /** The routine value whose class this is, or {@code null}. */
+    private final Ir.RoutineValue value;
+    /** HOLDER: the own variables and their initialization. */
+    private final Lower.Owns owns;
     /** The constants the class uses: the field name of each constant number. */
     private final Map<Integer, String> constantFields = new LinkedHashMap<>();
     private final Map<Ir.Var, Integer> slots = new IdentityHashMap<>();
@@ -128,21 +134,35 @@ final class Gen {
 
     /** A generator for the class of a procedure instance. */
     Gen(JvmProgram program, Ir.Function function, String className) {
-        this(program, Mode.ROUTINE, function, className, null, null);
+        this(program, Mode.ROUTINE, function, className, null, null, null, null);
     }
 
     /** A generator for an iterator instance specialized to the body class {@code bodyClass}. */
     Gen(JvmProgram program, Ir.Function iterator, String className, String bodyClass) {
-        this(program, Mode.CLONE, iterator, className, bodyClass, null);
+        this(program, Mode.CLONE, iterator, className, bodyClass, null, null, null);
     }
 
     /** A generator for the body class of a for statement over an iterator. */
     Gen(JvmProgram program, JvmProgram.BodySpec body, String className) {
-        this(program, Mode.BODY, body.owner(), className, null, body);
+        this(program, Mode.BODY, body.owner(), className, null, body, null, null);
+    }
+
+    /** A generator for the home of own variables. */
+    Gen(JvmProgram program, Lower.Owns owns, String className) {
+        this(program, Mode.HOLDER, owns.init(), className, null, null, null, owns);
+    }
+
+    /**
+     * A generator for the class of a routine value. The method of an iterator value takes any
+     * body that extends the base class for the kinds of its values.
+     */
+    Gen(JvmProgram program, Ir.RoutineValue value, String className) {
+        this(program, value.wrapper().isIter() ? Mode.CLONE : Mode.ROUTINE, value.wrapper(), className,
+                value.wrapper().isIter() ? program.base(value.wrapper().yields()) : null, null, value, null);
     }
 
     private Gen(JvmProgram program, Mode mode, Ir.Function function, String className, String bodyClass,
-            JvmProgram.BodySpec body) {
+            JvmProgram.BodySpec body, Ir.RoutineValue value, Lower.Owns owns) {
         this.program = program;
         this.mode = mode;
         this.function = function;
@@ -150,6 +170,8 @@ final class Gen {
         this.bodyClass = bodyClass;
         this.bodyType = bodyClass == null ? null : ClassDesc.of(bodyClass);
         this.body = body;
+        this.value = value;
+        this.owns = owns;
     }
 
     /** An abstract base class of body classes: a constructor and the abstract method {@code yield}. */
@@ -219,6 +241,12 @@ final class Gen {
         if (mode == Mode.BODY) {
             return generateBody();
         }
+        if (mode == Mode.HOLDER) {
+            return generateHolder();
+        }
+        if (value != null) {
+            return generateValue();
+        }
         List<Ir.Kind> params = new ArrayList<>();
         for (Ir.Var v : function.params()) {
             params.add(v.kind());
@@ -237,7 +265,84 @@ final class Gen {
             for (int i = 1; i < function.results().size(); i++) {
                 clb.withField("r" + i, desc(function.results().get(i)), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
             }
-            constants(clb);
+            constants(clb, null);
+        });
+    }
+
+    /**
+     * The home of own variables: a static field for each, the flag {@code ready} and the method
+     * {@code init}, which initializes the variables the first time it runs. The home of the own
+     * variables of a routine first initializes those of its cluster.
+     */
+    private byte[] generateHolder() {
+        String clusterHolder = program.clusterHolder(owns.holder());
+        return program.classFile().build(self, clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
+            clb.with(java.lang.classfile.attribute.SourceFileAttribute.of(sourceFileName()));
+            for (Ir.Var v : owns.vars()) {
+                clb.withField(v.own().field(), desc(v.kind()), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
+            }
+            clb.withField("ready", CD_boolean, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
+            clb.withMethodBody("init", MethodTypeDesc.of(CD_void), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, b -> {
+                start(b);
+                Label go = b.newLabel();
+                b.getstatic(self, "ready", CD_boolean);
+                b.ifeq(go);
+                b.return_();
+                b.labelBinding(go);
+                b.iconst_1();
+                b.putstatic(self, "ready", CD_boolean);
+                if (clusterHolder != null) {
+                    b.invokestatic(ClassDesc.of(clusterHolder), "init", MethodTypeDesc.of(CD_void));
+                }
+                body(0);
+            });
+            constants(clb, null);
+        });
+    }
+
+    /**
+     * The class of a routine value: it implements the interface for the kinds of the routine,
+     * and its one object is in the field {@code INSTANCE}.
+     */
+    private byte[] generateValue() {
+        boolean iter = function.isIter();
+        List<Ir.Kind> params = function.params().stream().map(Ir.Var::kind).toList();
+        List<Ir.Kind> results = iter ? function.yields() : function.results();
+        ClassDesc iface = ClassDesc.of(program.iface(iter, params, results));
+        MethodTypeDesc type = program.valueMethodType(iter, params, results);
+        return program.classFile().build(self, clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
+            clb.withInterfaceSymbols(iface);
+            clb.with(java.lang.classfile.attribute.SourceFileAttribute.of(sourceFileName()));
+            clb.withField("INSTANCE", self, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL);
+            clb.withMethodBody("<init>", MethodTypeDesc.of(CD_void), ClassFile.ACC_PRIVATE, b -> {
+                b.aload(0);
+                b.invokespecial(CD_Object, "<init>", MethodTypeDesc.of(CD_void));
+                b.return_();
+            });
+            clb.withMethodBody(iter ? "iter" : "call", type, ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL, b -> {
+                start(b);
+                body(params.size());
+            });
+            constants(clb, b -> {
+                b.new_(self);
+                b.dup();
+                b.invokespecial(self, "<init>", MethodTypeDesc.of(CD_void));
+                b.putstatic(self, "INSTANCE", self);
+            });
+        });
+    }
+
+    /** The interface of routine values of some kinds: one abstract method {@code call} or {@code iter}. */
+    static byte[] interfaceClass(JvmProgram program, String className, boolean iter, List<Ir.Kind> params,
+            List<Ir.Kind> results) {
+        ClassDesc self = ClassDesc.of(className);
+        MethodTypeDesc type = program.valueMethodType(iter, params, results);
+        return program.classFile().build(self, clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_INTERFACE | ClassFile.ACC_ABSTRACT);
+            clb.withMethod(iter ? "iter" : "call", type, ClassFile.ACC_PUBLIC | ClassFile.ACC_ABSTRACT, mb -> {
+            });
         });
     }
 
@@ -283,7 +388,7 @@ final class Gen {
             for (int i = 0; i < function.results().size(); i++) {
                 clb.withField("rv" + i, desc(function.results().get(i)), ClassFile.ACC_PUBLIC);
             }
-            constants(clb);
+            constants(clb, null);
         });
     }
 
@@ -299,13 +404,20 @@ final class Gen {
         failureExit = null;
     }
 
-    /** The fields of the constants of the class and the initializer that sets them. */
-    private void constants(java.lang.classfile.ClassBuilder clb) {
+    /**
+     * The fields of the constants of the class and the initializer that sets them.
+     *
+     * @param more more code for the initializer, or {@code null}
+     */
+    private void constants(java.lang.classfile.ClassBuilder clb, java.util.function.Consumer<CodeBuilder> more) {
             for (String field : constantFields.values()) {
                 clb.withField(field, CD_ROUTINE, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL);
             }
-            if (!constantFields.isEmpty()) {
+            if (!constantFields.isEmpty() || more != null) {
                 clb.withMethodBody("<clinit>", MethodTypeDesc.of(CD_void), ClassFile.ACC_STATIC, b -> {
+                    if (more != null) {
+                        more.accept(b);
+                    }
                     for (var e : constantFields.entrySet()) {
                         b.loadConstant(self);
                         b.invokevirtual(CD_CLASS, "getClassLoader", MethodTypeDesc.of(CD_CLASS_LOADER));
@@ -346,7 +458,7 @@ final class Gen {
         List<Ir.Var> locals = new ArrayList<>();
         collect(function.body(), locals);
         for (Ir.Var v : locals) {
-            if (!slots.containsKey(v)) {
+            if (!slots.containsKey(v) && v.own() == null) {
                 int slot = cb.allocateLocal(typeKind(v.kind()));
                 slots.put(v, slot);
                 zero(v.kind());
@@ -354,6 +466,17 @@ final class Gen {
             }
         }
         cb.labelBinding(start);
+        if (mode != Mode.HOLDER && value == null) {
+            // the first invocation initializes the own variables of the routine and its cluster
+            String holder = program.entryHolder(function.instance());
+            if (holder != null) {
+                Label ready = cb.newLabel();
+                cb.getstatic(ClassDesc.of(holder), "ready", CD_boolean);
+                cb.ifne(ready);
+                cb.invokestatic(ClassDesc.of(holder), "init", MethodTypeDesc.of(CD_void));
+                cb.labelBinding(ready);
+            }
+        }
         if (program.options().cancellable()) {
             cb.invokestatic(CD_CANCELLED, "check", MethodTypeDesc.of(CD_void));
         }
@@ -717,11 +840,19 @@ final class Gen {
             cb.ireturn();
         } else if (function.results().isEmpty()) {
             cb.return_();
+        } else if (packsResults()) {
+            cb.aconst_null();
+            cb.areturn();
         } else {
             Ir.Kind k = function.results().get(0);
             zero(k);
             cb.return_(typeKind(k));
         }
+    }
+
+    /** Whether the method returns its results in an array: a procedure value with several results. */
+    private boolean packsResults() {
+        return value != null && function.results().size() > 1;
     }
 
     /**
@@ -887,6 +1018,19 @@ final class Gen {
         if (values.size() == 1) {
             expr(values.get(0));
             cb.return_(typeKind(function.results().get(0)));
+            return;
+        }
+        if (packsResults()) {
+            cb.loadConstant(values.size());
+            cb.anewarray(CD_Object);
+            for (int i = 0; i < values.size(); i++) {
+                cb.dup();
+                cb.loadConstant(i);
+                expr(values.get(i));
+                box(function.results().get(i));
+                cb.aastore();
+            }
+            cb.areturn();
             return;
         }
         // compute all values before any result field changes: computing one may invoke this
@@ -1118,6 +1262,18 @@ final class Gen {
                     store(m.targets().get(i));
                 }
             }
+            case Ir.CallValue c -> {
+                callValue(c);
+                for (int i = 0; i < m.targets().size(); i++) {
+                    if (i < m.targets().size() - 1) {
+                        cb.dup();
+                    }
+                    cb.loadConstant(i);
+                    cb.aaload();
+                    unbox(c.results().get(i));
+                    store(m.targets().get(i));
+                }
+            }
             default -> throw new IllegalStateException("several values from " + m.call());
         }
     }
@@ -1125,10 +1281,18 @@ final class Gen {
     // ---------------------------------------------------------------- variables
 
     private void store(Ir.Var v) {
+        if (v.own() != null) {
+            cb.putstatic(ClassDesc.of(program.holder(v.own().holder())), v.own().field(), desc(v.kind()));
+            return;
+        }
         cb.storeLocal(typeKind(v.kind()), slot(v));
     }
 
     private void load(Ir.Var v) {
+        if (v.own() != null) {
+            cb.getstatic(ClassDesc.of(program.holder(v.own().holder())), v.own().field(), desc(v.kind()));
+            return;
+        }
         cb.loadLocal(typeKind(v.kind()), slot(v));
     }
 
@@ -1163,6 +1327,14 @@ final class Gen {
             }
             case Ir.CallBuiltin c -> {
                 callBuiltin(c);
+                if (c.results().size() == 1) {
+                    pop(c.results().get(0));
+                } else if (c.results().size() > 1) {
+                    cb.pop();
+                }
+            }
+            case Ir.CallValue c -> {
+                callValue(c);
                 if (c.results().size() == 1) {
                     pop(c.results().get(0));
                 } else if (c.results().size() > 1) {
@@ -1244,7 +1416,32 @@ final class Gen {
             case Ir.NewArray a -> newArray(a);
             case Ir.NewSeq q -> newSeq(q);
             case Ir.NewRecord r -> newRecord(r);
+            case Ir.CallValue c -> {
+                if (c.results().size() != 1) {
+                    throw new IllegalStateException("the invocation of a procedure value has no single value");
+                }
+                callValue(c);
+            }
+            case Ir.RoutineValue v -> {
+                ClassDesc type = ClassDesc.of(program.value(v));
+                cb.getstatic(type, "INSTANCE", type);
+            }
         }
+    }
+
+    /**
+     * Invokes a procedure value through the interface for its kinds. Several results come back
+     * in an array, boxed the interpreter's way.
+     */
+    private void callValue(Ir.CallValue c) {
+        ClassDesc iface = ClassDesc.of(program.iface(false, c.params(), c.results()));
+        expr(c.target());
+        cb.checkcast(iface);
+        for (Ir.Expr a : c.args()) {
+            expr(a);
+        }
+        cb.invokeinterface(iface, "call", program.valueMethodType(false, c.params(), c.results()));
+        checkPending(c.type());
     }
 
     // ---------------------------------------------------------------- arrays, sequences, records, oneofs
@@ -1704,22 +1901,16 @@ final class Gen {
      * status the iterator returns says how the loop ended.
      */
     private void forIter(Ir.ForIter f) {
-        Type.ApplyType signature = Lower.signature(f.iterator());
+        Type.ApplyType signature = f.iterator() != null ? Lower.signature(f.iterator()) : f.type();
         List<Ir.Kind> params = kinds(signature.args());
         List<Ir.Kind> yields = kinds(signature.results());
         List<Ir.Kind> varKinds = f.vars().stream().map(Ir.Var::kind).toList();
         if (!params.equals(argKinds(f.args())) || !yields.equals(varKinds)) {
-            throw new IllegalStateException("for statement over " + Lower.name(f.iterator()) + " with "
+            throw new IllegalStateException("for statement over " + signature + " with "
                     + argKinds(f.args()) + " -> " + varKinds + " for " + params + " -> " + yields);
         }
-        String iterName = f.iterator().routine().name();
         if (forwards(f, yields)) {
-            ClassDesc clone = ClassDesc.of(program.clone(f.iterator(), bodyClass));
-            for (Ir.Expr a : f.args()) {
-                expr(a);
-            }
-            cb.aload(bodySlot);
-            cb.invokestatic(clone, iterName, cloneType(params, bodyType));
+            iterate(f, params, yields, bodyClass, () -> cb.aload(bodySlot));
             Label done = cb.newLabel();
             cb.dup();
             cb.ifeq(done);
@@ -1732,7 +1923,6 @@ final class Gen {
         JvmProgram.BodySpec spec = program.body(function, f);
         String name = Names.className(spec.key());
         ClassDesc type = ClassDesc.of(name);
-        ClassDesc clone = ClassDesc.of(program.clone(f.iterator(), name));
         int b = cb.allocateLocal(TypeKind.REFERENCE);
         cb.new_(type);
         cb.dup();
@@ -1753,12 +1943,11 @@ final class Gen {
             load(v);
             cb.putfield(type, spec.field(v), desc(v.kind()));
         }
-        for (Ir.Expr a : f.args()) {
-            expr(a);
-        }
-        Label start = cb.newBoundLabel();
-        cb.aload(b);
-        cb.invokestatic(clone, iterName, cloneType(params, type));
+        Label start = cb.newLabel();
+        iterate(f, params, yields, name, () -> {
+            cb.labelBinding(start);
+            cb.aload(b);
+        });
         Label end = cb.newBoundLabel();
         int status = cb.allocateLocal(TypeKind.INT);
         cb.istore(status);
@@ -1849,6 +2038,33 @@ final class Gen {
             cb.goto_(failureExit);
         }
         cb.labelBinding(after);
+    }
+
+    /**
+     * Invokes the iterator of a for statement with its arguments and a body, which
+     * {@code pushBody} puts on the stack, and leaves the status on the stack. A known iterator
+     * is a clone specialized to the class of the body; an iterator value is invoked through
+     * its interface.
+     */
+    private void iterate(Ir.ForIter f, List<Ir.Kind> params, List<Ir.Kind> yields, String bodyClassName,
+            Runnable pushBody) {
+        if (f.iterator() != null) {
+            ClassDesc clone = ClassDesc.of(program.clone(f.iterator(), bodyClassName));
+            for (Ir.Expr a : f.args()) {
+                expr(a);
+            }
+            pushBody.run();
+            cb.invokestatic(clone, f.iterator().routine().name(), cloneType(params, ClassDesc.of(bodyClassName)));
+            return;
+        }
+        ClassDesc iface = ClassDesc.of(program.iface(true, params, yields));
+        expr(f.target());
+        cb.checkcast(iface);
+        for (Ir.Expr a : f.args()) {
+            expr(a);
+        }
+        pushBody.run();
+        cb.invokeinterface(iface, "iter", program.valueMethodType(true, params, yields));
     }
 
     /** Copies the shared variables from the fields of the body in the local {@code b}. */

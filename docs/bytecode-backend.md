@@ -182,6 +182,40 @@ implementation are the oracles.
   Every local is set to zero or `null` at its declaration where the generator
   cannot prove an assignment first.
 
+**As implemented (M5).**
+- **Own variables** live in a class of their own, the home of the variables
+  (`o.` keys, section 6): one home per routine instance that declares own
+  variables and one per cluster instance whose cluster does. A home has a
+  public static field per variable, the flag `ready` and the method `init`,
+  which sets the flag and runs the initializations; the home of a routine
+  first calls `init` of its cluster's home. A routine instance of the
+  program starts with `if (!ready) init()` on its home, or on its cluster's
+  home if only the cluster has own variables. Iterators, the bodies of their
+  loops and routine values reach the fields directly, so own variables are
+  never copied into a body. A separate class was needed because an iterator
+  has no class of its own that every specialization shares, and a cluster
+  instance has none at all. An exception in an initialization that is not
+  handled there becomes a failure, as in a routine.
+- **Several results** of a routine instance stay in its static fields
+  `r1`, ... as described above.
+- **Routine values.** Every routine used as a value, written in CLU or
+  implemented in Java (such as `int$add` or `array[int]$elements`), gets a
+  final class with one object in `INSTANCE` (`v.` keys). Its method is
+  generated from a small routine that the lowering makes at the place where
+  the value is written: it invokes the routine with its own arguments,
+  returns its results or yields its values, and resignals every exception of
+  the type. The class implements the interface for the kinds of the type
+  (`p.` keys): `call(args)` returns the result, or an array of the results if
+  there are several (boxed the interpreter's way, which is rare and simple);
+  `iter(args, body)` takes any body that extends the base class for the kinds
+  of the values and returns the status of section 7. A for statement over an
+  iterator value creates its body class as for a known iterator and invokes
+  `iter` through the interface. The wrapper of an iterator written in CLU
+  forwards its body to the iterator specialized to the base class, so a loop
+  over a value costs one more interface call per loop, not per value.
+  Because there is one object per routine, `proctype$equal` (identity) needs
+  no change.
+
 ## 6. Clusters, parameterized modules and the class loader
 
 **Names.**
@@ -191,6 +225,23 @@ implementation are the oracles.
 | routine instance (every routine, with or without parameters) | `clu.i.<escaped key>` |
 | layout class for records and structs | `clu.s.R$<kinds>` |
 | procedure value interface | `clu.p.P$<descriptor>` |
+
+As implemented so far (M0 to M5), every generated class is in the package
+`clu.i`; the first letters of the key tell its kind, and the class name is
+the escaped key as described below:
+
+| Key | Class |
+|---|---|
+| `u.<instance>`, `l.<instance>` | routine instance of the program or of the library |
+| `b.<instance>#<n>` | body of the `n`th for statement over an iterator in an instance |
+| `c.<iterator>\|<body>` | iterator instance specialized to one body class |
+| `y.<kinds>` | abstract base class of bodies that take values of these kinds |
+| `o.<instance or cluster instance>` | home of own variables |
+| `v.<instance>`, `v.j.<operation>` | routine value of a routine written in CLU or implemented in Java |
+| `p.p.<kinds>.<kinds>`, `p.i.<kinds>.<kinds>` | interface of procedure or iterator values |
+
+Records, structs and oneofs keep the interpreter's representation until M7, so
+there are no layout classes yet.
 
 - **One class per routine instance**, with one public static method named
   after the routine. A routine without parameters is an instance with no
@@ -597,10 +648,14 @@ Consequences:
   handed to many operations of the library (`sort`, `print`, `similar`,
   `copy`, the stream operations), so the typed classes of section 4 come only
   when the bridge is gone (M7); see section 9.
-- An operation of the interpreter that calls back into CLU code runs that
-  code on the interpreter. This is correct as long as the code has no own
-  variables; such operations are translated before own variables are
-  supported (M5).
+- An operation of the interpreter that calls back into CLU code, such as
+  `array[t]$similar` calling `t$similar` or `print` calling `t$print`, runs
+  the generated code: since M5 the interpreter of a bytecode program makes
+  its objects for routines written in CLU through the back end
+  (`CompiledRoutine`), so every routine instance exists once, with one set of
+  own variables, whichever code invokes it. These objects box and unbox the
+  arguments and results and turn a pending exception into a thrown one; they
+  are slow, but only operations of the bridge use them.
 - The bridge disappears operation by operation; each step is covered by the
   golden cases on both back ends.
 
@@ -682,17 +737,19 @@ back ends; the bytecode back end has pass lists of its own
 (`golden-jvm-pass.txt` and so on) and reports what keeps the other cases
 from running.
 
-**Status:** M4 done. With the operations of the interpreter behind it, the
-back end runs 173 of 210 corpus cases (175 of 212 with 64-bit `int`), 191 of
-194 solutions (189 of 192) and 11 of 14 programs of several units; no case
-gives a wrong result. The rest wait for own variables and procedure values
-(M5). `SpecTest` runs the conformance tests
-on both back ends and skips those the bytecode back end does not support
-yet: `int_arith` and `int_iter` need procedure values (M5); `bigint_arith`,
-`hash` and `int_bits` have methods longer than 8000 bytes (M8).
-`PrimOpsTest` and `AggregateOpsTest` compare the two back ends on the
-operations the generator translates itself, at the edges of their domains;
-`IteratorTest` on iterators written in CLU and every way out of a loop body.
+**Status:** M5 done. With the operations of the interpreter behind it, the
+back end runs every golden case: 221 corpus cases (223 with 64-bit `int`),
+200 solutions (200) and 14 programs of several units, the slow cases
+included, with output equal to the golden output. `SpecTest` runs the
+conformance tests on both back ends and skips those the bytecode back end
+does not support yet: `bigint_arith`, `hash` and `int_bits` have methods
+longer than 8000 bytes (M8). `PrimOpsTest` and `AggregateOpsTest` compare
+the two back ends on the operations the generator translates itself, at the
+edges of their domains; `IteratorTest` on iterators written in CLU and every
+way out of a loop body; `OwnAndValueTest` on own variables (of routines and
+of clusters, with and without parameters, their order of initialization,
+own variables changed by operations the library invokes) and on procedure
+and iterator values with several results and exceptions.
 
 A first measurement, interleaved, median of three runs of the whole program
 (`Amicable_pairs`, which runs entirely in generated code since M1):

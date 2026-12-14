@@ -85,6 +85,20 @@ public final class JvmProgram {
     private final Map<String, CloneSpec> clones = new HashMap<>();
     /** The abstract base classes of body classes: the kinds of the values they take, by class name. */
     private final Map<String, List<Ir.Kind>> bases = new HashMap<>();
+    /** The homes of own variables, by class name. */
+    private final Map<String, Ir.Holder> holders = new HashMap<>();
+    private final Map<Ir.Holder, String> holderNames = new HashMap<>();
+    /** The own variables of each home and their initialization. */
+    private final Map<Ir.Holder, Lower.Owns> owns = new HashMap<>();
+    /** The routine values, by class name. */
+    private final Map<String, Ir.RoutineValue> values = new HashMap<>();
+    private final Map<Object, String> valueNames = new HashMap<>();
+    /** The interfaces of routine values, by class name. */
+    private final Map<String, Iface> interfaces = new HashMap<>();
+    /** The keys of code that belongs to no routine instance: the methods of routine values. */
+    private final Map<Ir.Function, String> functionKeys = new java.util.IdentityHashMap<>();
+    /** The field {@code pending} of the class {@code clu.Sig} of the program, once it is needed. */
+    private java.lang.reflect.Field pending;
     /** The class-file context, which knows the superclasses of the generated classes. */
     private final ClassFile classFile;
     private final List<Object> constants = new ArrayList<>();
@@ -104,8 +118,11 @@ public final class JvmProgram {
             if (body != null) {
                 return ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of(body.base()));
             }
+            if (interfaces.containsKey(name)) {
+                return ClassHierarchyResolver.ClassHierarchyInfo.ofInterface();
+            }
             if (bases.containsKey(name) || clones.containsKey(name) || instances.containsKey(name)
-                    || name.equals(Gen.SIG_CLASS)) {
+                    || holders.containsKey(name) || values.containsKey(name) || name.equals(Gen.SIG_CLASS)) {
                 return ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object);
             }
             return null;
@@ -113,6 +130,14 @@ public final class JvmProgram {
         this.classFile = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(generated.orElse(
                 ClassHierarchyResolver.defaultResolver().orElse(
                         ClassHierarchyResolver.ofResourceParsing(JvmProgram.class.getClassLoader())))));
+        // the operations of the interpreter that invoke routines written in CLU, such as
+        // array[t]$similar, invoke the generated code
+        interpreter.runCompiledRoutines((r, clusterArgs, routineArgs) ->
+                new CompiledRoutine(this, new Ir.Instance(r, clusterArgs, routineArgs)));
+    }
+
+    /** The interface of routine values with these kinds. */
+    record Iface(boolean iter, List<Ir.Kind> params, List<Ir.Kind> results) {
     }
 
     /**
@@ -205,7 +230,11 @@ public final class JvmProgram {
             Ir.Function f = Lower.function(index, inst);
             IrVerifier.verify(f);
             lowered.put(inst, f);
-            for (Ir.Instance callee : IrVerifier.callees(f)) {
+            List<Ir.Instance> callees = new ArrayList<>(IrVerifier.callees(f));
+            for (Ir.Holder h = Lower.entryHolder(index, inst); h != null; h = Lower.clusterHolder(h)) {
+                callees.addAll(IrVerifier.callees(owns(h).init()));
+            }
+            for (Ir.Instance callee : callees) {
                 if (!lowered.containsKey(callee)) {
                     work.add(callee);
                 }
@@ -260,12 +289,19 @@ public final class JvmProgram {
         return f;
     }
 
+    /** The key of the code of a routine instance or of a routine value. */
+    private String functionKey(Ir.Function f) {
+        String key = functionKeys.get(f);
+        return key != null ? key : key(f.instance());
+    }
+
     /** The body class of a for statement over an iterator written in CLU. */
     BodySpec body(Ir.Function owner, Ir.ForIter site) {
-        String name = register("b." + key(owner.instance()) + "#" + site.site());
+        String name = register("b." + functionKey(owner) + "#" + site.site());
         BodySpec spec = bodies.get(name);
         if (spec == null) {
-            List<Ir.Kind> yields = kinds(Lower.signature(site.iterator()).results());
+            List<Ir.Kind> yields = kinds((site.iterator() != null ? Lower.signature(site.iterator()) : site.type())
+                    .results());
             boolean hasUp = owner.isIter() && Uses.containsYield(site.body());
             spec = new BodySpec(owner, site, Uses.shared(owner, site), hasUp, base(yields),
                     hasUp ? base(owner.yields()) : null, yields, keys.get(name));
@@ -287,13 +323,118 @@ public final class JvmProgram {
 
     /** The name of the abstract base class of bodies that take values of these kinds. */
     String base(List<Ir.Kind> kinds) {
-        StringBuilder b = new StringBuilder("y.");
+        String name = register("y." + letters(kinds));
+        bases.putIfAbsent(name, List.copyOf(kinds));
+        return name;
+    }
+
+    /** Kinds as letters: i, l, b, c, re (real) and r (object). */
+    private static String letters(List<Ir.Kind> kinds) {
+        StringBuilder b = new StringBuilder();
         for (Ir.Kind k : kinds) {
             b.append(k.name().toLowerCase(java.util.Locale.ROOT).charAt(0)).append(k == Ir.Kind.REAL ? "e" : "");
         }
-        String name = register(b.toString());
-        bases.putIfAbsent(name, List.copyOf(kinds));
+        return b.toString();
+    }
+
+    /** The name of the class of a home of own variables. */
+    String holder(Ir.Holder h) {
+        String name = holderNames.get(h);
+        if (name == null) {
+            String key = h.routine() != null ? "o." + key(h.routine())
+                    : "o." + Names.clusterKey(h.cluster(), h.clusterArgs(), h.cluster().isLibrary());
+            name = register(key);
+            holderNames.put(h, name);
+            holders.put(name, h);
+        }
         return name;
+    }
+
+    /** The own variables of a home and their initialization. */
+    Lower.Owns owns(Ir.Holder h) {
+        Lower.Owns o = owns.get(h);
+        if (o == null) {
+            o = Lower.owns(index, h);
+            IrVerifier.verify(o.init());
+            owns.put(h, o);
+        }
+        return o;
+    }
+
+    /**
+     * The class of the home a routine instance initializes when it is first invoked, or
+     * {@code null} if neither it nor its cluster has own variables.
+     */
+    String entryHolder(Ir.Instance instance) {
+        Ir.Holder h = Lower.entryHolder(index, instance);
+        return h == null ? null : holder(h);
+    }
+
+    /** The class of the home of the own variables of the cluster of a routine's home, or {@code null}. */
+    String clusterHolder(Ir.Holder h) {
+        Ir.Holder c = Lower.clusterHolder(h);
+        return c == null ? null : holder(c);
+    }
+
+    /** The name of the class of a routine value. */
+    String value(Ir.RoutineValue v) {
+        String name = valueNames.get(v.target());
+        if (name == null) {
+            String key = "v." + switch (v.target()) {
+                case Ir.Instance inst -> key(inst);
+                case Ir.BuiltinRef ref -> Names.builtinKey(ref.owner(), ref.name(), ref.typeArgs());
+                default -> throw new IllegalStateException("a routine value of " + v.target());
+            };
+            name = register(key);
+            valueNames.put(v.target(), name);
+            values.put(name, v);
+            functionKeys.put(v.wrapper(), key);
+        }
+        return name;
+    }
+
+    /** The name of the interface of routine values with these kinds. */
+    String iface(boolean iter, List<Ir.Kind> params, List<Ir.Kind> results) {
+        String name = register("p." + (iter ? "i." : "p.") + letters(params) + "." + letters(results));
+        interfaces.putIfAbsent(name, new Iface(iter, List.copyOf(params), List.copyOf(results)));
+        return name;
+    }
+
+    /**
+     * The type of the method of routine values with these kinds: {@code call} takes the
+     * arguments and returns the result, or an array of the results if there are several;
+     * {@code iter} takes the arguments and a body and returns the status of the loop.
+     */
+    java.lang.constant.MethodTypeDesc valueMethodType(boolean iter, List<Ir.Kind> params, List<Ir.Kind> results) {
+        if (iter) {
+            return Gen.cloneType(params, ClassDesc.of(base(results)));
+        }
+        if (results.size() > 1) {
+            java.lang.constant.MethodTypeDesc t = Gen.methodType(params, List.of());
+            return t.changeReturnType(ConstantDescs.CD_Object.arrayType());
+        }
+        return Gen.methodType(params, results);
+    }
+
+    /** The class loader of the program. */
+    CluLoader loader() {
+        return loader;
+    }
+
+    /** Throws the pending exception of the program, if there is one, and clears it. */
+    void throwPending() {
+        try {
+            if (pending == null) {
+                pending = loader.loadClass(Gen.SIG_CLASS).getField("pending");
+            }
+            Object s = pending.get(null);
+            if (s != null) {
+                pending.set(null, null);
+                throw (org.clu.rt.CluSignal) s;
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private List<Ir.Kind> kinds(List<org.clu.sema.Type> types) {
@@ -338,6 +479,12 @@ public final class JvmProgram {
                 bytes = new Gen(this, function(clone.iterator()), className, clone.body()).generate();
             } else if (bases.get(className) instanceof List<Ir.Kind> kinds) {
                 bytes = Gen.baseClass(this, className, kinds);
+            } else if (holders.get(className) instanceof Ir.Holder h) {
+                bytes = new Gen(this, owns(h), className).generate();
+            } else if (values.get(className) instanceof Ir.RoutineValue v) {
+                bytes = new Gen(this, v, className).generate();
+            } else if (interfaces.get(className) instanceof Iface i) {
+                bytes = Gen.interfaceClass(this, className, i.iter(), i.params(), i.results());
             } else {
                 return null;
             }

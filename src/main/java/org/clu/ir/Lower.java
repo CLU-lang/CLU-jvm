@@ -49,6 +49,8 @@ public final class Lower {
     private SourceText equateSource;
     /** The number of for statements over iterators written in CLU translated so far. */
     private int sites;
+    /** Where the own variables this code can see live: those of the routine and of its cluster. */
+    private final Map<Symbol.Variable, Ir.Own> owns = new IdentityHashMap<>();
 
     private Lower(ProgramIndex index, Ir.Instance instance) {
         this.index = index;
@@ -66,6 +68,109 @@ public final class Lower {
         this.rep = r;
         this.signature = (Type.ApplyType) Type.substitute(routine.signature(), bindings, rep);
         this.source = routine.unit() != null ? routine.unit() : analysis.parse().source();
+        Symbol.Cluster c = routine.owner();
+        if (c != null) {
+            ownFields(c.node().owns(), index.analysis(c), new Ir.Holder(c, instance.clusterArgs(), null));
+        }
+        ownFields(routine.node().owns(), analysis, new Ir.Holder(null, List.of(), instance));
+    }
+
+    /** A translator for the initialization of the own variables of a cluster instance. */
+    private Lower(ProgramIndex index, Symbol.Cluster cluster, List<TypeArg> clusterArgs) {
+        this.index = index;
+        this.instance = null;
+        this.routine = null;
+        this.analysis = index.analysis(cluster);
+        this.bindings = ProgramIndex.bindings(cluster.params(), clusterArgs);
+        this.rep = Type.substitute(cluster.rep(), bindings, null);
+        this.signature = null;
+        this.source = cluster.unit() != null ? cluster.unit() : analysis.parse().source();
+        ownFields(cluster.node().owns(), analysis, new Ir.Holder(cluster, clusterArgs, null));
+    }
+
+    /** Assigns a field of {@code holder} to each own variable declared in {@code list}. */
+    private void ownFields(List<Definition.Own> list, Analysis a, Ir.Holder holder) {
+        int n = 0;
+        for (Definition.Own o : list) {
+            for (Stmt.Decl d : o.decls()) {
+                for (Name name : d.names()) {
+                    Symbol.Variable v = (Symbol.Variable) a.symbol(name);
+                    owns.put(v, new Ir.Own(holder, v.name() + "$" + n++));
+                }
+            }
+        }
+    }
+
+    /**
+     * The own variables of a home and the code that initializes them, which runs once, when a
+     * routine of the home is first invoked.
+     */
+    public record Owns(Ir.Holder holder, List<Ir.Var> vars, Ir.Function init) {
+    }
+
+    /** Translates the declarations of the own variables of a home. */
+    public static Owns owns(ProgramIndex index, Ir.Holder holder) {
+        Lower lower = holder.routine() != null ? new Lower(index, holder.routine())
+                : new Lower(index, holder.cluster(), holder.clusterArgs());
+        return lower.ownInit(holder);
+    }
+
+    private Owns ownInit(Ir.Holder holder) {
+        List<Definition.Own> list = holder.routine() != null ? routine.node().owns() : holder.cluster().node().owns();
+        List<Ir.Var> vars = new ArrayList<>();
+        List<Ir.Stmt> init = new ArrayList<>();
+        Span span = null;
+        for (Definition.Own o : list) {
+            span = span == null ? o.span() : span;
+            List<Symbol.Variable> declared = declared(o.decls());
+            for (Symbol.Variable v : declared) {
+                vars.add(var(v));
+            }
+            if (o.value() != null) {
+                init.add(assign(declared, List.of(o.value()), o.span()));
+            }
+        }
+        String name = (holder.routine() != null ? name(holder.routine())
+                : new Type.ClusterType(holder.cluster(), holder.clusterArgs()).toString()) + " (own variables)";
+        Ir.Stmt body = new Ir.Block(init, origin(span));
+        return new Owns(holder, vars, new Ir.Function(holder.routine(), name, List.of(), List.of(), List.of(), body,
+                source, false));
+    }
+
+    /**
+     * The home whose initialization a routine instance runs when it is first invoked: that of
+     * its own variables, which first initializes those of its cluster, or that of its cluster;
+     * {@code null} if there are no own variables.
+     */
+    public static Ir.Holder entryHolder(ProgramIndex index, Ir.Instance instance) {
+        Symbol.Routine r = instance.routine();
+        if (hasVariables(r.node().owns())) {
+            return new Ir.Holder(null, List.of(), instance);
+        }
+        if (r.owner() != null && hasVariables(r.owner().node().owns())) {
+            return new Ir.Holder(r.owner(), instance.clusterArgs(), null);
+        }
+        return null;
+    }
+
+    /** The home of the own variables of the cluster of a routine holder, or {@code null}. */
+    public static Ir.Holder clusterHolder(Ir.Holder holder) {
+        Ir.Instance inst = holder.routine();
+        if (inst == null || inst.routine().owner() == null || !hasVariables(inst.routine().owner().node().owns())) {
+            return null;
+        }
+        return new Ir.Holder(inst.routine().owner(), inst.clusterArgs(), null);
+    }
+
+    private static boolean hasVariables(List<Definition.Own> list) {
+        for (Definition.Own o : list) {
+            for (Stmt.Decl d : o.decls()) {
+                if (!d.names().isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Translates a routine instance. */
@@ -102,9 +207,6 @@ public final class Lower {
 
     private Ir.Function function() {
         Definition.Routine node = routine.node();
-        if (!node.owns().isEmpty() || (routine.owner() != null && !routine.owner().node().owns().isEmpty())) {
-            throw new Unsupported("own variables");
-        }
         List<Ir.Var> params = new ArrayList<>();
         for (Stmt.Decl d : node.arguments()) {
             for (Name n : d.names()) {
@@ -114,7 +216,7 @@ public final class Lower {
         List<Ir.Kind> results = routine.isIter() ? List.of() : kinds(signature.results());
         List<Ir.Kind> yields = routine.isIter() ? kinds(signature.results()) : List.of();
         Ir.Stmt body = block(node.body(), node.span());
-        return new Ir.Function(instance, name(instance), params, results, yields, body, source);
+        return new Ir.Function(instance, name(instance), params, results, yields, body, source, routine.isIter());
     }
 
     // ---------------------------------------------------------------- types and variables
@@ -138,11 +240,15 @@ public final class Lower {
     private Ir.Var var(Symbol.Variable v) {
         Ir.Var var = variables.get(v);
         if (var == null) {
+            Ir.Own own = null;
             if (v.storage() == Symbol.Variable.Storage.OWN) {
-                throw new Unsupported("own variables");
+                own = owns.get(v);
+                if (own == null) {
+                    throw new IllegalStateException("own variable " + v.name() + " has no home");
+                }
             }
             Type t = conc(v.type());
-            var = new Ir.Var(v.name(), t, index.kind(t));
+            var = new Ir.Var(v.name(), t, index.kind(t), own);
             variables.put(v, var);
         }
         return var;
@@ -390,60 +496,70 @@ public final class Lower {
     }
 
     private Ir.Stmt forStatement(Stmt.For f) {
-        List<Symbol.Variable> vars = new ArrayList<>();
+        List<Symbol.Variable> symbols = new ArrayList<>();
         if (!f.decls().isEmpty()) {
-            vars.addAll(declared(f.decls()));
+            symbols.addAll(declared(f.decls()));
         } else {
             for (Name n : f.targets()) {
-                vars.add((Symbol.Variable) analysis.symbol(n));
+                symbols.add((Symbol.Variable) analysis.symbol(n));
             }
         }
+        List<Ir.Var> vars = new ArrayList<>();
+        for (Symbol.Variable v : symbols) {
+            vars.add(var(v));
+        }
+        boolean declared = !f.decls().isEmpty();
         Expr.Invoke invoke = (Expr.Invoke) f.call();
-        if (vars.size() == 1 && analysis.denotation(invoke.target()) instanceof Den.Routine routineDen) {
+        if (analysis.denotation(invoke.target()) instanceof Den.Routine routineDen) {
             OpRef ref = routineDen.ref();
-            Type owner = ref.owner() == null ? null : conc(ref.owner());
-            if (owner instanceof Type.ClusterType ct && ct.cluster().isLibrary() && ct.cluster().name().equals("int_")
-                    && (ref.name().equals("from_to") || ref.name().equals("from_to_by"))) {
-                List<Expr> a = invoke.arguments();
-                Ir.Var v = var(vars.get(0));
-                Ir.Expr by = ref.name().equals("from_to_by") ? expr(a.get(2)) : null;
-                return new Ir.ForRange(v, expr(a.get(0)), expr(a.get(1)), by, body(f.body(), f.span()),
-                        origin(f.span()));
-            }
-            if (owner instanceof Type.ClusterType ct && ct.cluster().isLibrary()
-                    && (ct.cluster().name().equals("array_") || ct.cluster().name().equals("sequence_"))
-                    && (ref.name().equals("elements") || ref.name().equals("indexes"))) {
-                boolean prim = ProgramIndex.primStorage((Type) ct.args().get(0));
-                Ir.Var v = var(vars.get(0));
-                if (v.type() == Type.ANY && ref.name().equals("elements") && ct.args().get(0) != Type.ANY) {
-                    throw new Unsupported("conversion to any");
-                }
-                return new Ir.ForElements(v, expr(invoke.arguments().get(0)), ct.cluster().name().equals("array_"),
-                        ref.name().equals("indexes"), prim, body(f.body(), f.span()), origin(f.span()));
-            }
-            if (owner instanceof Type.ClusterType ct && ct.cluster().isLibrary() && ct.cluster().name().equals("string_")
-                    && ref.name().equals("chars")) {
-                return new Ir.ForChars(var(vars.get(0)), expr(invoke.arguments().get(0)), body(f.body(), f.span()),
-                        origin(f.span()));
+            List<Ir.Expr> args = arguments(invoke.arguments(), ref.type().args());
+            return forCall(ref, vars, declared, args, body(f.body(), f.span()), origin(f.span()));
+        }
+        // an iterator value
+        Type.ApplyType type = (Type.ApplyType) typeOf(invoke.target());
+        anyVariables(vars, type);
+        Ir.Expr target = expr(invoke.target());
+        List<Ir.Expr> args = arguments(invoke.arguments(), type.args());
+        return new Ir.ForIter(vars, declared, null, target, type, args, body(f.body(), f.span()), sites++,
+                origin(f.span()));
+    }
+
+    /** Rejects a loop variable of type {@code any} for values of another type. */
+    private static void anyVariables(List<Ir.Var> vars, Type.ApplyType type) {
+        for (int i = 0; i < vars.size(); i++) {
+            if (vars.get(i).type() == Type.ANY && type.results().get(i) != Type.ANY) {
+                throw new Unsupported("conversion to any");
             }
         }
-        if (analysis.denotation(invoke.target()) instanceof Den.Routine routineDen) {
-            Ir.Instance iterator = userRoutine(routineDen.ref());
-            if (iterator != null) {
-                Type.ApplyType type = (Type.ApplyType) conc(routineDen.ref().type());
-                List<Ir.Var> loopVars = new ArrayList<>();
-                for (int i = 0; i < vars.size(); i++) {
-                    Ir.Var v = var(vars.get(i));
-                    if (v.type() == Type.ANY && conc(type.results().get(i)) != Type.ANY) {
-                        throw new Unsupported("conversion to any");
-                    }
-                    loopVars.add(v);
-                }
-                List<Ir.Expr> args = arguments(invoke.arguments(), routineDen.ref().type().args());
-                int site = sites++;
-                return new Ir.ForIter(loopVars, !f.decls().isEmpty(), iterator, args, body(f.body(), f.span()), site,
-                        origin(f.span()));
+    }
+
+    /** {@code for vars in ref(args) do body end} over a known iterator. */
+    private Ir.Stmt forCall(OpRef ref, List<Ir.Var> vars, boolean declared, List<Ir.Expr> args, Ir.Stmt body,
+            Ir.Origin origin) {
+        Type owner = ref.owner() == null ? null : conc(ref.owner());
+        Type.ApplyType type = (Type.ApplyType) conc(ref.type());
+        anyVariables(vars, type);
+        if (vars.size() == 1 && owner instanceof Type.ClusterType ct && ct.cluster().isLibrary()) {
+            String cluster = ct.cluster().name();
+            String name = ref.name();
+            Ir.Var v = vars.get(0);
+            if (cluster.equals("int_") && (name.equals("from_to") || name.equals("from_to_by"))) {
+                Ir.Expr by = name.equals("from_to_by") ? args.get(2) : null;
+                return new Ir.ForRange(v, args.get(0), args.get(1), by, body, origin);
             }
+            if ((cluster.equals("array_") || cluster.equals("sequence_"))
+                    && (name.equals("elements") || name.equals("indexes"))) {
+                boolean prim = ProgramIndex.primStorage((Type) ct.args().get(0));
+                return new Ir.ForElements(v, args.get(0), cluster.equals("array_"), name.equals("indexes"), prim,
+                        body, origin);
+            }
+            if (cluster.equals("string_") && name.equals("chars")) {
+                return new Ir.ForChars(v, args.get(0), body, origin);
+            }
+        }
+        Ir.Instance iterator = userRoutine(ref);
+        if (iterator != null) {
+            return new Ir.ForIter(vars, declared, iterator, null, type, args, body, sites++, origin);
         }
         throw new Unsupported("for statements over this iterator");
     }
@@ -466,6 +582,90 @@ public final class Lower {
             return new Ir.Instance(ref.routine(), List.of(), typeArgs);
         }
         return null;
+    }
+
+    // ---------------------------------------------------------------- routine values
+
+    /**
+     * A routine as a value. Its method invokes the routine with its own arguments and passes on
+     * its results, the values it yields and its exceptions.
+     */
+    private Ir.Expr routineValue(OpRef ref, Span span) {
+        if (ref.owner() == null && ref.routine() == null) {
+            throw new Unsupported(ref.name().equals("force") ? "force" : "unbound routine " + ref.name());
+        }
+        Type.ApplyType type = (Type.ApplyType) conc(ref.type());
+        Object target = userRoutine(ref);
+        if (target == null) {
+            List<TypeArg> typeArgs = new ArrayList<>();
+            for (TypeArg a : ref.typeArgs()) {
+                typeArgs.add(Type.substituteArg(a, bindings, rep));
+            }
+            target = new Ir.BuiltinRef(ref.owner() == null ? null : conc(ref.owner()), ref.name(), typeArgs);
+        }
+        Ir.Origin origin = origin(span);
+        List<Ir.Var> params = new ArrayList<>();
+        List<Ir.Expr> args = new ArrayList<>();
+        for (int i = 0; i < type.args().size(); i++) {
+            Type t = type.args().get(i);
+            Ir.Var p = new Ir.Var("arg" + (i + 1), t, index.kind(t));
+            params.add(p);
+            args.add(new Ir.Local(p));
+        }
+        List<Ir.Kind> results = kinds(type.results());
+        Ir.Stmt body;
+        if (type.isIter()) {
+            List<Ir.Var> vars = new ArrayList<>();
+            List<Ir.Expr> values = new ArrayList<>();
+            for (int i = 0; i < type.results().size(); i++) {
+                Type t = type.results().get(i);
+                Ir.Var v = new Ir.Var("value" + (i + 1), t, index.kind(t));
+                vars.add(v);
+                values.add(new Ir.Local(v));
+            }
+            body = forCall(ref, vars, true, args, new Ir.Yield(values, origin), origin);
+        } else {
+            Ir.Expr call = callWith(ref, args);
+            if (results.isEmpty()) {
+                body = new Ir.Eval(call, origin);
+            } else if (results.size() == 1) {
+                body = new Ir.Return(List.of(call), origin);
+            } else {
+                List<Ir.Var> temps = new ArrayList<>();
+                List<Ir.Expr> values = new ArrayList<>();
+                for (int i = 0; i < type.results().size(); i++) {
+                    Type t = type.results().get(i);
+                    Ir.Var v = new Ir.Var("result" + (i + 1), t, index.kind(t));
+                    temps.add(v);
+                    values.add(new Ir.Local(v));
+                }
+                body = new Ir.Block(List.of(new Ir.MultiAssign(temps, call, origin), new Ir.Return(values, origin)),
+                        origin);
+            }
+        }
+        List<String> signals = new ArrayList<>();
+        for (Type.Signal g : type.signals()) {
+            if (!g.name().equals("failure")) {
+                signals.add(g.name());
+            }
+        }
+        if (!signals.isEmpty()) {
+            body = new Ir.Resignal(body, signals, origin);
+        }
+        Ir.Function wrapper = new Ir.Function(null, "value of " + target, params,
+                type.isIter() ? List.of() : results, type.isIter() ? results : List.of(), body, source, type.isIter());
+        return new Ir.RoutineValue(target, wrapper);
+    }
+
+    /** An invocation of a procedure value. */
+    private Ir.Expr callValue(Expr.Invoke i) {
+        Type.ApplyType type = (Type.ApplyType) typeOf(i.target());
+        if (type.isIter()) {
+            throw new Unsupported("iterator invocation outside a for statement");
+        }
+        Ir.Expr target = expr(i.target());
+        List<Ir.Expr> args = arguments(i.arguments(), type.args());
+        return new Ir.CallValue(target, type, args, kinds(type.args()), kinds(type.results()));
     }
 
     // ---------------------------------------------------------------- expressions
@@ -767,24 +967,29 @@ public final class Lower {
                 return switch (den) {
                     case Den.Var v -> new Ir.Local(var(v.variable()));
                     case Den.ParamValue p -> constant(bindings.get(p.param()));
-                    case Den.Routine r -> throw new Unsupported("procedure values");
+                    case Den.Routine r -> routineValue(r.ref(), e.span());
                     case null, default -> throw new IllegalStateException("not a value: " + id.name().text());
                 };
             }
             case Expr.BracketRef r -> {
-                if (analysis.denotation(e) instanceof Den.Routine) {
-                    throw new Unsupported("procedure values");
+                if (analysis.denotation(e) instanceof Den.Routine routineDen) {
+                    return routineValue(routineDen.ref(), e.span());
                 }
                 return call(analysis.operation(r), List.of(analysis.object(r), r.arguments().get(0)));
             }
-            case Expr.Op op -> throw new Unsupported("procedure values");
+            case Expr.Op op -> {
+                if (analysis.denotation(e) instanceof Den.Routine routineDen) {
+                    return routineValue(routineDen.ref(), e.span());
+                }
+                throw new IllegalStateException("an operation that denotes no routine: " + e);
+            }
             case Expr.Force f -> throw new Unsupported("force");
             case Expr.Invoke i -> {
                 Den den = analysis.denotation(i.target());
                 if (den instanceof Den.Routine r) {
                     return call(r.ref(), i.arguments());
                 }
-                throw new Unsupported("invocation of a procedure value");
+                return callValue(i);
             }
             case Expr.RecordCons r -> {
                 return recordConstructor(r);

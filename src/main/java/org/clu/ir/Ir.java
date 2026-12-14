@@ -78,17 +78,43 @@ public final class Ir {
         }
     }
 
-    /** A local variable or argument of a routine instance. */
+    /**
+     * The home of a set of own variables: the instance of a cluster ({@code routine} is
+     * {@code null}) or a routine instance. Every home exists once per program.
+     */
+    public record Holder(Symbol.Cluster cluster, List<TypeArg> clusterArgs, Instance routine) {
+
+        public Holder {
+            clusterArgs = List.copyOf(clusterArgs);
+        }
+    }
+
+    /** Where an own variable lives: a field of the class of its home. */
+    public record Own(Holder holder, String field) {
+    }
+
+    /** A local variable or argument of a routine instance, or an own variable. */
     public static final class Var {
 
         private final String name;
         private final Type type;
         private final Kind kind;
+        private final Own own;
 
         public Var(String name, Type type, Kind kind) {
+            this(name, type, kind, null);
+        }
+
+        public Var(String name, Type type, Kind kind, Own own) {
             this.name = name;
             this.type = type;
             this.kind = kind;
+            this.own = own;
+        }
+
+        /** Where the variable lives if it is an own variable; {@code null} for a local variable. */
+        public Own own() {
+            return own;
         }
 
         public String name() {
@@ -146,6 +172,46 @@ public final class Ir {
 
         public CallUser {
             args = List.copyOf(args);
+            results = List.copyOf(results);
+        }
+
+        @Override
+        public Kind kind() {
+            return results.size() == 1 ? results.get(0) : null;
+        }
+    }
+
+    /**
+     * A routine as a value: an object with the method {@code call} (a procedure) or
+     * {@code iter} (an iterator) of the interface for its kinds. There is one object for each
+     * {@code target}, so values of the same routine are identical.
+     *
+     * @param target  the routine: an {@link Instance} written in CLU or a {@link BuiltinRef}
+     * @param wrapper the code of the method: it invokes the routine with its arguments and
+     *                passes on its results and exceptions
+     */
+    public record RoutineValue(Object target, Function wrapper) implements Expr {
+
+        @Override
+        public Kind kind() {
+            return Kind.REF;
+        }
+    }
+
+    /**
+     * An invocation of a procedure value.
+     *
+     * @param target  the value
+     * @param type    the type of the value, with actual parameters
+     * @param params  the kinds of the arguments
+     * @param results the kinds of the results, in order
+     */
+    public record CallValue(Expr target, Type.ApplyType type, List<Expr> args, List<Kind> params, List<Kind> results)
+            implements Expr {
+
+        public CallValue {
+            args = List.copyOf(args);
+            params = List.copyOf(params);
             results = List.copyOf(results);
         }
 
@@ -529,14 +595,18 @@ public final class Ir {
     }
 
     /**
-     * {@code for vars in iterator(args) do body end} over an iterator written in CLU.
+     * {@code for vars in iterator(args) do body end} over an iterator written in CLU or over an
+     * iterator value.
      *
      * @param declared whether the variables are declared by the for statement; else they are
      *                 variables of the routine that keep their last values after the loop
+     * @param iterator the iterator instance, or {@code null} for an iterator value
+     * @param target   the iterator value, or {@code null}
+     * @param type     the type of the iterator, with actual parameters
      * @param site     the number of the for statement in its routine, unique in the routine
      */
-    public record ForIter(List<Var> vars, boolean declared, Instance iterator, List<Expr> args, Stmt body, int site,
-            Origin origin) implements Stmt {
+    public record ForIter(List<Var> vars, boolean declared, Instance iterator, Expr target, Type.ApplyType type,
+            List<Expr> args, Stmt body, int site, Origin origin) implements Stmt {
 
         public ForIter {
             vars = List.copyOf(vars);
@@ -563,9 +633,13 @@ public final class Ir {
      * @param yields  the kinds of the values an iterator yields; none for a procedure
      * @param body    the statements of the routine
      * @param source  the text of the unit that defines the routine
+     * @param iter    whether the routine is an iterator
+     * @param instance the routine instance; {@code null} for code that belongs to no routine
+     *                instance, such as the initialization of own variables or the method of a
+     *                routine value
      */
     public record Function(Instance instance, String name, List<Var> params, List<Kind> results, List<Kind> yields,
-            Stmt body, SourceText source) {
+            Stmt body, SourceText source, boolean iter) {
 
         public Function {
             params = List.copyOf(params);
@@ -574,7 +648,7 @@ public final class Ir {
         }
 
         public boolean isIter() {
-            return instance.routine().isIter();
+            return iter;
         }
     }
 }

@@ -228,7 +228,7 @@ oracle32 bit for bit.
 
 ## Using PCLU by hand
 
-The oracles live in `~/clu` in WSL; `ORACLES.txt` lists them. Each one is a
+The oracles live in `~/clu`; `ORACLES.txt` lists them. Each one is a
 complete PCLU installation. To use one in a shell:
 
     export CLUHOME=~/clu/oracle32

@@ -47,6 +47,34 @@ public final class Names {
         return b.toString();
     }
 
+    /**
+     * The key of a cluster instance, the home of the cluster's own variables.
+     *
+     * @param isLibrary whether the cluster belongs to the library
+     */
+    public static String clusterKey(org.clu.sema.Symbol.Cluster cluster, List<TypeArg> args, boolean isLibrary) {
+        StringBuilder b = new StringBuilder(isLibrary ? "l." : "u.");
+        b.append(cluster.name());
+        args(b, args);
+        return b.toString();
+    }
+
+    /**
+     * The key of an operation implemented in Java: its type in canonical form ({@code -} for a
+     * routine of no type), its name and its own actual parameters.
+     */
+    public static String builtinKey(Type owner, String name, List<TypeArg> typeArgs) {
+        StringBuilder b = new StringBuilder("j.");
+        if (owner == null) {
+            b.append('-');
+        } else {
+            type(b, owner);
+        }
+        b.append('$').append(name);
+        args(b, typeArgs);
+        return b.toString();
+    }
+
     private static void args(StringBuilder b, List<TypeArg> args) {
         if (args.isEmpty()) {
             return;

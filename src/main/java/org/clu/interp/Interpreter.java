@@ -33,6 +33,26 @@ public final class Interpreter {
     /** The analysis that holds the tables for a routine or cluster. */
     private final Map<Symbol, Analysis> analyses = new IdentityHashMap<>();
     private final Map<List<Object>, UserRoutine> routines = new HashMap<>();
+    /** The objects of routine instances that another back end runs, if it runs them. */
+    private final Map<List<Object>, CluRoutine> compiled = new HashMap<>();
+    private RoutineFactory factory;
+
+    /** Makes the objects of routine instances written in CLU that another back end runs. */
+    @FunctionalInterface
+    public interface RoutineFactory {
+
+        /** The object of the instance of {@code routine} with these actual parameters. */
+        CluRoutine routine(Symbol.Routine routine, List<TypeArg> clusterArgs, List<TypeArg> routineArgs);
+    }
+
+    /**
+     * Has the operations of this interpreter invoke routines written in CLU through objects
+     * that another back end makes, so that every routine instance of the program, with its own
+     * variables, exists once.
+     */
+    public void runCompiledRoutines(RoutineFactory factory) {
+        this.factory = factory;
+    }
     private final Map<List<Object>, ClusterInstance> clusters = new HashMap<>();
 
     /**
@@ -192,7 +212,7 @@ public final class Interpreter {
                 if (r.isSpecification()) {
                     return builtins.lookup(ct.cluster().name(), name, ct.args());
                 }
-                return instance(r, ct.args(), typeArgs);
+                return routine(r, ct.args(), typeArgs);
             }
             case Type.SelectorType st -> {
                 return builtins.selector(st, name);
@@ -207,7 +227,7 @@ public final class Interpreter {
                 if (routine.isSpecification()) {
                     return builtins.lookup(null, name, List.of());
                 }
-                return instance(routine, List.of(), typeArgs);
+                return routine(routine, List.of(), typeArgs);
             }
             default -> throw new IllegalStateException("type " + owner + " has no operations");
         }
@@ -225,6 +245,15 @@ public final class Interpreter {
     /** The operation {@code type$name} without parameters of its own. */
     CluRoutine operation(Type type, String name) {
         return resolve(type, name, null, List.of());
+    }
+
+    /** The object of a routine instance written in CLU. */
+    private CluRoutine routine(Symbol.Routine r, List<TypeArg> clusterArgs, List<TypeArg> routineArgs) {
+        if (factory == null) {
+            return instance(r, clusterArgs, routineArgs);
+        }
+        return compiled.computeIfAbsent(List.of(r, clusterArgs, routineArgs),
+                k -> factory.routine(r, clusterArgs, routineArgs));
     }
 
     private UserRoutine instance(Symbol.Routine r, List<TypeArg> clusterArgs, List<TypeArg> routineArgs) {

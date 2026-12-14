@@ -54,6 +54,7 @@ public final class IrVerifier {
                 List<Ir.Kind> results = switch (m.call()) {
                     case Ir.CallUser c -> c.results();
                     case Ir.CallBuiltin c -> c.results();
+                    case Ir.CallValue c -> c.results();
                     default -> throw error("several values from something that is not an invocation");
                 };
                 expr(m.call());
@@ -171,11 +172,21 @@ public final class IrVerifier {
                 stmt(r.body());
             }
             case Ir.ForIter f -> {
-                callees.add(f.iterator());
-                f.args().forEach(this::expr);
-                if (!f.iterator().routine().isIter()) {
-                    throw error("a for statement over " + f.iterator().routine().name() + ", which is no iterator");
+                if ((f.iterator() == null) == (f.target() == null)) {
+                    throw error("a for statement needs either an iterator or an iterator value");
                 }
+                if (f.iterator() != null) {
+                    callees.add(f.iterator());
+                    if (!f.iterator().routine().isIter()) {
+                        throw error("a for statement over " + f.iterator().routine().name() + ", which is no iterator");
+                    }
+                } else {
+                    expect(Ir.Kind.REF, f.target(), "an iterator value");
+                }
+                if (!f.type().isIter()) {
+                    throw error("a for statement over a value of type " + f.type());
+                }
+                f.args().forEach(this::expr);
                 loops++;
                 stmt(f.body());
                 loops--;
@@ -226,6 +237,20 @@ public final class IrVerifier {
             case Ir.CallUser c -> {
                 callees.add(c.callee());
                 c.args().forEach(this::expr);
+            }
+            case Ir.CallValue c -> {
+                expect(Ir.Kind.REF, c.target(), "a procedure value");
+                if (c.args().size() != c.params().size()) {
+                    throw error("a procedure value with " + c.args().size() + " arguments for " + c.params().size());
+                }
+                for (int i = 0; i < c.args().size(); i++) {
+                    expect(c.params().get(i), c.args().get(i), "argument " + (i + 1) + " of a procedure value");
+                }
+            }
+            case Ir.RoutineValue v -> {
+                // the wrapper is checked as code of its own; its callees are callees of this code
+                verify(v.wrapper());
+                callees.addAll(callees(v.wrapper()));
             }
             case Ir.CallBuiltin c -> {
                 if (c.args().size() != c.argKinds().size()) {
