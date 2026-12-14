@@ -170,6 +170,57 @@ public final class CluArray {
         }
     }
 
+    public void addlL(long v) {
+        growLow();
+        off--;
+        size++;
+        low--;
+        p[off] = v;
+    }
+
+    public void addlO(Object v) {
+        growLow();
+        off--;
+        size++;
+        low--;
+        o[off] = v;
+    }
+
+    /** Removes the element at the high end of an array that stores longs and returns it. */
+    public long remhL() {
+        if (size == 0) {
+            throw new CluSignal("bounds");
+        }
+        size--;
+        return p[off + size];
+    }
+
+    /** Removes the element at the low end of an array that stores longs and returns it. */
+    public long remlL() {
+        if (size == 0) {
+            throw new CluSignal("bounds");
+        }
+        long v = p[off];
+        off++;
+        size--;
+        low++;
+        return v;
+    }
+
+    public long bottomL() {
+        if (size == 0) {
+            throw new CluSignal("bounds");
+        }
+        return p[off];
+    }
+
+    public long topL() {
+        if (size == 0) {
+            throw new CluSignal("bounds");
+        }
+        return p[off + size - 1];
+    }
+
     public Object remh() {
         if (size == 0) {
             throw new CluSignal("bounds");

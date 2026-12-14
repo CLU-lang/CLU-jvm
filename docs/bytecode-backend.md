@@ -408,6 +408,33 @@ ordinary control flow (`not_found`, `bounds`, `bad_format`), so this matters.
 - **Checks are inline**, not in shared helpers, so each site has its own
   profile.
 
+**As implemented (M3).** Arrays, sequences, records, structs, oneofs and
+variants are the objects of the interpreter (`CluArray`, `CluSeq`,
+`CluRecord`, `CluOneof`), shared by both back ends, because operations of the
+bridge still receive them:
+- An array or sequence stores its elements as `long` when the element type is
+  `int`, `bool`, `char` or `real` itself, and as objects otherwise; a cluster
+  represented by `int` is stored boxed, as in the interpreter. Records and
+  oneofs store boxed values.
+- The lowering turns the common operations into `Ir.Agg` nodes: `fetch`,
+  `store`, `size`, `low`, `high`, `empty`, `addh`, `addl`, `remh`, `reml`,
+  `top`, `bottom`, `new` and `create` of arrays; `fetch`, `size` and `new` of
+  sequences; `get_` and `set_` of records and structs; `make_`, `is_`,
+  `value_` and `change_` of oneofs and variants. Constructors become
+  `Ir.NewArray`, `Ir.NewSeq` and `Ir.NewRecord`, the loops over `elements`
+  and `indexes` `Ir.ForElements`, and `tagcase` a `tableswitch` on the tag.
+  The other operations (`fill`, `trim`, `similar`, `copy`, `replace_` and so
+  on) stay on the bridge.
+- The generator invokes the typed methods of these classes (`fetchL`,
+  `storeO`, ...) and the static checks of `org.clu.rt.ArrayOps`, which the
+  interpreter uses too: one implementation of the bounds rules.
+- The bounds check is the unsigned compare inside `CluArray`, which the JIT
+  compiler inlines; the store, offset and bounds are private fields of the
+  array, so hoisting them out of a loop is left to the JIT compiler until the
+  typed array classes exist. Hoisting, the typed classes `ArrayI` to
+  `ArrayO`, plain Java arrays for sequences and the layout classes for records
+  follow when the bridge is gone (M7) and are measured in M9.
+
 ## 10. Method size
 
 **Rule.** No generated method exceeds 8000 bytes in normal mode. The generator
@@ -527,9 +554,12 @@ interpreter of the same program also provides the environment (standard
 streams, files, command line) and the handling of the end of the program.
 Consequences:
 - Scalars are unboxed in generated code from the start; records, arrays and
-  other objects keep the interpreter's representation until all operations
-  of their type family are translated (M3), because a value must have one
-  representation for every operation that sees it.
+  other objects keep the interpreter's representation as long as any
+  operation of the interpreter can see them, because a value must have one
+  representation for every operation that sees it. Arrays and sequences are
+  handed to many operations of the library (`sort`, `print`, `similar`,
+  `copy`, the stream operations), so the typed classes of section 4 come only
+  when the bridge is gone (M7); see section 9.
 - An operation of the interpreter that calls back into CLU code runs that
   code on the interpreter. This is correct as long as the code has no own
   variables; such operations are translated before own variables are
@@ -615,20 +645,51 @@ back ends; the bytecode back end has pass lists of its own
 (`golden-jvm-pass.txt` and so on) and reports what keeps the other cases
 from running.
 
-**Status:** M2 done. With the operations of the interpreter behind it, the
-back end runs 65 of 210 corpus cases, 12 of 194 solutions and 3 of 14
-programs of several units, on 32 and 64 bits; no case gives a wrong result.
-Most of the rest wait for arrays, records and iterators (M3, M4).
-`SpecTest` runs the conformance tests on both back ends and skips those the
-bytecode back end does not support yet; the tests of exceptions
-(`spec/signals`, `signal_unhandled`, `signal_failure`, `spec64/signals`) run
-on both. The tests of `int` arithmetic need array constructors (M3);
-`PrimOpsTest` covers that arithmetic and its exceptions until then.
+**Status:** M3 done. With the operations of the interpreter behind it, the
+back end runs 134 of 210 corpus cases (135 of 212 with 64-bit `int`), 165 of
+194 solutions (165 of 192) and 8 of 14 programs of several units; no case
+gives a wrong result. The rest wait for iterators written in CLU (M4), own
+variables and procedure values (M5). `SpecTest` runs the conformance tests
+on both back ends and skips those the bytecode back end does not support
+yet: `int_arith` and `int_iter` need procedure values (M5); `bigint_arith`,
+`hash` and `int_bits` have methods longer than 8000 bytes (M8).
+`PrimOpsTest` and `AggregateOpsTest` compare the two back ends on the
+operations the generator translates itself, at the edges of their domains.
 
 A first measurement, interleaved, median of three runs of the whole program
 (`Amicable_pairs`, which runs entirely in generated code since M1):
 interpreter 10.3 s, bytecode back end 1.5 s (1.46 to 2.80 s); the reference
 implementation needed 2.53 s for it when the golden case was made.
+
+After M3, against the reference implementation (oracle32, compiled with
+`-opt`), interleaved: per round one run of the native program, timed inside
+WSL, and one run of `java -jar clu-jvm.jar --backend=jvm`, timed around the
+process, so the bytecode back end includes the start of the JVM, the front
+end and the code generation. Median and range of 5 rounds (3 for the last
+three programs), on a machine loaded by other work; every output equal to
+the golden output.
+
+| Program | Reference | Bytecode back end |
+|---|---|---|
+| a program that prints one line | 0.02 s | 0.78 s (0.54–1.15) |
+| `Amicable_pairs` | 1.64 s (1.24–2.15) | 2.22 s (1.66–2.71) |
+| `Cut_a_rectangle` | 2.51 s (1.95–3.24) | 1.66 s (1.47–2.28) |
+| `Pancake_numbers` | 1.71 s (1.25–2.01) | 2.60 s (2.38–2.68) |
+| `Pierpont_primes` | 1.50 s (1.18–1.63) | 3.06 s (2.99–3.20) |
+| `Factorial_primes` | 0.83 s (0.81–0.94) | 2.35 s (2.29–2.47) |
+| `Legendre_prime_counting_function` | 0.57 s (0.54–0.74) | 1.11 s (1.06–1.19) |
+| `Paraffins` | 4.24 s (3.98–4.56) | 7.54 s (5.93–8.45) |
+| `Recaman_s_sequence` | 17.4 s (17.4–25.7) | 123.2 s (121.3–161.9) |
+| `Peaceful_chess_queen_armies` | 28.2 s (27.3–32.1) | 73.5 s (62.0–83.9) |
+| `Chowla_numbers` | 37.6 s (37.6–40.3) | 34.7 s (32.8–36.0) |
+
+Starting costs about 0.8 s. `Pierpont_primes`, `Factorial_primes` and
+`Paraffins` compute with `bigint`, whose operations still invoke `predict`,
+`fill` and `trim` through the bridge. `Recaman_s_sequence` spends its time in
+a loop over `array$elements` that compares each element with a value: each
+iteration checks for an interrupt (a volatile read, after which the JIT
+compiler reloads the fields of the array), checks the bounds of the loop and
+then the bounds of `fetch` again. These are the first targets of M9.
 
 | Milestone | Content |
 |---|---|

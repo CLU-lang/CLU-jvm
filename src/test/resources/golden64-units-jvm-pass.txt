@@ -1,4 +1,9 @@
 # Golden cases that pass. Maintained by GoldenTest with -Dclu.golden.update=true.
+digest_vectors/main
+include_in_library/main
 int_width/main
 local_equates/main
+mutual_clusters/main
 polymorphic_recursion/main
+signals_across_units/main
+word32_ops/main

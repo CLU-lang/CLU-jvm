@@ -226,6 +226,85 @@ With the default seed, `random$next(1000000)` returns `379134`, then
 longer reproduces the original sequence. An implementation should follow
 oracle32 bit for bit.
 
+## Using PCLU by hand
+
+The oracles live in `~/clu` in WSL; `ORACLES.txt` lists them. Each one is a
+complete PCLU installation. To use one in a shell:
+
+    export CLUHOME=~/clu/oracle32
+    export PATH=$CLUHOME/exe:$PATH
+
+`oracle64-oclu` also needs `HOME=~/clu/deps` and `~/clu/deps/bin` at the
+front of `PATH`, as `scripts/pclu_run.sh` sets them. Without `CLUHOME`,
+`pclu` stops with "Can't find basic.types". In file names, `pclu` replaces
+`~CLU` with `$CLUHOME`; quote it, so that the shell leaves it alone.
+
+**`pclu`** runs one session: its options are commands, executed in order,
+and each command takes the file names that follow it. Commands can be
+abbreviated (`-spec`, `-opt`, `-comp`); `pclu -help` lists them all. The ones
+used here:
+
+| Command | Effect |
+|---|---|
+| `-spec f ...` | enter the headings of the modules of `f.clu` or `f.spc` into the type library; bodies are ignored |
+| `-merge f ...` | read the type library `f.lib` |
+| `-dump f` | write the type library of the session to `f.lib` |
+| `-opt` | optimize the code of the commands that follow |
+| `-compile f ...` | check `f.clu` and compile it, through C and gcc, to `f.o` |
+| `-check f ...` | check `f.clu` without compiling it |
+
+The installation has three type libraries: `~CLU/lib/misc` (`bigint` and
+other types), `~CLU/lib/useful` (`get_argv`, the bit operations `i_and`,
+`i_shift`, ...) and `~CLU/lib/lowlev`. Their object code is in the runtime
+library, so they need no object file at link time. `pclu` exits with status
+255 if a file has errors; for a module it does not know it lists the
+external references it could not resolve.
+
+**`plink`** links object files with the runtime: `plink -opt -o prog a.o b.o`.
+`-opt` selects the optimized runtime, `-debug` the one for the CLU debugger.
+
+**One file.** `-spec` first, so that a module can use modules defined later
+in the file (see "Compiling programs" for the libraries a program may need):
+
+    pclu -spec prog -opt -compile prog
+    plink -opt -o prog prog.o
+    ./prog
+
+**A library compiled once.** CLU-word32 (`libraries/word32`) uses the bit
+operations of `useful`. Compile it once, and dump the type library with its
+interface:
+
+    cd lib
+    pclu -merge '~CLU/lib/useful' -spec word32 -dump word32 -opt -compile word32
+
+This writes `word32.o` and `word32.lib`. A program that uses the library
+reads the type library instead of the source, and links the object file:
+
+    pclu -merge '~CLU/lib/useful' -merge lib/word32 -spec prog -opt -compile prog
+    plink -opt -o prog lib/word32.o prog.o
+
+The interface file that the JVM implementation writes (`clu --interface`,
+`libraries/word32/word32.spc`) serves as well; `pclu` takes it with `-spec`:
+
+    pclu -merge '~CLU/lib/useful' -spec lib/word32.spc prog -opt -compile prog
+
+Nothing checks that `word32.o` was compiled against the interface the program
+was compiled against (see "Programs of several units"): after a change of a
+heading, dump the type library again and compile every unit that uses it.
+
+**Everything in one session.** The scripts compile a program and its library
+units together, so that they always agree:
+
+    pclu -merge '~CLU/lib/useful' -spec word32 prog -opt -compile word32 prog
+    plink -opt -o prog word32.o prog.o
+
+The JVM implementation takes the same library as a source or as an interface:
+`clu --lib libraries/word32/word32.clu prog.clu`, or
+`clu --lib libraries/word32/word32.spc --check prog.clu`. It needs no
+`-merge`: the types of `misc` and `useful` are part of its library.
+
+All commands of this section were run with `oracle32`.
+
 ## Compiling programs
 
 `pclu` needs extra flags for some programs. `run_corpus.py` and

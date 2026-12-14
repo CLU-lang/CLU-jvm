@@ -244,6 +244,125 @@ public final class Ir {
         }
     }
 
+    /**
+     * An operation of an array, sequence, record, struct, oneof or variant that the generator
+     * translates inline. Values of these types are shared with the interpreter: arrays and
+     * sequences store their elements as {@code long} or as objects, records and oneofs store
+     * their values as objects, with the boxing of the interpreter (see {@link Agg}).
+     */
+    public enum AggOp {
+        /** {@code array$fetch(a, i)} */
+        A_FETCH(2),
+        /** {@code array$store(a, i, v)} */
+        A_STORE(3),
+        A_SIZE(1), A_LOW(1), A_HIGH(1), A_EMPTY(1),
+        /** {@code array$addh(a, v)} */
+        A_ADDH(2),
+        /** {@code array$addl(a, v)} */
+        A_ADDL(2),
+        A_REMH(1), A_REML(1), A_TOP(1), A_BOTTOM(1),
+        /** {@code array$new()} */
+        A_NEW(0),
+        /** {@code array$create(low)} */
+        A_CREATE(1),
+        /** {@code sequence$fetch(s, i)} */
+        S_FETCH(2),
+        S_SIZE(1),
+        /** {@code sequence$new()} */
+        S_NEW(0),
+        /** {@code get_f(r)}: {@code field} is the position of the selector */
+        R_GET(1),
+        /** {@code set_f(r, v)} */
+        R_SET(2),
+        /** {@code make_t(v)}: {@code field} is the tag */
+        O_MAKE(1),
+        /** {@code is_t(o)} */
+        O_IS(1),
+        /** {@code value_t(o)}, which signals {@code wrong_tag} */
+        O_VALUE(1),
+        /** {@code change_t(o, v)} */
+        O_CHANGE(2);
+
+        private final int arity;
+
+        AggOp(int arity) {
+            this.arity = arity;
+        }
+
+        public int arity() {
+            return arity;
+        }
+    }
+
+    /**
+     * An operation of an aggregate type; see {@link AggOp}.
+     *
+     * @param field   the position of the selector for the operations of records and oneofs; 0
+     *                otherwise
+     * @param prim    whether the array or sequence stores its elements as {@code long}; false
+     *                for the other types
+     * @param element the kind of an element, field or tagged value
+     * @param kind    the kind of the result; {@code null} for an operation without result
+     */
+    public record Agg(AggOp op, int field, boolean prim, Kind element, List<Expr> args, Kind kind) implements Expr {
+
+        public Agg {
+            args = List.copyOf(args);
+        }
+    }
+
+    /**
+     * {@code array[t]$[low: elements]}: the elements are computed in order and added at the
+     * high end, as with {@code create(low)} and {@code addh}.
+     *
+     * @param low     the low bound; {@code null} for 1
+     * @param prim    whether the array stores its elements as {@code long}
+     */
+    public record NewArray(boolean prim, Expr low, List<Expr> elements) implements Expr {
+
+        public NewArray {
+            elements = List.copyOf(elements);
+        }
+
+        @Override
+        public Kind kind() {
+            return Kind.REF;
+        }
+    }
+
+    /** {@code sequence[t]$[elements]} */
+    public record NewSeq(boolean prim, List<Expr> elements) implements Expr {
+
+        public NewSeq {
+            elements = List.copyOf(elements);
+        }
+
+        @Override
+        public Kind kind() {
+            return Kind.REF;
+        }
+    }
+
+    /**
+     * {@code r${f: v, ...}}: the values are computed in the order of the source text.
+     *
+     * @param values the values, in source order
+     * @param source for each field in selector order: the position of its value in
+     *               {@code values}
+     */
+    public record NewRecord(List<Expr> values, List<Integer> source) implements Expr {
+
+        public NewRecord {
+            values = List.copyOf(values);
+            source = List.copyOf(source);
+        }
+
+        @Override
+        public Kind kind() {
+            return Kind.REF;
+        }
+    }
+
     // ---------------------------------------------------------------- statements
 
     public sealed interface Stmt {
@@ -303,6 +422,39 @@ public final class Ir {
      * change.
      */
     public record ForChars(Var var, Expr string, Stmt body, Origin origin) implements Stmt {
+    }
+
+    /**
+     * {@code for v in array[t]$elements(a)}, {@code array[t]$indexes(a)} and the same iterators
+     * of {@code sequence[t]}. The bounds are fixed when the loop starts; {@code elements} of an
+     * array fails if the body has removed the element it is about to fetch.
+     *
+     * @param array   whether the subject is an array; else a sequence
+     * @param indexes whether the loop yields the indexes; else the elements
+     * @param prim    whether the subject stores its elements as {@code long}
+     */
+    public record ForElements(Var var, Expr subject, boolean array, boolean indexes, boolean prim, Stmt body,
+            Origin origin) implements Stmt {
+    }
+
+    /** One arm of a tagcase statement; {@code variable} may be {@code null}. */
+    public record TagArm(Var variable, Stmt body) {
+    }
+
+    /**
+     * {@code tagcase subject ... end}.
+     *
+     * @param armOfTag for each tag: the position of its arm in {@code arms}, or -1 for the
+     *                 others arm
+     * @param others   the others arm, or {@code null} if there is none
+     */
+    public record TagCase(Expr subject, List<Integer> armOfTag, List<TagArm> arms, Stmt others, Origin origin)
+            implements Stmt {
+
+        public TagCase {
+            armOfTag = List.copyOf(armOfTag);
+            arms = List.copyOf(arms);
+        }
     }
 
     /** {@code return} with no values, one value or several. */

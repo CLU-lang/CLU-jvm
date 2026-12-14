@@ -118,6 +118,22 @@ public final class ProgramIndex {
         return Ir.Kind.REF;
     }
 
+    /**
+     * Whether an array or sequence with elements of this type stores them as {@code long}: the
+     * types int, bool, char and real themselves, as in the interpreter, whose objects the back
+     * end shares. Elements of other types, including clusters represented by one of these, are
+     * stored as objects, with primitive values boxed as {@code Long}.
+     */
+    public static boolean primStorage(Type type) {
+        if (type instanceof Type.ClusterType c && c.cluster().isLibrary()) {
+            return switch (c.cluster().name()) {
+                case "int_", "bool_", "char_", "real_" -> true;
+                default -> false;
+            };
+        }
+        return false;
+    }
+
     /** The representation of a cluster type, with the actual parameters of the type. */
     public static Type rep(Type.ClusterType ct) {
         return Type.substitute(ct.cluster().rep(), bindings(ct.cluster().params(), ct.args()), null);

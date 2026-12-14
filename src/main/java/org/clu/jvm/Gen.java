@@ -61,6 +61,11 @@ final class Gen {
     static final ClassDesc CD_STRINGS = ClassDesc.of("org.clu.rt.Strings");
     static final ClassDesc CD_STREAM = ClassDesc.of("org.clu.rt.CluStream");
     static final ClassDesc CD_CLASS = ClassDesc.of("java.lang.Class");
+    static final ClassDesc CD_ARRAY = ClassDesc.of("org.clu.rt.CluArray");
+    static final ClassDesc CD_SEQ = ClassDesc.of("org.clu.rt.CluSeq");
+    static final ClassDesc CD_RECORD = ClassDesc.of("org.clu.rt.CluRecord");
+    static final ClassDesc CD_ONEOF = ClassDesc.of("org.clu.rt.CluOneof");
+    static final ClassDesc CD_ARRAY_OPS = ClassDesc.of("org.clu.rt.ArrayOps");
     static final ClassDesc CD_CLASS_LOADER = ClassDesc.of("java.lang.ClassLoader");
     /** The class of a program that holds its pending exception. */
     static final String SIG_CLASS = "clu.Sig";
@@ -292,6 +297,21 @@ final class Gen {
                 }
             }
             case Ir.Resignal r -> collect(r.body(), out);
+            case Ir.ForElements f -> {
+                out.add(f.var());
+                collect(f.body(), out);
+            }
+            case Ir.TagCase t -> {
+                for (Ir.TagArm arm : t.arms()) {
+                    if (arm.variable() != null) {
+                        out.add(arm.variable());
+                    }
+                    collect(arm.body(), out);
+                }
+                if (t.others() != null) {
+                    collect(t.others(), out);
+                }
+            }
             case Ir.Signal g -> {
                 // assigns nothing
             }
@@ -402,6 +422,14 @@ final class Gen {
             case Ir.Resignal r -> {
                 line(r);
                 resignal(r);
+            }
+            case Ir.ForElements f -> {
+                line(f);
+                forElements(f);
+            }
+            case Ir.TagCase t -> {
+                line(t);
+                tagCase(t);
             }
         }
     }
@@ -863,6 +891,7 @@ final class Gen {
                 }
             }
             case Ir.Prim p when p.kind() == null -> prim(p);
+            case Ir.Agg a when a.kind() == null -> agg(a);
             default -> {
                 expr(e);
                 pop(e.kind());
@@ -927,7 +956,426 @@ final class Gen {
                 }
                 prim(p);
             }
+            case Ir.Agg a -> {
+                if (a.kind() == null) {
+                    throw new IllegalStateException(a.op() + " has no value");
+                }
+                agg(a);
+            }
+            case Ir.NewArray a -> newArray(a);
+            case Ir.NewSeq q -> newSeq(q);
+            case Ir.NewRecord r -> newRecord(r);
         }
+    }
+
+    // ---------------------------------------------------------------- arrays, sequences, records, oneofs
+
+    /** Turns a value of a primitive kind on the stack into the {@code long} an array stores. */
+    private void toLong(Ir.Kind kind) {
+        switch (kind) {
+            case INT, BOOL, CHAR -> cb.i2l();
+            case LONG -> {
+                // a long already
+            }
+            case REAL -> cb.invokestatic(CD_REALS, "bits", MethodTypeDesc.of(CD_long, CD_float));
+            case REF -> throw new IllegalStateException("an object in an array of longs");
+        }
+    }
+
+    /** Turns a {@code long} from an array into a value of the given kind. */
+    private void fromLong(Ir.Kind kind) {
+        switch (kind) {
+            case INT, BOOL -> cb.l2i();
+            case CHAR -> {
+                cb.l2i();
+                cb.i2c();
+            }
+            case LONG -> {
+                // a long already
+            }
+            case REAL -> cb.invokestatic(CD_REALS, "of", MethodTypeDesc.of(CD_float, CD_long));
+            case REF -> throw new IllegalStateException("an object from an array of longs");
+        }
+    }
+
+    /** Evaluates an expression and leaves it on the stack as an object of the given class. */
+    private void object(Ir.Expr e, ClassDesc type) {
+        expr(e);
+        cb.checkcast(type);
+    }
+
+    /** Evaluates a value that goes into an array: as a long or boxed. */
+    private void element(boolean prim, Ir.Expr e, Ir.Kind kind) {
+        expr(e);
+        if (prim) {
+            toLong(kind);
+        } else {
+            box(kind);
+        }
+    }
+
+    private boolean wide() {
+        return program.options().language().intBits() == 64;
+    }
+
+    /** Turns a {@code long} bound of an array into the representation of {@code int}. */
+    private void longResult(Ir.Kind kind) {
+        if (kind == Ir.Kind.INT) {
+            cb.l2i();
+        }
+    }
+
+    private void agg(Ir.Agg a) {
+        List<Ir.Expr> args = a.args();
+        Ir.Kind ek = a.element();
+        boolean prim = a.prim();
+        switch (a.op()) {
+            case A_FETCH -> {
+                object(args.get(0), CD_ARRAY);
+                wideInt(args.get(1));
+                if (prim) {
+                    cb.invokevirtual(CD_ARRAY, "fetchL", MethodTypeDesc.of(CD_long, CD_long));
+                    fromLong(ek);
+                } else {
+                    cb.invokevirtual(CD_ARRAY, "fetchO", MethodTypeDesc.of(CD_Object, CD_long));
+                    unbox(ek);
+                }
+            }
+            case A_STORE -> {
+                object(args.get(0), CD_ARRAY);
+                wideInt(args.get(1));
+                element(prim, args.get(2), ek);
+                if (prim) {
+                    cb.invokevirtual(CD_ARRAY, "storeL", MethodTypeDesc.of(CD_void, CD_long, CD_long));
+                } else {
+                    cb.invokevirtual(CD_ARRAY, "storeO", MethodTypeDesc.of(CD_void, CD_long, CD_Object));
+                }
+            }
+            case A_SIZE -> {
+                object(args.get(0), CD_ARRAY);
+                cb.invokevirtual(CD_ARRAY, "size", MethodTypeDesc.of(CD_int));
+                intResult(a.kind());
+            }
+            case A_LOW -> {
+                object(args.get(0), CD_ARRAY);
+                cb.invokevirtual(CD_ARRAY, "low", MethodTypeDesc.of(CD_long));
+                longResult(a.kind());
+            }
+            case A_HIGH -> {
+                object(args.get(0), CD_ARRAY);
+                cb.loadConstant(wide() ? 1 : 0);
+                cb.invokestatic(CD_ARRAY_OPS, "high", MethodTypeDesc.of(CD_long, CD_ARRAY, CD_boolean));
+                longResult(a.kind());
+            }
+            case A_EMPTY -> {
+                object(args.get(0), CD_ARRAY);
+                cb.invokestatic(CD_ARRAY_OPS, "isEmpty", MethodTypeDesc.of(CD_boolean, CD_ARRAY));
+            }
+            case A_ADDH, A_ADDL -> {
+                object(args.get(0), CD_ARRAY);
+                element(prim, args.get(1), ek);
+                cb.loadConstant(wide() ? 1 : 0);
+                String name = (a.op() == Ir.AggOp.A_ADDH ? "addh" : "addl") + (prim ? "L" : "O");
+                cb.invokestatic(CD_ARRAY_OPS, name, MethodTypeDesc.of(CD_void, CD_ARRAY, prim ? CD_long : CD_Object,
+                        CD_boolean));
+            }
+            case A_REMH, A_REML, A_TOP, A_BOTTOM -> {
+                object(args.get(0), CD_ARRAY);
+                String name = switch (a.op()) {
+                    case A_REMH -> "remh";
+                    case A_REML -> "reml";
+                    case A_TOP -> "top";
+                    default -> "bottom";
+                };
+                if (prim) {
+                    cb.invokevirtual(CD_ARRAY, name + "L", MethodTypeDesc.of(CD_long));
+                    fromLong(ek);
+                } else {
+                    cb.invokevirtual(CD_ARRAY, name, MethodTypeDesc.of(CD_Object));
+                    unbox(ek);
+                }
+            }
+            case A_NEW -> {
+                cb.new_(CD_ARRAY);
+                cb.dup();
+                cb.loadConstant(prim ? 1 : 0);
+                cb.invokespecial(CD_ARRAY, "<init>", MethodTypeDesc.of(CD_void, CD_boolean));
+            }
+            case A_CREATE -> {
+                int low = cb.allocateLocal(TypeKind.LONG);
+                wideInt(args.get(0));
+                cb.lstore(low);
+                cb.new_(CD_ARRAY);
+                cb.dup();
+                cb.loadConstant(prim ? 1 : 0);
+                cb.lload(low);
+                cb.iconst_0();
+                cb.invokespecial(CD_ARRAY, "<init>", MethodTypeDesc.of(CD_void, CD_boolean, CD_long, CD_int));
+            }
+            case S_FETCH -> {
+                object(args.get(0), CD_SEQ);
+                wideInt(args.get(1));
+                if (prim) {
+                    cb.invokevirtual(CD_SEQ, "fetchL", MethodTypeDesc.of(CD_long, CD_long));
+                    fromLong(ek);
+                } else {
+                    cb.invokevirtual(CD_SEQ, "fetchO", MethodTypeDesc.of(CD_Object, CD_long));
+                    unbox(ek);
+                }
+            }
+            case S_SIZE -> {
+                object(args.get(0), CD_SEQ);
+                cb.invokevirtual(CD_SEQ, "size", MethodTypeDesc.of(CD_int));
+                intResult(a.kind());
+            }
+            case S_NEW -> {
+                cb.loadConstant(prim ? 1 : 0);
+                cb.invokestatic(CD_SEQ, "empty", MethodTypeDesc.of(CD_SEQ, CD_boolean));
+            }
+            case R_GET -> {
+                object(args.get(0), CD_RECORD);
+                cb.getfield(CD_RECORD, "fields", CD_Object.arrayType());
+                cb.loadConstant(a.field());
+                cb.aaload();
+                unbox(ek);
+            }
+            case R_SET -> {
+                object(args.get(0), CD_RECORD);
+                cb.getfield(CD_RECORD, "fields", CD_Object.arrayType());
+                cb.loadConstant(a.field());
+                expr(args.get(1));
+                box(ek);
+                cb.aastore();
+            }
+            case O_MAKE -> {
+                int value = cb.allocateLocal(TypeKind.REFERENCE);
+                expr(args.get(0));
+                box(ek);
+                cb.astore(value);
+                cb.new_(CD_ONEOF);
+                cb.dup();
+                cb.loadConstant(a.field());
+                cb.aload(value);
+                cb.invokespecial(CD_ONEOF, "<init>", MethodTypeDesc.of(CD_void, CD_int, CD_Object));
+            }
+            case O_IS -> {
+                object(args.get(0), CD_ONEOF);
+                cb.loadConstant(a.field());
+                cb.invokestatic(CD_ARRAY_OPS, "isTag", MethodTypeDesc.of(CD_boolean, CD_ONEOF, CD_int));
+            }
+            case O_VALUE -> {
+                object(args.get(0), CD_ONEOF);
+                cb.loadConstant(a.field());
+                cb.invokestatic(CD_ARRAY_OPS, "value", MethodTypeDesc.of(CD_Object, CD_ONEOF, CD_int));
+                unbox(ek);
+            }
+            case O_CHANGE -> {
+                object(args.get(0), CD_ONEOF);
+                cb.loadConstant(a.field());
+                expr(args.get(1));
+                box(ek);
+                cb.invokestatic(CD_ARRAY_OPS, "change", MethodTypeDesc.of(CD_void, CD_ONEOF, CD_int, CD_Object));
+            }
+        }
+    }
+
+    /**
+     * {@code array[t]$[low: elements]}: the low bound first, then each element in order, added
+     * at the high end with the check of {@code addh}.
+     */
+    private void newArray(Ir.NewArray a) {
+        int low = cb.allocateLocal(TypeKind.LONG);
+        int array = cb.allocateLocal(TypeKind.REFERENCE);
+        if (a.low() == null) {
+            cb.lconst_1();
+        } else {
+            wideInt(a.low());
+        }
+        cb.lstore(low);
+        cb.new_(CD_ARRAY);
+        cb.dup();
+        cb.loadConstant(a.prim() ? 1 : 0);
+        cb.lload(low);
+        cb.loadConstant(a.elements().size());
+        cb.invokespecial(CD_ARRAY, "<init>", MethodTypeDesc.of(CD_void, CD_boolean, CD_long, CD_int));
+        cb.astore(array);
+        for (Ir.Expr e : a.elements()) {
+            cb.aload(array);
+            element(a.prim(), e, e.kind());
+            cb.loadConstant(wide() ? 1 : 0);
+            cb.invokestatic(CD_ARRAY_OPS, a.prim() ? "addhL" : "addhO",
+                    MethodTypeDesc.of(CD_void, CD_ARRAY, a.prim() ? CD_long : CD_Object, CD_boolean));
+        }
+        cb.aload(array);
+    }
+
+    /** {@code sequence[t]$[elements]} */
+    private void newSeq(Ir.NewSeq q) {
+        int store = cb.allocateLocal(TypeKind.REFERENCE);
+        cb.loadConstant(q.elements().size());
+        if (q.prim()) {
+            cb.newarray(TypeKind.LONG);
+        } else {
+            cb.anewarray(CD_Object);
+        }
+        cb.astore(store);
+        for (int i = 0; i < q.elements().size(); i++) {
+            Ir.Expr e = q.elements().get(i);
+            cb.aload(store);
+            cb.loadConstant(i);
+            element(q.prim(), e, e.kind());
+            if (q.prim()) {
+                cb.lastore();
+            } else {
+                cb.aastore();
+            }
+        }
+        ClassDesc storeType = q.prim() ? CD_long.arrayType() : CD_Object.arrayType();
+        cb.new_(CD_SEQ);
+        cb.dup();
+        cb.aload(store);
+        cb.invokespecial(CD_SEQ, "<init>", MethodTypeDesc.of(CD_void, storeType));
+    }
+
+    /** A record or struct constructor: the values in source order, then the record. */
+    private void newRecord(Ir.NewRecord r) {
+        int[] temps = new int[r.values().size()];
+        for (int i = 0; i < temps.length; i++) {
+            Ir.Expr v = r.values().get(i);
+            expr(v);
+            box(v.kind());
+            temps[i] = cb.allocateLocal(TypeKind.REFERENCE);
+            cb.astore(temps[i]);
+        }
+        int fields = cb.allocateLocal(TypeKind.REFERENCE);
+        cb.loadConstant(r.source().size());
+        cb.anewarray(CD_Object);
+        cb.astore(fields);
+        for (int k = 0; k < r.source().size(); k++) {
+            cb.aload(fields);
+            cb.loadConstant(k);
+            cb.aload(temps[r.source().get(k)]);
+            cb.aastore();
+        }
+        cb.new_(CD_RECORD);
+        cb.dup();
+        cb.aload(fields);
+        cb.invokespecial(CD_RECORD, "<init>", MethodTypeDesc.of(CD_void, CD_Object.arrayType()));
+    }
+
+    /**
+     * {@code for v in elements(a)} or {@code indexes(a)} of an array or sequence: the bounds are
+     * fixed when the loop starts.
+     */
+    private void forElements(Ir.ForElements f) {
+        ClassDesc type = f.array() ? CD_ARRAY : CD_SEQ;
+        int subject = cb.allocateLocal(TypeKind.REFERENCE);
+        int low = cb.allocateLocal(TypeKind.LONG);
+        int size = cb.allocateLocal(TypeKind.INT);
+        int k = cb.allocateLocal(TypeKind.INT);
+        object(f.subject(), type);
+        cb.astore(subject);
+        if (f.array()) {
+            cb.aload(subject);
+            cb.invokevirtual(CD_ARRAY, "low", MethodTypeDesc.of(CD_long));
+        } else {
+            cb.lconst_1();
+        }
+        cb.lstore(low);
+        cb.aload(subject);
+        cb.invokevirtual(type, "size", MethodTypeDesc.of(CD_int));
+        cb.istore(size);
+        cb.iconst_0();
+        cb.istore(k);
+        Label top = cb.newBoundLabel();
+        Label next = cb.newLabel();
+        Label end = cb.newLabel();
+        cb.iload(k);
+        cb.iload(size);
+        cb.if_icmpge(end);
+        cancelCheck();
+        Ir.Kind vk = f.var().kind();
+        if (f.indexes()) {
+            cb.lload(low);
+            cb.iload(k);
+            cb.i2l();
+            cb.ladd();
+            longResult(vk);
+        } else if (f.array()) {
+            cb.aload(subject);
+            cb.lload(low);
+            cb.iload(k);
+            cb.i2l();
+            cb.ladd();
+            if (f.prim()) {
+                cb.invokestatic(CD_ARRAY_OPS, "elementL", MethodTypeDesc.of(CD_long, CD_ARRAY, CD_long));
+                fromLong(vk);
+            } else {
+                cb.invokestatic(CD_ARRAY_OPS, "elementO", MethodTypeDesc.of(CD_Object, CD_ARRAY, CD_long));
+                unbox(vk);
+            }
+        } else {
+            cb.aload(subject);
+            cb.iload(k);
+            if (f.prim()) {
+                cb.invokevirtual(CD_SEQ, "atL", MethodTypeDesc.of(CD_long, CD_int));
+                fromLong(vk);
+            } else {
+                cb.invokevirtual(CD_SEQ, "atO", MethodTypeDesc.of(CD_Object, CD_int));
+                unbox(vk);
+            }
+        }
+        store(f.var());
+        loops.push(new Label[] { end, next });
+        stmt(f.body());
+        loops.pop();
+        cb.labelBinding(next);
+        cb.iinc(k, 1);
+        cb.goto_(top);
+        cb.labelBinding(end);
+    }
+
+    /** {@code tagcase}: a table switch on the tag. */
+    private void tagCase(Ir.TagCase t) {
+        int subject = cb.allocateLocal(TypeKind.REFERENCE);
+        object(t.subject(), CD_ONEOF);
+        cb.astore(subject);
+        Label end = cb.newLabel();
+        Label others = t.others() != null ? cb.newLabel() : end;
+        Label[] arms = new Label[t.arms().size()];
+        for (int i = 0; i < arms.length; i++) {
+            arms[i] = cb.newLabel();
+        }
+        List<java.lang.classfile.instruction.SwitchCase> cases = new ArrayList<>();
+        for (int tag = 0; tag < t.armOfTag().size(); tag++) {
+            int arm = t.armOfTag().get(tag);
+            cases.add(java.lang.classfile.instruction.SwitchCase.of(tag, arm < 0 ? others : arms[arm]));
+        }
+        cb.aload(subject);
+        cb.getfield(CD_ONEOF, "tag", CD_int);
+        if (cases.isEmpty()) {
+            cb.pop();
+            cb.goto_(others);
+        } else {
+            cb.tableswitch(0, cases.size() - 1, others, cases);
+        }
+        for (int i = 0; i < arms.length; i++) {
+            Ir.TagArm arm = t.arms().get(i);
+            cb.labelBinding(arms[i]);
+            if (arm.variable() != null) {
+                cb.aload(subject);
+                cb.getfield(CD_ONEOF, "value", CD_Object);
+                unbox(arm.variable().kind());
+                store(arm.variable());
+            }
+            stmt(arm.body());
+            cb.goto_(end);
+        }
+        if (t.others() != null) {
+            cb.labelBinding(others);
+            stmt(t.others());
+        }
+        cb.labelBinding(end);
     }
 
     // ---------------------------------------------------------------- conditions

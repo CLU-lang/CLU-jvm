@@ -299,7 +299,9 @@ public final class Lower {
             case Stmt.Begin b -> {
                 return body(b.body(), b.span());
             }
-            case Stmt.TagCase t -> throw new Unsupported("tagcase");
+            case Stmt.TagCase t -> {
+                return tagCase(t);
+            }
             case Stmt.Yield y -> throw new Unsupported("yield");
             case Stmt.Signal g -> {
                 Type.Signal declared = signature.signal(g.name().text());
@@ -353,6 +355,33 @@ public final class Lower {
         return new Ir.Except(body, handlers, othersVar, others, origin(x.span()));
     }
 
+    private Ir.Stmt tagCase(Stmt.TagCase t) {
+        Type.SelectorType type = (Type.SelectorType) typeOf(t.subject());
+        int n = type.fields().size();
+        List<Integer> armOfTag = new ArrayList<>(java.util.Collections.nCopies(n, -1));
+        List<Ir.TagArm> arms = new ArrayList<>();
+        for (Stmt.TagArm arm : t.arms()) {
+            Ir.Var variable = null;
+            if (arm.variable() != null) {
+                variable = var(arm.variable().names().get(0));
+            }
+            for (Name tag : arm.tags()) {
+                for (int i = 0; i < n; i++) {
+                    if (type.fields().get(i).name().equals(tag.text())) {
+                        armOfTag.set(i, arms.size());
+                        if (variable != null && variable.type() == Type.ANY
+                                && conc(type.fields().get(i).type()) != Type.ANY) {
+                            throw new Unsupported("conversion to any");
+                        }
+                    }
+                }
+            }
+            arms.add(new Ir.TagArm(variable, body(arm.body(), arm.span())));
+        }
+        Ir.Stmt others = t.others() == null ? null : body(t.others(), t.span());
+        return new Ir.TagCase(expr(t.subject()), armOfTag, arms, others, origin(t.span()));
+    }
+
     private Ir.Stmt forStatement(Stmt.For f) {
         List<Symbol.Variable> vars = new ArrayList<>();
         if (!f.decls().isEmpty()) {
@@ -373,6 +402,17 @@ public final class Lower {
                 Ir.Expr by = ref.name().equals("from_to_by") ? expr(a.get(2)) : null;
                 return new Ir.ForRange(v, expr(a.get(0)), expr(a.get(1)), by, body(f.body(), f.span()),
                         origin(f.span()));
+            }
+            if (owner instanceof Type.ClusterType ct && ct.cluster().isLibrary()
+                    && (ct.cluster().name().equals("array_") || ct.cluster().name().equals("sequence_"))
+                    && (ref.name().equals("elements") || ref.name().equals("indexes"))) {
+                boolean prim = ProgramIndex.primStorage((Type) ct.args().get(0));
+                Ir.Var v = var(vars.get(0));
+                if (v.type() == Type.ANY && ref.name().equals("elements") && ct.args().get(0) != Type.ANY) {
+                    throw new Unsupported("conversion to any");
+                }
+                return new Ir.ForElements(v, expr(invoke.arguments().get(0)), ct.cluster().name().equals("array_"),
+                        ref.name().equals("indexes"), prim, body(f.body(), f.span()), origin(f.span()));
             }
             if (owner instanceof Type.ClusterType ct && ct.cluster().isLibrary() && ct.cluster().name().equals("string_")
                     && ref.name().equals("chars")) {
@@ -395,6 +435,14 @@ public final class Lower {
 
     /** An invocation of a known routine. */
     private Ir.Expr call(OpRef ref, List<Expr> argExprs) {
+        if (((Type.ApplyType) conc(ref.type())).isIter()) {
+            throw new Unsupported("iterator invocation outside a for statement");
+        }
+        return callWith(ref, arguments(argExprs, ref.type().args()));
+    }
+
+    /** An invocation of a known routine with arguments already translated. */
+    private Ir.Expr callWith(OpRef ref, List<Ir.Expr> args) {
         Type owner = ref.owner() == null ? null : conc(ref.owner());
         List<TypeArg> typeArgs = new ArrayList<>();
         for (TypeArg a : ref.typeArgs()) {
@@ -404,7 +452,6 @@ public final class Lower {
         if (type.isIter()) {
             throw new Unsupported("iterator invocation outside a for statement");
         }
-        List<Ir.Expr> args = arguments(argExprs, ref.type().args());
         List<Ir.Kind> results = kinds(type.results());
         switch (owner) {
             case Type.ClusterType ct -> {
@@ -414,6 +461,10 @@ public final class Lower {
                 }
                 if (r.isSpecification()) {
                     if (ct.cluster().isLibrary() && results.size() <= 1) {
+                        Ir.Expr agg = collectionOp(ct, ref.name(), args, results.isEmpty() ? null : results.get(0));
+                        if (agg != null) {
+                            return agg;
+                        }
                         Ir.Expr prim = prim(ct.cluster().name() + "$" + ref.name(), args,
                                 results.isEmpty() ? null : results.get(0));
                         if (prim != null) {
@@ -426,6 +477,10 @@ public final class Lower {
                 return new Ir.CallUser(new Ir.Instance(r, ct.args(), typeArgs), args, results);
             }
             case Type.SelectorType st -> {
+                Ir.Expr agg = selectorOp(st, ref.name(), args, results.isEmpty() ? null : results.get(0));
+                if (agg != null) {
+                    return agg;
+                }
                 return new Ir.CallBuiltin(new Ir.BuiltinRef(st, ref.name(), typeArgs), args, kinds(type.args()),
                         results);
             }
@@ -451,6 +506,84 @@ public final class Lower {
             }
             default -> throw new IllegalStateException("type " + owner + " has no operations");
         }
+    }
+
+    /**
+     * An operation of {@code array[t]} or {@code sequence[t]} as an {@link Ir.Agg}, or
+     * {@code null} if the generator does not translate it inline.
+     */
+    private Ir.Expr collectionOp(Type.ClusterType ct, String name, List<Ir.Expr> args, Ir.Kind result) {
+        boolean isArray = ct.cluster().name().equals("array_");
+        if (!isArray && !ct.cluster().name().equals("sequence_")) {
+            return null;
+        }
+        Type element = (Type) ct.args().get(0);
+        boolean prim = ProgramIndex.primStorage(element);
+        Ir.Kind ek = index.kind(element);
+        Ir.AggOp op = isArray ? switch (name) {
+            case "fetch" -> Ir.AggOp.A_FETCH;
+            case "store" -> Ir.AggOp.A_STORE;
+            case "size" -> Ir.AggOp.A_SIZE;
+            case "low" -> Ir.AggOp.A_LOW;
+            case "high" -> Ir.AggOp.A_HIGH;
+            case "empty" -> Ir.AggOp.A_EMPTY;
+            case "addh" -> Ir.AggOp.A_ADDH;
+            case "addl" -> Ir.AggOp.A_ADDL;
+            case "remh" -> Ir.AggOp.A_REMH;
+            case "reml" -> Ir.AggOp.A_REML;
+            case "top" -> Ir.AggOp.A_TOP;
+            case "bottom" -> Ir.AggOp.A_BOTTOM;
+            case "new" -> Ir.AggOp.A_NEW;
+            case "create" -> Ir.AggOp.A_CREATE;
+            default -> null;
+        } : switch (name) {
+            case "fetch" -> Ir.AggOp.S_FETCH;
+            case "size" -> Ir.AggOp.S_SIZE;
+            case "new" -> Ir.AggOp.S_NEW;
+            default -> null;
+        };
+        if (op == null || op.arity() != args.size()) {
+            return null;
+        }
+        return new Ir.Agg(op, 0, prim, ek, args, result);
+    }
+
+    /**
+     * An operation of a record, struct, oneof or variant type as an {@link Ir.Agg}, or
+     * {@code null} if the generator does not translate it inline.
+     */
+    private Ir.Expr selectorOp(Type.SelectorType st, String name, List<Ir.Expr> args, Ir.Kind result) {
+        int underscore = name.indexOf('_');
+        if (underscore < 0) {
+            return null;
+        }
+        String prefix = name.substring(0, underscore + 1);
+        String field = name.substring(underscore + 1);
+        int position = -1;
+        for (int i = 0; i < st.fields().size(); i++) {
+            if (st.fields().get(i).name().equals(field)) {
+                position = i;
+            }
+        }
+        if (position < 0) {
+            return null;
+        }
+        Ir.AggOp op = !st.isTagged() ? switch (prefix) {
+            case "get_" -> Ir.AggOp.R_GET;
+            case "set_" -> Ir.AggOp.R_SET;
+            default -> null;
+        } : switch (prefix) {
+            case "make_" -> Ir.AggOp.O_MAKE;
+            case "is_" -> Ir.AggOp.O_IS;
+            case "value_" -> Ir.AggOp.O_VALUE;
+            case "change_" -> Ir.AggOp.O_CHANGE;
+            default -> null;
+        };
+        if (op == null || op.arity() != args.size()) {
+            return null;
+        }
+        Ir.Kind ek = index.kind(st.fields().get(position).type());
+        return new Ir.Agg(op, position, false, ek, args, result);
     }
 
     /** The operations of the basic types that have an {@link Ir.Op}, by {@code cluster$name} or {@code name}. */
@@ -608,8 +741,12 @@ public final class Lower {
                 }
                 throw new Unsupported("invocation of a procedure value");
             }
-            case Expr.RecordCons r -> throw new Unsupported("record constructors");
-            case Expr.ArrayCons a -> throw new Unsupported("array constructors");
+            case Expr.RecordCons r -> {
+                return recordConstructor(r);
+            }
+            case Expr.ArrayCons a -> {
+                return arrayConstructor(a);
+            }
             case Expr.Get g -> {
                 return call(analysis.operation(g), List.of(g.object()));
             }
@@ -645,6 +782,70 @@ public final class Lower {
             case Expr.TypeExpr t -> throw new IllegalStateException("a type is not a value");
             case Expr.Bad b -> throw new IllegalStateException("the program has syntax errors");
         }
+    }
+
+    /** A record or struct constructor, or {@code T${...}} of a type that extends one. */
+    private Ir.Expr recordConstructor(Expr.RecordCons r) {
+        // all (selector, expression) pairs in source order
+        List<String> names = new ArrayList<>();
+        List<Integer> valueOf = new ArrayList<>();
+        for (int i = 0; i < r.fields().size(); i++) {
+            for (Name n : r.fields().get(i).names()) {
+                names.add(n.text());
+                valueOf.add(i);
+            }
+        }
+        OpRef sugar = analysis.operation(r);
+        Type.SelectorType type = sugar != null ? (Type.SelectorType) conc(sugar.type().args().get(0))
+                : (Type.SelectorType) conc(analysis.type(r.type()));
+        Ir.Expr[] values = new Ir.Expr[r.fields().size()];
+        List<Integer> source = new ArrayList<>();
+        for (Type.Field field : type.fields()) {
+            int at = valueOf.get(names.indexOf(field.name()));
+            source.add(at);
+            if (values[at] == null) {
+                values[at] = coerce(r.fields().get(at).value(), field.type());
+            }
+        }
+        Ir.Expr record = new Ir.NewRecord(List.of(values), source);
+        // T${...} after # extend: T$create(struct)
+        return sugar == null ? record : callWith(sugar, List.of(record));
+    }
+
+    /** An array or sequence constructor, or {@code T$[...]} of a type that extends one. */
+    private Ir.Expr arrayConstructor(Expr.ArrayCons a) {
+        OpRef sugar = analysis.operation(a);
+        if (sugar != null) {
+            // T$[...] after # extend: T$new(), T$create(low), T$cons(seq) or T$cons2(low, seq)
+            List<Ir.Expr> args = new ArrayList<>();
+            if (a.low() != null) {
+                args.add(expr(a.low()));
+            }
+            if (!a.elements().isEmpty()) {
+                List<Type> formals = conc(sugar.type()) instanceof Type.ApplyType at ? at.args() : List.of();
+                Type seq = formals.isEmpty() ? null : formals.get(formals.size() - 1);
+                boolean prim = seq instanceof Type.ClusterType ct && !ct.args().isEmpty()
+                        ? ProgramIndex.primStorage((Type) ct.args().get(0))
+                        : ProgramIndex.primStorage(typeOf(a.elements().get(0)));
+                List<Ir.Expr> elements = new ArrayList<>();
+                for (Expr e : a.elements()) {
+                    elements.add(expr(e));
+                }
+                args.add(new Ir.NewSeq(prim, elements));
+            }
+            return callWith(sugar, args);
+        }
+        Type.ClusterType type = (Type.ClusterType) conc(analysis.type(a.type()));
+        Type element = (Type) type.args().get(0);
+        boolean prim = ProgramIndex.primStorage(element);
+        List<Ir.Expr> elements = new ArrayList<>();
+        for (Expr e : a.elements()) {
+            elements.add(coerce(e, element));
+        }
+        if (type.cluster().name().equals("array_")) {
+            return new Ir.NewArray(prim, a.low() == null ? null : expr(a.low()), elements);
+        }
+        return new Ir.NewSeq(prim, elements);
     }
 
     /** The value of an equated name: its expression, translated in place. */

@@ -12,6 +12,7 @@ import java.util.Map;
 import org.clu.LanguageOptions;
 import org.clu.ast.TypeSpec;
 import org.clu.interp.Builtin.Fn;
+import org.clu.rt.ArrayOps;
 import org.clu.rt.CluArray;
 import org.clu.rt.CluIstream;
 import org.clu.rt.CluNull;
@@ -927,16 +928,7 @@ final class Builtins {
      * manual II.7); an attempt to create or modify an array otherwise is a failure.
      */
     long checkArray(long low, long size) {
-        long high;
-        try {
-            high = Math.addExact(low, size - 1);
-        } catch (ArithmeticException e) {
-            throw CluSignal.failure("array bounds overflow");
-        }
-        if (high > intMax || high < intMin) {
-            throw CluSignal.failure("array bounds overflow");
-        }
-        return low;
+        return ArrayOps.checkArray(low, size, wide);
     }
 
     private static int count(long n) {
@@ -1056,10 +1048,11 @@ final class Builtins {
             });
             case "addl" -> Builtin.proc(shown, a -> {
                 CluArray array = arr(a[0]);
-                if (array.low() == intMin) {
-                    throw CluSignal.failure("array bounds overflow");
+                if (prim) {
+                    ArrayOps.addlL(array, (Long) a[1], wide);
+                } else {
+                    ArrayOps.addlO(array, a[1], wide);
                 }
-                array.addl(a[1]);
                 return null;
             });
             case "remh" -> Builtin.proc(shown, a -> arr(a[0]).remh());
@@ -1168,8 +1161,7 @@ final class Builtins {
      * that is an int; as in PCLU, leastint - 1 wraps around to maxint.
      */
     private long high(CluArray array) {
-        long h = array.high();
-        return h < intMin ? intMax : h;
+        return ArrayOps.high(array, wide);
     }
 
     private static CluArray fromSeq(boolean prim, long low, CluSeq s) {
@@ -1457,13 +1449,7 @@ final class Builtins {
             }
             int value = fieldIndex(t, name, "value_");
             if (value >= 0) {
-                return Builtin.proc(shown, a -> {
-                    CluOneof o = (CluOneof) a[0];
-                    if (o.tag != value) {
-                        throw signal("wrong_tag");
-                    }
-                    return o.value;
-                });
+                return Builtin.proc(shown, a -> ArrayOps.value((CluOneof) a[0], value));
             }
             int change = fieldIndex(t, name, "change_");
             if (change >= 0) {

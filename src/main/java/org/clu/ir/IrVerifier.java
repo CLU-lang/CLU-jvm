@@ -107,6 +107,31 @@ public final class IrVerifier {
                 stmt(f.body());
                 loops--;
             }
+            case Ir.ForElements f -> {
+                expect(Ir.Kind.REF, f.subject(), "the subject of an element loop");
+                Ir.Kind k = f.var().kind();
+                if (f.indexes() && k != Ir.Kind.INT && k != Ir.Kind.LONG) {
+                    throw error("a loop over the indexes with a variable of kind " + k);
+                }
+                loops++;
+                stmt(f.body());
+                loops--;
+            }
+            case Ir.TagCase t -> {
+                expect(Ir.Kind.REF, t.subject(), "the subject of a tagcase");
+                for (int a : t.armOfTag()) {
+                    // -1: the others arm, or nothing if there is none
+                    if (a < -1 || a >= t.arms().size()) {
+                        throw error("a tag with arm " + a + " of " + t.arms().size());
+                    }
+                }
+                for (Ir.TagArm arm : t.arms()) {
+                    stmt(arm.body());
+                }
+                if (t.others() != null) {
+                    stmt(t.others());
+                }
+            }
             case Ir.Return r -> {
                 if (!r.values().isEmpty() && r.values().size() != function.results().size()) {
                     throw error("return with " + r.values().size() + " values from a routine with "
@@ -198,8 +223,90 @@ public final class IrVerifier {
             }
             case Ir.Not n -> expect(Ir.Kind.BOOL, n.operand(), "the operand of not");
             case Ir.Prim p -> prim(p);
+            case Ir.Agg a -> agg(a);
+            case Ir.NewArray a -> {
+                if (a.low() != null) {
+                    integer(a.low(), "the low bound of an array constructor");
+                }
+                a.elements().forEach(x -> element(a.prim(), x, "an element of an array constructor"));
+            }
+            case Ir.NewSeq q -> q.elements().forEach(x -> element(q.prim(), x, "an element of a sequence constructor"));
+            case Ir.NewRecord r -> {
+                r.values().forEach(this::expr);
+                for (int at : r.source()) {
+                    if (at < 0 || at >= r.values().size()) {
+                        throw error("a record field with value " + at + " of " + r.values().size());
+                    }
+                }
+            }
         }
         return e.kind();
+    }
+
+    private void integer(Ir.Expr e, String what) {
+        Ir.Kind k = expr(e);
+        if (k != Ir.Kind.INT && k != Ir.Kind.LONG) {
+            throw error(what + " is " + k);
+        }
+    }
+
+    /** Checks a value that goes into an array or sequence that stores longs or objects. */
+    private void element(boolean prim, Ir.Expr e, String what) {
+        Ir.Kind k = expr(e);
+        if (k == null || prim && k == Ir.Kind.REF) {
+            throw error(what + " is " + k + (prim ? " for an array of longs" : ""));
+        }
+    }
+
+    private void agg(Ir.Agg a) {
+        if (a.args().size() != a.op().arity()) {
+            throw error(a.op() + " with " + a.args().size() + " arguments");
+        }
+        if (a.prim() && a.element() == Ir.Kind.REF) {
+            throw error(a.op() + " stores longs but has elements of kind REF");
+        }
+        Ir.Kind result = switch (a.op()) {
+            case A_FETCH, S_FETCH -> {
+                expect(Ir.Kind.REF, a.args().get(0), "the subject of " + a.op());
+                integer(a.args().get(1), "the index of " + a.op());
+                yield a.element();
+            }
+            case A_STORE -> {
+                expect(Ir.Kind.REF, a.args().get(0), "the subject of " + a.op());
+                integer(a.args().get(1), "the index of " + a.op());
+                expect(a.element(), a.args().get(2), "the value of " + a.op());
+                yield null;
+            }
+            case A_SIZE, A_LOW, A_HIGH, S_SIZE -> {
+                expect(Ir.Kind.REF, a.args().get(0), "the subject of " + a.op());
+                yield a.kind() == Ir.Kind.INT || a.kind() == Ir.Kind.LONG ? a.kind() : Ir.Kind.INT;
+            }
+            case A_EMPTY, O_IS -> {
+                expect(Ir.Kind.REF, a.args().get(0), "the subject of " + a.op());
+                yield Ir.Kind.BOOL;
+            }
+            case A_ADDH, A_ADDL, R_SET, O_CHANGE -> {
+                expect(Ir.Kind.REF, a.args().get(0), "the subject of " + a.op());
+                expect(a.element(), a.args().get(1), "the value of " + a.op());
+                yield null;
+            }
+            case A_REMH, A_REML, A_TOP, A_BOTTOM, R_GET, O_VALUE -> {
+                expect(Ir.Kind.REF, a.args().get(0), "the subject of " + a.op());
+                yield a.element();
+            }
+            case A_NEW, S_NEW -> Ir.Kind.REF;
+            case A_CREATE -> {
+                integer(a.args().get(0), "the low bound of " + a.op());
+                yield Ir.Kind.REF;
+            }
+            case O_MAKE -> {
+                expect(a.element(), a.args().get(0), "the value of " + a.op());
+                yield Ir.Kind.REF;
+            }
+        };
+        if (result != a.kind()) {
+            throw error("the result of " + a.op() + " is " + a.kind() + ", expected " + result);
+        }
     }
 
     /**
