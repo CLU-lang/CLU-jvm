@@ -102,7 +102,7 @@ final class Gen {
     /** The body executed {@code signal}: the routine ends with the exception in the field {@code sig}. */
     static final int SIGNAL = 5;
 
-    private final JvmProgram program;
+    private final Realm realm;
     private final Mode mode;
     private final Ir.Function function;
     private final ClassDesc self;
@@ -129,37 +129,37 @@ final class Gen {
     private CodeBuilder cb;
 
     /** A generator for the class of a procedure instance. */
-    Gen(JvmProgram program, Ir.Function function, String className) {
-        this(program, Mode.ROUTINE, function, className, null, null, null, null);
+    Gen(Realm realm, Ir.Function function, String className) {
+        this(realm, Mode.ROUTINE, function, className, null, null, null, null);
     }
 
     /** A generator for an iterator instance specialized to the body class {@code bodyClass}. */
-    Gen(JvmProgram program, Ir.Function iterator, String className, String bodyClass) {
-        this(program, Mode.CLONE, iterator, className, bodyClass, null, null, null);
+    Gen(Realm realm, Ir.Function iterator, String className, String bodyClass) {
+        this(realm, Mode.CLONE, iterator, className, bodyClass, null, null, null);
     }
 
     /** A generator for the body class of a for statement over an iterator. */
-    Gen(JvmProgram program, JvmProgram.BodySpec body, String className) {
-        this(program, Mode.BODY, body.owner(), className, null, body, null, null);
+    Gen(Realm realm, JvmProgram.BodySpec body, String className) {
+        this(realm, Mode.BODY, body.owner(), className, null, body, null, null);
     }
 
     /** A generator for the home of own variables. */
-    Gen(JvmProgram program, Lower.Owns owns, String className) {
-        this(program, Mode.HOLDER, owns.init(), className, null, null, null, owns);
+    Gen(Realm realm, Lower.Owns owns, String className) {
+        this(realm, Mode.HOLDER, owns.init(), className, null, null, null, owns);
     }
 
     /**
      * A generator for the class of a routine value. The method of an iterator value takes any
      * body that extends the base class for the kinds of its values.
      */
-    Gen(JvmProgram program, Ir.RoutineValue value, String className) {
-        this(program, value.wrapper().isIter() ? Mode.CLONE : Mode.ROUTINE, value.wrapper(), className,
-                value.wrapper().isIter() ? program.base(value.wrapper().yields()) : null, null, value, null);
+    Gen(Realm realm, Ir.RoutineValue value, String className) {
+        this(realm, value.wrapper().isIter() ? Mode.CLONE : Mode.ROUTINE, value.wrapper(), className,
+                value.wrapper().isIter() ? realm.base(value.wrapper().yields()) : null, null, value, null);
     }
 
-    private Gen(JvmProgram program, Mode mode, Ir.Function function, String className, String bodyClass,
+    private Gen(Realm realm, Mode mode, Ir.Function function, String className, String bodyClass,
             JvmProgram.BodySpec body, Ir.RoutineValue value, Lower.Owns owns) {
-        this.program = program;
+        this.realm = realm;
         this.mode = mode;
         this.function = function;
         this.self = ClassDesc.of(className);
@@ -171,9 +171,9 @@ final class Gen {
     }
 
     /** An abstract base class of body classes: a constructor and the abstract method {@code yield}. */
-    static byte[] baseClass(JvmProgram program, String className, List<Ir.Kind> kinds) {
+    static byte[] baseClass(Realm realm, String className, List<Ir.Kind> kinds) {
         ClassDesc self = ClassDesc.of(className);
-        return program.classFile().build(self, clb -> {
+        return realm.classFile().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_ABSTRACT | ClassFile.ACC_SUPER);
             clb.withMethodBody("<init>", MethodTypeDesc.of(CD_void), ClassFile.ACC_PROTECTED, b -> {
                 b.aload(0);
@@ -236,7 +236,7 @@ final class Gen {
     private List<Ir.Kind> kinds(List<Type> types) {
         List<Ir.Kind> list = new ArrayList<>();
         for (Type t : types) {
-            list.add(program.index().kind(t));
+            list.add(realm.index().kind(t));
         }
         return list;
     }
@@ -259,7 +259,7 @@ final class Gen {
                 : methodType(params, function.results());
         String methodName = function.instance() != null ? function.instance().routine().name() : GENERIC_METHOD;
         // the method is generated first: it decides which constants the class needs
-        return program.classFile().build(self, clb -> {
+        return realm.classFile().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             clb.with(java.lang.classfile.attribute.SourceFileAttribute.of(sourceFileName()));
             clb.withMethodBody(methodName, type, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, b -> {
@@ -279,8 +279,8 @@ final class Gen {
      * variables of a routine first initializes those of its cluster.
      */
     private byte[] generateHolder() {
-        String clusterHolder = program.clusterHolder(owns.holder());
-        return program.classFile().build(self, clb -> {
+        String clusterHolder = realm.clusterHolder(owns.holder());
+        return realm.classFile().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             clb.with(java.lang.classfile.attribute.SourceFileAttribute.of(sourceFileName()));
             for (Ir.Var v : owns.vars()) {
@@ -313,9 +313,9 @@ final class Gen {
         boolean iter = function.isIter();
         List<Ir.Kind> params = function.params().stream().map(Ir.Var::kind).toList();
         List<Ir.Kind> results = iter ? function.yields() : function.results();
-        ClassDesc iface = ClassDesc.of(program.iface(iter, params, results));
-        MethodTypeDesc type = program.valueMethodType(iter, params, results);
-        return program.classFile().build(self, clb -> {
+        ClassDesc iface = ClassDesc.of(realm.iface(iter, params, results));
+        MethodTypeDesc type = realm.valueMethodType(iter, params, results);
+        return realm.classFile().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             clb.withInterfaceSymbols(iface);
             clb.with(java.lang.classfile.attribute.SourceFileAttribute.of(sourceFileName()));
@@ -339,11 +339,11 @@ final class Gen {
     }
 
     /** The interface of routine values of some kinds: one abstract method {@code call} or {@code iter}. */
-    static byte[] interfaceClass(JvmProgram program, String className, boolean iter, List<Ir.Kind> params,
+    static byte[] interfaceClass(Realm realm, String className, boolean iter, List<Ir.Kind> params,
             List<Ir.Kind> results) {
         ClassDesc self = ClassDesc.of(className);
-        MethodTypeDesc type = program.valueMethodType(iter, params, results);
-        return program.classFile().build(self, clb -> {
+        MethodTypeDesc type = realm.valueMethodType(iter, params, results);
+        return realm.classFile().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_INTERFACE | ClassFile.ACC_ABSTRACT);
             clb.withMethod(iter ? "iter" : "call", type, ClassFile.ACC_PUBLIC | ClassFile.ACC_ABSTRACT, mb -> {
             });
@@ -368,7 +368,7 @@ final class Gen {
     private byte[] generateBody() {
         MethodTypeDesc type = methodType(body.yields(), List.of(Ir.Kind.INT));
         ClassDesc base = ClassDesc.of(body.base());
-        return program.classFile().build(self, clb -> {
+        return realm.classFile().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             clb.withSuperclass(base);
             clb.with(java.lang.classfile.attribute.SourceFileAttribute.of(sourceFileName()));
@@ -458,7 +458,7 @@ final class Gen {
         cb.labelBinding(start);
         if (mode != Mode.HOLDER && value == null && function.instance() != null) {
             // the first invocation initializes the own variables of the routine and its cluster
-            String holder = program.entryHolder(function.instance());
+            String holder = realm.entryHolder(function.instance());
             if (holder != null) {
                 Label ready = cb.newLabel();
                 cb.getstatic(ClassDesc.of(holder), "ready", CD_boolean);
@@ -467,7 +467,7 @@ final class Gen {
                 cb.labelBinding(ready);
             }
         }
-        if (program.options().cancellable()) {
+        if (realm.options().cancellable()) {
             cb.invokestatic(CD_CANCELLED, "check", MethodTypeDesc.of(CD_void));
         }
         stmt(function.body());
@@ -963,7 +963,7 @@ final class Gen {
     }
 
     private void cancelCheck() {
-        if (program.options().cancellable()) {
+        if (realm.options().cancellable()) {
             cb.invokestatic(CD_CANCELLED, "check", MethodTypeDesc.of(CD_void));
         }
     }
@@ -1233,7 +1233,7 @@ final class Gen {
             case Ir.CallUser c -> {
                 callUser(c);
                 store(m.targets().get(0));
-                String owner = program.classFor(c.callee());
+                String owner = realm.classFor(c.callee());
                 for (int i = 1; i < m.targets().size(); i++) {
                     cb.getstatic(ClassDesc.of(owner), "r" + i, desc(c.results().get(i)));
                     store(m.targets().get(i));
@@ -1271,7 +1271,7 @@ final class Gen {
 
     private void store(Ir.Var v) {
         if (v.own() != null) {
-            cb.putstatic(ClassDesc.of(program.holder(v.own().holder())), v.own().field(), desc(v.kind()));
+            cb.putstatic(ClassDesc.of(realm.holder(v.own().holder())), v.own().field(), desc(v.kind()));
             return;
         }
         cb.storeLocal(typeKind(v.kind()), slot(v));
@@ -1279,7 +1279,7 @@ final class Gen {
 
     private void load(Ir.Var v) {
         if (v.own() != null) {
-            cb.getstatic(ClassDesc.of(program.holder(v.own().holder())), v.own().field(), desc(v.kind()));
+            cb.getstatic(ClassDesc.of(realm.holder(v.own().holder())), v.own().field(), desc(v.kind()));
             return;
         }
         cb.loadLocal(typeKind(v.kind()), slot(v));
@@ -1424,7 +1424,7 @@ final class Gen {
                 callValue(c);
             }
             case Ir.RoutineValue v -> {
-                ClassDesc type = ClassDesc.of(program.value(v));
+                ClassDesc type = ClassDesc.of(realm.value(v));
                 cb.getstatic(type, "INSTANCE", type);
             }
         }
@@ -1435,13 +1435,13 @@ final class Gen {
      * in an array, boxed the interpreter's way.
      */
     private void callValue(Ir.CallValue c) {
-        ClassDesc iface = ClassDesc.of(program.iface(false, c.params(), c.results()));
+        ClassDesc iface = ClassDesc.of(realm.iface(false, c.params(), c.results()));
         expr(c.target());
         cb.checkcast(iface);
         for (Ir.Expr a : c.args()) {
             expr(a);
         }
-        cb.invokeinterface(iface, "call", program.valueMethodType(false, c.params(), c.results()));
+        cb.invokeinterface(iface, "call", realm.valueMethodType(false, c.params(), c.results()));
         checkPending(c.type());
     }
 
@@ -1492,7 +1492,7 @@ final class Gen {
     }
 
     private boolean wide() {
-        return program.options().language().intBits() == 64;
+        return realm.options().language().intBits() == 64;
     }
 
     /** Turns a {@code long} bound of an array into the representation of {@code int}. */
@@ -1921,7 +1921,7 @@ final class Gen {
             checkPending(signature);
             return;
         }
-        JvmProgram.BodySpec spec = program.body(function, f);
+        JvmProgram.BodySpec spec = realm.body(function, f);
         String name = Names.className(spec.key());
         ClassDesc type = ClassDesc.of(name);
         int b = cb.allocateLocal(TypeKind.REFERENCE);
@@ -2050,7 +2050,7 @@ final class Gen {
     private void iterate(Ir.ForIter f, List<Ir.Kind> params, List<Ir.Kind> yields, String bodyClassName,
             Runnable pushBody) {
         if (f.iterator() != null) {
-            ClassDesc clone = ClassDesc.of(program.clone(f.iterator(), bodyClassName));
+            ClassDesc clone = ClassDesc.of(realm.clone(f.iterator(), bodyClassName));
             for (Ir.Expr a : f.args()) {
                 expr(a);
             }
@@ -2058,14 +2058,14 @@ final class Gen {
             cb.invokestatic(clone, f.iterator().routine().name(), cloneType(params, ClassDesc.of(bodyClassName)));
             return;
         }
-        ClassDesc iface = ClassDesc.of(program.iface(true, params, yields));
+        ClassDesc iface = ClassDesc.of(realm.iface(true, params, yields));
         expr(f.target());
         cb.checkcast(iface);
         for (Ir.Expr a : f.args()) {
             expr(a);
         }
         pushBody.run();
-        cb.invokeinterface(iface, "iter", program.valueMethodType(true, params, yields));
+        cb.invokeinterface(iface, "iter", realm.valueMethodType(true, params, yields));
     }
 
     /** Copies the shared variables from the fields of the body in the local {@code b}. */
@@ -2532,7 +2532,7 @@ final class Gen {
         for (Ir.Expr a : c.args()) {
             expr(a);
         }
-        String owner = program.classFor(c.callee());
+        String owner = realm.classFor(c.callee());
         cb.invokestatic(ClassDesc.of(owner), c.callee().routine().name(), methodType(params, results));
         if (!signature.signals().isEmpty()) {
             // the callee may have signalled: throw its exception to the handler around the call
@@ -2550,7 +2550,7 @@ final class Gen {
 
     /** Invokes a {@link Ir.Generic} operation: the static method of its class. */
     private void callGeneric(Ir.CallGeneric c) {
-        Ir.Function f = program.genericFunction(c.op());
+        Ir.Function f = realm.genericFunction(c.op());
         List<Ir.Kind> params = f.params().stream().map(Ir.Var::kind).toList();
         if (!params.equals(argKinds(c.args())) || !f.results().equals(c.results())) {
             throw new IllegalStateException("invocation of " + c.op() + " with " + argKinds(c.args()) + " -> "
@@ -2559,7 +2559,7 @@ final class Gen {
         for (Ir.Expr a : c.args()) {
             expr(a);
         }
-        cb.invokestatic(ClassDesc.of(program.generic(c.op())), GENERIC_METHOD, methodType(params, f.results()));
+        cb.invokestatic(ClassDesc.of(realm.generic(c.op())), GENERIC_METHOD, methodType(params, f.results()));
         if (!c.op().signals().isEmpty()) {
             // the operation may have signalled: throw its exception to the handler around the call
             Label ok = cb.newLabel();

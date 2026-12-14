@@ -97,6 +97,18 @@ public final class Library {
         }
     }
 
+    /** The names of the resources the library is read from, in {@code org/clu/lib}. */
+    public static List<String> resources() {
+        List<String> names = new ArrayList<>(SPECIFICATIONS);
+        names.addAll(SOURCES);
+        return names;
+    }
+
+    /** The text of a resource of the library. */
+    public static String resourceText(String name) {
+        return read(name).text();
+    }
+
     /** The library cluster with this name, or {@code null}. */
     public Symbol.Cluster cluster(String name) {
         return scope.local(name) instanceof Symbol.Cluster c ? c : null;

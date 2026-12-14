@@ -607,7 +607,7 @@ otherwise. The test `tests/spec/any_force` (all three oracles) shows:
   `tests/reject/tagcase/tag_any_type.clu`).
 
 Three conversions to `any` that the language allows do not work in PCLU (not
-patched):
+patched yet):
 - a multiple assignment from an invocation to variables of type `any`, as in
   `i, s: any := pair()`: the program crashes (segmentation fault);
 - the variables of a `for` statement of type `any` for values of another type,

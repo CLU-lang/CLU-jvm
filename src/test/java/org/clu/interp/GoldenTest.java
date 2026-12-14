@@ -119,6 +119,11 @@ class GoldenTest {
         Path passList() {
             return Path.of("src", "test", "resources", label() + "-pass.txt");
         }
+
+        /** The name of the report, without extension. */
+        String reportLabel() {
+            return name + backend.reportSuffix();
+        }
     }
 
     private static List<Case> cases(Path golden) throws IOException {
@@ -382,9 +387,62 @@ class GoldenTest {
     // ---------------------------------------------------------------- the bytecode back end
 
     private static void runJvm(String name, int intBits, Path temp) throws IOException {
-        Suite suite = new Suite(name, new LanguageOptions(intBits), ProgramRunner.Backend.JVM);
+        runJvm(name, intBits, temp, ProgramRunner.Backend.JVM);
+    }
+
+    private static void runJvm(String name, int intBits, Path temp, ProgramRunner.Backend backend)
+            throws IOException {
+        Suite suite = new Suite(name, new LanguageOptions(intBits), backend);
         assumeTrue(Files.isDirectory(suite.dir()), "no " + suite.dir());
         run(suite, temp);
+    }
+
+    // Separate compilation: the same cases, with every class made from its key as if a compiled
+    // class named it, and with the units compiled ahead of time.
+
+    @Test
+    void goldenCasesFromKeys(@TempDir Path temp) throws IOException {
+        runJvm("golden", 32, temp, ProgramRunner.Backend.JVM_KEYS);
+    }
+
+    @Test
+    void golden64SolutionCasesFromKeys(@TempDir Path temp) throws IOException {
+        runJvm("golden64-solutions", 64, temp, ProgramRunner.Backend.JVM_KEYS);
+    }
+
+    @Test
+    void goldenUnitCasesFromKeys(@TempDir Path temp) throws IOException {
+        runJvm("golden-units", 32, temp, ProgramRunner.Backend.JVM_KEYS);
+    }
+
+    @Test
+    void goldenCasesCompiled(@TempDir Path temp) throws IOException {
+        runJvm("golden", 32, temp, ProgramRunner.Backend.JVM_COMPILED);
+    }
+
+    @Test
+    void golden64SolutionCasesCompiled(@TempDir Path temp) throws IOException {
+        runJvm("golden64-solutions", 64, temp, ProgramRunner.Backend.JVM_COMPILED);
+    }
+
+    @Test
+    void goldenUnitCasesCompiled(@TempDir Path temp) throws IOException {
+        runJvm("golden-units", 32, temp, ProgramRunner.Backend.JVM_COMPILED);
+    }
+
+    @Test
+    void golden64UnitCasesCompiled(@TempDir Path temp) throws IOException {
+        runJvm("golden64-units", 64, temp, ProgramRunner.Backend.JVM_COMPILED);
+    }
+
+    @Test
+    void goldenUnitCasesWithCompiledLibraries(@TempDir Path temp) throws IOException {
+        runJvm("golden-units", 32, temp, ProgramRunner.Backend.JVM_LIBRARIES);
+    }
+
+    @Test
+    void golden64UnitCasesWithCompiledLibraries(@TempDir Path temp) throws IOException {
+        runJvm("golden64-units", 64, temp, ProgramRunner.Backend.JVM_LIBRARIES);
     }
 
     @Test
@@ -487,10 +545,10 @@ class GoldenTest {
             }
         });
         Files.createDirectories(Path.of("target"));
-        Files.write(Path.of("target", suite.label() + "-report.txt"), report);
-        System.out.println(suite.label() + " cases: " + passing.size() + " of " + results.size() + " pass, "
+        Files.write(Path.of("target", suite.reportLabel() + "-report.txt"), report);
+        System.out.println(suite.reportLabel() + " cases: " + passing.size() + " of " + results.size() + " pass, "
                 + skipped.size() + " slow cases skipped, " + fresh.size() + " pass without being listed");
-        if (suite.backend() == ProgramRunner.Backend.JVM) {
+        if (suite.backend().isJvm()) {
             // what keeps the other cases from running on the bytecode back end, most frequent first
             Map<String, Integer> reasons = new TreeMap<>();
             results.values().stream().filter(r -> r.startsWith("unsupported: "))
@@ -498,7 +556,8 @@ class GoldenTest {
             reasons.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(12)
                     .forEach(e -> System.out.println("  " + e.getValue() + "\t" + e.getKey()));
         }
-        if (Boolean.getBoolean("clu.golden.update") && regressions.isEmpty()) {
+        if (Boolean.getBoolean("clu.golden.update") && regressions.isEmpty()
+                && (suite.backend() == ProgramRunner.Backend.INTERP || suite.backend() == ProgramRunner.Backend.JVM)) {
             Set<String> all = new TreeSet<>(listed);
             all.addAll(passing);
             List<String> lines = new ArrayList<>();

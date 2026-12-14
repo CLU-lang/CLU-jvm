@@ -86,7 +86,7 @@ class GenericOpsTest {
         programs++;
         LanguageOptions options = new LanguageOptions(intBits);
         ProgramRunner.Result[] r = new ProgramRunner.Result[2];
-        for (ProgramRunner.Backend backend : ProgramRunner.Backend.values()) {
+        for (ProgramRunner.Backend backend : ProgramRunner.Backend.basic()) {
             r[backend.ordinal()] = ProgramRunner.run(new SourceText("test.clu", program), List.of(), directory,
                     options, new byte[0], List.of(), backend);
         }

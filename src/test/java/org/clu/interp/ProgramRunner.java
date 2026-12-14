@@ -3,18 +3,22 @@ package org.clu.interp;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import org.clu.LanguageOptions;
 import org.clu.diag.Diagnostic;
 import org.clu.ir.Unsupported;
+import org.clu.jvm.CompiledSet;
 import org.clu.jvm.JvmProgram;
+import org.clu.jvm.Units;
 import org.clu.parse.ParseResult;
 import org.clu.parse.Parser;
 import org.clu.rt.World;
 import org.clu.sema.Analysis;
 import org.clu.sema.Sema;
+import org.clu.source.SourceResolver;
 import org.clu.source.SourceText;
 
 /** Runs a CLU program in this JVM and captures what it writes. */
@@ -41,11 +45,37 @@ final class ProgramRunner {
         /** The tree-walking interpreter. */
         INTERP,
         /** Translated to JVM classes; every generated class goes through the verifier. */
-        JVM;
+        JVM,
+        /** As {@link #JVM}, but every class is made from its key alone, as for a compiled class. */
+        JVM_KEYS,
+        /** As {@link #JVM}, with the library units compiled ahead of time and the program from source. */
+        JVM_LIBRARIES,
+        /** As {@link #JVM}, with all units, the program among them, compiled ahead of time. */
+        JVM_COMPILED;
 
-        /** The suffix of the names of pass lists and reports of this back end. */
+        /** The suffix of the names of the pass lists of this back end. */
         String suffix() {
             return this == INTERP ? "" : "-jvm";
+        }
+
+        /** The suffix of the names of the reports of this back end. */
+        String reportSuffix() {
+            return switch (this) {
+                case INTERP -> "";
+                case JVM -> "-jvm";
+                case JVM_KEYS -> "-jvm-keys";
+                case JVM_LIBRARIES -> "-jvm-libraries";
+                case JVM_COMPILED -> "-jvm-compiled";
+            };
+        }
+
+        boolean isJvm() {
+            return this != INTERP;
+        }
+
+        /** The interpreter and the bytecode back end, which the differential tests compare. */
+        static List<Backend> basic() {
+            return List.of(INTERP, JVM);
         }
     }
 
@@ -118,9 +148,15 @@ final class ProgramRunner {
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         World world = new World(new ByteArrayInputStream(stdin), out, err, directory, arguments);
         int status;
-        if (backend == Backend.JVM) {
+        if (backend.isJvm()) {
+            JvmProgram.Options jvm = JvmProgram.Options.of(options).withVerify(true)
+                    .withDecode(backend == Backend.JVM_KEYS);
             try {
-                status = JvmProgram.run(analysis, world, JvmProgram.Options.of(options).withVerify(true));
+                if (backend == Backend.JVM_LIBRARIES && units.size() > 1 || backend == Backend.JVM_COMPILED) {
+                    status = runCompiled(units, backend == Backend.JVM_COMPILED, options, world, jvm);
+                } else {
+                    status = JvmProgram.run(analysis, world, jvm);
+                }
             } catch (Unsupported e) {
                 return new Result(UNSUPPORTED, out.toByteArray(),
                         e.getMessage().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
@@ -129,5 +165,47 @@ final class ProgramRunner {
             status = new Interpreter(analysis, world, options).run();
         }
         return new Result(status, out.toByteArray(), err.toByteArray());
+    }
+
+    /**
+     * Compiles units ahead of time into a temporary directory and runs the program with them:
+     * the library units only, with the program as their source, or all units.
+     */
+    private static int runCompiled(List<Sema.Unit> units, boolean all, LanguageOptions options, World world,
+            JvmProgram.Options jvm) {
+        Path dir = null;
+        try {
+            dir = Files.createTempDirectory("clu-compiled");
+            List<ParseResult> compile = new java.util.ArrayList<>();
+            List<Sema.Unit> uses = new java.util.ArrayList<>();
+            for (Sema.Unit u : units) {
+                if (all || u.role() != Sema.Role.PROGRAM) {
+                    compile.add(u.parse());
+                } else {
+                    uses.add(u);
+                }
+            }
+            Units.Compiled c = Units.compile(compile, uses, List.of(), options, SourceResolver.FILES, dir);
+            if (!c.problems().isEmpty() || c.program().hasErrors()) {
+                throw new IllegalStateException("the units do not compile: " + c.problems());
+            }
+            try (CompiledSet set = CompiledSet.open(dir)) {
+                Units.Linked linked = Units.link(all ? List.of() : uses, List.of(set), options, SourceResolver.FILES);
+                if (!linked.problems().isEmpty() || linked.front().hasErrors()) {
+                    throw new IllegalStateException("the units do not link: " + linked.problems());
+                }
+                return JvmProgram.run(linked.front(), linked.full(), linked.classPath(), world, jvm);
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        } finally {
+            if (dir != null) {
+                try (java.util.stream.Stream<Path> s = Files.walk(dir)) {
+                    s.sorted(java.util.Comparator.reverseOrder()).forEach(f -> f.toFile().delete());
+                } catch (IOException e) {
+                    // a temporary directory that stays behind
+                }
+            }
+        }
     }
 }

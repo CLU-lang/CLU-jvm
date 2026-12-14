@@ -211,7 +211,11 @@ ignore case: `random` and `Random` must not collide as class files on Windows.
 - Every compiled unit records the interface hash and `int` width of each
   interface it was checked against. The runtime checks them when it links a
   unit and reports a mismatch with both file names. This is the check PCLU
-  lacks (1.3, last probe).
+  lacks (1.3, last probe). As built (M6a of the bytecode back end): a unit
+  records the hashes of the interfaces of the units it refers to, not of all
+  units it was compiled with; the hash of a compiled interface covers the
+  representations of its clusters, because compiled code depends on them; and
+  each unit records the version of the implementation that compiled it.
 - All units of a program use the same `int` width. Mixing is an error when
   checking and when linking.
 - In the interpreter, all units are checked together from source, so a
@@ -244,12 +248,18 @@ New options:
 - Diagnostics name the file they belong to. Exit statuses are unchanged.
 - `# include` keeps resolving relative to the including file.
 
-Outline for the bytecode compiler, not decided in detail:
+With the bytecode back end, units can be compiled ahead of time
+(`docs/bytecode-backend.md` section 6, "Compiled units"):
 
 ```
-cluc [options] [--lib PATH]... -d DIR FILE.clu...   compile units to class files
-clu  --cp LIB.jar ... <program.clu>                 run against compiled libraries
+clu --compile OUT [--lib PATH]... FILE.clu...   compile units to a directory or .jar
+clu --lib OUT ... <program.clu>                 run against compiled units
+clu --lib OUT ... <program.jar>                 run a compiled program
 ```
+
+`--lib` takes a directory or `.jar` file of compiled units as well as source
+units. The `--lib` units of `--compile` are used for checking but not
+written.
 
 ## 8. Testing
 
@@ -280,7 +290,8 @@ table. A `SourceResolver` already lets the editor supply unsaved text.
 
 ## 10. Implementation steps
 
-Steps 1 to 5 are done; the interpreter runs programs of several units.
+Steps 1 to 6 are done; the interpreter runs programs of several units, and the
+bytecode back end runs them with units compiled ahead of time.
 
 1. **Done.** A multi-unit API in `Sema` (`Sema.analyze(List<Unit>, ...)`,
    `Program`), modeled on `Library`: all units are collected, then checked in
@@ -296,8 +307,11 @@ Steps 1 to 5 are done; the interpreter runs programs of several units.
    (`testdata/golden-units`, `testdata/golden64-units`,
    `testdata/units-reject`). The oracle harness also checks that PCLU takes
    every written interface with `-spec` and compiles the program against it.
-6. Later, with the bytecode compiler: class-file attributes, the instance
-   registry, the specializer, and the link-time consistency check.
+6. **Done** with the bytecode back end (M6a): compiled units with their
+   interfaces and sources, the instance registry, classes made from their
+   keys when the program runs, and the link-time consistency check. The
+   facts of a unit are files next to its classes, not class-file attributes,
+   and the intermediate form is the source.
 
 What the implementation decided beyond the sections above:
 

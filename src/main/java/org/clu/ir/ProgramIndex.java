@@ -25,6 +25,10 @@ public final class ProgramIndex {
     private final LanguageOptions options;
     private final Map<Symbol, Analysis> analyses = new IdentityHashMap<>();
     private final Set<Symbol> library = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** The routines and clusters of the specifications of the library, which are implemented in Java. */
+    private final Set<Symbol> java = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** The top-level routines and clusters of the units of the program, by name. */
+    private final Map<String, Symbol> modules = new java.util.HashMap<>();
 
     /**
      * @param program a program unit with its library units, without errors and with an
@@ -34,21 +38,42 @@ public final class ProgramIndex {
         this.program = program;
         this.options = options;
         for (Analysis a : program.units()) {
-            register(a, false);
+            register(a, false, false);
+            for (Symbol.Routine r : a.routines()) {
+                if (r.owner() == null) {
+                    modules.merge(r.name(), r, ProgramIndex::implementation);
+                }
+            }
+            for (Symbol.Cluster c : a.clusters()) {
+                modules.merge(c.name(), c, ProgramIndex::implementation);
+            }
         }
         for (Analysis a : Library.get().sources()) {
-            register(a, true);
+            register(a, true, false);
         }
         for (Analysis a : Library.get().specifications()) {
-            register(a, true);
+            register(a, true, true);
         }
     }
 
-    private void register(Analysis a, boolean isLibrary) {
+    /** Of a module and its interface, the module. */
+    private static Symbol implementation(Symbol a, Symbol b) {
+        return isInterface(a) ? b : a;
+    }
+
+    private static boolean isInterface(Symbol s) {
+        return s instanceof Symbol.Routine r ? r.isSpecification()
+                : s instanceof Symbol.Cluster c && c.isSpecification();
+    }
+
+    private void register(Analysis a, boolean isLibrary, boolean isJava) {
         for (Symbol.Routine r : a.routines()) {
             analyses.put(r, a);
             if (isLibrary) {
                 library.add(r);
+            }
+            if (isJava) {
+                java.add(r);
             }
         }
         for (Symbol.Cluster c : a.clusters()) {
@@ -56,7 +81,53 @@ public final class ProgramIndex {
             if (isLibrary) {
                 library.add(c);
             }
+            if (isJava) {
+                java.add(c);
+            }
         }
+    }
+
+    /**
+     * Whether a routine is implemented in Java: one of the specifications of the library. A
+     * routine of an interface unit is implemented in CLU, by a unit compiled before.
+     */
+    public boolean isJava(Symbol.Routine r) {
+        return r.isSpecification() && (java.contains(r) || r.owner() != null && java.contains(r.owner()));
+    }
+
+    /** Whether a cluster is a type of the library implemented in Java. */
+    public boolean isJava(Symbol.Cluster c) {
+        return c.isSpecification() && java.contains(c);
+    }
+
+    /**
+     * Whether the body of a routine is part of this program: it is written in CLU, and its unit
+     * was analyzed from source, not read as an interface.
+     */
+    public boolean hasBody(Symbol.Routine r) {
+        return !r.isSpecification();
+    }
+
+    /**
+     * The top-level routine or cluster of the units of the program with this name, or
+     * {@code null}. Of a module with an interface and an implementation it is the implementation.
+     */
+    public Symbol module(String name) {
+        return modules.get(name);
+    }
+
+    /** The cluster of the library with this type name ({@code int} for {@code int_}), or {@code null}. */
+    public Symbol.Cluster libraryCluster(String typeName) {
+        Symbol.Cluster c = Library.get().cluster(typeName + "_");
+        if (c != null && c.typeName().equals(typeName)) {
+            return c;
+        }
+        return Library.get().cluster(typeName);
+    }
+
+    /** The routine of the library with this name that is not an operation of a type, or {@code null}. */
+    public Symbol.Routine libraryRoutine(String name) {
+        return Library.get().routine(name);
     }
 
     public Program program() {
@@ -103,7 +174,7 @@ public final class ProgramIndex {
     private Ir.Kind kind(Type type, int depth) {
         if (type instanceof Type.ClusterType ct) {
             Symbol.Cluster c = ct.cluster();
-            if (c.isLibrary() && c.isSpecification()) {
+            if (isJava(c)) {
                 return switch (c.name()) {
                     case "int_" -> options.intBits() == 64 ? Ir.Kind.LONG : Ir.Kind.INT;
                     case "bool_" -> Ir.Kind.BOOL;

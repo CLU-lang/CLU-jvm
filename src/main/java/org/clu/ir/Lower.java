@@ -656,9 +656,9 @@ public final class Lower {
         }
         if (owner instanceof Type.ClusterType ct) {
             Symbol.Routine r = ref.routine() != null ? ref.routine() : ct.cluster().routine(ref.name());
-            return r == null || r.isSpecification() ? null : new Ir.Instance(r, ct.args(), typeArgs);
+            return r == null || index.isJava(r) ? null : new Ir.Instance(r, ct.args(), typeArgs);
         }
-        if (owner == null && ref.routine() != null && !ref.routine().isSpecification()) {
+        if (owner == null && ref.routine() != null && !index.isJava(ref.routine())) {
             return new Ir.Instance(ref.routine(), List.of(), typeArgs);
         }
         return null;
@@ -784,7 +784,7 @@ public final class Lower {
                 if (r == null) {
                     throw new IllegalStateException("no operation " + ct + "$" + ref.name());
                 }
-                if (r.isSpecification()) {
+                if (index.isJava(r)) {
                     if (ct.cluster().isLibrary()) {
                         Ir.Expr generic = generic(ct, ref.name(), args, results);
                         if (generic != null) {
@@ -843,7 +843,7 @@ public final class Lower {
                 if (ref.routine() == null) {
                     throw new IllegalStateException("unbound routine " + ref.name());
                 }
-                if (ref.routine().isSpecification()) {
+                if (index.isJava(ref.routine())) {
                     if (index.isLibrary(ref.routine()) && results.size() == 1) {
                         Ir.Expr prim = prim(ref.name(), args, results.get(0));
                         if (prim != null) {

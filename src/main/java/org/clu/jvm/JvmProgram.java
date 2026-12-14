@@ -11,6 +11,7 @@ import java.lang.constant.ConstantDescs;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.AccessFlag;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -19,20 +20,25 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
+import java.util.function.Supplier;
 import org.clu.LanguageOptions;
 import org.clu.ir.Ir;
 import org.clu.ir.IrVerifier;
 import org.clu.ir.Lower;
 import org.clu.ir.ProgramIndex;
 import org.clu.ir.Unsupported;
-import org.clu.ir.Uses;
 import org.clu.rt.World;
 import org.clu.sema.Program;
 import org.clu.sema.Symbol;
 
 /**
  * A program translated to JVM classes: the registry of its classes and its class loader.
+ *
+ * <p>Every class has a canonical key ({@link Names}), and its name is made from the key. A class
+ * is defined when the JVM first needs it: taken from the compiled units if they have it, or
+ * generated from the analysis of the program that has its code ({@link Realm}). The registry
+ * remembers what each class is made of when another class first names it; a class that only a
+ * compiled class names is made from its key alone ({@link KeyReader}).
  *
  * <p>The generated code needs nothing of the interpreter: the operations of the library are
  * generated code or static methods of the runtime ({@code org.clu.rt}), which the interpreter
@@ -53,89 +59,34 @@ public final class JvmProgram {
      * @param verify      whether every generated class is checked by the class-file verifier
      *                    before it is defined
      * @param dump        a directory to write the generated classes to, or {@code null}
+     * @param decode      whether every class is made from its key, as if only a compiled class had
+     *                    named it, instead of from what the class that names it registered: a
+     *                    test of {@link KeyReader}
      */
-    public record Options(LanguageOptions language, boolean cancellable, boolean verify, Path dump) {
+    public record Options(LanguageOptions language, boolean cancellable, boolean verify, Path dump,
+            boolean decode) {
 
         public static Options of(LanguageOptions language) {
             String dump = System.getProperty("clu.jvm.dump");
             return new Options(language, true, Boolean.getBoolean("clu.jvm.verify"),
-                    dump == null ? null : Path.of(dump));
+                    dump == null ? null : Path.of(dump), Boolean.getBoolean("clu.jvm.decode"));
         }
 
         public Options withVerify(boolean v) {
-            return new Options(language, cancellable, v, dump);
+            return new Options(language, cancellable, v, dump, decode);
         }
-    }
 
-    private final ProgramIndex index;
-    private final Options options;
-    /** The environment of the program, which the class {@code clu.Env} holds for the generated code. */
-    private final World world;
-    private final CluLoader loader;
-    /** The routine instance of each generated class, by class name. */
-    private final Map<String, Ir.Instance> instances = new HashMap<>();
-    private final Map<Ir.Instance, String> classNames = new HashMap<>();
-    /** The key of each class name, to detect hash collisions. */
-    private final Map<String, String> keys = new HashMap<>();
-    /** The translations of the routine instances. */
-    private final Map<Ir.Instance, Ir.Function> lowered = new HashMap<>();
-    /** The body classes of for statements over iterators written in CLU, by class name. */
-    private final Map<String, BodySpec> bodies = new HashMap<>();
-    /** The iterator instances specialized to one body class, by class name. */
-    private final Map<String, CloneSpec> clones = new HashMap<>();
-    /** The abstract base classes of body classes: the kinds of the values they take, by class name. */
-    private final Map<String, List<Ir.Kind>> bases = new HashMap<>();
-    /** The homes of own variables, by class name. */
-    private final Map<String, Ir.Holder> holders = new HashMap<>();
-    private final Map<Ir.Holder, String> holderNames = new HashMap<>();
-    /** The own variables of each home and their initialization. */
-    private final Map<Ir.Holder, Lower.Owns> owns = new HashMap<>();
-    /** The routine values, by class name. */
-    private final Map<String, Ir.RoutineValue> values = new HashMap<>();
-    private final Map<Object, String> valueNames = new HashMap<>();
-    /** The operations of the library written for each type they are used with, by class name. */
-    private final Map<String, Ir.Generic> generics = new HashMap<>();
-    private final Map<Ir.Generic, String> genericNames = new HashMap<>();
-    private final Map<Ir.Generic, Ir.Function> genericFunctions = new HashMap<>();
-    /** The interfaces of routine values, by class name. */
-    private final Map<String, Iface> interfaces = new HashMap<>();
-    /** The keys of code that belongs to no routine instance: the methods of routine values. */
-    private final Map<Ir.Function, String> functionKeys = new java.util.IdentityHashMap<>();
-    /** The class-file context, which knows the superclasses of the generated classes. */
-    private final ClassFile classFile;
-    /** The first error of a translation while the program runs. */
-    private RuntimeException failure;
-
-    private JvmProgram(Program program, World world, Options options) {
-        this.world = world;
-        this.index = new ProgramIndex(program, options.language());
-        this.options = options;
-        this.loader = new CluLoader(this, JvmProgram.class.getClassLoader());
-        ClassHierarchyResolver generated = desc -> {
-            String name = desc.packageName().isEmpty() ? desc.displayName()
-                    : desc.packageName() + "." + desc.displayName();
-            BodySpec body = bodies.get(name);
-            if (body != null) {
-                return ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of(body.base()));
-            }
-            if (interfaces.containsKey(name)) {
-                return ClassHierarchyResolver.ClassHierarchyInfo.ofInterface();
-            }
-            if (bases.containsKey(name) || clones.containsKey(name) || instances.containsKey(name)
-                    || holders.containsKey(name) || values.containsKey(name) || generics.containsKey(name)
-                    || name.equals(Gen.SIG_CLASS)
-                    || name.equals(Gen.ENV_CLASS)) {
-                return ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object);
-            }
-            return null;
-        };
-        this.classFile = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(generated.orElse(
-                ClassHierarchyResolver.defaultResolver().orElse(
-                        ClassHierarchyResolver.ofResourceParsing(JvmProgram.class.getClassLoader())))));
+        public Options withDecode(boolean d) {
+            return new Options(language, cancellable, verify, dump, d);
+        }
     }
 
     /** The interface of routine values with these kinds. */
     record Iface(boolean iter, List<Ir.Kind> params, List<Ir.Kind> results) {
+    }
+
+    /** The abstract base class of the bodies of loops that take values of these kinds. */
+    record BaseSpec(List<Ir.Kind> kinds) {
     }
 
     /**
@@ -169,8 +120,52 @@ public final class JvmProgram {
     record CloneSpec(Ir.Instance iterator, String body) {
     }
 
+    /** What a class is made from, and the realm that registered it. */
+    private record Entry(Realm realm, Object spec) {
+    }
+
+    private final Options options;
+    /** The environment of the program, which the class {@code clu.Env} holds for the generated code. */
+    private final World world;
+    private final CluLoader loader;
+    /** The classes compiled ahead of time. */
+    private final ClassPath classPath;
+    /** The units given as source with the interfaces of the compiled units. */
+    private final Realm front;
+    /** The sources of all units, analyzed when first needed; {@code null} if the front has them all. */
+    private final Supplier<Program> fullProgram;
+    private Realm full;
+    /** The key of each class name. */
+    private final Map<String, String> keys = new HashMap<>();
+    /** What each class is made from, as far as known. */
+    private final Map<String, Entry> entries = new HashMap<>();
+    /** The class-file context, which knows the superclasses of the generated classes. */
+    private final ClassFile classFile;
+    /** The first error of a translation while the program runs. */
+    private RuntimeException failure;
+
+    JvmProgram(Program front, Supplier<Program> fullProgram, ClassPath classPath, World world, Options options) {
+        this.world = world;
+        this.options = options;
+        this.classPath = classPath;
+        this.fullProgram = fullProgram;
+        this.front = new Realm(this, new ProgramIndex(front, options.language()));
+        this.loader = new CluLoader(this, JvmProgram.class.getClassLoader());
+        ClassHierarchyResolver generated = desc -> {
+            String name = desc.packageName().isEmpty() ? desc.displayName()
+                    : desc.packageName() + "." + desc.displayName();
+            if (name.equals(Gen.SIG_CLASS) || name.equals(Gen.ENV_CLASS)) {
+                return ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object);
+            }
+            return name.startsWith(Names.INSTANCE_PACKAGE) ? hierarchy(name) : null;
+        };
+        this.classFile = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(generated.orElse(
+                ClassHierarchyResolver.defaultResolver().orElse(
+                        ClassHierarchyResolver.ofResourceParsing(JvmProgram.class.getClassLoader())))));
+    }
+
     /**
-     * Translates and runs a program.
+     * Translates and runs a program whose units are all given as source.
      *
      * @param program a program unit with its library units, without errors, with an
      *                implementation for every module and with a procedure {@code start_up}
@@ -178,17 +173,32 @@ public final class JvmProgram {
      * @throws Unsupported if the program uses a construct the back end does not translate yet
      */
     public static int run(Program program, World world, Options options) {
-        return new JvmProgram(program, world, options).run();
+        return new JvmProgram(program, null, ClassPath.EMPTY, world, options).run();
+    }
+
+    /**
+     * Runs a program that uses compiled units.
+     *
+     * @param front     the units given as source, the program among them unless it is compiled,
+     *                  analyzed with the interfaces of the compiled units
+     * @param full      the analysis of the sources of all units, the compiled ones included;
+     *                  invoked only when a class must be generated from a compiled unit
+     * @param classPath the compiled units, the program among them if it is compiled
+     */
+    public static int run(Program front, Supplier<Program> full, ClassPath classPath, World world, Options options) {
+        return new JvmProgram(front, full, classPath, world, options).run();
     }
 
     private int run() {
-        Symbol.Routine start = index.startUp();
-        if (start == null) {
-            throw new IllegalStateException("the program has no procedure start_up");
+        String name;
+        Symbol.Routine start = front.index().startUp();
+        if (start != null) {
+            Ir.Instance main = new Ir.Instance(start, List.of(), List.of());
+            precheck(main);
+            name = front.classFor(main);
+        } else {
+            name = register("u.start_up");
         }
-        Ir.Instance main = new Ir.Instance(start, List.of(), List.of());
-        precheck(main);
-        String name = classFor(main);
         MethodHandle entry;
         try {
             loader.loadClass(Gen.ENV_CLASS).getField("world").set(null, world);
@@ -216,59 +226,57 @@ public final class JvmProgram {
      * Translates the routine instances that can be reached from the main routine before the
      * program starts, so that a construct the back end cannot translate is found before the
      * program writes anything. Instances made by polymorphic recursion are translated when they
-     * are first invoked.
+     * are first invoked, and those of compiled units are not translated here.
      */
     private void precheck(Ir.Instance main) {
         Deque<Ir.Instance> work = new ArrayDeque<>();
         work.add(main);
-        while (!work.isEmpty() && lowered.size() < 2000) {
+        while (!work.isEmpty() && front.loweredCount() < 2000) {
             Ir.Instance inst = work.poll();
-            if (lowered.containsKey(inst)) {
+            if (front.isLowered(inst) || !front.hasBody(inst)) {
                 continue;
             }
-            Ir.Function f = Lower.function(index, inst);
-            IrVerifier.verify(f);
-            lowered.put(inst, f);
+            Ir.Function f = front.function(inst);
             List<Ir.Instance> callees = new ArrayList<>(IrVerifier.callees(f));
-            for (Ir.Holder h = Lower.entryHolder(index, inst); h != null; h = Lower.clusterHolder(h)) {
-                callees.addAll(IrVerifier.callees(owns(h).init()));
+            for (Ir.Holder h = Lower.entryHolder(front.index(), inst); h != null; h = Lower.clusterHolder(h)) {
+                callees.addAll(IrVerifier.callees(front.owns(h).init()));
             }
             for (Ir.Instance callee : callees) {
-                if (!lowered.containsKey(callee)) {
+                if (!front.isLowered(callee)) {
                     work.add(callee);
                 }
             }
         }
     }
 
-    ProgramIndex index() {
-        return index;
-    }
-
     Options options() {
         return options;
     }
 
-    /** The name of the class of a routine instance. */
-    String classFor(Ir.Instance instance) {
-        String name = classNames.get(instance);
-        if (name != null) {
-            return name;
+    ClassFile classFile() {
+        return classFile;
+    }
+
+    Realm front() {
+        return front;
+    }
+
+    // ---------------------------------------------------------------- names
+
+    /**
+     * Registers what the class of a key is made from, unless it is known already, and returns the
+     * name of the class.
+     */
+    String define(String key, Object spec, Realm realm) {
+        String name = register(key);
+        if (!options.decode() || spec instanceof Ir.RoutineValue) {
+            entries.putIfAbsent(name, new Entry(realm, spec));
         }
-        name = register(key(instance));
-        classNames.put(instance, name);
-        instances.put(name, instance);
         return name;
     }
 
-    private String key(Ir.Instance instance) {
-        Symbol.Routine r = instance.routine();
-        boolean isLibrary = r.owner() != null ? r.owner().isLibrary() : index.isLibrary(r);
-        return Names.key(instance, isLibrary);
-    }
-
     /** The class name of a key, checked against the names of the other keys. */
-    private String register(String key) {
+    String register(String key) {
         String name = Names.className(key);
         String other = keys.putIfAbsent(name, key);
         if (other != null && !other.equals(key)) {
@@ -277,184 +285,94 @@ public final class JvmProgram {
         return name;
     }
 
-    /** The translation of a routine instance. */
-    Ir.Function function(Ir.Instance instance) {
-        Ir.Function f = lowered.get(instance);
-        if (f == null) {
-            f = Lower.function(index, instance);
-            IrVerifier.verify(f);
-            lowered.put(instance, f);
+    /** The key of a class name. */
+    String keyOf(String className) {
+        String key = keys.get(className);
+        if (key == null) {
+            key = Names.key(className);
+            if (key == null) {
+                key = classPath.hashedKey(className);
+            }
+            if (key == null) {
+                throw new IllegalStateException("no key for the class " + className);
+            }
+            keys.put(className, key);
         }
-        return f;
+        return key;
     }
 
-    /** The key of the code of a routine instance or of a routine value. */
-    private String functionKey(Ir.Function f) {
-        String key = functionKeys.get(f);
-        return key != null ? key : key(f.instance());
+    /** The names of the classes registered so far and their keys. */
+    Map<String, String> keys() {
+        return keys;
     }
 
-    /** The body class of a for statement over an iterator written in CLU. */
-    BodySpec body(Ir.Function owner, Ir.ForIter site) {
-        String name = register("b." + functionKey(owner) + "#" + site.site());
-        BodySpec spec = bodies.get(name);
-        if (spec == null) {
-            List<Ir.Kind> yields = kinds((site.iterator() != null ? Lower.signature(site.iterator()) : site.type())
-                    .results());
-            boolean hasUp = owner.isIter() && Uses.containsYield(site.body());
-            spec = new BodySpec(owner, site, Uses.shared(owner, site), hasUp, base(yields),
-                    hasUp ? base(owner.yields()) : null, yields, keys.get(name));
-            bodies.put(name, spec);
+    /** What a class is made from, if a class that names it registered it. */
+    Object registered(String className) {
+        Entry e = entries.get(className);
+        return e == null ? null : e.spec();
+    }
+
+    // ---------------------------------------------------------------- realms
+
+    /** The realm that has the sources of all units. */
+    private Realm full() {
+        if (fullProgram == null) {
+            return front;
         }
-        return spec;
-    }
-
-    BodySpec bodySpec(String className) {
-        return bodies.get(className);
-    }
-
-    /** The name of the class of an iterator instance specialized to a body class. */
-    String clone(Ir.Instance iterator, String bodyClass) {
-        String name = register("c." + key(iterator) + "|" + keys.get(bodyClass));
-        clones.putIfAbsent(name, new CloneSpec(iterator, bodyClass));
-        return name;
-    }
-
-    /** The name of the abstract base class of bodies that take values of these kinds. */
-    String base(List<Ir.Kind> kinds) {
-        String name = register("y." + letters(kinds));
-        bases.putIfAbsent(name, List.copyOf(kinds));
-        return name;
-    }
-
-    /** Kinds as letters: i, l, b, c, re (real) and r (object). */
-    private static String letters(List<Ir.Kind> kinds) {
-        StringBuilder b = new StringBuilder();
-        for (Ir.Kind k : kinds) {
-            b.append(k.name().toLowerCase(java.util.Locale.ROOT).charAt(0)).append(k == Ir.Kind.REAL ? "e" : "");
+        if (full == null) {
+            full = new Realm(this, new ProgramIndex(fullProgram.get(), options.language()));
         }
-        return b.toString();
-    }
-
-    /** The name of the class of a home of own variables. */
-    String holder(Ir.Holder h) {
-        String name = holderNames.get(h);
-        if (name == null) {
-            String key = h.routine() != null ? "o." + key(h.routine())
-                    : "o." + Names.clusterKey(h.cluster(), h.clusterArgs(), h.cluster().isLibrary());
-            name = register(key);
-            holderNames.put(h, name);
-            holders.put(name, h);
-        }
-        return name;
-    }
-
-    /** The own variables of a home and their initialization. */
-    Lower.Owns owns(Ir.Holder h) {
-        Lower.Owns o = owns.get(h);
-        if (o == null) {
-            o = Lower.owns(index, h);
-            IrVerifier.verify(o.init());
-            owns.put(h, o);
-        }
-        return o;
+        return full;
     }
 
     /**
-     * The class of the home a routine instance initializes when it is first invoked, or
-     * {@code null} if neither it nor its cluster has own variables.
+     * What a class is made from, and the realm that can make it: the realm that registered it if
+     * it has the code, otherwise a realm that has it, which reads the key.
      */
-    String entryHolder(Ir.Instance instance) {
-        Ir.Holder h = Lower.entryHolder(index, instance);
-        return h == null ? null : holder(h);
-    }
-
-    /** The class of the home of the own variables of the cluster of a routine's home, or {@code null}. */
-    String clusterHolder(Ir.Holder h) {
-        Ir.Holder c = Lower.clusterHolder(h);
-        return c == null ? null : holder(c);
-    }
-
-    /** The name of the class of a routine value. */
-    String value(Ir.RoutineValue v) {
-        String name = valueNames.get(v.target());
-        if (name == null) {
-            String key = "v." + switch (v.target()) {
-                case Ir.Instance inst -> key(inst);
-                case Ir.BuiltinRef ref -> Names.builtinKey(ref.owner(), ref.name(), ref.typeArgs());
-                default -> throw new IllegalStateException("a routine value of " + v.target());
-            };
-            name = register(key);
-            valueNames.put(v.target(), name);
-            values.put(name, v);
-            functionKeys.put(v.wrapper(), key);
+    Object[] entry(String className) {
+        Entry e = entries.get(className);
+        if (e == null || !e.realm().canGenerate(e.spec())) {
+            String key = keyOf(className);
+            Realm realm = front;
+            Object spec = null;
+            try {
+                spec = front.decode(key);
+            } catch (IllegalStateException ex) {
+                if (fullProgram == null) {
+                    throw ex;
+                }
+            }
+            if (spec == null || !front.canGenerate(spec)) {
+                realm = full();
+                spec = realm.decode(key);
+            }
+            e = new Entry(realm, spec);
+            entries.put(className, e);
         }
-        return name;
+        return new Object[] { e.realm(), e.spec() };
     }
 
-    /** The name of the class of a {@link Ir.Generic} operation. */
-    String generic(Ir.Generic g) {
-        String name = genericNames.get(g);
-        if (name == null) {
-            name = register(genericKey(g));
-            genericNames.put(g, name);
-            generics.put(name, g);
+    /** The superclass of a class of the program, for the stack maps of the classes that use it. */
+    private ClassHierarchyResolver.ClassHierarchyInfo hierarchy(String className) {
+        byte[] compiled = classPath.find(className);
+        if (compiled != null) {
+            ClassModel model = ClassFile.of().parse(compiled);
+            if (model.flags().has(AccessFlag.INTERFACE)) {
+                return ClassHierarchyResolver.ClassHierarchyInfo.ofInterface();
+            }
+            return ClassHierarchyResolver.ClassHierarchyInfo.ofClass(
+                    model.superclass().map(c -> c.asSymbol()).orElse(ConstantDescs.CD_Object));
         }
-        return name;
+        return switch (entry(className)[1]) {
+            case BodySpec body -> ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ClassDesc.of(body.base()));
+            case Iface i -> ClassHierarchyResolver.ClassHierarchyInfo.ofInterface();
+            default -> ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object);
+        };
     }
 
-    private static String genericKey(Ir.Generic g) {
-        return "g." + Names.builtinKey(g.owner(), g.name(), List.of());
-    }
+    // ---------------------------------------------------------------- classes
 
-    /** The code of a {@link Ir.Generic} operation. */
-    Ir.Function genericFunction(Ir.Generic g) {
-        Ir.Function f = genericFunctions.get(g);
-        if (f == null) {
-            f = Lower.generic(index, g);
-            IrVerifier.verify(f);
-            genericFunctions.put(g, f);
-            functionKeys.put(f, genericKey(g));
-        }
-        return f;
-    }
-
-    /** The name of the interface of routine values with these kinds. */
-    String iface(boolean iter, List<Ir.Kind> params, List<Ir.Kind> results) {
-        String name = register("p." + (iter ? "i." : "p.") + letters(params) + "." + letters(results));
-        interfaces.putIfAbsent(name, new Iface(iter, List.copyOf(params), List.copyOf(results)));
-        return name;
-    }
-
-    /**
-     * The type of the method of routine values with these kinds: {@code call} takes the
-     * arguments and returns the result, or an array of the results if there are several;
-     * {@code iter} takes the arguments and a body and returns the status of the loop.
-     */
-    java.lang.constant.MethodTypeDesc valueMethodType(boolean iter, List<Ir.Kind> params, List<Ir.Kind> results) {
-        if (iter) {
-            return Gen.cloneType(params, ClassDesc.of(base(results)));
-        }
-        if (results.size() > 1) {
-            java.lang.constant.MethodTypeDesc t = Gen.methodType(params, List.of());
-            return t.changeReturnType(ConstantDescs.CD_Object.arrayType());
-        }
-        return Gen.methodType(params, results);
-    }
-
-    private List<Ir.Kind> kinds(List<org.clu.sema.Type> types) {
-        List<Ir.Kind> list = new ArrayList<>();
-        for (org.clu.sema.Type t : types) {
-            list.add(index.kind(t));
-        }
-        return list;
-    }
-
-    ClassFile classFile() {
-        return classFile;
-    }
-
-    /** Generates the class with the given name, or returns {@code null} if there is none. */
+    /** The class with the given name, or {@code null} if there is none. */
     byte[] generate(String className) {
         if (className.equals(Gen.SIG_CLASS)) {
             return Gen.signalClass();
@@ -462,35 +380,29 @@ public final class JvmProgram {
         if (className.equals(Gen.ENV_CLASS)) {
             return Gen.envClass();
         }
+        if (!className.startsWith(Names.INSTANCE_PACKAGE)) {
+            return null;
+        }
+        byte[] compiled = classPath.find(className);
+        if (compiled != null) {
+            return compiled;
+        }
         try {
-            byte[] bytes;
-            if (instances.get(className) instanceof Ir.Instance inst) {
-                bytes = new Gen(this, function(inst), className).generate();
-            } else if (bodies.get(className) instanceof BodySpec body) {
-                bytes = new Gen(this, body, className).generate();
-            } else if (clones.get(className) instanceof CloneSpec clone) {
-                bytes = new Gen(this, function(clone.iterator()), className, clone.body()).generate();
-            } else if (bases.get(className) instanceof List<Ir.Kind> kinds) {
-                bytes = Gen.baseClass(this, className, kinds);
-            } else if (holders.get(className) instanceof Ir.Holder h) {
-                bytes = new Gen(this, owns(h), className).generate();
-            } else if (generics.get(className) instanceof Ir.Generic g) {
-                bytes = new Gen(this, genericFunction(g), className).generate();
-            } else if (values.get(className) instanceof Ir.RoutineValue v) {
-                bytes = new Gen(this, v, className).generate();
-            } else if (interfaces.get(className) instanceof Iface i) {
-                bytes = Gen.interfaceClass(this, className, i.iter(), i.params(), i.results());
-            } else {
-                return null;
-            }
-            check(className, bytes);
-            return bytes;
+            return translate(className);
         } catch (RuntimeException e) {
             if (failure == null) {
                 failure = e;
             }
             throw e;
         }
+    }
+
+    /** Generates a class of the program and checks it. */
+    byte[] translate(String className) {
+        Object[] e = entry(className);
+        byte[] bytes = ((Realm) e[0]).generate(className, e[1]);
+        check(className, bytes);
+        return bytes;
     }
 
     /** Checks the size of the methods of a generated class, verifies it and writes it out if asked to. */

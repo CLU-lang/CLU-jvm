@@ -97,6 +97,39 @@ public final class Names {
         return INSTANCE_PACKAGE + "h" + hash(key);
     }
 
+    /**
+     * The key of a class name, or {@code null} if the name is a hash of its key or not the name
+     * of a class of a key.
+     */
+    public static String key(String className) {
+        if (!className.startsWith(INSTANCE_PACKAGE) || isHashed(className)) {
+            return null;
+        }
+        StringBuilder b = new StringBuilder();
+        String s = className.substring(INSTANCE_PACKAGE.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '^' && i + 1 < s.length()) {
+                b.append((char) (s.charAt(++i) - 'a' + 'A'));
+            } else if (c == '$' && i + 1 < s.length() && s.charAt(i + 1) == 'u' && i + 5 < s.length()) {
+                b.append((char) Integer.parseInt(s.substring(i + 2, i + 6), 16));
+                i += 5;
+            } else if (c == '$' && i + 2 < s.length()) {
+                b.append((char) Integer.parseInt(s.substring(i + 1, i + 3), 16));
+                i += 2;
+            } else {
+                b.append(c);
+            }
+        }
+        return b.toString();
+    }
+
+    /** Whether a class name is a hash of its key, which cannot be read back from the name. */
+    public static boolean isHashed(String className) {
+        return className.length() == INSTANCE_PACKAGE.length() + 33 && className.startsWith(INSTANCE_PACKAGE + "h")
+                && className.indexOf('$') < 0;
+    }
+
     /** A 128-bit hash of a key, in hexadecimal. */
     private static String hash(String key) {
         try {

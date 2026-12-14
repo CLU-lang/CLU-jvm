@@ -11,14 +11,18 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.clu.LanguageOptions;
 import org.clu.diag.Diagnostic;
 import org.clu.interp.Interpreter;
 import org.clu.ir.Unsupported;
+import org.clu.jvm.CompiledSet;
 import org.clu.jvm.JvmProgram;
+import org.clu.jvm.Units;
 import org.clu.parse.AstPrinter;
+import org.clu.parse.ParseResult;
 import org.clu.parse.Parser;
 import org.clu.rt.World;
 import org.clu.sema.Analysis;
@@ -33,6 +37,8 @@ public final class Main {
 
     private static final String USAGE = """
             usage: clu [options] <source.clu> [arguments of the program]
+                   clu [options] <compiled program: a directory or .jar> [arguments of the program]
+                   clu [options] --compile <out> <unit.clu>...
                    clu [options] --interface <unit.clu>
               --check           check the program and report problems, do not run it
               --print           print the parsed program as CLU source text
@@ -40,8 +46,11 @@ public final class Main {
               --backend=NAME    how the program runs: interp (default), the interpreter,
                                 or jvm, translated to JVM classes (incomplete)
               --lib PATH        a library unit that the program uses: a .clu file, a .spc
-                                file (headings only), or a directory with such files;
-                                may be given several times
+                                file (headings only), a directory with such files, or a
+                                directory or .jar file of compiled units; may be given
+                                several times
+              --compile OUT     compile the units and write them to OUT, a directory or a
+                                .jar file; the --lib units are used but not written
               --interface FILE  print the interface of the unit FILE as the text of a
                                 .spc file; the library units are used to check it
             """;
@@ -74,7 +83,9 @@ public final class Main {
         boolean jvm = false;
         String file = null;
         String interfaceOf = null;
+        String compileTo = null;
         List<String> libraries = new ArrayList<>();
+        List<String> compileFiles = new ArrayList<>();
         List<String> programArgs = new ArrayList<>();
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -100,81 +111,173 @@ public final class Main {
                 interfaceOf = arg.substring("--interface=".length());
             } else if (arg.equals("--interface") && i + 1 < args.length) {
                 interfaceOf = args[++i];
+            } else if (arg.startsWith("--compile=")) {
+                compileTo = arg.substring("--compile=".length());
+            } else if (arg.equals("--compile") && i + 1 < args.length) {
+                compileTo = args[++i];
             } else if (arg.startsWith("-")) {
                 err.print(USAGE);
                 return EXIT_USAGE;
+            } else if (compileTo != null) {
+                compileFiles.add(arg);
             } else {
                 file = arg;
             }
         }
-        if ((file == null) == (interfaceOf == null) || interfaceOf != null && (check || print)) {
+        boolean usage = compileTo != null
+                ? compileFiles.isEmpty() || interfaceOf != null || check || print
+                : (file == null) == (interfaceOf == null) || interfaceOf != null && (check || print);
+        if (usage) {
             err.print(USAGE);
             return EXIT_USAGE;
         }
         LanguageOptions options = new LanguageOptions(intBits);
-
-        // The first unit is the program, or the unit whose interface is wanted.
-        List<Sema.Unit> units = new ArrayList<>();
+        List<CompiledSet> sets = new ArrayList<>();
         try {
-            Path first = Path.of(file != null ? file : interfaceOf);
-            units.add(new Sema.Unit(Parser.parse(read(first), options),
-                    file != null ? Sema.Role.PROGRAM : Sema.Role.LIBRARY));
-            for (Path library : libraryFiles(libraries, first)) {
-                units.add(new Sema.Unit(Parser.parse(read(library), options),
-                        library.toString().endsWith(".spc") ? Sema.Role.INTERFACE : Sema.Role.LIBRARY));
-            }
+            return run(new Request(check, print, jvm, file, interfaceOf, compileTo, libraries, compileFiles,
+                    programArgs, options), sets, out, err);
         } catch (UsageException e) {
             err.println("clu: " + e.getMessage());
             return EXIT_USAGE;
+        } finally {
+            for (CompiledSet set : sets) {
+                try {
+                    set.close();
+                } catch (IOException e) {
+                    // nothing more to do
+                }
+            }
+        }
+    }
+
+    /** What the command line asks for. */
+    private record Request(boolean check, boolean print, boolean jvm, String file, String interfaceOf,
+            String compileTo, List<String> libraries, List<String> compileFiles, List<String> programArgs,
+            LanguageOptions options) {
+    }
+
+    private static int run(Request rq, List<CompiledSet> sets, PrintStream out, PrintStream err) throws UsageException {
+        LanguageOptions options = rq.options();
+        // The first unit is the program, or the unit whose interface is wanted.
+        List<Sema.Unit> units = new ArrayList<>();
+        List<ParseResult> toCompile = new ArrayList<>();
+        Path first = null;
+        boolean compiledProgram = false; // whether the program is given as a compiled unit
+        if (rq.compileTo() != null) {
+            for (String f : rq.compileFiles()) {
+                toCompile.add(Parser.parse(read(Path.of(f)), options));
+            }
+        } else {
+            first = Path.of(rq.file() != null ? rq.file() : rq.interfaceOf());
+            if (rq.file() != null && CompiledSet.isCompiledSet(first)) {
+                sets.add(open(first));
+                compiledProgram = true;
+                first = null;
+            } else {
+                units.add(new Sema.Unit(Parser.parse(read(first), options),
+                        rq.file() != null ? Sema.Role.PROGRAM : Sema.Role.LIBRARY));
+            }
+        }
+        List<String> sourceLibraries = new ArrayList<>();
+        for (String name : rq.libraries()) {
+            Path path = Path.of(name);
+            if (CompiledSet.isCompiledSet(path)) {
+                sets.add(open(path));
+            } else {
+                sourceLibraries.add(name);
+            }
+        }
+        List<Path> excluded = new ArrayList<>();
+        if (first != null) {
+            excluded.add(first);
+        }
+        rq.compileFiles().forEach(f -> excluded.add(Path.of(f)));
+        for (Path library : libraryFiles(sourceLibraries, excluded)) {
+            units.add(new Sema.Unit(Parser.parse(read(library), options),
+                    library.toString().endsWith(".spc") ? Sema.Role.INTERFACE : Sema.Role.LIBRARY));
         }
         boolean errors = false;
-        for (Sema.Unit unit : units) {
-            for (Diagnostic d : unit.parse().diagnostics()) {
-                err.println(d.format(unit.parse().source()));
+        List<ParseResult> parsed = new ArrayList<>(toCompile);
+        units.forEach(u -> parsed.add(u.parse()));
+        for (ParseResult p : parsed) {
+            for (Diagnostic d : p.diagnostics()) {
+                err.println(d.format(p.source()));
             }
-            errors |= unit.parse().hasErrors();
+            errors |= p.hasErrors();
         }
         if (errors) {
             return EXIT_ERRORS;
         }
-        if (print) {
+        if (rq.print()) {
+            if (units.isEmpty() || units.get(0).role() != Sema.Role.PROGRAM) {
+                err.println("clu: --print needs the source of the program");
+                return EXIT_USAGE;
+            }
             out.print(AstPrinter.print(units.get(0).parse().unit()));
             return 0;
         }
-        Program program = Sema.analyze(units, options, SourceResolver.FILES);
-        for (Analysis analysis : program.units()) {
-            for (Diagnostic d : analysis.diagnostics()) {
-                err.println(d.format(analysis.parse().source()));
+        if (rq.compileTo() != null) {
+            Units.Compiled c = Units.compile(toCompile, units, sets, options, SourceResolver.FILES,
+                    Path.of(rq.compileTo()));
+            c.problems().forEach(p -> err.println("clu: " + p));
+            if (c.program() != null && c.problems().isEmpty()) {
+                report(c.program(), err);
             }
+            return c.program() == null || c.program().hasErrors() || !c.problems().isEmpty() ? EXIT_ERRORS : 0;
         }
+        Program program;
+        Supplier<Program> full;
+        Units.Linked linked = null;
+        if (sets.isEmpty()) {
+            program = Sema.analyze(units, options, SourceResolver.FILES);
+            full = () -> program;
+        } else {
+            linked = Units.link(units, sets, options, SourceResolver.FILES);
+            program = linked.front();
+            full = linked.full();
+        }
+        // Units that do not fit together cause errors in the analysis, which would only confuse.
+        if (linked != null && !linked.problems().isEmpty()) {
+            linked.problems().forEach(p -> err.println("clu: " + p));
+            return EXIT_ERRORS;
+        }
+        report(program, err);
         if (program.hasErrors()) {
             return EXIT_ERRORS;
         }
-        if (interfaceOf != null) {
+        if (rq.interfaceOf() != null) {
             out.print(InterfaceWriter.write(program.units().get(0), options));
             return 0;
         }
-        if (check) {
+        if (rq.check()) {
             return 0;
         }
-        if (!Interpreter.hasStartUp(program)) {
-            err.println("clu: " + file + " has no procedure start_up");
+        if (!compiledProgram && !Interpreter.hasStartUp(program)) {
+            err.println("clu: " + rq.file() + " has no procedure start_up");
             return EXIT_ERRORS;
         }
-        if (!program.missingImplementations().isEmpty()) {
-            err.println("clu: no implementation for: " + String.join(", ", program.missingImplementations()));
+        List<String> missing = linked != null ? linked.missing() : program.missingImplementations();
+        if (!missing.isEmpty()) {
+            err.println("clu: no implementation for: " + String.join(", ", missing));
             return EXIT_ERRORS;
         }
         OutputStream stdout = new BufferedOutputStream(out, 1 << 16);
-        World world = new World(System.in, stdout, err, Path.of("").toAbsolutePath(), programArgs);
-        boolean onJvm = jvm;
+        World world = new World(System.in, stdout, err, Path.of("").toAbsolutePath(), rq.programArgs());
+        Units.Linked link = linked;
+        boolean onJvm = rq.jvm();
         // A CLU program may recurse deeply, and every CLU invocation takes several Java frames.
         int[] status = { EXIT_INTERNAL };
         Throwable[] crash = { null };
         Thread thread = new Thread(null, () -> {
             try {
-                status[0] = onJvm ? JvmProgram.run(program, world, JvmProgram.Options.of(options))
-                        : new Interpreter(program, world, options).run();
+                JvmProgram.Options jvmOptions = JvmProgram.Options.of(options);
+                if (!onJvm) {
+                    status[0] = new Interpreter(full.get(), world, options).run();
+                } else if (link == null) {
+                    status[0] = JvmProgram.run(program, world, jvmOptions);
+                } else {
+                    status[0] = JvmProgram.run(program, full, link.classPath(), world, jvmOptions);
+                }
             } catch (Unsupported e) {
                 err.println("clu: " + e.getMessage());
             } catch (RuntimeException | Error e) {
@@ -203,6 +306,25 @@ public final class Main {
         return status[0];
     }
 
+    /** Writes the diagnostics of the analysis of the units. */
+    private static void report(Program program, PrintStream err) {
+        for (Analysis analysis : program.units()) {
+            for (Diagnostic d : analysis.diagnostics()) {
+                err.println(d.format(analysis.parse().source()));
+            }
+        }
+    }
+
+    private static CompiledSet open(Path path) throws UsageException {
+        try {
+            return CompiledSet.open(path);
+        } catch (NoSuchFileException e) {
+            throw new UsageException("no such file: " + path);
+        } catch (IOException | RuntimeException e) {
+            throw new UsageException("cannot read " + path + ": " + e.getMessage());
+        }
+    }
+
     /** A problem with the command line or with a file that is named there. */
     private static final class UsageException extends Exception {
         private static final long serialVersionUID = 1L;
@@ -225,10 +347,10 @@ public final class Main {
     /**
      * The files of the library units: each path is a {@code .clu} or {@code .spc} file, or a
      * directory, which stands for the files of these two kinds in it, in the order of their
-     * names. A file is taken once, and {@code first} is left out, so that the program can be in
-     * a directory of library units.
+     * names. A file is taken once, and the {@code excluded} files are left out, so that the
+     * program can be in a directory of library units.
      */
-    private static List<Path> libraryFiles(List<String> paths, Path first) throws UsageException {
+    private static List<Path> libraryFiles(List<String> paths, List<Path> excluded) throws UsageException {
         List<Path> files = new ArrayList<>();
         for (String name : paths) {
             Path path = Path.of(name);
@@ -247,7 +369,7 @@ public final class Main {
                 found.add(path);
             }
             for (Path f : found) {
-                if (!isSame(f, first) && files.stream().noneMatch(g -> isSame(f, g))) {
+                if (excluded.stream().noneMatch(g -> isSame(f, g)) && files.stream().noneMatch(g -> isSame(f, g))) {
                     files.add(f);
                 }
             }

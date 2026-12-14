@@ -118,6 +118,42 @@ class MainTest {
     }
 
     @Test
+    void unitsCompiledAheadOfTime() {
+        // The library units use step of the program, so they are compiled with its source.
+        assertEquals(0, run("--compile", "@libs", "--lib", "@prog.clu", "@lib/twice.clu", "@lib/name.clu"), err);
+        assertEquals("", err);
+        assertEquals(0, run("--backend=jvm", "--lib", "@libs", "@prog.clu"), err);
+        assertEquals("4 lib\n", out);
+        // The interpreter runs the sources of the compiled units.
+        assertEquals(0, run("--lib", "@libs", "@prog.clu"), err);
+        assertEquals("4 lib\n", out);
+        assertEquals(0, run("--check", "--lib", "@libs", "@prog.clu"), err);
+        assertEquals("", out);
+
+        assertEquals(0, run("--compile", "@prog.jar", "@prog.clu", "@lib/twice.clu", "@lib/name.clu"), err);
+        assertEquals(0, run("--backend=jvm", "@prog.jar"), err);
+        assertEquals("4 lib\n", out);
+        assertEquals(1, run("--backend=jvm", "--int-bits=64", "@prog.jar"));
+        assertTrue(err.startsWith("clu: the unit "), err);
+        assertTrue(err.contains(" was compiled for a 32-bit int, but the program uses a 64-bit int"), err);
+    }
+
+    @Test
+    void compilingNeedsUnitsAndAPlaceForThem() {
+        assertEquals(2, run("--compile", "@out"));
+        assertTrue(err.startsWith("usage: "), err);
+        assertEquals(2, run("--compile", "@out", "--check", "@prog.clu"));
+        // A directory with other files is not replaced.
+        assertEquals(1, run("--compile", "@lib", "@lib/name.clu"));
+        assertTrue(err.contains("the directory is not empty and holds no compiled units"), err);
+        assertTrue(Files.exists(dir.resolve("lib/notes.txt")));
+        // A unit with errors is reported and not written.
+        assertEquals(1, run("--compile", "@out", "@lib/twice.clu"));
+        assertTrue(err.contains("undefined name step"), err);
+        assertTrue(!Files.exists(dir.resolve("out")));
+    }
+
+    @Test
     void anInterfaceNeedsAUnitWithoutErrors() {
         assertEquals(1, run("--interface", "@lib/twice.clu"));
         assertTrue(err.contains("undefined name step"), err);

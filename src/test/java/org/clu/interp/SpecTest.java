@@ -39,7 +39,7 @@ class SpecTest {
             try (Stream<Path> tests = Files.list(dir)) {
                 for (Path test : tests.sorted().toList()) {
                     if (Files.isRegularFile(test.resolve("main").resolve("src.clu"))) {
-                        for (ProgramRunner.Backend backend : ProgramRunner.Backend.values()) {
+                        for (ProgramRunner.Backend backend : ProgramRunner.Backend.basic()) {
                             cases.add(Arguments.of(set + "/" + test.getFileName() + backend.suffix(),
                                     test.resolve("main"), options, backend));
                         }

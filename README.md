@@ -16,7 +16,7 @@ those of a PCLU build with a 64-bit `int`.
 | Parser and syntax tree (`org.clu.parse`, `org.clu.ast`) | done; parses the whole corpus |
 | Static analysis (`org.clu.sema`) | done; accepts every corpus program the reference compiler accepts |
 | Interpreter (`org.clu.interp`, `org.clu.rt`) | runs the golden cases; see below for what is missing |
-| Bytecode back end | in progress (M7c of `docs/bytecode-backend.md`): `--backend=jvm` runs every golden case without the interpreter, `any` and `force` included |
+| Bytecode back end | in progress (M6a of `docs/bytecode-backend.md`): `--backend=jvm` runs every golden case without the interpreter; units can be compiled ahead of time (`--compile`) |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
 `useful.lib` (string routines, sorting, `heap`, `table`, `maybe`, `time`,
@@ -59,6 +59,8 @@ to use another one, or just have a JDK 25 in `JAVA_HOME`.
 
 ```
 clu [options] <source.clu> [arguments of the program]
+clu [options] <compiled program: a directory or .jar> [arguments of the program]
+clu [options] --compile <out> <unit.clu>...
 clu [options] --interface <unit.clu>
   --check           check the program and report problems, do not run it
   --print           print the parsed program as CLU source text
@@ -66,8 +68,11 @@ clu [options] --interface <unit.clu>
   --backend=NAME    how the program runs: interp (default), the interpreter,
                     or jvm, translated to JVM classes (incomplete)
   --lib PATH        a library unit that the program uses: a .clu file, a .spc
-                    file (headings only), or a directory with such files;
-                    may be given several times
+                    file (headings only), a directory with such files, or a
+                    directory or .jar file of compiled units; may be given
+                    several times
+  --compile OUT     compile the units and write them to OUT, a directory or a
+                    .jar file; the --lib units are used but not written
   --interface FILE  print the interface of the unit FILE as the text of a
                     .spc file; the library units are used to check it
 ```
@@ -106,8 +111,32 @@ both the interface and the implementation of a module are given, they must
 agree. An interface names the width of `int` it was written for and cannot be
 used with the other width.
 
-`docs/separate-compilation.md` has the design, including the plan for
-compiled libraries.
+`docs/separate-compilation.md` has the design.
+
+### Compiled units
+
+`--compile` translates units to JVM classes ahead of time and writes them,
+with their interfaces and sources, to a directory or a `.jar` file:
+
+```
+clu --compile word32 libraries/word32.clu            # a library
+clu --compile digest.jar --lib word32 libraries/digest.clu
+clu --backend=jvm --lib word32 --lib digest.jar prog.clu
+clu --compile prog.jar --lib word32 --lib digest.jar prog.clu
+clu --backend=jvm --lib word32 --lib digest.jar prog.jar
+```
+
+- A program is checked against the interfaces of the compiled units only.
+  Their sources are analyzed only if the program needs a class they do not
+  have: an instance of one of their parameterized modules for a type of
+  another unit, or a loop of another unit over one of their iterators.
+- Each compiled unit records the width of `int`, the version of the
+  implementation and the interfaces of the units it uses. A program whose
+  units do not fit together is rejected before it starts, with exit status 1
+  and a message that names the unit to compile again.
+- A library unit that uses modules of the program is compiled with the
+  program's source given with `--lib`.
+- The interpreter runs the sources stored with the compiled units.
 
 The first real libraries are CLU-word32 (unsigned 32-bit words) and
 CLU-digest (SHA-256, RIPEMD-160), kept in the oracle repository under
@@ -148,6 +177,12 @@ own (`golden-jvm-pass.txt`, `golden64-jvm-pass.txt`, ...) and reports in
 the class-file verifier. A case that uses a construct the back end does not
 translate yet counts as unsupported; the test prints the most frequent
 reasons.
+
+Some golden sets run on the bytecode back end in three more ways, with the
+same pass lists: with every class made from its key alone, as when a class
+compiled ahead of time names it (`golden-jvm-keys-report.txt`); with all
+units compiled ahead of time (`-jvm-compiled`); and, for the programs of
+several units, with only the library units compiled (`-jvm-libraries`).
 
 The golden cases run in parallel, each in a working directory of its own:
 `-Dclu.golden.threads=N` cases at a time, by default half the number of

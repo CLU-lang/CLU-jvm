@@ -292,6 +292,62 @@ Consequences:
   `Link.call`), would allow defining program classes in the application
   loader. It is kept as a fallback if startup measurements call for it.
 
+**Compiled units (M6a).** `clu --compile OUT units...` translates units ahead
+of time (`jvm/Units.java`); a program then runs with them as `--lib OUT`, or
+is itself one of them (`clu OUT.jar`). What was built:
+
+- **Every class can be made from its key.** `jvm/KeyReader.java` reads a key
+  back with the symbols of an analysis: routine instances (`u.`, `l.`),
+  homes of own variables (`o.`), generic operations (`g.`), base classes and
+  interfaces (`y.`, `p.`), bodies (`b.`, by lowering the function that
+  contains the loop and finding the loop by its number) and iterator copies
+  (`c.`). A class name is the escaped key, so the key comes back from the
+  name (`Names.key`); a set records the keys of the names that are hashes.
+  Only routine values (`v.`) need the class that names them: their classes
+  are compiled with every unit that makes such a value. The test mode
+  `-Dclu.jvm.decode=true` makes every class from its key; all golden cases
+  pass in it (`GoldenTest`, `-jvm-keys`).
+- **Two realms** (`jvm/Realm.java`). The front realm has the units given as
+  source and only the interfaces of the compiled units; it checks the program
+  and translates its own units. The full realm analyzes the sources of all
+  units, and is made only when a class of a compiled unit is missing. The
+  realms meet only in class names: the code of one invokes the classes of the
+  other by name, and a name means the same code in both. A class is made by
+  the realm that registered it if that realm has its code, otherwise by the
+  realm that has it, from its key.
+- **Interfaces with representations.** Code compiled against an interface
+  passes values of a cluster type in the form of the representation, so the
+  stored interface has `rep = <type>` instead of `rep = any`, and its hash
+  covers the representations. The front realm takes the kinds of the
+  compiled clusters from it. A routine of an interface unit is implemented in
+  CLU, by a compiled unit; only the specifications of the library are
+  implemented in Java (`ProgramIndex.isJava`).
+- **What a set holds.** The classes whose code belongs to the compiled units
+  or to the library, and the classes made only of the types and kinds they
+  name (generic operations, routine values, interfaces). Instances of the
+  modules of other units, and copies of their iterators for the loops of the
+  compiled units, are left to those units: they are made from the stored
+  source when the program runs. So a change to the body of a unit requires
+  compiling only that unit again. The roots are the routines without
+  parameters; classes whose names would be hashes, such as the endless
+  instances of polymorphic recursion, are made when the program runs.
+- **Layout** (`jvm/CompiledSet.java`, `jvm/CompiledUnit.java`): the classes
+  under `clu/i/`, and for each unit in `META-INF/clu/UNIT/` its interface,
+  its source and include files, and `unit.properties` with the width of
+  `int`, the conventions of the generated code (a version number and a hash
+  of the text of the library, `Units.abi()`), the hash of the interface and
+  the hashes of the interfaces of the units it refers to.
+- **Linking** (`Units.link`) rejects units of another width of `int` or
+  another version, two units with one name, two programs, a missing unit and
+  a unit compiled against another interface of a unit it uses, each with a
+  message that names the unit to compile again.
+
+Deviations from the plan above: there is no serialized IR. The intermediate
+form of a compiled unit is its source, which the front end analyzes again
+when a class must be made from it; the runtime therefore includes the front
+end. The facts of a unit are files in `META-INF/clu`, not class-file
+attributes, so tools can read them without parsing classes.
+
 ## 7. Iterators
 
 **Decision:**
@@ -829,9 +885,14 @@ methods of the runtime; M7b, the operations that do (`equal`, `similar`,
 oneofs and variants) and `istream`; M7c, `any` and `force`, the operations
 that return a `date`, and the removal of the bridge. Compiling the parts of
 the library written in CLU at build time moves to M6, which writes compiled
-classes in any case.
+classes in any case. M6 is done in two parts as well: M6a, compiled units;
+M6b, the library compiled at build time with the same means.
 
-**Status:** M7c done (see section 12, "`any`, `force` and dates"): the
+**Status:** M6a done (see section 6, "Compiled units"): units are compiled
+ahead of time with `--compile`, and a program runs with them, checked
+against their interfaces only; every golden case passes with every class
+made from its key, and with all units compiled. M6b, compiling the library
+at build time, is next. M7c done (see section 12, "`any`, `force` and dates"): the
 generated code needs nothing of the interpreter; the bridge, the constants of
 generated classes and `CompiledRoutine` are gone. M7b done (see section 12,
 "Generic operations"). M7a done (see
@@ -894,7 +955,7 @@ then the bounds of `fetch` again. These are the first targets of M9.
 | M3 | arrays, sequences, records, structs, oneofs, variants, `tagcase`; hoisting and inline checks |
 | M4 | user iterators: cloned callbacks with body classes, inlining of small iterators; built-in iterators |
 | M5 | clusters, `own` variables, `up`/`down`/`cvt`, procedure and iterator values, several results |
-| M6 (after M7) | parameterized modules: IR serialization, specializer, instance registry in the loader, `where` operations; `cluc` and the class-file attributes of separate compilation; the CLU-written parts of the library compiled at build time |
+| M6 (after M7) | M6a compiled units: classes made from their keys, two realms, `--compile`, compiled sets with interfaces and sources, checks when linking; M6b the CLU-written parts of the library compiled at build time |
 | M7 | the whole library without the bridge: M7a operations without operations of type parameters, M7b the generic operations and `istream`, M7c `any`/`force`, dates, removal of the bridge |
 | M8 | cutting in rounds, stress modes; all golden cases green on both back ends; `--backend=jvm` becomes the default |
 | M9 | performance work driven by the benchmark set: range facts, constant-operand checks, loop versions, string building |

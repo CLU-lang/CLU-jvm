@@ -31,6 +31,19 @@ class NamesTest {
     }
 
     @Test
+    void keysAreReadBackFromNames() {
+        List<String> keys = List.of("u.Foo", "u.f^oo", "u.$46oo", "u.stack[int]$push", "l.table[string,int]$lookup",
+                "u.f[\"a,b\u00e9\"]", "c.u.upto|b.u.start_up#0", "g.j.array[@Thing]$print", "u.f['\u0100']");
+        for (String k : keys) {
+            assertEquals(k, Names.key(Names.className(k)));
+        }
+        String hashed = Names.className("u.f[" + "array[".repeat(60) + "int" + "]".repeat(60) + "]");
+        assertTrue(Names.isHashed(hashed), hashed);
+        assertEquals(null, Names.key(hashed));
+        assertTrue(!Names.isHashed(Names.className("u.h")));
+    }
+
+    @Test
     void longKeysAreHashed() {
         String key = "u.f[" + "array[".repeat(60) + "int" + "]".repeat(60) + "]";
         String name = Names.className(key);

@@ -1,5 +1,6 @@
 package org.clu.ir;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,8 +10,19 @@ public final class Uses {
 
     private final Map<Ir.Var, Integer> counts = new IdentityHashMap<>();
     private boolean yields;
+    private final List<Ir.ForIter> fors = new ArrayList<>();
 
     private Uses() {
+    }
+
+    /**
+     * The for statements over iterators written in CLU in a statement, in the order of the
+     * text, an outer one before the ones in its body.
+     */
+    public static List<Ir.ForIter> forStatements(Ir.Stmt s) {
+        Uses u = new Uses();
+        u.stmt(s);
+        return u.fors;
     }
 
     /**
@@ -97,6 +109,7 @@ public final class Uses {
                 stmt(f.body());
             }
             case Ir.ForIter f -> {
+                fors.add(f);
                 f.vars().forEach(this::use);
                 if (f.target() != null) {
                     expr(f.target());

@@ -229,7 +229,7 @@ final class RuntimeCalls {
     Ir.Expr iteration(Type.ClusterType ct, org.clu.sema.OpRef ref, List<Ir.Expr> a) {
         List<Ir.Kind> seq = List.of(Ir.Kind.REF);
         if (ct == null) {
-            boolean library = ref.routine() != null && ref.routine().isSpecification() && index.isLibrary(ref.routine());
+            boolean library = ref.routine() != null && index.isJava(ref.routine());
             return library && ref.name().equals("_environs") ? call("Sys", "environs", seq) : null;
         }
         if (!ct.cluster().isLibrary() || !ct.cluster().name().equals("stream")) {

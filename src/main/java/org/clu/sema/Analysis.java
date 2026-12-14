@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.clu.ast.Expr;
 import org.clu.ast.Name;
@@ -13,6 +14,7 @@ import org.clu.ast.TypeSpec;
 import org.clu.diag.Diagnostic;
 import org.clu.diag.Severity;
 import org.clu.parse.ParseResult;
+import org.clu.source.SourceText;
 
 /**
  * The result of the static analysis of one source text: what every name refers to, the type of
@@ -103,5 +105,89 @@ public final class Analysis {
 
     public List<Symbol.Cluster> clusters() {
         return Collections.unmodifiableList(clusters);
+    }
+
+    /**
+     * The units whose modules the text refers to, other than itself and the library: the source
+     * texts of the units that define the modules it names, the types of its expressions and the
+     * operations it invokes.
+     */
+    public Set<SourceText> referencedUnits() {
+        Set<SourceText> units = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Symbol s : symbols.values()) {
+            module(s, units);
+        }
+        for (Type t : types.values()) {
+            type(t, units, seen);
+        }
+        for (OpRef r : operations.values()) {
+            opRef(r, units, seen);
+        }
+        for (Den d : denotations.values()) {
+            switch (d) {
+                case Den.Value v -> type(v.type(), units, seen);
+                case Den.Routine r -> opRef(r.ref(), units, seen);
+                case Den.TypeDen t -> type(t.type(), units, seen);
+                case Den.Multi m -> m.types().forEach(t -> type(t, units, seen));
+                default -> {
+                }
+            }
+        }
+        units.remove(parse.source());
+        for (Analysis a : Library.get().sources()) {
+            units.remove(a.parse().source());
+        }
+        for (Analysis a : Library.get().specifications()) {
+            units.remove(a.parse().source());
+        }
+        return units;
+    }
+
+    private static void module(Symbol s, Set<SourceText> units) {
+        Symbol top = s instanceof Symbol.Routine r && r.owner() != null ? r.owner() : s;
+        boolean library = top instanceof Symbol.Cluster c && c.isLibrary();
+        if (top.unit() != null && !library) {
+            units.add(top.unit());
+        }
+    }
+
+    private static void opRef(OpRef r, Set<SourceText> units, Set<Object> seen) {
+        if (r.routine() != null) {
+            module(r.routine(), units);
+        }
+        if (r.owner() != null) {
+            type(r.owner(), units, seen);
+        }
+        r.typeArgs().forEach(a -> arg(a, units, seen));
+        if (r.type() != null) {
+            type(r.type(), units, seen);
+        }
+    }
+
+    private static void arg(TypeArg a, Set<SourceText> units, Set<Object> seen) {
+        if (a instanceof Type t) {
+            type(t, units, seen);
+        }
+    }
+
+    private static void type(Type t, Set<SourceText> units, Set<Object> seen) {
+        if (t == null || !seen.add(t)) {
+            return;
+        }
+        switch (t) {
+            case Type.ClusterType ct -> {
+                module(ct.cluster(), units);
+                ct.args().forEach(a -> arg(a, units, seen));
+            }
+            case Type.SelectorType st -> st.fields().forEach(f -> type(f.type(), units, seen));
+            case Type.ApplyType at -> {
+                at.args().forEach(x -> type(x, units, seen));
+                at.results().forEach(x -> type(x, units, seen));
+                at.signals().forEach(g -> g.types().forEach(x -> type(x, units, seen)));
+            }
+            default -> {
+            }
+        }
     }
 }

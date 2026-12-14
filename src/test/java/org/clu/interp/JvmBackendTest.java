@@ -23,7 +23,7 @@ class JvmBackendTest {
     /** Runs a program on both back ends and checks that both give this output and status. */
     private static void check(String program, int intBits, String expected, int status) {
         LanguageOptions options = new LanguageOptions(intBits);
-        for (ProgramRunner.Backend backend : ProgramRunner.Backend.values()) {
+        for (ProgramRunner.Backend backend : ProgramRunner.Backend.basic()) {
             ProgramRunner.Result r = ProgramRunner.run(new SourceText("test.clu", program), List.of(), Path.of("."),
                     options, new byte[0], List.of(), backend);
             assertEquals(expected, r.outText(), backend + ": output; " + r.errText());

@@ -25,6 +25,11 @@ import org.clu.ast.Stmt;
  * {@code int} and a hash of the interface. The hash covers the modules with their parameters,
  * types and requirements. It does not depend on the order of the modules in the unit, on the
  * names of the arguments or on the layout.
+ *
+ * <p>For the units that the JVM implementation compiles ahead of time, the interface is written
+ * with the representations of the clusters instead of {@code rep = any}: code compiled against
+ * the interface passes values of a cluster type in the form of its representation. Their hash
+ * covers the representations too.
  */
 public final class InterfaceWriter {
 
@@ -41,11 +46,22 @@ public final class InterfaceWriter {
      * @param options the options the unit was analyzed with
      */
     public static String write(Analysis unit, LanguageOptions options) {
+        return write(unit, options, false);
+    }
+
+    /**
+     * The interface of a unit.
+     *
+     * @param unit    a unit without errors
+     * @param options the options the unit was analyzed with
+     * @param reps    whether the clusters are written with their representations
+     */
+    public static String write(Analysis unit, LanguageOptions options, boolean reps) {
         requireChecked(unit);
         StringBuilder b = new StringBuilder();
         b.append("% CLU interface ").append(VERSION).append('\n');
         b.append("% int-bits: ").append(options.intBits()).append('\n');
-        b.append("% interface-hash: ").append(hash(unit)).append('\n');
+        b.append("% interface-hash: ").append(hash(unit, reps)).append('\n');
         for (Definition d : unit.parse().unit().definitions()) {
             switch (d) {
                 case Definition.Routine r -> {
@@ -57,7 +73,7 @@ public final class InterfaceWriter {
                 case Definition.Cluster c -> {
                     if (unit.symbol(c.name()) instanceof Symbol.Cluster s) {
                         b.append('\n');
-                        cluster(b, s);
+                        cluster(b, s, reps);
                     }
                 }
                 default -> {
@@ -69,6 +85,14 @@ public final class InterfaceWriter {
 
     /** The hash of the interface of a unit: {@code sha256:} and 64 hexadecimal digits. */
     public static String hash(Analysis unit) {
+        return hash(unit, false);
+    }
+
+    /**
+     * The hash of the interface of a unit, with the representations of its clusters if
+     * {@code reps} is set.
+     */
+    public static String hash(Analysis unit, boolean reps) {
         requireChecked(unit);
         // One entry for each module, sorted by name.
         TreeMap<String, String> modules = new TreeMap<>();
@@ -82,6 +106,9 @@ public final class InterfaceWriter {
             TreeSet<String> exported = exported(c);
             b.append(c.name()).append(" = cluster").append(parameters(c.params)).append(" is ")
                     .append(String.join(", ", exported)).append(requirements(c.requirements, " ")).append('\n');
+            if (reps) {
+                b.append("  rep = ").append(c.rep()).append('\n');
+            }
             for (String name : exported) {
                 Symbol.Routine r = c.routine(name);
                 if (r != null) {
@@ -121,7 +148,7 @@ public final class InterfaceWriter {
         return names;
     }
 
-    private static void cluster(StringBuilder b, Symbol.Cluster c) {
+    private static void cluster(StringBuilder b, Symbol.Cluster c, boolean reps) {
         StringJoiner operations = new StringJoiner(", ");
         List<Symbol.Routine> exported = new ArrayList<>();
         for (Name n : c.node().operations()) {
@@ -132,7 +159,7 @@ public final class InterfaceWriter {
         }
         b.append(c.name()).append(" = cluster").append(parameters(c.params)).append(" is ").append(operations)
                 .append(requirements(c.requirements, "\n            ")).append('\n');
-        b.append("    rep = any\n");
+        b.append("    rep = ").append(reps ? c.rep().toString() : "any").append('\n');
         for (Symbol.Routine r : exported) {
             routine(b, r, "    ");
         }
