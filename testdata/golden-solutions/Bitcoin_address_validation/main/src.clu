@@ -3,153 +3,10 @@
 % Decodes the base58 address into 25 bytes (invalid if a character is not
 % in the alphabet or the number does not fit), and compares the last four
 % bytes with the first four of a double SHA-256 digest of the first 21.
-% SHA-256 is written out in CLU as in the Bitcoin/public point to address
-% solution: a 32-bit word is kept as two 16-bit halves, so that it works
-% with 32-bit and 64-bit integers alike.
+% SHA-256 comes from the CLU-digest library (on top of CLU-word32), which
+% works with 32-bit and 64-bit integers alike.
 
-word = struct[hi, lo: int]
 bytes = array[int]
-
-mask = 65535
-
-w = proc (hi, lo: int) returns (word)
-    return (word${hi: hi, lo: lo})
-    end w
-
-% "6a09e667" -> its word
-hexw = proc (s: string) returns (word)
-    v: array[int] := array[int]$[0, 0]
-    for i: int in int$from_to(1, 8) do
-        c: char := s[i]
-        d: int
-        if c >= '0' cand c <= '9' then d := char$c2i(c) - char$c2i('0')
-        else d := char$c2i(c) - char$c2i('a') + 10
-        end
-        k: int := (i - 1) / 4 + 1
-        v[k] := 16 * v[k] + d
-        end
-    return (w(v[1], v[2]))
-    end hexw
-
-add = proc (a, b: word) returns (word)
-    lo: int := a.lo + b.lo
-    return (w((a.hi + b.hi + lo / 65536) // 65536, lo // 65536))
-    end add
-
-band = proc (a, b: word) returns (word)
-    return (w(i_and(a.hi, b.hi), i_and(a.lo, b.lo)))
-    end band
-
-bor = proc (a, b: word) returns (word)
-    return (w(i_or(a.hi, b.hi), i_or(a.lo, b.lo)))
-    end bor
-
-bxor = proc (a, b: word) returns (word)
-    return (w(i_xor(a.hi, b.hi), i_xor(a.lo, b.lo)))
-    end bxor
-
-bnot = proc (a: word) returns (word)
-    return (w(i_and(i_not(a.hi), mask), i_and(i_not(a.lo), mask)))
-    end bnot
-
-rotl = proc (a: word, n: int) returns (word)
-    n := n // 32
-    hi: int := a.hi
-    lo: int := a.lo
-    if n >= 16 then
-        hi, lo := lo, hi
-        n := n - 16
-        end
-    if n = 0 then return (w(hi, lo)) end
-    return (w((hi * 2 ** n) // 65536 + lo / 2 ** (16 - n),
-              (lo * 2 ** n) // 65536 + hi / 2 ** (16 - n)))
-    end rotl
-
-rotr = proc (a: word, n: int) returns (word)
-    return (rotl(a, 32 - n))
-    end rotr
-
-shr = proc (a: word, n: int) returns (word)
-    % n < 16 here
-    return (w(a.hi / 2 ** n, (a.lo / 2 ** n) + (a.hi // 2 ** n) * 2 ** (16 - n)))
-    end shr
-
-% ---- SHA-256 (big-endian words)
-
-sha256 = proc (msg: bytes) returns (bytes)
-    k: array[word] := array[word]$new()
-    for s: string in sequence[string]$elements(sequence[string]$[
-            "428a2f98", "71374491", "b5c0fbcf", "e9b5dba5", "3956c25b", "59f111f1", "923f82a4", "ab1c5ed5",
-            "d807aa98", "12835b01", "243185be", "550c7dc3", "72be5d74", "80deb1fe", "9bdc06a7", "c19bf174",
-            "e49b69c1", "efbe4786", "0fc19dc6", "240ca1cc", "2de92c6f", "4a7484aa", "5cb0a9dc", "76f988da",
-            "983e5152", "a831c66d", "b00327c8", "bf597fc7", "c6e00bf3", "d5a79147", "06ca6351", "14292967",
-            "27b70a85", "2e1b2138", "4d2c6dfc", "53380d13", "650a7354", "766a0abb", "81c2c92e", "92722c85",
-            "a2bfe8a1", "a81a664b", "c24b8b70", "c76c51a3", "d192e819", "d6990624", "f40e3585", "106aa070",
-            "19a4c116", "1e376c08", "2748774c", "34b0bcb5", "391c0cb3", "4ed8aa4a", "5b9cca4f", "682e6ff3",
-            "748f82ee", "78a5636f", "84c87814", "8cc70208", "90befffa", "a4506ceb", "bef9a3f7", "c67178f2"]) do
-        array[word]$addh(k, hexw(s))
-        end
-    h: array[word] := array[word]$new()
-    for s: string in sequence[string]$elements(sequence[string]$["6a09e667", "bb67ae85", "3c6ef372",
-            "a54ff53a", "510e527f", "9b05688c", "1f83d9ab", "5be0cd19"]) do
-        array[word]$addh(h, hexw(s))
-        end
-    m: bytes := pad(msg, true)
-    for block: int in int$from_to_by(1, bytes$size(m), 64) do
-        ws: array[word] := array[word]$new()
-        for t: int in int$from_to(0, 15) do
-            i: int := block + 4 * t
-            array[word]$addh(ws, w(256 * m[i] + m[i + 1], 256 * m[i + 2] + m[i + 3]))
-            end
-        for t: int in int$from_to(17, 64) do
-            x: word := ws[t - 15]
-            y: word := ws[t - 2]
-            s0: word := bxor(bxor(rotr(x, 7), rotr(x, 18)), shr(x, 3))
-            s1: word := bxor(bxor(rotr(y, 17), rotr(y, 19)), shr(y, 10))
-            array[word]$addh(ws, add(add(ws[t - 16], s0), add(ws[t - 7], s1)))
-            end
-        v: array[word] := array[word]$copy(h)
-        for t: int in int$from_to(1, 64) do
-            e: word := v[5]
-            a: word := v[1]
-            s1: word := bxor(bxor(rotr(e, 6), rotr(e, 11)), rotr(e, 25))
-            ch: word := bxor(band(e, v[6]), band(bnot(e), v[7]))
-            t1: word := add(add(add(v[8], s1), add(ch, k[t])), ws[t])
-            s0: word := bxor(bxor(rotr(a, 2), rotr(a, 13)), rotr(a, 22))
-            maj: word := bxor(bxor(band(a, v[2]), band(a, v[3])), band(v[2], v[3]))
-            t2: word := add(s0, maj)
-            for i: int in int$from_to_by(8, 2, -1) do v[i] := v[i - 1] end
-            v[5] := add(v[5], t1)
-            v[1] := add(t1, t2)
-            end
-        for i: int in int$from_to(1, 8) do h[i] := add(h[i], v[i]) end
-        end
-    out: bytes := bytes$new()
-    for x: word in array[word]$elements(h) do
-        bytes$addh(out, x.hi / 256)
-        bytes$addh(out, x.hi // 256)
-        bytes$addh(out, x.lo / 256)
-        bytes$addh(out, x.lo // 256)
-        end
-    return (out)
-    end sha256
-
-% Padding of SHA-256 (big-endian length) and RIPEMD-160 (little-endian).
-pad = proc (msg: bytes, big_endian: bool) returns (bytes)
-    m: bytes := bytes$copy(msg)
-    bytes$set_low(m, 1)
-    bits: int := 8 * bytes$size(msg)
-    bytes$addh(m, 128)
-    while bytes$size(m) // 64 ~= 56 do bytes$addh(m, 0) end
-    len: bytes := bytes$new()
-    for k: int in int$from_to(0, 7) do
-        if k < 4 then bytes$addh(len, (bits / 256 ** k) // 256) else bytes$addh(len, 0) end
-        end
-    for k: int in int$from_to(1, 8) do
-        if big_endian then bytes$addh(m, len[9 - k]) else bytes$addh(m, len[k]) end
-        end
-    return (m)
-    end pad
 
 % The 25 bytes of a base58 string, high byte first.
 decode58 = proc (s: string) returns (bytes) signals (invalid)
@@ -174,7 +31,7 @@ valid = proc (address: string) returns (bool)
         except when invalid: return (false) end
     head: bytes := bytes$new()
     for i: int in int$from_to(1, 21) do bytes$addh(head, b[i]) end
-    check: bytes := sha256(sha256(head))
+    check: bytes := digest$sha256(digest$sha256(head))
     for i: int in int$from_to(1, 4) do
         if check[i] ~= b[21 + i] then return (false) end
         end

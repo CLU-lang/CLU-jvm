@@ -107,6 +107,12 @@ used with the other width.
 `docs/separate-compilation.md` has the design, including the plan for
 compiled libraries.
 
+The first real libraries are CLU-word32 (unsigned 32-bit words) and
+CLU-digest (SHA-256, RIPEMD-160), kept in the oracle repository under
+`libraries/`. Seven Rosetta Code solutions use them; their golden cases
+(`testdata/golden-solutions/<task>/main/lib/`) and the unit cases
+`word32_ops` and `digest_vectors` bring a copy of the libraries along.
+
 ## Tests
 
 `./mvnw verify` runs

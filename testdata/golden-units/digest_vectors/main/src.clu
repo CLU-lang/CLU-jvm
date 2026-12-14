@@ -1,0 +1,25 @@
+% Checks the digest library on the messages of the standard input, one per
+% line (an empty line is the empty message). For each message the program
+% prints its length, the SHA-256 and the RIPEMD-160 digest, and the size and
+% the last 8 bytes of the message padded big-endian and little-endian.
+% scripts/make_digest_vectors.py writes the messages and the expected output.
+
+start_up = proc ()
+    pi: stream := stream$primary_input()
+    po: stream := stream$primary_output()
+    while ~stream$empty(pi) do
+        s: string := stream$getl(pi)
+        b: array[int] := digest$string_bytes(s)
+        stream$putl(po, int$unparse(string$size(s)) || " sha256 " || digest$hex(digest$sha256(b)))
+        stream$putl(po, int$unparse(string$size(s)) || " ripemd160 " || digest$hex(digest$ripemd160(b)))
+        for big: bool in sequence[bool]$elements(sequence[bool]$[true, false]) do
+            m: array[int] := digest$pad(b, big)
+            n: int := array[int]$size(m)
+            tail: array[int] := array[int]$new()
+            for i: int in int$from_to(array[int]$high(m) - 7, array[int]$high(m)) do
+                array[int]$addh(tail, m[i])
+                end
+            stream$putl(po, int$unparse(string$size(s)) || " pad " || int$unparse(n) || " " || digest$hex(tail))
+            end
+        end
+    end start_up

@@ -1,106 +1,56 @@
 % Rosetta Code: MD4
 % https://rosettacode.org/wiki/MD4
-% MD4 (RFC 1320) from scratch, with the test vectors of the RFC. A 32-bit
-% word is kept as two 16-bit halves, so the additions modulo 2^32 never
-% overflow and the program runs the same with 32-bit and with 64-bit
-% integers. The bit operations come from useful.lib.
-
-word = struct[hi, lo: int]
-
-mask = 65535
-
-w = proc (hi, lo: int) returns (word)
-    return (word${hi: hi, lo: lo})
-    end w
-
-add = proc (a, b: word) returns (word)
-    lo: int := a.lo + b.lo
-    return (w((a.hi + b.hi + lo / 65536) // 65536, lo // 65536))
-    end add
-
-band = proc (a, b: word) returns (word)
-    return (w(i_and(a.hi, b.hi), i_and(a.lo, b.lo)))
-    end band
-
-bor = proc (a, b: word) returns (word)
-    return (w(i_or(a.hi, b.hi), i_or(a.lo, b.lo)))
-    end bor
-
-bxor = proc (a, b: word) returns (word)
-    return (w(i_xor(a.hi, b.hi), i_xor(a.lo, b.lo)))
-    end bxor
-
-bnot = proc (a: word) returns (word)
-    return (w(i_and(i_not(a.hi), mask), i_and(i_not(a.lo), mask)))
-    end bnot
-
-rotl = proc (a: word, n: int) returns (word)
-    hi: int := a.hi
-    lo: int := a.lo
-    if n >= 16 then
-        hi, lo := lo, hi
-        n := n - 16
-        end
-    if n = 0 then return (w(hi, lo)) end
-    return (w((hi * 2 ** n) // 65536 + lo / 2 ** (16 - n),
-              (lo * 2 ** n) // 65536 + hi / 2 ** (16 - n)))
-    end rotl
+% MD4 (RFC 1320) from scratch, with the test vectors of the RFC. The 32-bit
+% words and their operations come from the CLU-word32 library, the padding
+% and the hexadecimal output from CLU-digest; both give the same results
+% with 32-bit and with 64-bit integers.
 
 md4 = proc (msg: string) returns (string)
-    bytes: array[int] := array[int]$new()
-    for c: char in string$chars(msg) do array[int]$addh(bytes, char$c2i(c)) end
-    bits: int := 8 * array[int]$size(bytes)
-    array[int]$addh(bytes, 128)
-    while array[int]$size(bytes) // 64 ~= 56 do array[int]$addh(bytes, 0) end
-    for k: int in int$from_to(0, 7) do
-        if k < 4 then array[int]$addh(bytes, (bits / 256 ** k) // 256) else array[int]$addh(bytes, 0) end
-        end
-    h: array[word] := array[word]$[w(26437, 8961), w(61389, 43913), w(39098, 56574), w(4146, 21622)]
-    k2: word := w(23170, 31129)    % 5a827999
-    k3: word := w(28377, 60321)    % 6ed9eba1
+    m: array[int] := digest$pad(digest$string_bytes(msg), false)
+    h: array[word32] := array[word32]$[word32$parse("67452301"), word32$parse("efcdab89"),
+                                       word32$parse("98badcfe"), word32$parse("10325476")]
+    k2: word32 := word32$parse("5a827999")
+    k3: word32 := word32$parse("6ed9eba1")
     r2: sequence[int] := sequence[int]$[0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15]
     r3: sequence[int] := sequence[int]$[0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]
     s1: sequence[int] := sequence[int]$[3, 7, 11, 19]
     s2: sequence[int] := sequence[int]$[3, 5, 9, 13]
     s3: sequence[int] := sequence[int]$[3, 9, 11, 15]
-    for block: int in int$from_to_by(1, array[int]$size(bytes), 64) do
-        x: array[word] := array[word]$new()
-        array[word]$set_low(x, 0)
+    for block: int in int$from_to_by(1, array[int]$size(m), 64) do
+        x: array[word32] := array[word32]$new()
+        array[word32]$set_low(x, 0)
         for t: int in int$from_to(0, 15) do
             i: int := block + 4 * t
-            array[word]$addh(x, w(256 * bytes[i + 3] + bytes[i + 2], 256 * bytes[i + 1] + bytes[i]))
+            array[word32]$addh(x, word32$from_bytes(m[i + 3], m[i + 2], m[i + 1], m[i]))
             end
-        v: array[word] := array[word]$copy(h)
-        array[word]$set_low(v, 0)
+        v: array[word32] := array[word32]$copy(h)
+        array[word32]$set_low(v, 0)
         for j: int in int$from_to(0, 47) do
-            a: word := v[(64 - j) // 4]
-            b: word := v[(65 - j) // 4]
-            c: word := v[(66 - j) // 4]
-            d: word := v[(67 - j) // 4]
-            f: word
+            a: word32 := v[(64 - j) // 4]
+            b: word32 := v[(65 - j) // 4]
+            c: word32 := v[(66 - j) // 4]
+            d: word32 := v[(67 - j) // 4]
+            f: word32
             s: int
             if j < 16 then
-                f := add(bor(band(b, c), band(bnot(b), d)), x[j])
+                f := ((b & c) | (~b & d)) + x[j]
                 s := s1[j // 4 + 1]
             elseif j < 32 then
-                f := add(add(bor(bor(band(b, c), band(b, d)), band(c, d)), x[r2[j - 15]]), k2)
+                f := ((b & c) | (b & d) | (c & d)) + x[r2[j - 15]] + k2
                 s := s2[j // 4 + 1]
             else
-                f := add(add(bxor(bxor(b, c), d), x[r3[j - 31]]), k3)
+                f := word32$xor(word32$xor(b, c), d) + x[r3[j - 31]] + k3
                 s := s3[j // 4 + 1]
             end
-            v[(64 - j) // 4] := rotl(add(a, f), s)
+            v[(64 - j) // 4] := word32$rotl(a + f, s)
             end
-        for i: int in int$from_to(0, 3) do h[i + 1] := add(h[i + 1], v[i]) end
+        for i: int in int$from_to(0, 3) do h[i + 1] := h[i + 1] + v[i] end
         end
-    digits: string := "0123456789abcdef"
-    out: string := ""
-    for x: word in array[word]$elements(h) do
-        for b: int in sequence[int]$elements(sequence[int]$[x.lo // 256, x.lo / 256, x.hi // 256, x.hi / 256]) do
-            out := out || string$c2s(digits[b / 16 + 1]) || string$c2s(digits[b // 16 + 1])
-            end
+    out: array[int] := array[int]$new()
+    for x: word32 in array[word32]$elements(h) do
+        for j: int in int$from_to(0, 3) do array[int]$addh(out, word32$byte(x, j)) end
         end
-    return (out)
+    return (digest$hex(out))
     end md4
 
 start_up = proc ()

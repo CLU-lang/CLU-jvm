@@ -3,5 +3,5 @@
  "oracle": "oracle32",
  "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
  "exit_status": 255,
- "seconds": 0.3
+ "seconds": 0.01
 }

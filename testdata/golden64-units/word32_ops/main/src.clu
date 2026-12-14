@@ -1,0 +1,83 @@
+% Checks every operation of the word32 library on the cases of the standard
+% input. Each line is an operation with its arguments: words in hexadecimal,
+% ints in decimal. The program prints the line, " -> " and the result: a word
+% (8 hexadecimal digits), an int, a bool, or the name of the signal raised.
+% scripts/make_word32_vectors.py writes the cases and the expected output.
+
+start_up = proc ()
+    pi: stream := stream$primary_input()
+    po: stream := stream$primary_output()
+    while ~stream$empty(pi) do
+        line: string := stream$getl(pi)
+        if string$size(line) > 0 then
+            stream$putl(po, line || " -> " || run(fields(line)))
+            end
+        end
+    end start_up
+
+fields = proc (s: string) returns (array[string])
+    result: array[string] := array[string]$new()
+    current: array[char] := array[char]$new()
+    for c: char in string$chars(s || " ") do
+        if c ~= ' ' then
+            array[char]$addh(current, c)
+        elseif array[char]$size(current) > 0 then
+            array[string]$addh(result, string$ac2s(current))
+            current := array[char]$new()
+            end
+        end
+    return (result)
+    end fields
+
+w = proc (s: string) returns (word32)
+    return (word32$parse(s))
+        except when bad_format: return (word32$make(0, 0)) end
+    end w
+
+num = proc (s: string) returns (int)
+    return (int$parse(s))
+        except when bad_format, overflow: return (0) end
+    end num
+
+bool_text = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+    end bool_text
+
+run = proc (f: array[string]) returns (string)
+    op: string := f[1]
+    if op = "make" then return (word32$unparse(word32$make(num(f[2]), num(f[3]))))
+    elseif op = "from_int" then return (word32$unparse(word32$from_int(num(f[2]))))
+    elseif op = "to_int" then return (int$unparse(word32$to_int(w(f[2]))))
+    elseif op = "parse" then
+        s: string := ""
+        if array[string]$size(f) > 1 then s := f[2] end
+        return (word32$unparse(word32$parse(s)))
+    elseif op = "from_bytes" then
+        return (word32$unparse(word32$from_bytes(num(f[2]), num(f[3]), num(f[4]), num(f[5]))))
+    elseif op = "byte" then return (int$unparse(word32$byte(w(f[2]), num(f[3]))))
+    elseif op = "add" then return (word32$unparse(w(f[2]) + w(f[3])))
+    elseif op = "sub" then return (word32$unparse(w(f[2]) - w(f[3])))
+    elseif op = "mul" then return (word32$unparse(w(f[2]) * w(f[3])))
+    elseif op = "and" then return (word32$unparse(w(f[2]) & w(f[3])))
+    elseif op = "or" then return (word32$unparse(w(f[2]) | w(f[3])))
+    elseif op = "xor" then return (word32$unparse(word32$xor(w(f[2]), w(f[3]))))
+    elseif op = "not" then return (word32$unparse(~w(f[2])))
+    elseif op = "shl" then return (word32$unparse(word32$shl(w(f[2]), num(f[3]))))
+    elseif op = "shr" then return (word32$unparse(word32$shr(w(f[2]), num(f[3]))))
+    elseif op = "rotl" then return (word32$unparse(word32$rotl(w(f[2]), num(f[3]))))
+    elseif op = "rotr" then return (word32$unparse(word32$rotr(w(f[2]), num(f[3]))))
+    elseif op = "lt" then return (bool_text(w(f[2]) < w(f[3])))
+    elseif op = "le" then return (bool_text(w(f[2]) <= w(f[3])))
+    elseif op = "gt" then return (bool_text(w(f[2]) > w(f[3])))
+    elseif op = "ge" then return (bool_text(w(f[2]) >= w(f[3])))
+    elseif op = "equal" then return (bool_text(w(f[2]) = w(f[3])))
+    elseif op = "similar" then return (bool_text(word32$similar(w(f[2]), w(f[3]))))
+    elseif op = "copy" then return (word32$unparse(word32$copy(w(f[2]))))
+    else return ("unknown operation")
+    end
+        except when overflow: return ("overflow")
+               when bad_format: return ("bad_format")
+               when negative_shift: return ("negative_shift")
+               when bounds: return ("bounds")
+               end
+    end run

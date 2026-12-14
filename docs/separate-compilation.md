@@ -259,6 +259,12 @@ clu  --cp LIB.jar ... <program.clu>                 run against compiled librari
   implementation.
 - Interface tests: the canonical interface of each library unit is compared
   with a stored `.spc`, and PCLU must accept that `.spc` with `spec`.
+- Real libraries: CLU-word32 and CLU-digest (oracle repository,
+  `libraries/`) are tested against outputs computed in Python
+  (`word32_ops`, `digest_vectors`) and used by seven solutions, whose output
+  did not change when they moved to the libraries. A program names its
+  libraries in a `libs.txt` file; this is a convention of the test scripts
+  only, the command line takes the files with `--lib`.
 
 ## 9. Language server
 

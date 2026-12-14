@@ -1,5 +1,6 @@
 # Golden cases that pass. Maintained by GoldenTest with -Dclu.golden.update=true.
 cluster_and_iterator/main
+digest_vectors/main
 hide_library_module/main
 include_in_library/main
 input_and_arguments/main
@@ -11,3 +12,4 @@ own_instances/main
 parameterized_cluster/main
 polymorphic_recursion/main
 signals_across_units/main
+word32_ops/main
