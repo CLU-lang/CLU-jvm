@@ -235,6 +235,7 @@ delete_file = proc (fn: file_name) signals (not_possible(string)) end delete_fil
 rename_file = proc (from, to: file_name) signals (not_possible(string)) end rename_file
 working_dir = proc () returns (string) end working_dir
 set_working_dir = proc (d: string) signals (bad_format) end set_working_dir
+
 now = proc () returns (date) end now
 user_name = proc () returns (string) end user_name
 
@@ -354,6 +355,7 @@ sin = proc (x: real) returns (real) end sin
 cos = proc (x: real) returns (real) end cos
 tan = proc (x: real) returns (real) signals (overflow, underflow) end tan
 sqrt = proc (x: real) returns (real) signals (complex_result) end sqrt
+
 get_argv = proc () returns (sequence[string]) end get_argv
 get_jcl = proc () returns (string) end get_jcl
 file_exists = proc (fn: file_name) returns (bool) signals (not_possible(string)) end file_exists
@@ -364,6 +366,7 @@ set_connected_dir = proc (s: string) signals (bad_format, not_possible(string)) 
 create_directory = proc (fn: file_name, mode: int) signals (not_possible(string)) end create_directory
 delete_directory = proc (fn: file_name) signals (not_possible(string)) end delete_directory
 file_date = proc (fn: file_name, read: bool) returns (date) signals (not_possible(string)) end file_date
+
 gc = proc () returns (int) end gc
 _get_runtime = proc () returns (int, int, int) end _get_runtime
 
