@@ -1,0 +1,12 @@
+# Golden cases that pass. Maintained by GoldenTest with -Dclu.golden.update=true.
+Arithmetic_numbers/main
+Brazilian_numbers/main
+Calkin-Wilf_sequence/main
+Chaocipher/main
+Curzon_numbers/main
+Duffinian_numbers/main
+Elementary_cellular_automaton_Infinite_length/main
+Fermat_pseudoprimes/main
+Legendre_prime_counting_function/main
+Sphenic_numbers/main
+Super-Poulet_numbers/main

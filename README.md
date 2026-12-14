@@ -16,7 +16,7 @@ those of a PCLU build with a 64-bit `int`.
 | Parser and syntax tree (`org.clu.parse`, `org.clu.ast`) | done; parses the whole corpus |
 | Static analysis (`org.clu.sema`) | done; accepts every corpus program the reference compiler accepts |
 | Interpreter (`org.clu.interp`, `org.clu.rt`) | runs the golden cases; see below for what is missing |
-| Bytecode back end | designed, not started; see `docs/bytecode-backend.md` |
+| Bytecode back end | in progress (M0 of `docs/bytecode-backend.md`): `--backend=jvm` runs a subset |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
 `useful.lib` (string routines, sorting, `heap`, `table`, `maybe`, `time`,
@@ -63,6 +63,8 @@ clu [options] --interface <unit.clu>
   --check           check the program and report problems, do not run it
   --print           print the parsed program as CLU source text
   --int-bits=N      width of int: 32 (default, the reference language) or 64
+  --backend=NAME    how the program runs: interp (default), the interpreter,
+                    or jvm, translated to JVM classes (incomplete)
   --lib PATH        a library unit that the program uses: a .clu file, a .spc
                     file (headings only), or a directory with such files;
                     may be given several times
@@ -139,6 +141,13 @@ implementation three seconds or more are skipped unless
 `-Dclu.golden.slow=true` is given; they take several minutes each.
 `target/golden-report.txt` has the result and the CPU and wall-clock time of
 every case.
+
+Every golden set also runs on the bytecode back end, with pass lists of its
+own (`golden-jvm-pass.txt`, `golden64-jvm-pass.txt`, ...) and reports in
+`target/golden-jvm-report.txt` and so on. Every generated class goes through
+the class-file verifier. A case that uses a construct the back end does not
+translate yet counts as unsupported; the test prints the most frequent
+reasons.
 
 The golden cases run in parallel, each in a working directory of its own:
 `-Dclu.golden.threads=N` cases at a time, by default half the number of

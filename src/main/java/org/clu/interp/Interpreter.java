@@ -122,6 +122,44 @@ public final class Interpreter {
         }
     }
 
+    /**
+     * Runs code of the program, such as compiled code that calls operations of this interpreter,
+     * with the same handling of the end of the program as {@link #run()}.
+     *
+     * @return the exit status: 0, or {@link #EXIT_FAILURE} after an unhandled exception
+     */
+    public int execute(Runnable code) {
+        try {
+            code.run();
+            world.flush();
+            return 0;
+        } catch (ProgramExit e) {
+            world.flush();
+            return e.status;
+        } catch (CluSignal s) {
+            world.output.flush();
+            world.error.puts("failure: " + s.failureText() + "\n");
+            world.flush();
+            return EXIT_FAILURE;
+        }
+    }
+
+    /**
+     * An operation that is implemented in Java, for code that is compiled outside of this
+     * interpreter.
+     *
+     * @param owner    the type the operation belongs to, without parameters of an enclosing
+     *                 module; {@code null} for a library routine of no type
+     * @param name     the name of the operation
+     * @param typeArgs the actual parameters of the operation itself
+     */
+    public CluRoutine builtin(Type owner, String name, List<TypeArg> typeArgs) {
+        if (owner == null) {
+            return builtins.lookup(null, name, List.of());
+        }
+        return resolve(owner, name, null, typeArgs);
+    }
+
     Builtins builtins() {
         return builtins;
     }

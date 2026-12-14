@@ -12,7 +12,8 @@ public final class Cancelled extends RuntimeException {
         super("program cancelled", null, false, false);
     }
 
-    static void check() {
+    /** Throws {@link Cancelled} if the current thread has been interrupted. */
+    public static void check() {
         if (Thread.currentThread().isInterrupted()) {
             throw new Cancelled();
         }

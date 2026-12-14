@@ -188,16 +188,28 @@ implementation are the oracles.
 
 | Kind | Class |
 |---|---|
-| unit (non-parameterized modules) | `clu.u.<unit>` |
-| instance of a parameterized module | `clu.i.<module>$<canonical arguments>` |
+| routine instance (every routine, with or without parameters) | `clu.i.<escaped key>` |
 | layout class for records and structs | `clu.s.R$<kinds>` |
 | procedure value interface | `clu.p.P$<descriptor>` |
 
-The mapping is injective and safe on file systems that ignore case: names are
-lower-cased and escaped (`docs/separate-compilation.md` §5, "Names on the
-JVM"). A name longer than 200 characters is replaced by a 128-bit hash of the
-canonical key; the registry detects the extremely unlikely collision and stops
-with an internal error.
+- **One class per routine instance**, with one public static method named
+  after the routine. A routine without parameters is an instance with no
+  arguments. Grouping the routines of a unit into one class was dropped:
+  routines are created when first invoked, so a unit class would either be
+  generated whole (including the unused library routines) or grow later,
+  which a JVM class cannot.
+- **The key** names the instance completely: `l.` or `u.` for library or
+  program, the cluster with its actual parameters, the routine with its own,
+  as in `u.stack[int]$push` or `l.table[string,int]$lookup`. In type arguments
+  a cluster of the program carries a `@` before its name, so a program cluster
+  that hides a library cluster gives a different key.
+- **The class name** is the key with every character other than `a`–`z`,
+  `0`–`9` and `_` escaped (`^x` for an upper-case letter, `$hh` for other
+  characters), so the mapping is injective and safe on file systems that
+  ignore case (`docs/separate-compilation.md` §5, "Names on the JVM"). A name
+  longer than 200 characters is replaced by a 128-bit hash of the key; the
+  registry detects the extremely unlikely collision and stops with an
+  internal error.
 
 **Loader.** All program classes are defined by one `CluLoader`:
 
@@ -469,16 +481,59 @@ a unit class that exceeds it is split.
 - The parts of the library written in CLU (such as `pstream.clu`) are compiled
   by the back end itself at build time, in a Maven step, and ship as classes.
 
+**State of a program.** The runtime classes are shared by every program in a
+JVM and hold no mutable static state. Everything that belongs to one program
+lives in its generated classes (result fields, own variables, the signal
+state of section 8) or in objects reached through its `CluLoader`. This is
+what lets `GoldenTest` run several programs in one JVM at the same time, and
+it keeps the runtime eligible for the AOT cache.
+
+**Transition: operations of the interpreter.** Until the back end translates
+an operation itself, it invokes the interpreter's object for it: the
+arguments are boxed the interpreter's way (int, bool, char and real as
+`Long`), the result is unboxed. Each class fetches these objects from its
+loader once, in its static initializer, into `static final` fields. The
+interpreter of the same program also provides the environment (standard
+streams, files, command line) and the handling of the end of the program.
+Consequences:
+- Scalars are unboxed in generated code from the start; records, arrays and
+  other objects keep the interpreter's representation until all operations
+  of their type family are translated (M3), because a value must have one
+  representation for every operation that sees it.
+- An operation of the interpreter that calls back into CLU code runs that
+  code on the interpreter. This is correct as long as the code has no own
+  variables; such operations are translated before own variables are
+  supported (M5).
+- The bridge disappears operation by operation; each step is covered by the
+  golden cases on both back ends.
+
+**Before the program starts**, the routine instances that can be reached
+from `start_up` are translated to the IR and checked, so a construct the
+back end does not translate yet is reported before the program writes
+anything. Instances made by polymorphic recursion are translated when first
+invoked.
+
+**Stopping a program.** With the option `cancellable` (on by default, as in
+the interpreter) every routine entry and loop iteration checks whether the
+thread has been interrupted. This lets the tests stop a program that does
+not end; measurements of its cost and a switch to turn it off belong to M9.
+
 **Startup:**
-- The launcher (`org.clu.rt.Launcher`) creates the `CluLoader` and runs
-  `start_up` on a thread with a 1 GiB stack.
+- The launcher creates the `CluLoader` and runs `start_up` on a thread with
+  a 1 GiB stack.
+- Measured at M0 (hello world, 11 interleaved rounds, one JVM at a time):
+  615 ms with the back end against 584 ms with the interpreter, median ratio
+  1.03. Most of the time goes to the front end and the library, which both
+  back ends share.
 - On the startup path the runtime uses no lambdas, no `String` concatenation by
   `invokedynamic` and no reflection.
 - An AOT cache for the runtime and the generator is a later step.
 
 **Command line:**
 - `clu [--backend=jvm|interp] prog.clu`: the default stays `interp` until the
-  back end passes all golden cases.
+  back end passes all golden cases. The system properties
+  `clu.jvm.verify=true` (run the class-file verifier on every generated class)
+  and `clu.jvm.dump=DIR` (write the generated classes) help with debugging.
 - `cluc [--int-bits=N] [--lib PATH]... [-g] -d DIR FILE.clu...` compiles units to
   class files with their interface and intermediate-form attributes. With
   `--jar` it writes a runnable jar whose `Main-Class` is the launcher.
@@ -508,7 +563,14 @@ a unit class that exceeds it is split.
 ## 14. Implementation steps
 
 Each milestone ends with its golden cases green on the bytecode back end and
-nothing red on the interpreter.
+nothing red on the interpreter. `GoldenTest` runs every golden set on both
+back ends; the bytecode back end has pass lists of its own
+(`golden-jvm-pass.txt` and so on) and reports what keeps the other cases
+from running.
+
+**Status:** M0 done. With the operations of the interpreter behind it, the
+skeleton already runs 52 of 210 corpus cases, 11 of 194 solutions and 2 of 14
+programs of several units, on 32 and 64 bits; no case gives a wrong result.
 
 | Milestone | Content |
 |---|---|

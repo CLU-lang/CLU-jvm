@@ -64,6 +64,10 @@ import org.junit.jupiter.api.io.TempDir;
  * so it does not depend on the load of the machine; a case that does not finish within four
  * times the limit in wall-clock time also counts as a timeout.
  *
+ * <p>Every set also runs on the bytecode back end, with pass lists and reports of its own
+ * ({@code golden-jvm-pass.txt}, {@code target/golden-jvm-report.txt}). A case that uses a construct
+ * the back end does not translate yet is reported as unsupported, with the construct.
+ *
  * <p>A report of all cases is written to {@code target/golden-report.txt}
  * ({@code target/golden64-report.txt}).
  */
@@ -93,15 +97,27 @@ class GoldenTest {
     private record Case(String name, Path dir, boolean slow) {
     }
 
-    /** A set of golden cases: a directory of the test data and the options to run it with. */
-    private record Suite(String name, LanguageOptions options) {
+    /**
+     * A set of golden cases: a directory of the test data, the options to run it with and the
+     * back end. Each back end has a pass list of its own.
+     */
+    private record Suite(String name, LanguageOptions options, ProgramRunner.Backend backend) {
+
+        Suite(String name, LanguageOptions options) {
+            this(name, options, ProgramRunner.Backend.INTERP);
+        }
 
         Path dir() {
             return TestData.root().resolve(name);
         }
 
+        /** The name of the pass list and the report, without extension. */
+        String label() {
+            return name + backend.suffix();
+        }
+
         Path passList() {
-            return Path.of("src", "test", "resources", name + "-pass.txt");
+            return Path.of("src", "test", "resources", label() + "-pass.txt");
         }
     }
 
@@ -174,7 +190,7 @@ class GoldenTest {
      *
      * @param temp the directory that holds the pristine copy of the corpus data files
      */
-    private static String check(Case c, LanguageOptions options, Path temp, ExecutorService executor,
+    private static String check(Case c, Suite suite, Path temp, ExecutorService executor,
             Map<String, String> timing) throws IOException {
         Path directory = Files.createDirectories(temp.resolve("case-" + c.name().replace('/', '-')));
         try {
@@ -183,7 +199,7 @@ class GoldenTest {
             if (Files.isDirectory(files)) {
                 copyFiles(files, directory);
             }
-            return runCase(c, options, directory, executor, timing);
+            return runCase(c, suite, directory, executor, timing);
         } finally {
             deleteTree(directory);
         }
@@ -208,7 +224,7 @@ class GoldenTest {
      *
      * @param timing receives the CPU and wall-clock time of the program, by case name
      */
-    private static String runCase(Case c, LanguageOptions options, Path directory, ExecutorService executor,
+    private static String runCase(Case c, Suite suite, Path directory, ExecutorService executor,
             Map<String, String> timing) throws IOException {
         byte[] wantOut = Files.readAllBytes(c.dir().resolve("stdout.txt"));
         byte[] wantErr = Files.readAllBytes(c.dir().resolve("stderr.txt"));
@@ -231,7 +247,7 @@ class GoldenTest {
             runner.set(self);
             try {
                 return ProgramRunner.run(SourceText.read(c.dir().resolve("src.clu")), libraryUnits(c.dir()), cwd,
-                        options, stdin, arguments);
+                        suite.options(), stdin, arguments, suite.backend());
             } finally {
                 cpuUsed.set(cpuTime(self) - cpuStart.get());
             }
@@ -263,6 +279,9 @@ class GoldenTest {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "interrupted";
+        }
+        if (r.status() == ProgramRunner.UNSUPPORTED) {
+            return "unsupported: " + firstLine(r.errText()).replace("not supported by the bytecode back end yet: ", "");
         }
         if (r.status() == -1) {
             return "rejected: " + firstLine(r.errText());
@@ -360,6 +379,44 @@ class GoldenTest {
         run(suite, temp);
     }
 
+    // ---------------------------------------------------------------- the bytecode back end
+
+    private static void runJvm(String name, int intBits, Path temp) throws IOException {
+        Suite suite = new Suite(name, new LanguageOptions(intBits), ProgramRunner.Backend.JVM);
+        assumeTrue(Files.isDirectory(suite.dir()), "no " + suite.dir());
+        run(suite, temp);
+    }
+
+    @Test
+    void goldenCasesOnTheJvm(@TempDir Path temp) throws IOException {
+        runJvm("golden", 32, temp);
+    }
+
+    @Test
+    void golden64CasesOnTheJvm(@TempDir Path temp) throws IOException {
+        runJvm("golden64", 64, temp);
+    }
+
+    @Test
+    void goldenSolutionCasesOnTheJvm(@TempDir Path temp) throws IOException {
+        runJvm("golden-solutions", 32, temp);
+    }
+
+    @Test
+    void golden64SolutionCasesOnTheJvm(@TempDir Path temp) throws IOException {
+        runJvm("golden64-solutions", 64, temp);
+    }
+
+    @Test
+    void goldenUnitCasesOnTheJvm(@TempDir Path temp) throws IOException {
+        runJvm("golden-units", 32, temp);
+    }
+
+    @Test
+    void golden64UnitCasesOnTheJvm(@TempDir Path temp) throws IOException {
+        runJvm("golden64-units", 64, temp);
+    }
+
     private static void run(Suite suite, Path temp) throws IOException {
         Path passList = suite.passList();
         // the programs read their input files from the working directory
@@ -396,7 +453,7 @@ class GoldenTest {
                     skipped.add(c.name());
                     continue;
                 }
-                pending.put(c.name(), workers.submit(() -> check(c, suite.options(), temp, executor, timing)));
+                pending.put(c.name(), workers.submit(() -> check(c, suite, temp, executor, timing)));
             }
             for (var e : pending.entrySet()) {
                 String problem;
@@ -430,9 +487,17 @@ class GoldenTest {
             }
         });
         Files.createDirectories(Path.of("target"));
-        Files.write(Path.of("target", suite.name() + "-report.txt"), report);
-        System.out.println(suite.name() + " cases: " + passing.size() + " of " + results.size() + " pass, " + skipped.size()
-                + " slow cases skipped, " + fresh.size() + " pass without being listed");
+        Files.write(Path.of("target", suite.label() + "-report.txt"), report);
+        System.out.println(suite.label() + " cases: " + passing.size() + " of " + results.size() + " pass, "
+                + skipped.size() + " slow cases skipped, " + fresh.size() + " pass without being listed");
+        if (suite.backend() == ProgramRunner.Backend.JVM) {
+            // what keeps the other cases from running on the bytecode back end, most frequent first
+            Map<String, Integer> reasons = new TreeMap<>();
+            results.values().stream().filter(r -> r.startsWith("unsupported: "))
+                    .forEach(r -> reasons.merge(r.substring("unsupported: ".length()), 1, Integer::sum));
+            reasons.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(12)
+                    .forEach(e -> System.out.println("  " + e.getValue() + "\t" + e.getKey()));
+        }
         if (Boolean.getBoolean("clu.golden.update") && regressions.isEmpty()) {
             Set<String> all = new TreeSet<>(listed);
             all.addAll(passing);

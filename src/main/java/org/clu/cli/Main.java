@@ -22,6 +22,8 @@ import org.clu.parse.Parser;
 import org.clu.sema.Analysis;
 import org.clu.sema.InterfaceWriter;
 import org.clu.sema.Program;
+import org.clu.ir.Unsupported;
+import org.clu.jvm.JvmProgram;
 import org.clu.sema.Sema;
 import org.clu.source.SourceResolver;
 import org.clu.source.SourceText;
@@ -35,6 +37,8 @@ public final class Main {
               --check           check the program and report problems, do not run it
               --print           print the parsed program as CLU source text
               --int-bits=N      width of int: 32 (default, the reference language) or 64
+              --backend=NAME    how the program runs: interp (default), the interpreter,
+                                or jvm, translated to JVM classes (incomplete)
               --lib PATH        a library unit that the program uses: a .clu file, a .spc
                                 file (headings only), or a directory with such files;
                                 may be given several times
@@ -67,6 +71,7 @@ public final class Main {
         boolean check = false;
         boolean print = false;
         int intBits = 32;
+        boolean jvm = false;
         String file = null;
         String interfaceOf = null;
         List<String> libraries = new ArrayList<>();
@@ -83,6 +88,10 @@ public final class Main {
                 intBits = 32;
             } else if (arg.equals("--int-bits=64")) {
                 intBits = 64;
+            } else if (arg.equals("--backend=interp")) {
+                jvm = false;
+            } else if (arg.equals("--backend=jvm")) {
+                jvm = true;
             } else if (arg.startsWith("--lib=")) {
                 libraries.add(arg.substring("--lib=".length()));
             } else if (arg.equals("--lib") && i + 1 < args.length) {
@@ -158,13 +167,16 @@ public final class Main {
         }
         OutputStream stdout = new BufferedOutputStream(out, 1 << 16);
         World world = new World(System.in, stdout, err, Path.of("").toAbsolutePath(), programArgs);
-        Interpreter interpreter = new Interpreter(program, world, options);
+        boolean onJvm = jvm;
         // A CLU program may recurse deeply, and every CLU invocation takes several Java frames.
         int[] status = { EXIT_INTERNAL };
         Throwable[] crash = { null };
         Thread thread = new Thread(null, () -> {
             try {
-                status[0] = interpreter.run();
+                status[0] = onJvm ? JvmProgram.run(program, world, JvmProgram.Options.of(options))
+                        : new Interpreter(program, world, options).run();
+            } catch (Unsupported e) {
+                err.println("clu: " + e.getMessage());
             } catch (RuntimeException | Error e) {
                 crash[0] = e;
             }

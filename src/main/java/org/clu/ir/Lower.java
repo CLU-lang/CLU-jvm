@@ -1,0 +1,678 @@
+package org.clu.ir;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.clu.ast.Definition;
+import org.clu.ast.Expr;
+import org.clu.ast.Name;
+import org.clu.ast.Stmt;
+import org.clu.rt.CluNull;
+import org.clu.rt.CluSignal;
+import org.clu.rt.Ints;
+import org.clu.rt.Reals;
+import org.clu.sema.Analysis;
+import org.clu.sema.Den;
+import org.clu.sema.OpRef;
+import org.clu.sema.Symbol;
+import org.clu.sema.Type;
+import org.clu.sema.TypeArg;
+import org.clu.source.SourceText;
+import org.clu.source.Span;
+
+/**
+ * Translates the syntax tree of one routine instance into the intermediate representation.
+ *
+ * <p>All type parameters have actual values, so every type is known and every operation is bound
+ * to a routine instance written in CLU or to an operation implemented in Java.
+ */
+public final class Lower {
+
+    private final ProgramIndex index;
+    private final Ir.Instance instance;
+    private final Symbol.Routine routine;
+    private final Analysis analysis;
+    private final Map<Symbol.Param, TypeArg> bindings;
+    /** The representation type of the enclosing cluster instance, or {@code null}. */
+    private final Type rep;
+    private final Type.ApplyType signature;
+    private final SourceText source;
+    private final Map<Symbol.Variable, Ir.Var> variables = new IdentityHashMap<>();
+    /** Guards against equates that refer to themselves. */
+    private int equateDepth;
+    /**
+     * The include file of the equate whose value is being translated, or {@code null} while
+     * translating text of the analyzed file. Spans of literals refer to this text.
+     */
+    private SourceText equateSource;
+
+    private Lower(ProgramIndex index, Ir.Instance instance) {
+        this.index = index;
+        this.instance = instance;
+        this.routine = instance.routine();
+        this.analysis = index.analysis(routine);
+        Map<Symbol.Param, TypeArg> b = new java.util.HashMap<>();
+        Type r = null;
+        if (routine.owner() != null) {
+            b.putAll(ProgramIndex.bindings(routine.owner().params(), instance.clusterArgs()));
+            r = Type.substitute(routine.owner().rep(), b, null);
+        }
+        b.putAll(ProgramIndex.bindings(routine.params(), instance.routineArgs()));
+        this.bindings = b;
+        this.rep = r;
+        this.signature = (Type.ApplyType) Type.substitute(routine.signature(), bindings, rep);
+        this.source = routine.unit() != null ? routine.unit() : analysis.parse().source();
+    }
+
+    /** Translates a routine instance. */
+    public static Ir.Function function(ProgramIndex index, Ir.Instance instance) {
+        return new Lower(index, instance).function();
+    }
+
+    /** The type of a routine instance: its heading with the actual parameters and with {@code cvt} replaced. */
+    public static Type.ApplyType signature(Ir.Instance instance) {
+        Symbol.Routine r = instance.routine();
+        Map<Symbol.Param, TypeArg> b = new java.util.HashMap<>();
+        Type rep = null;
+        if (r.owner() != null) {
+            b.putAll(ProgramIndex.bindings(r.owner().params(), instance.clusterArgs()));
+            rep = Type.substitute(r.owner().rep(), b, null);
+        }
+        b.putAll(ProgramIndex.bindings(r.params(), instance.routineArgs()));
+        return (Type.ApplyType) Type.substitute(r.signature(), b, rep);
+    }
+
+    /** A readable name of a routine instance, such as {@code stack[int]$push}. */
+    public static String name(Ir.Instance instance) {
+        StringBuilder b = new StringBuilder();
+        Symbol.Routine r = instance.routine();
+        if (r.owner() != null) {
+            b.append(new Type.ClusterType(r.owner(), instance.clusterArgs())).append('$');
+        }
+        b.append(r.name());
+        if (!instance.routineArgs().isEmpty()) {
+            b.append('[').append(Type.join(instance.routineArgs())).append(']');
+        }
+        return b.toString();
+    }
+
+    private Ir.Function function() {
+        if (routine.isIter()) {
+            throw new Unsupported("iterators written in CLU");
+        }
+        Definition.Routine node = routine.node();
+        if (!node.owns().isEmpty() || (routine.owner() != null && !routine.owner().node().owns().isEmpty())) {
+            throw new Unsupported("own variables");
+        }
+        List<Ir.Var> params = new ArrayList<>();
+        for (Stmt.Decl d : node.arguments()) {
+            for (Name n : d.names()) {
+                params.add(var((Symbol.Variable) analysis.symbol(n)));
+            }
+        }
+        List<Ir.Kind> results = kinds(signature.results());
+        Ir.Stmt body = block(node.body(), node.span());
+        return new Ir.Function(instance, name(instance), params, results, body, source);
+    }
+
+    // ---------------------------------------------------------------- types and variables
+
+    private Type conc(Type t) {
+        return Type.substitute(t, bindings, rep);
+    }
+
+    private Ir.Kind kind(Type t) {
+        return index.kind(conc(t));
+    }
+
+    private List<Ir.Kind> kinds(List<Type> types) {
+        List<Ir.Kind> list = new ArrayList<>();
+        for (Type t : types) {
+            list.add(kind(t));
+        }
+        return list;
+    }
+
+    private Ir.Var var(Symbol.Variable v) {
+        Ir.Var var = variables.get(v);
+        if (var == null) {
+            if (v.storage() == Symbol.Variable.Storage.OWN) {
+                throw new Unsupported("own variables");
+            }
+            Type t = conc(v.type());
+            var = new Ir.Var(v.name(), t, index.kind(t));
+            variables.put(v, var);
+        }
+        return var;
+    }
+
+    private Ir.Var var(Name declaredOrUsed) {
+        return var((Symbol.Variable) analysis.symbol(declaredOrUsed));
+    }
+
+    private Ir.Origin origin(Span span) {
+        return new Ir.Origin(source, span);
+    }
+
+    /** The static type of an expression in this instance. */
+    private Type typeOf(Expr e) {
+        Den den = analysis.denotation(e);
+        return switch (den) {
+            case Den.Value v -> conc(v.type());
+            case Den.Var v -> conc(v.variable().type());
+            case Den.ParamValue p -> conc(p.param().type());
+            case Den.Routine r -> conc(r.ref().type());
+            case null, default -> throw new IllegalStateException("expression has no type: " + e);
+        };
+    }
+
+    /** An expression whose value goes to a place of type {@code formal}. */
+    private Ir.Expr coerce(Expr e, Type formal) {
+        if (conc(formal) == Type.ANY && typeOf(e) != Type.ANY) {
+            throw new Unsupported("conversion to any");
+        }
+        return expr(e);
+    }
+
+    // ---------------------------------------------------------------- statements
+
+    private Ir.Stmt block(List<Stmt> statements, Span span) {
+        if (statements.size() == 1) {
+            return statement(statements.get(0));
+        }
+        List<Ir.Stmt> list = new ArrayList<>();
+        for (Stmt s : statements) {
+            list.add(statement(s));
+        }
+        return new Ir.Block(list, origin(span));
+    }
+
+    private Ir.Stmt body(Stmt.Body body, Span span) {
+        return body == null ? new Ir.Block(List.of(), origin(span)) : block(body.statements(), body.span());
+    }
+
+    private List<Symbol.Variable> declared(List<Stmt.Decl> decls) {
+        List<Symbol.Variable> list = new ArrayList<>();
+        for (Stmt.Decl d : decls) {
+            for (Name n : d.names()) {
+                list.add((Symbol.Variable) analysis.symbol(n));
+            }
+        }
+        return list;
+    }
+
+    private Ir.Stmt assign(List<Symbol.Variable> vars, List<Expr> values, Span span) {
+        if (vars.size() == 1) {
+            Symbol.Variable v = vars.get(0);
+            return new Ir.Assign(var(v), coerce(values.get(0), v.type()), origin(span));
+        }
+        if (values.size() == 1) {
+            // a, b := invocation
+            List<Type> results = ((Den.Multi) analysis.denotation(values.get(0))).types();
+            List<Ir.Var> targets = new ArrayList<>();
+            for (int i = 0; i < vars.size(); i++) {
+                if (conc(vars.get(i).type()) == Type.ANY && conc(results.get(i)) != Type.ANY) {
+                    throw new Unsupported("conversion to any");
+                }
+                targets.add(var(vars.get(i)));
+            }
+            return new Ir.MultiAssign(targets, expr(values.get(0)), origin(span));
+        }
+        // a, b := x, y: all values are computed before any variable changes
+        List<Ir.Stmt> list = new ArrayList<>();
+        List<Ir.Var> temps = new ArrayList<>();
+        for (int i = 0; i < vars.size(); i++) {
+            Ir.Var target = var(vars.get(i));
+            Ir.Var temp = new Ir.Var(target.name() + "$" + i, target.type(), target.kind());
+            temps.add(temp);
+            list.add(new Ir.Assign(temp, coerce(values.get(i), vars.get(i).type()), origin(span)));
+        }
+        for (int i = 0; i < vars.size(); i++) {
+            list.add(new Ir.Assign(var(vars.get(i)), new Ir.Local(temps.get(i)), origin(span)));
+        }
+        return new Ir.Block(list, origin(span));
+    }
+
+    private Ir.Stmt statement(Stmt s) {
+        switch (s) {
+            case Stmt.DeclStmt d -> {
+                for (Symbol.Variable v : declared(List.of(d.decl()))) {
+                    var(v);
+                }
+                return new Ir.Block(List.of(), origin(s.span()));
+            }
+            case Stmt.DeclInit d -> {
+                return assign(declared(d.decls()), List.of(d.value()), d.span());
+            }
+            case Stmt.Assign a -> {
+                List<Symbol.Variable> vars = new ArrayList<>();
+                for (Name n : a.targets()) {
+                    vars.add((Symbol.Variable) analysis.symbol(n));
+                }
+                return assign(vars, a.values(), a.span());
+            }
+            case Stmt.SugarAssign a -> {
+                OpRef op = analysis.operation(a);
+                List<Expr> args = switch (a.target()) {
+                    case Expr.Get g -> List.of(g.object(), a.value());
+                    case Expr.Fetch f -> List.of(f.object(), f.index(), a.value());
+                    case Expr.BracketRef r -> List.of(analysis.object(r), r.arguments().get(0), a.value());
+                    default -> throw new IllegalStateException("bad assignment target");
+                };
+                return new Ir.Eval(call(op, args), origin(a.span()));
+            }
+            case Stmt.InvokeStmt i -> {
+                return new Ir.Eval(expr(i.invocation()), origin(i.span()));
+            }
+            case Stmt.If i -> {
+                List<Ir.Expr> tests = new ArrayList<>();
+                List<Ir.Stmt> bodies = new ArrayList<>();
+                for (Stmt.IfArm arm : i.arms()) {
+                    tests.add(expr(arm.test()));
+                    bodies.add(body(arm.body(), arm.span()));
+                }
+                Ir.Stmt otherwise = i.otherwise() == null ? null : body(i.otherwise(), i.span());
+                return new Ir.If(tests, bodies, otherwise, origin(i.span()));
+            }
+            case Stmt.While w -> {
+                return new Ir.While(expr(w.test()), body(w.body(), w.span()), origin(w.span()));
+            }
+            case Stmt.For f -> {
+                return forStatement(f);
+            }
+            case Stmt.Return r -> {
+                List<Ir.Expr> values = new ArrayList<>();
+                List<Type> results = routine.signature().results();
+                for (int i = 0; i < r.values().size(); i++) {
+                    values.add(coerce(r.values().get(i), results.get(i)));
+                }
+                return new Ir.Return(values, origin(r.span()));
+            }
+            case Stmt.Break b -> {
+                return new Ir.Break(origin(b.span()));
+            }
+            case Stmt.Continue c -> {
+                return new Ir.Continue(origin(c.span()));
+            }
+            case Stmt.Begin b -> {
+                return body(b.body(), b.span());
+            }
+            case Stmt.TagCase t -> throw new Unsupported("tagcase");
+            case Stmt.Yield y -> throw new Unsupported("yield");
+            case Stmt.Signal g -> throw new Unsupported("signal");
+            case Stmt.Exit x -> throw new Unsupported("exit");
+            case Stmt.Except x -> throw new Unsupported("except");
+            case Stmt.Resignal r -> throw new Unsupported("resignal");
+            case Stmt.Bad b -> throw new IllegalStateException("the program has syntax errors");
+        }
+    }
+
+    private Ir.Stmt forStatement(Stmt.For f) {
+        List<Symbol.Variable> vars = new ArrayList<>();
+        if (!f.decls().isEmpty()) {
+            vars.addAll(declared(f.decls()));
+        } else {
+            for (Name n : f.targets()) {
+                vars.add((Symbol.Variable) analysis.symbol(n));
+            }
+        }
+        Expr.Invoke invoke = (Expr.Invoke) f.call();
+        if (vars.size() == 1 && analysis.denotation(invoke.target()) instanceof Den.Routine routineDen) {
+            OpRef ref = routineDen.ref();
+            Type owner = ref.owner() == null ? null : conc(ref.owner());
+            if (owner instanceof Type.ClusterType ct && ct.cluster().isLibrary() && ct.cluster().name().equals("int_")
+                    && (ref.name().equals("from_to") || ref.name().equals("from_to_by"))) {
+                List<Expr> a = invoke.arguments();
+                Ir.Var v = var(vars.get(0));
+                Ir.Expr by = ref.name().equals("from_to_by") ? expr(a.get(2)) : null;
+                return new Ir.ForRange(v, expr(a.get(0)), expr(a.get(1)), by, body(f.body(), f.span()),
+                        origin(f.span()));
+            }
+        }
+        throw new Unsupported("for statements over this iterator");
+    }
+
+    // ---------------------------------------------------------------- expressions
+
+    private List<Ir.Expr> arguments(List<Expr> exprs, List<Type> formals) {
+        List<Ir.Expr> args = new ArrayList<>();
+        for (int i = 0; i < exprs.size(); i++) {
+            args.add(coerce(exprs.get(i), formals.get(i)));
+        }
+        return args;
+    }
+
+    /** An invocation of a known routine. */
+    private Ir.Expr call(OpRef ref, List<Expr> argExprs) {
+        Type owner = ref.owner() == null ? null : conc(ref.owner());
+        List<TypeArg> typeArgs = new ArrayList<>();
+        for (TypeArg a : ref.typeArgs()) {
+            typeArgs.add(Type.substituteArg(a, bindings, rep));
+        }
+        Type.ApplyType type = (Type.ApplyType) conc(ref.type());
+        if (type.isIter()) {
+            throw new Unsupported("iterator invocation outside a for statement");
+        }
+        List<Ir.Expr> args = arguments(argExprs, ref.type().args());
+        List<Ir.Kind> results = kinds(type.results());
+        switch (owner) {
+            case Type.ClusterType ct -> {
+                Symbol.Routine r = ref.routine() != null ? ref.routine() : ct.cluster().routine(ref.name());
+                if (r == null) {
+                    throw new IllegalStateException("no operation " + ct + "$" + ref.name());
+                }
+                if (r.isSpecification()) {
+                    return new Ir.CallBuiltin(new Ir.BuiltinRef(ct, ref.name(), typeArgs), args, kinds(type.args()),
+                            results);
+                }
+                return new Ir.CallUser(new Ir.Instance(r, ct.args(), typeArgs), args, results);
+            }
+            case Type.SelectorType st -> {
+                return new Ir.CallBuiltin(new Ir.BuiltinRef(st, ref.name(), typeArgs), args, kinds(type.args()),
+                        results);
+            }
+            case Type.ApplyType at -> {
+                return new Ir.CallBuiltin(new Ir.BuiltinRef(at, ref.name(), typeArgs), args, kinds(type.args()),
+                        results);
+            }
+            case null -> {
+                if (ref.routine() == null) {
+                    throw new Unsupported(ref.name().equals("force") ? "force" : "unbound routine " + ref.name());
+                }
+                if (ref.routine().isSpecification()) {
+                    return new Ir.CallBuiltin(new Ir.BuiltinRef(null, ref.name(), typeArgs), args,
+                            kinds(type.args()), results);
+                }
+                return new Ir.CallUser(new Ir.Instance(ref.routine(), List.of(), typeArgs), args, results);
+            }
+            default -> throw new IllegalStateException("type " + owner + " has no operations");
+        }
+    }
+
+    private Ir.Expr constant(TypeArg value) {
+        if (value instanceof TypeArg.Const c) {
+            return switch (c.value()) {
+                case Long l -> intConst(l);
+                case Boolean b -> new Ir.Const(b, Ir.Kind.BOOL);
+                case Character ch -> new Ir.Const(ch, Ir.Kind.CHAR);
+                case Double d -> new Ir.Const(Reals.constant((float) (double) d), Ir.Kind.REAL);
+                default -> new Ir.Const(c.value(), Ir.Kind.REF);
+            };
+        }
+        throw new IllegalStateException("parameter has no value: " + value);
+    }
+
+    private Ir.Const intConst(long value) {
+        return index.options().intBits() == 64 ? new Ir.Const(value, Ir.Kind.LONG)
+                : new Ir.Const((int) value, Ir.Kind.INT);
+    }
+
+    Ir.Expr expr(Expr e) {
+        if (e instanceof Expr.RealLit || e instanceof Expr.Minus || e instanceof Expr.Binary) {
+            Float constant = realConstant(e, false, 0);
+            if (constant != null) {
+                return new Ir.Const(Reals.constant(constant), Ir.Kind.REAL);
+            }
+        }
+        switch (e) {
+            case Expr.IntLit i -> {
+                return intConst(i.value());
+            }
+            case Expr.RealLit r -> {
+                return new Ir.Const(Reals.constant((float) r.value()), Ir.Kind.REAL);
+            }
+            case Expr.CharLit c -> {
+                return new Ir.Const(c.value(), Ir.Kind.CHAR);
+            }
+            case Expr.StringLit s -> {
+                return new Ir.Const(s.value(), Ir.Kind.REF);
+            }
+            case Expr.BoolLit b -> {
+                return new Ir.Const(b.value(), Ir.Kind.BOOL);
+            }
+            case Expr.NilLit n -> {
+                return new Ir.Const(CluNull.NIL, Ir.Kind.REF);
+            }
+            case Expr.Ident id -> {
+                Symbol symbol = analysis.symbol(id.name());
+                if (symbol instanceof Symbol.Constant k) {
+                    return equate(k);
+                }
+                Den den = analysis.denotation(e);
+                return switch (den) {
+                    case Den.Var v -> new Ir.Local(var(v.variable()));
+                    case Den.ParamValue p -> constant(bindings.get(p.param()));
+                    case Den.Routine r -> throw new Unsupported("procedure values");
+                    case null, default -> throw new IllegalStateException("not a value: " + id.name().text());
+                };
+            }
+            case Expr.BracketRef r -> {
+                if (analysis.denotation(e) instanceof Den.Routine) {
+                    throw new Unsupported("procedure values");
+                }
+                return call(analysis.operation(r), List.of(analysis.object(r), r.arguments().get(0)));
+            }
+            case Expr.Op op -> throw new Unsupported("procedure values");
+            case Expr.Force f -> throw new Unsupported("force");
+            case Expr.Invoke i -> {
+                Den den = analysis.denotation(i.target());
+                if (den instanceof Den.Routine r) {
+                    return call(r.ref(), i.arguments());
+                }
+                throw new Unsupported("invocation of a procedure value");
+            }
+            case Expr.RecordCons r -> throw new Unsupported("record constructors");
+            case Expr.ArrayCons a -> throw new Unsupported("array constructors");
+            case Expr.Get g -> {
+                return call(analysis.operation(g), List.of(g.object()));
+            }
+            case Expr.Fetch f -> {
+                return call(analysis.operation(f), List.of(f.object(), f.index()));
+            }
+            case Expr.Up u -> {
+                return expr(u.operand());
+            }
+            case Expr.Down d -> {
+                return expr(d.operand());
+            }
+            case Expr.Not n -> {
+                return call(analysis.operation(n), List.of(n.operand()));
+            }
+            case Expr.Minus m -> {
+                return call(analysis.operation(m), List.of(m.operand()));
+            }
+            case Expr.Binary b -> {
+                switch (b.op()) {
+                    case CAND -> {
+                        return new Ir.Cand(expr(b.left()), expr(b.right()));
+                    }
+                    case COR -> {
+                        return new Ir.Cor(expr(b.left()), expr(b.right()));
+                    }
+                    default -> {
+                        Ir.Expr node = call(analysis.operation(b), List.of(b.left(), b.right()));
+                        return b.negated() ? new Ir.Not(node) : node;
+                    }
+                }
+            }
+            case Expr.TypeExpr t -> throw new IllegalStateException("a type is not a value");
+            case Expr.Bad b -> throw new IllegalStateException("the program has syntax errors");
+        }
+    }
+
+    /** The value of an equated name: its expression, translated in place. */
+    private Ir.Expr equate(Symbol.Constant k) {
+        if (k.node().value() == null || equateDepth > 64) {
+            throw new IllegalStateException("equate " + k.name() + " has no value");
+        }
+        SourceText saved = equateSource;
+        equateSource = k.source();
+        equateDepth++;
+        try {
+            Float constant = realConstant(k.node().value(), true, 0);
+            if (constant != null && analysis.denotation(k.node().value()) instanceof Den.Value v && isReal(v.type())) {
+                return new Ir.Const(Reals.constant(constant), Ir.Kind.REAL);
+            }
+            return expr(k.node().value());
+        } finally {
+            equateDepth--;
+            equateSource = saved;
+        }
+    }
+
+    // ---------------------------------------------------------------- real constants
+
+    private static boolean isReal(Type t) {
+        return t instanceof Type.ClusterType c && c.cluster().isLibrary() && c.cluster().name().equals("real_");
+    }
+
+    private boolean isRealOp(Expr target, String name) {
+        return analysis.denotation(target) instanceof Den.Routine r && isReal(r.ref().owner())
+                && r.ref().name().equals(name);
+    }
+
+    /**
+     * The value of a constant expression of type real, computed the way the reference compiler
+     * computes it, or {@code null} if the expression is not one the compiler evaluates. This is
+     * the rule of the interpreter (see its {@code Lowerer}).
+     *
+     * @param inEquate whether the expression is (part of) the right side of an equate
+     */
+    private Float realConstant(Expr e, boolean inEquate, int depth) {
+        if (depth > 64) {
+            return null;
+        }
+        switch (e) {
+            case Expr.RealLit r -> {
+                SourceText text = equateSource != null ? equateSource : analysis.parse().source();
+                return Float.parseFloat(text.slice(r.span()));
+            }
+            case Expr.Minus m -> {
+                Float c = realConstant(m.operand(), inEquate, depth + 1);
+                return c == null ? null : -c;
+            }
+            case Expr.Ident id -> {
+                if (analysis.symbol(id.name()) instanceof Symbol.Constant k && k.node().value() != null
+                        && analysis.denotation(e) instanceof Den.Value v && isReal(v.type())) {
+                    SourceText saved = equateSource;
+                    equateSource = k.source();
+                    try {
+                        return realConstant(k.node().value(), true, depth + 1);
+                    } finally {
+                        equateSource = saved;
+                    }
+                }
+                return null;
+            }
+            case Expr.Binary b -> {
+                if (!(analysis.operation(b) instanceof OpRef op) || !isReal(op.owner()) || b.negated()) {
+                    return null;
+                }
+                Float x = realConstant(b.left(), inEquate, depth + 1);
+                Float y = x == null ? null : realConstant(b.right(), inEquate, depth + 1);
+                return y == null ? null : realOperation(op.name(), x, y);
+            }
+            case Expr.Invoke i -> {
+                if (!inEquate) {
+                    return null;
+                }
+                if (isRealOp(i.target(), "i2r") && i.arguments().size() == 1) {
+                    Long n = intConstant(i.arguments().get(0), depth + 1);
+                    return n == null ? null : (float) (long) n;
+                }
+                if (i.arguments().size() == 2 && analysis.denotation(i.target()) instanceof Den.Routine r
+                        && isReal(r.ref().owner())) {
+                    Float x = realConstant(i.arguments().get(0), true, depth + 1);
+                    Float y = x == null ? null : realConstant(i.arguments().get(1), true, depth + 1);
+                    return y == null ? null : realOperation(r.ref().name(), x, y);
+                }
+                if (isRealOp(i.target(), "abs") && i.arguments().size() == 1) {
+                    Float x = realConstant(i.arguments().get(0), true, depth + 1);
+                    return x == null ? null : Math.abs(x);
+                }
+                if (isRealOp(i.target(), "minus") && i.arguments().size() == 1) {
+                    Float x = realConstant(i.arguments().get(0), true, depth + 1);
+                    return x == null ? null : -x;
+                }
+                return null;
+            }
+            default -> {
+                return null;
+            }
+        }
+    }
+
+    private static Float realOperation(String name, float x, float y) {
+        switch (name) {
+            case "add":
+                return x + y;
+            case "sub":
+                return x - y;
+            case "mul":
+                return x * y;
+            case "div":
+                return y == 0.0f ? null : x / y;
+            case "power": {
+                double p = Math.pow(x, y);
+                return Double.isNaN(p) ? null : (float) p;
+            }
+            case "min":
+                return x <= y ? x : y;
+            case "max":
+                return x >= y ? x : y;
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * The value of a constant expression of type int made of literals, equates and operators, or
+     * {@code null} if it is not one or its computation signals.
+     */
+    private Long intConstant(Expr e, int depth) {
+        if (depth > 64) {
+            return null;
+        }
+        Ints ops = new Ints(index.options());
+        try {
+            switch (e) {
+                case Expr.IntLit i -> {
+                    return i.value();
+                }
+                case Expr.Minus m -> {
+                    Long c = intConstant(m.operand(), depth + 1);
+                    return c == null ? null : ops.sub(0, c);
+                }
+                case Expr.Ident id -> {
+                    if (analysis.symbol(id.name()) instanceof Symbol.Constant k && k.node().value() != null) {
+                        return intConstant(k.node().value(), depth + 1);
+                    }
+                    return null;
+                }
+                case Expr.Binary b -> {
+                    Long x = intConstant(b.left(), depth + 1);
+                    Long y = x == null ? null : intConstant(b.right(), depth + 1);
+                    if (y == null || b.negated()) {
+                        return null;
+                    }
+                    return switch (b.op()) {
+                        case ADD -> ops.add(x, y);
+                        case SUB -> ops.sub(x, y);
+                        case MUL -> ops.mul(x, y);
+                        case DIV -> ops.div(x, y);
+                        case MOD -> ops.mod(x, y);
+                        case POWER -> ops.power(x, y);
+                        default -> null;
+                    };
+                }
+                default -> {
+                    return null;
+                }
+            }
+        } catch (CluSignal s) {
+            return null;
+        }
+    }
+}

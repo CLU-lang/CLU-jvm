@@ -1,0 +1,3 @@
+# Golden cases that pass. Maintained by GoldenTest with -Dclu.golden.update=true.
+local_equates/main
+polymorphic_recursion/main

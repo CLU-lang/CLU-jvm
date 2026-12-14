@@ -8,6 +8,8 @@ import java.util.List;
 
 import org.clu.LanguageOptions;
 import org.clu.diag.Diagnostic;
+import org.clu.ir.Unsupported;
+import org.clu.jvm.JvmProgram;
 import org.clu.parse.ParseResult;
 import org.clu.parse.Parser;
 import org.clu.sema.Analysis;
@@ -32,6 +34,22 @@ final class ProgramRunner {
             return new String(err, java.nio.charset.StandardCharsets.ISO_8859_1);
         }
     }
+
+    /** How a program runs. */
+    enum Backend {
+        /** The tree-walking interpreter. */
+        INTERP,
+        /** Translated to JVM classes; every generated class goes through the verifier. */
+        JVM;
+
+        /** The suffix of the names of pass lists and reports of this back end. */
+        String suffix() {
+            return this == INTERP ? "" : "-jvm";
+        }
+    }
+
+    /** The exit status of a result if the bytecode back end does not translate the program yet. */
+    static final int UNSUPPORTED = -2;
 
     private ProgramRunner() {
     }
@@ -67,6 +85,12 @@ final class ProgramRunner {
     /** Runs a program with its library units. */
     static Result run(SourceText source, List<SourceText> libraries, Path directory, LanguageOptions options,
             byte[] stdin, List<String> arguments) {
+        return run(source, libraries, directory, options, stdin, arguments, Backend.INTERP);
+    }
+
+    /** Runs a program with its library units on the given back end. */
+    static Result run(SourceText source, List<SourceText> libraries, Path directory, LanguageOptions options,
+            byte[] stdin, List<String> arguments, Backend backend) {
         List<Sema.Unit> units = new java.util.ArrayList<>();
         units.add(new Sema.Unit(Parser.parse(source, options), Sema.Role.PROGRAM));
         for (SourceText library : libraries) {
@@ -92,7 +116,17 @@ final class ProgramRunner {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         World world = new World(new ByteArrayInputStream(stdin), out, err, directory, arguments);
-        int status = new Interpreter(analysis, world, options).run();
+        int status;
+        if (backend == Backend.JVM) {
+            try {
+                status = JvmProgram.run(analysis, world, JvmProgram.Options.of(options).withVerify(true));
+            } catch (Unsupported e) {
+                return new Result(UNSUPPORTED, out.toByteArray(),
+                        e.getMessage().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            }
+        } else {
+            status = new Interpreter(analysis, world, options).run();
+        }
         return new Result(status, out.toByteArray(), err.toByteArray());
     }
 }
