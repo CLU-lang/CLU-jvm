@@ -382,6 +382,7 @@ _host_name = proc () returns (string) end _host_name
 _real_time = proc () returns (int) end _real_time
 _sleep = proc (millis: int) end _sleep
 _exit = proc (status: int) end _exit
+
 _home_dir = proc (user: string) returns (string) signals (not_found) end _home_dir
 _file_exists = proc (fs: string, ftype: int) returns (bool) signals (not_possible(string)) end _file_exists
 _file_facts = proc (fn: file_name) returns (int, int) signals (not_possible(string)) end _file_facts
