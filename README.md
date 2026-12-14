@@ -92,7 +92,14 @@ listed case that fails breaks the build; the list may only grow
 (`-Dclu.golden.update=true` rewrites it). Cases that took the reference
 implementation three seconds or more are skipped unless
 `-Dclu.golden.slow=true` is given; they take several minutes each.
-`target/golden-report.txt` has the result of every case.
+`target/golden-report.txt` has the result and the CPU and wall-clock time of
+every case.
+
+The golden cases run in parallel, each in a working directory of its own:
+`-Dclu.golden.threads=N` cases at a time, by default half the number of
+available processors. The time limit of a case, `-Dclu.golden.timeout=SECONDS`
+(default 60), counts the CPU time of the program, so it does not depend on the
+load of the machine; it only has to catch programs that do not end.
 
 `scripts/check_golden.sh` checks the built jar end to end with the oracle
 harness in WSL (`check_impl.py`).

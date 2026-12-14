@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,15 +14,20 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import org.clu.LanguageOptions;
@@ -49,7 +56,10 @@ import org.junit.jupiter.api.io.TempDir;
  *
  * <p>The cases of a set run in parallel, each in a working directory of its own. The number of
  * cases at a time is {@code -Dclu.golden.threads=N}; the default is half the number of available
- * processors, which on most machines is the number of physical cores.
+ * processors, which on most machines is the number of physical cores. The time limit of a case
+ * ({@code -Dclu.golden.timeout=SECONDS}, default 60) counts the CPU time of the program's thread,
+ * so it does not depend on the load of the machine; a case that does not finish within four
+ * times the limit in wall-clock time also counts as a timeout.
  *
  * <p>A report of all cases is written to {@code target/golden-report.txt}
  * ({@code target/golden64-report.txt}).
@@ -58,10 +68,22 @@ class GoldenTest {
 
     /** Name of the pristine copy of the corpus data files in the temporary directory. */
     private static final String DATA_COPY = "data";
-    private static final int TIMEOUT_SECONDS = Integer.getInteger("clu.golden.timeout", 20);
+    /**
+     * The time limit of a case, which only has to catch programs that do not end: cases that run
+     * at the same time slow each other down (shared cores, caches and JIT compiler threads), so
+     * a program that needs 10 seconds alone may use 20 seconds of CPU time here.
+     */
+    private static final int TIMEOUT_SECONDS = Integer.getInteger("clu.golden.timeout", 60);
     private static final int THREADS = Math.max(1,
             Integer.getInteger("clu.golden.threads", Runtime.getRuntime().availableProcessors() / 2));
     private static final int SLOW_TIMEOUT_SECONDS = 1800;
+    /**
+     * A case may take this many times its time limit in wall-clock time; the limit itself is CPU
+     * time of the program's thread, so that it does not depend on how many cases run at once.
+     */
+    private static final int WALL_FACTOR = 4;
+    private static final int POLL_MILLIS = 50;
+    private static final ThreadMXBean CPU = ManagementFactory.getThreadMXBean();
     /** A case is slow if the reference implementation needed at least this long for it. */
     private static final double SLOW_SECONDS = 3.0;
 
@@ -149,8 +171,8 @@ class GoldenTest {
      *
      * @param temp the directory that holds the pristine copy of the corpus data files
      */
-    private static String check(Case c, LanguageOptions options, Path temp, ExecutorService executor)
-            throws IOException {
+    private static String check(Case c, LanguageOptions options, Path temp, ExecutorService executor,
+            Map<String, String> timing) throws IOException {
         Path directory = Files.createDirectories(temp.resolve("case-" + c.name().replace('/', '-')));
         try {
             copyFiles(temp.resolve(DATA_COPY), directory);
@@ -158,15 +180,33 @@ class GoldenTest {
             if (Files.isDirectory(files)) {
                 copyFiles(files, directory);
             }
-            return runCase(c, options, directory, executor);
+            return runCase(c, options, directory, executor, timing);
         } finally {
             deleteTree(directory);
         }
     }
 
-    /** Runs a case in the given working directory and compares the results. */
-    private static String runCase(Case c, LanguageOptions options, Path directory, ExecutorService executor)
-            throws IOException {
+    /**
+     * The CPU time a thread has used, in nanoseconds; its wall-clock age instead if the JVM does
+     * not measure CPU time per thread.
+     */
+    private static long cpuTime(Thread t) {
+        long n = CPU.isThreadCpuTimeSupported() ? CPU.getThreadCpuTime(t.threadId()) : -1;
+        return n >= 0 ? n : System.nanoTime();
+    }
+
+    /** CPU and wall-clock time of a case, as written to the report. */
+    private static String seconds(long cpuNanos, long wallNanos) {
+        return String.format(Locale.ROOT, "cpu %.1f s, wall %.1f s", cpuNanos / 1e9, wallNanos / 1e9);
+    }
+
+    /**
+     * Runs a case in the given working directory and compares the results.
+     *
+     * @param timing receives the CPU and wall-clock time of the program, by case name
+     */
+    private static String runCase(Case c, LanguageOptions options, Path directory, ExecutorService executor,
+            Map<String, String> timing) throws IOException {
         byte[] wantOut = Files.readAllBytes(c.dir().resolve("stdout.txt"));
         byte[] wantErr = Files.readAllBytes(c.dir().resolve("stderr.txt"));
         int wantStatus = (int) number(c.dir(), "exit_status");
@@ -176,14 +216,42 @@ class GoldenTest {
         List<String> arguments = Files.exists(argsFile) ? Files.readAllLines(argsFile, StandardCharsets.UTF_8)
                 : List.of();
         Path cwd = directory;
-        Future<ProgramRunner.Result> future = executor
-                .submit(() -> ProgramRunner.run(c.dir().resolve("src.clu"), options, cwd, stdin, arguments));
+        // the program's thread, its CPU time when the program started (threads are reused) and
+        // the CPU time the program used, once it has ended
+        AtomicReference<Thread> runner = new AtomicReference<>();
+        AtomicLong cpuStart = new AtomicLong();
+        AtomicLong cpuUsed = new AtomicLong(-1);
+        long wallStart = System.nanoTime();
+        Future<ProgramRunner.Result> future = executor.submit(() -> {
+            Thread self = Thread.currentThread();
+            cpuStart.set(cpuTime(self));
+            runner.set(self);
+            try {
+                return ProgramRunner.run(c.dir().resolve("src.clu"), options, cwd, stdin, arguments);
+            } finally {
+                cpuUsed.set(cpuTime(self) - cpuStart.get());
+            }
+        });
+        long limit = TimeUnit.SECONDS.toNanos(c.slow() ? SLOW_TIMEOUT_SECONDS : TIMEOUT_SECONDS);
+        long wallEnd = wallStart + WALL_FACTOR * limit;
         ProgramRunner.Result r;
         try {
-            r = future.get(c.slow() ? SLOW_TIMEOUT_SECONDS : TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            return "timeout";
+            while (true) {
+                try {
+                    r = future.get(POLL_MILLIS, TimeUnit.MILLISECONDS);
+                    timing.put(c.name(), seconds(cpuUsed.get(), System.nanoTime() - wallStart));
+                    break;
+                } catch (TimeoutException e) {
+                    Thread t = runner.get();
+                    long used = t == null ? 0 : cpuTime(t) - cpuStart.get();
+                    long wall = System.nanoTime() - wallStart;
+                    if (used > limit || wall > WALL_FACTOR * limit) {
+                        future.cancel(true);
+                        timing.put(c.name(), seconds(used, wall));
+                        return "timeout";
+                    }
+                }
+            }
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
             StackTraceElement[] trace = cause.getStackTrace();
@@ -284,6 +352,7 @@ class GoldenTest {
             t.setDaemon(true);
             return t;
         });
+        Map<String, String> timing = new ConcurrentHashMap<>();
         try {
             TreeMap<String, Future<String>> pending = new TreeMap<>();
             for (Case c : cases(suite.dir())) {
@@ -291,7 +360,7 @@ class GoldenTest {
                     skipped.add(c.name());
                     continue;
                 }
-                pending.put(c.name(), workers.submit(() -> check(c, suite.options(), temp, executor)));
+                pending.put(c.name(), workers.submit(() -> check(c, suite.options(), temp, executor, timing)));
             }
             for (var e : pending.entrySet()) {
                 String problem;
@@ -314,7 +383,7 @@ class GoldenTest {
         List<String> regressions = new ArrayList<>();
         List<String> fresh = new ArrayList<>();
         results.forEach((name, result) -> {
-            report.add(name + "\t" + result);
+            report.add(name + "\t" + result + "\t" + timing.getOrDefault(name, ""));
             if (result.equals("pass")) {
                 passing.add(name);
                 if (!listed.contains(name)) {
