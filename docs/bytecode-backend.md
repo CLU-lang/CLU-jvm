@@ -1,0 +1,643 @@
+# Bytecode back end: design
+
+Status: design. Nothing in this document is implemented yet. The decisions on
+iterators, signals, overflow checks and multiple results rest on prototype
+measurements (appendix A).
+
+The back end compiles checked CLU programs to JVM class files (JDK 25 or
+later). It sits next to the tree-walking interpreter, which stays as the
+reference and as a fallback. The goals, in order:
+
+1. The same observable behavior as the interpreter and the reference
+   implementation, on every golden case, with `int` of 32 and of 64 bits.
+2. Fast code after warm-up. Generated code must be shaped so that HotSpot's C2
+   compiles and inlines it well.
+3. Room for a VS Code debugger (DAP) and the language server, without a second
+   code generator.
+4. The separate compilation model of `docs/separate-compilation.md`.
+
+## 1. Constraints
+
+**HotSpot.**
+- A method with more than 8000 bytes of bytecode is never JIT-compiled
+  (`HugeMethodLimit`, `DontCompileHugeMethods`); it runs in the interpreter
+  for the life of the program.
+- C2 inlines a hot callee up to 325 bytes (`FreqInlineSize`), a cold one up to
+  35 bytes (`MaxInlineSize`).
+- Type profiles are kept per bytecode of a method, not per caller. A call site
+  in a shared helper sees the receivers of all its callers. More than two
+  receiver classes make the site megamorphic: a virtual call that is never
+  inlined.
+- Code that runs once (`start_up`, own-variable initialization) reaches C2 only
+  through on-stack replacement of its loops, without a useful profile.
+- C2 optimizes loops only if they are reducible. A loop with two entries gets
+  almost no loop optimization (appendix A.1: 2x slower).
+- An exception that crosses a frame that is not inlined is expensive: the VM
+  unwinds the stack and searches the handler tables (A.2: about 55 ns for one
+  frame, 150 ns for three).
+
+**CLU.**
+- `int` is 32 bits in the reference language; `--int-bits=64` selects 64. The
+  width is fixed at compile time and recorded in every class file
+  (`docs/separate-compilation.md` §6).
+- `real` is IEEE single precision, as in the reference implementation.
+- There are no nested routines and no closures. Procedure values denote
+  top-level routines or cluster operations, possibly instantiated.
+- A program is single-threaded.
+- Every routine lists its exceptions. An exception that a caller does not
+  handle becomes `failure` in the caller.
+- Iterators are invoked only by `for` statements. The body of the `for` may
+  leave the loop with `break`, `return`, `exit` or an exception.
+- Parameterized modules can be instantiated without bound (polymorphic
+  recursion), so instances are created at run time.
+
+**Debugging.** Line numbers, variable names and values, stepping and stops on
+exceptions must work on the generated code (section 11).
+
+## 2. Lessons from earlier JVM compilers
+
+Three earlier compilers by the same author target the JVM: a68j (Algol 68),
+Mirfak (Algol 27) and m3j (Modula-3). They agree on these points, and this
+design adopts them:
+
+- **Measure method sizes; never estimate.** All three generate the class, parse
+  it back with the ClassFile API and read `codeLength()`. Methods over the
+  limit are cut in rounds. Estimates from tree sizes were off by more than a
+  factor of 10.
+- **Loops of run-once code become methods of their own**, so C2 compiles them
+  with a full profile (a68j: one benchmark from 15 s to 11 s).
+- **No megamorphic call sites on hot paths.** a68j replaced a single closure
+  class that called a `MethodHandle` with one class per routine: 69 ns to 3 ns
+  per call. Mirfak emits checks inline instead of in a shared helper, because
+  a shared helper has a single profile.
+- **Typed representations.** Mirfak: struct classes per list of field kinds,
+  one class per union (a class per alternative was slower). m3j: structurally
+  equal types get the same class name in every unit.
+- **Overflow checks with `Math.addExact` and its relatives**, which are C2
+  intrinsics; the `ArithmeticException` handler leads to a cold path. Mirfak
+  replaces the call by one compare when an operand is constant.
+- **Arrays in loops:** load storage, offset, lower bound and length into locals
+  before the loop, and use an `int` counter in the canonical shape, so that C2
+  can remove its own range checks and unroll.
+- **Stackless exceptions** (`super(null, null, false, false)`), and few of
+  them across frames.
+- **A lean runtime:** no lambdas, no JDK `invokedynamic` bootstraps and no
+  string concatenation by `invokedynamic` on the startup path (Mirfak: 8–15 ms
+  per program). The program runs on a thread with a 1 GiB stack.
+- **A debugger over JDI with a DAP adapter** (Mirfak and m3j): line and local
+  variable tables, plus a `SourceDebugExtension` text that describes what the
+  standard tables cannot (where a variable lives, which methods are parts of
+  one routine). A debug mode turns off the transformations that hide variables.
+- **One front end for compiler, debugger and language server.** m3j uses a
+  separate front end for its language server and pays for it with diagnostics
+  that differ from the compiler's. This port shares one front end already.
+
+## 3. Pipeline
+
+```
+source ─ Lexer/Parser ─ Sema (Analysis) ─ IR lowering ─ IR passes ─ Gen ─ size check/cut ─ class files
+```
+
+- **Front end:** unchanged. `org.clu.sema.Analysis` provides symbols, types,
+  denotations and resolved operations (`OpRef`) for every node.
+- **IR (`org.clu.ir`):** a typed tree of immutable records under a sealed
+  interface, one form per construct the generator needs. Every node carries
+  its `Type` and an `Origin` (source file, span, and whether it comes from the
+  program, the library or an instantiation). The IR is resolved: names are
+  variables or routine references, operations are bound to their cluster.
+- **Passes**, each of which can be switched off for comparison:
+  - resolve built-in operations to intrinsic forms (`int$add`, `array$fetch`,
+    `string$size`, the built-in iterators);
+  - fold constants and equates;
+  - range facts (loop counters, constant operands) that remove overflow and
+    bounds checks;
+  - iterator lowering (section 7);
+  - a verifier that checks the invariants of each phase.
+- **Gen (`org.clu.jvm`):** writes class files with `java.lang.classfile`. A
+  custom `ClassHierarchyResolver` knows the classes generated in the same run.
+- **Size check and cutting** (section 10).
+
+The IR is also the **intermediate form** that a compiled library carries for
+its parameterized modules (`docs/separate-compilation.md` §5). It is
+serialized in a versioned binary format inside a class-file attribute. The
+specializer at run time reads it, binds the type parameters and runs the same
+passes and the same generator.
+
+There is no IR interpreter. The tree-walking interpreter and the reference
+implementation are the oracles.
+
+## 4. Value representation
+
+| CLU | JVM | Notes |
+|---|---|---|
+| `int` | `int` (`I`) with 32 bits, `long` (`J`) with 64 | fixed per compilation |
+| `bool` | `boolean` (`Z`) | |
+| `char` | `char` (`C`) | values 0–255 as in the reference implementation |
+| `real` | `float` (`F`) | single precision; as in the reference implementation, arithmetic does not signal |
+| `null` | a constant of `org.clu.rt.Null` | |
+| `string` | `java.lang.String` | Latin-1, so the JVM stores one byte per character |
+| `array[t]` | final class per element kind: `ArrayI`, `ArrayJ`, `ArrayZ`, `ArrayC`, `ArrayF`, `ArrayO` | typed storage, offset, size, low bound |
+| `sequence[t]` | a plain Java array: `int[]`, `long[]`, …, `Object[]` | immutable, low bound always 1 |
+| `record`/`struct` | a layout class per sequence of field kinds (`clu.s.R$IJO`) | typed fields, sorted by selector name |
+| `oneof`/`variant` | one runtime class `Oneof` with `int tag`, `long prim`, `Object ref` | primitive values packed into `prim` |
+| cluster type | its rep, unwrapped | `up`, `down`, `cvt` generate no code |
+| `any` | `Any`: value (boxed if primitive) plus canonical type descriptor | |
+| proctype, itertype | an interface per JVM signature (section 5) | |
+
+- Record and struct differ in mutability and equality, not in layout, so they
+  share layout classes. The type identity that `force` and `any` need lives in
+  the type descriptor, not in the class.
+- Layout classes are created on demand by the class loader (section 6), so no
+  unit defines its own class for a structural type.
+- An array element of a cluster type has the kind of the cluster's rep.
+
+## 5. Routines and calls
+
+- **A routine is a `static` method** with typed parameters and a typed result.
+  Non-parameterized modules of a unit are methods of the unit's class; an
+  operation of a cluster is a method of the cluster's class.
+- **Calls to known routines are `invokestatic`.** Almost every call in CLU is
+  to a known routine, because there are no closures and operations are bound
+  statically. There is no `invokedynamic` on hot paths.
+- **Several results** (`returns (int, string)`): the first is the method's
+  result, the others go to static fields of the callee's class, which the
+  caller reads right after the call. A program is single-threaded and the
+  fields are read before any other call, so recursion is safe. When the call
+  is not inlined, this costs half of a result object and allocates nothing
+  (A.4).
+- **Procedure values:**
+  - one interface per JVM signature (`clu.p.P$<descriptor>`, hashed if long),
+    with one method `call`;
+  - a routine used as a value gets one final class with a singleton instance
+    that implements the interface and calls the static method.
+  - Each call site through a procedure value keeps its own profile and sees
+    only the routines that actually reach it, so it stays mono- or bimorphic
+    where the program allows. This is a68j's design; a single class around a
+    `MethodHandle` was 20x slower per call.
+- **Own variables** are static fields of the class of the routine or of the
+  cluster instance. They are initialized by a static `own$init` method, which
+  the routine calls on first entry (a guarded static flag), matching the
+  interpreter's order: cluster first, then the routine.
+- **Uninitialized variables:** the JVM verifier demands definite assignment.
+  Every local is set to zero or `null` at its declaration where the generator
+  cannot prove an assignment first.
+
+## 6. Clusters, parameterized modules and the class loader
+
+**Names.**
+
+| Kind | Class |
+|---|---|
+| unit (non-parameterized modules) | `clu.u.<unit>` |
+| instance of a parameterized module | `clu.i.<module>$<canonical arguments>` |
+| layout class for records and structs | `clu.s.R$<kinds>` |
+| procedure value interface | `clu.p.P$<descriptor>` |
+
+The mapping is injective and safe on file systems that ignore case: names are
+lower-cased and escaped (`docs/separate-compilation.md` §5, "Names on the
+JVM"). A name longer than 200 characters is replaced by a 128-bit hash of the
+canonical key; the registry detects the extremely unlikely collision and stops
+with an internal error.
+
+**Loader.** All program classes are defined by one `CluLoader`:
+
+- it loads the classes of compiled units from directories and jars;
+- when the JVM resolves a name in `clu.i`, `clu.s` or `clu.p` that does not
+  exist yet, `findClass` creates it: an instance from the intermediate form of
+  its module, a layout class from its kinds, an interface from its
+  descriptor;
+- a class found precompiled (for example in a jar produced by `cluc`) is used
+  instead of creating it. The class name is the canonical key, so a
+  precompiled and a generated instance can never both exist.
+
+Consequences:
+
+- **Calls into instances are plain `invokestatic`**, resolved lazily by the
+  JVM's own linkage. Polymorphic recursion works, because a name is only
+  resolved when its call is first executed.
+- **One instance per canonical key per program**, which gives one set of own
+  variables and one type identity, as CLU requires
+  (`docs/separate-compilation.md` §5).
+- Inside an instance the type parameters are constants. Operations required by
+  `where` clauses are direct calls to the operations of the actual types, and
+  calls to further instances have names known at specialization time.
+- The runtime contains the IR passes and the generator (not the front end),
+  because it specializes at run time.
+- JDK 25's AOT cache stores only classes of the built-in loaders. It can hold
+  the runtime and the generator but not program classes. The alternative
+  design, `invokedynamic` with a `ConstantCallSite` per call site (as m3j's
+  `Link.call`), would allow defining program classes in the application
+  loader. It is kept as a fallback if startup measurements call for it.
+
+## 7. Iterators
+
+**Decision:**
+- Built-in iterators (`int$from_to`, `int$from_to_by`, `array$elements`,
+  `array$indexes`, `sequence$elements`, `string$chars`, …) become inline
+  counted loops (section 9).
+- A user iterator becomes a **static method that calls the loop body**, and the
+  body is an object of a class generated **for each `for` statement**.
+- The iterator method is **cloned per `for` statement**, with the exact body
+  class as its parameter type. Every `yield` site then sees one receiver
+  class, and C2 can inline the body into the iterator and the iterator into
+  the loop.
+- A small, non-recursive iterator is **inlined into the `for` statement** as an
+  IR transformation: each `yield` becomes the loop body. This is the fastest
+  form, but it duplicates the iterator's code, so it is limited by size.
+
+The prototype (A.1) compared five strategies on a flat iterator used by 1, 3
+and 8 different loops and on a recursive tree iterator.
+
+| Strategy | Flat, 1 loop | Flat, 8 loops | Recursive tree |
+|---|---|---|---|
+| iterator inlined into the loop | 1.00 | 1.00 | (not possible) |
+| generator object with `next()`, structured | 1.1 | 1.3–1.5 | 20–23x, 64 bytes allocated per element |
+| generator, entry switch into the loop (irreducible) | 1.7–1.9 | 2.1 | — |
+| callback, one shared iterator method | 1.1 | 4.1 (3.8–5.0 with 3 loops) | 1.9 with 8 loops |
+| **callback, iterator cloned per loop** | 1.05–1.08 | 1.3 | 1.1–1.2 |
+
+Ratios are medians over interleaved rounds, relative to the inlined loop
+(flat) or a hand-written recursive walk (tree). Where two values are given,
+they are the medians of the two measurement passes.
+
+- A generator passes each element of a recursive iterator up through one
+  generator object per level and allocates them.
+- A shared callback method makes its `yield` call megamorphic as soon as three
+  loops use the iterator.
+- The cloned callback is close to the inlined loop in both shapes.
+
+**Body class and control flow.**
+- The variables of the enclosing routine that the body reads or writes become
+  fields of the body object. The routine copies them in before the call and
+  back after it. When the iterator is inlined, escape analysis removes the
+  object (A.1 shows 0 bytes allocated).
+- `yield` calls `body.yield(values)`, which returns an `int` status: continue,
+  `break`, `return`, an `exit` to a handler outside the loop, or a pending
+  signal. A status other than continue makes the iterator return at once.
+- The `for` statement then dispatches on the status. Leaving a loop therefore
+  never throws.
+- One body class is generated per `for` statement over a user iterator. To keep
+  the number of classes down, the bodies of one routine can share a class with
+  one `yield` method per loop. That is decided during implementation by
+  measuring class-loading cost.
+
+## 8. Signals and failure
+
+The prototype (A.2) measured a signal that crosses one or three frames that are
+not inlined, against the same calls without a signal:
+
+| Variant | 1 frame | 3 frames (with resignal) |
+|---|---|---|
+| no signal (cost of the calls) | 2.1 ns | 3.8 ns |
+| stackless exception, new object | 60 ns | 157 ns |
+| stackless exception, preallocated | 56 ns | 146 ns |
+| status field checked after each call | 2.3 ns | 5.5 ns |
+| exception, callee inlined by C2 | 4.2 ns | — |
+
+An exception is cheap only when C2 inlines the callee and turns the throw into
+a jump. Preallocating the exception saves only 6 %. A status check is 25 times
+cheaper than an exception across a frame. CLU programs use signals for
+ordinary control flow (`not_found`, `bounds`, `bad_format`), so this matters.
+
+**Decision: a status ABI for signals.**
+- A routine with an empty signal list has nothing to check at its call sites.
+  Most routines are of this kind.
+- `signal name(values)` stores the signal's number in the static field
+  `Sig.pending` and the values in static fields, then returns a default value.
+  Signal names are numbered per program run through an interned table.
+- After a call to a routine that can signal, the caller tests `Sig.pending`
+  (`getstatic`, `ifne`). The handler code dispatches on the number with a
+  switch over the names the `except` statement handles. A name it does not
+  handle becomes `failure("unhandled exception: name")` in the caller, as CLU
+  requires. `resignal` keeps `pending` set and returns.
+- The signals of a routine are known from its interface, also for procedure
+  values (their type lists the signals) and across separately compiled units.
+- `exit` is a jump inside the method, or a status code out of a part
+  (section 10) or a loop body (section 7).
+- **`failure` is a real Java exception** (`CluFailure`, stackless). It is rare,
+  usually ends the program, and must pass through every frame.
+  `except when failure` and `others` handlers catch it through the exception
+  table.
+- Library operations in Java (`org.clu.rt`) that can signal follow the same
+  status ABI. Checks of inlined operations (bounds, `zero_divide`) branch
+  directly to the handler or to the failure path.
+
+**Overflow** (A.3):
+
+| Check on `s := s + a[i]` | `int` | `long` |
+|---|---|---|
+| none (reference) | 1.00 | 1.00 |
+| `Math.addExact` + handler | 1.02–1.06 | 1.08–1.25 |
+| xor test `((a ^ r) & (b ^ r)) < 0` | 1.48–1.51 | 1.48–1.64 |
+| widen to `long` and compare (the interpreter's method) | 2.1 | — |
+
+- Addition, subtraction and multiplication use the `*Exact` intrinsics of the
+  width in use (`int` or `long`). One `ArithmeticException` handler per
+  routine or protected region leads to the `overflow` handler or to failure.
+- A constant operand turns the check into one compare (Mirfak's `Edge`), and
+  loop-counter range facts remove it.
+- `div` and `mod` test the divisor for 0 (`zero_divide`) and the pair
+  `MIN / -1` (`overflow`) explicitly.
+- `real` arithmetic does not signal, as in the reference implementation and the
+  interpreter (`Builtins.registerReal`), so it needs no checks. Conversions
+  keep the checks the interpreter has.
+
+## 9. Loops, arrays and checks
+
+- **Counted loops.** `for i: int in int$from_to(a, b)` becomes an `int` counter
+  in the shape C2 recognizes. The loop leaves before the increment when
+  `i = b`, so the counter cannot overflow even when `b` is the largest `int`
+  (the form a68j and Mirfak use). With 64-bit `int` the counter is `long`
+  unless both bounds are known to fit in `int`. Mirfak then emits an `int`
+  version and a `long` fallback, which pays off for loops without an inner
+  loop.
+- **Array access.** `a[i]` checks `i - low` against the size with one unsigned
+  compare and reads `store[off + i - low]`. Inside a loop that does not change
+  the array's size (no `addh`, `addl`, `remh`, `reml`, `trim`, `set_low`, and
+  no call that may receive the array), the store, offset, low bound and size
+  are loaded once before the loop (hoisting, a68j: −38 %). Indices are `int`.
+- **Element loops.** `array$elements` and `array$indexes` keep the
+  interpreter's semantics (`Nodes.ForArray`): low bound and size are fixed when
+  the loop starts, and `elements` checks each fetch against the current bounds,
+  ending in `failure` if the body shrank the array. When the body cannot change
+  the array, the check is hoisted out of the loop.
+- **Strings.** `string$fetch` is `charAt` with a bounds check; `string$chars`
+  is a counted loop over the length.
+- **Checks are inline**, not in shared helpers, so each site has its own
+  profile.
+
+## 10. Method size
+
+**Rule.** No generated method exceeds 8000 bytes in normal mode. The generator
+measures; it does not estimate.
+
+- **Round 1:** generate the class. Parse it back with the ClassFile API and read
+  each method's `codeLength()`. If all methods fit, round 1 is the result,
+  byte for byte.
+- **Later rounds:**
+  - Put `CharacterRange` markers around cut candidates: statement runs, the
+    arms of `if` and `tagcase`, loop bodies, `except` arms.
+  - Measure each candidate with `CodeAttribute.labelToBci`.
+  - Plan cuts bottom-up against a budget of 7000 bytes, preferring the smallest
+    candidate that suffices and cutting a loop body only as a last resort.
+  - Generate again without markers. At most 12 rounds.
+  - Above 64 KiB the ClassFile API throws; the method is then split in
+    proportion to IR node counts first.
+- **A part** is a private static method:
+  - locals it reads are parameters (at most 200 slots);
+  - locals it writes travel in a holder (`long[]` for primitives, with `float`
+    as raw bits, plus `Object[]`) and are copied back;
+  - it returns an `int` status: completed, `return`, `break`, an `exit`, or a
+    pending signal. Because signals use the status ABI, parts need no
+    exception handlers for control flow.
+- **Run-once code.** Loops in `start_up`, in own-variable initialization and in
+  other code that runs once are always moved into methods of their own, so C2
+  compiles them with a profile instead of OSR.
+- **Large constants** (sequence or array displays with 128 elements or more)
+  are encoded in a string constant and decoded once, or loaded with a dynamic
+  constant (`condy`).
+- **Testing:**
+  - `MethodSizeTest` compiles all golden programs plus generated stress
+    programs and checks every method.
+  - The switch `-Dclu.cut=every` cuts at every candidate and must give the same
+    output on all golden cases.
+
+## 11. Debug information and the debugger
+
+**In every class file:**
+- `SourceFile`;
+- a `LineNumberTable` entry whenever an IR node starts on a new line. In an
+  instance of a module from another file, the lines refer to the module's
+  source.
+- a `LocalVariableTable` with CLU names and exact scopes. Entries for dead code
+  are dropped, because HotSpot rejects them.
+
+**A `SourceDebugExtension` text `CLU 1`** (not SMAP; read with JDI's
+`ReferenceType.sourceDebugExtension()`) describes what the standard tables
+cannot:
+- for each method: the CLU routine, the instance (canonical type arguments),
+  and its kind (routine, part of a routine, loop body class, iterator clone);
+- for each variable whose home is not a local slot: the field of a body object,
+  or the holder slot of a part;
+- the signals of each routine, and the protected regions of `except`
+  statements with the names they handle;
+- the CLU type of each variable and the layout of records, oneofs and clusters
+  (rep), so that values can be shown in CLU terms.
+
+The text is limited to 64 KiB per class. Classes are small enough for that;
+a unit class that exceeds it is split.
+
+**Debug mode (`-g`):**
+- no inlining of iterators or of user routines in the IR, so every routine
+  keeps its frame and variables;
+- no cutting below 64 KiB, so a routine's variables stay in one frame. A
+  method over 8000 bytes then runs interpreted while debugging.
+- In normal mode the class files must be byte-identical to debug mode with
+  the debug attributes stripped wherever the IR transformations agree. A test
+  checks this.
+
+**Debugger architecture** (separate plan, after the back end):
+- `org.clu.dap`: a DAP adapter (JSON framing, requests) over JDI. `launch`
+  compiles with `-g` and starts a child JVM with
+  `-agentlib:jdwp=...,suspend=y`.
+- **Stepping:** `STEP_LINE` with exclusion filters for `org.clu.*` and
+  generated helper classes. Inlined library code carries the line of its call.
+- **Frames:** parts and iterator clones merge into one logical CLU frame.
+- **`yield`:** stepping from a `yield` goes into the loop body, which matches
+  CLU's semantics of an iterator.
+- **Signal stops:** with the status ABI there is no Java exception to catch,
+  so the debugger sets a breakpoint on the runtime method that records a
+  signal (`Sig.raise`, called only in debug mode). Whether the signal is
+  handled is decided from the protected regions in the `CLU 1` text, as m3j
+  does. `failure` is a Java exception and is caught with an `ExceptionRequest`.
+- **Values:** the debugger formats values from the type descriptions in the
+  `CLU 1` text. Calling a runtime method inside the debuggee (Mirfak's
+  `Inspect`) is the fallback for complex values; it works only in the thread
+  that the event stopped.
+- **The language server** shares the front end and the `Origin`s with the
+  debugger, so a breakpoint set in the editor maps to the same spans the
+  compiler used.
+
+## 12. Runtime, startup and command line
+
+**Runtime (`org.clu.rt`):**
+- It gains typed static operations for generated code, for example
+  `Ints.parse32(String)`, `ArrayI.addh(ArrayI, int)`, `Strings.concat`.
+- The interpreter's `Builtins` call the same operations through its boxed
+  adapters, so both back ends share one implementation of each library
+  semantic.
+- The parts of the library written in CLU (such as `pstream.clu`) are compiled
+  by the back end itself at build time, in a Maven step, and ship as classes.
+
+**Startup:**
+- The launcher (`org.clu.rt.Launcher`) creates the `CluLoader` and runs
+  `start_up` on a thread with a 1 GiB stack.
+- On the startup path the runtime uses no lambdas, no `String` concatenation by
+  `invokedynamic` and no reflection.
+- An AOT cache for the runtime and the generator is a later step.
+
+**Command line:**
+- `clu [--backend=jvm|interp] prog.clu`: the default stays `interp` until the
+  back end passes all golden cases.
+- `cluc [--int-bits=N] [--lib PATH]... [-g] -d DIR FILE.clu...` compiles units to
+  class files with their interface and intermediate-form attributes. With
+  `--jar` it writes a runnable jar whose `Main-Class` is the launcher.
+
+## 13. Testing and performance
+
+**Correctness:**
+- `GoldenTest` runs every golden set with both back ends. The bytecode back
+  end gets its own pass lists, which grow milestone by milestone.
+- Every generated class goes through `ClassFile.verify` in the tests.
+- Stress modes must give the same output as the normal mode: `-Dclu.cut=every`,
+  no inlining, and `-g`.
+- `MethodSizeTest` checks every generated method.
+- The debug-attribute stripping test (section 11).
+
+**Performance:**
+- A benchmark set from the corpus and the solutions, plus the 18 Rosetta tasks
+  that were excluded as too slow for the interpreter.
+- Each benchmark is compared with PCLU (native), the interpreter and, for a
+  few, hand-written Java.
+- Measurements run interleaved: round by round every variant once, one JVM at a
+  time, with a changing starting variant. The result is the median and the
+  per-round ratio to a reference (appendix A describes the harness).
+- `-XX:+PrintCompilation`, `-XX:+PrintInlining` and JFR show whether hot
+  methods reach C2 and what is inlined.
+
+## 14. Implementation steps
+
+Each milestone ends with its golden cases green on the bytecode back end and
+nothing red on the interpreter.
+
+| Milestone | Content |
+|---|---|
+| M0 | IR, lowering for a first subset, IR verifier; `Gen` skeleton with the size measurement from day one; `CluLoader`, launcher, `--backend=jvm` |
+| M1 | procedures, `int`/`bool`/`char`/`string`/`real`, assignments, `if`, `while`, counted `for`, `stream` output: the simplest golden cases |
+| M2 | signals with the status ABI, `except`, `exit`, `resignal`, `failure`, overflow and division checks |
+| M3 | arrays, sequences, records, structs, oneofs, variants, `tagcase`; hoisting and inline checks |
+| M4 | user iterators: cloned callbacks with body classes, inlining of small iterators; built-in iterators |
+| M5 | clusters, `own` variables, `up`/`down`/`cvt`, procedure and iterator values, several results |
+| M6 | parameterized modules: IR serialization, specializer, instance registry in the loader, `where` operations; `cluc` and the class-file attributes of separate compilation |
+| M7 | the whole library: streams, `pstream`, `istream`, `file_spec`, `any`/`force`, system routines; the CLU-written parts compiled at build time |
+| M8 | cutting in rounds, stress modes; all golden cases green on both back ends; `--backend=jvm` becomes the default |
+| M9 | performance work driven by the benchmark set: range facts, constant-operand checks, loop versions, string building |
+| M10 | debug mode and the `CLU 1` text; then the DAP adapter and the language server, each with its own plan |
+
+## 15. Open questions
+
+- One body class per `for` statement or one per routine (section 7): decided
+  by measuring class-loading cost.
+- Where the size limit for inlining iterators lies, and whether recursive
+  iterators can be inlined one level deep.
+- `int` with 64 bits: how often loop counters can stay `int`.
+- Repeated `s := s || x` builds strings in quadratic time. A rope or a builder
+  representation behind `string` would help, but must keep `string` an
+  immutable value.
+- Startup with a custom loader against an `invokedynamic` design that lets the
+  AOT cache hold program classes (section 6).
+- How often Rosetta programs signal. Instrumenting the interpreter would show
+  which signals are hot in practice and confirm the status ABI.
+
+## Appendix A. Prototype measurements
+
+**Setup:**
+- Hand-written Java in the shape the generator would produce. The irreducible
+  generator was written with the ClassFile API.
+- JDK 25.0.5 (Zulu), Windows 10, 12 logical processors, `-Xms1g -Xmx1g`,
+  default G1.
+- One JVM per measurement: one second of warm-up, then 15 repetitions; the
+  value is the median nanoseconds per element (per call for signals).
+- Allocation is measured with `ThreadMXBean.getThreadAllocatedBytes`.
+- All variants of a benchmark compute the same checksum.
+
+**Interleaving:** another workload ran on the machine at the same time, so the
+variants ran interleaved:
+- 9 rounds, every configuration once per round, with a changing starting
+  configuration and every other round reversed;
+- results as the median of the per-round ratio to the group's reference.
+  Absolute times varied by up to 2x between rounds; the ratios varied less.
+- Groups whose ratio spread exceeded 25 % were measured again with 15 rounds
+  (A.1 flat iterators, A.3). The other workload was heavier during this second
+  pass, and the spread did not shrink. The medians of the two passes agree to
+  within about 0.2. The decisions rest only on differences much larger than
+  that (factors of 1.5 to 25). Before the tuning work of M9, the benchmarks
+  should run again on an idle machine.
+
+### A.1 Iterators
+
+The iterator `pairs(n)` yields every `(i, j)` with `1 <= i < j <= n` from two
+nested `while` loops (n = 1000, half a million elements per loop). The loop
+body is `s := s * 31 + (i ^ j) + k`. With k > 1, k different loops use the
+same iterator in turn.
+
+Ratios to the inlined loop; first pass (9 rounds) / second pass (15 rounds).
+No variant allocates.
+
+| Variant | 1 loop | 3 loops | 8 loops |
+|---|---|---|---|
+| iterator inlined (reference) | 1.00 | 1.00 | 1.00 |
+| generator, structured as javac would compile it | 1.11 / 1.10 | 1.38 / 1.19 | 1.33 / 1.46 |
+| generator, entry switch into the inner loop | 1.90 / 1.70 | 2.21 / 2.02 | 2.07 / 2.07 |
+| callback, shared iterator method | 1.07 / 1.09 | 5.01 / 3.77 | 4.14 / 4.05 |
+| callback, iterator cloned per loop | 1.08 / 1.05 | 1.24 / 1.22 | 1.33 / 1.29 |
+
+The inlined loop takes about 0.9–1.0 ns per element.
+
+The tree iterator yields the values of a perfect binary tree of depth 18
+(262,143 nodes) in order, recursively. Reference: a hand-written recursive
+walk.
+
+| Variant | 1 loop | 8 loops | bytes/element |
+|---|---|---|---|
+| recursive walk (reference) | 1.00 | 1.00 | 0 |
+| generator, one object per level | 23.3 | 19.9 | 64 |
+| callback, shared iterator method | 1.22 | 1.86 | 0 |
+| callback, iterator cloned per loop | 1.12 | 1.19 | 0 |
+
+### A.2 Signals
+
+A procedure returns `x / 2` for even `x` and signals `not_found` for odd `x`;
+the caller handles the signal. Not inlined: `-XX:CompileCommand=dontinline`
+on the callee and the intermediate routines. With three frames, the two
+intermediate routines resignal and carry the handler that turns other
+exceptions into `failure`.
+
+| Variant | ns/call, 1 frame | ratio | ns/call, 3 frames | ratio |
+|---|---|---|---|---|
+| no signal | 2.08 | 1.00 | 3.84 | 1.00 |
+| exception, new | 59.9 | 30.1 | 157.3 | 40.3 |
+| exception, preallocated | 56.3 | 26.7 | 145.9 | 37.9 |
+| status field | 2.29 | 1.25 | 5.54 | 1.35 |
+| exception, inlined | 4.23 | 2.10 | — | — |
+
+### A.3 Overflow checks
+
+`s := s + a[i]` over 65,536 small values, checked as listed. Ratios to the
+unchecked loop (about 0.25–0.3 ns per element, vectorized by C2); first pass /
+second pass.
+
+| Variant | `int` | `long` |
+|---|---|---|
+| unchecked (reference) | 1.00 | 1.00 |
+| `Math.addExact`, one handler around the loop | 1.06 / 1.02 | 1.08 / 1.25 |
+| xor test | 1.51 / 1.48 | 1.64 / 1.48 |
+| widen to `long`, compare with the `int` value | 2.08 / 2.11 | — |
+| `s := (s & 0xFFFFF) * 31 + a[i]` with `multiplyExact` + `addExact` | 3.94 / 3.99 | — |
+| the same with widening | 4.23 / 4.12 | — |
+
+For the multiply-add both checks cost about the same; the multiplication
+dominates.
+
+### A.4 Several results
+
+`q, r := divmod(x, 7)` in a loop. Reference: the second result in a static
+field, callee inlined.
+
+| Variant | inlined | not inlined | bytes/call, not inlined |
+|---|---|---|---|
+| second result in a static field | 1.00 | 2.35 | 0 |
+| result object | 1.03 | 4.48 | 24 |
+
+When the callee is inlined, escape analysis removes the result object. When it
+is not, the object costs twice the time and allocates.

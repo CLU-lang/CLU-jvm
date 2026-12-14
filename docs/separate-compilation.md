@@ -162,6 +162,10 @@ cannot handle point 3.
 
 ### Target model: specialization at run time
 
+`docs/bytecode-backend.md` (section 6) works this model out for the
+bytecode back end: the instance registry becomes a class loader that creates
+instance classes from their canonical names.
+
 - The runtime keeps a **JVM-wide instance registry**, keyed by (module,
   canonical type arguments). It creates each specialized instance once, with
   its own variables, and caches it. This is the bytecode counterpart of the
