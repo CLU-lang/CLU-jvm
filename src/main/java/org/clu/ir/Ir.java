@@ -176,6 +176,47 @@ public final class Ir {
         }
     }
 
+    /**
+     * An operation of {@code int}, {@code bool}, {@code char}, {@code real} or {@code string}
+     * that the generator translates inline or into an invocation of a typed method of the
+     * runtime. The operation applies to the kind of its first argument: {@link Op#ADD} adds ints
+     * with an int, longs with a long and reals with a float operand.
+     */
+    public enum Op {
+        // arithmetic of int and real; the operands have the kind of the result
+        ADD(2), SUB(2), MUL(2), DIV(2), MOD(2), POWER(2), NEG(1), ABS(1), MIN(2), MAX(2),
+        // comparisons of int, bool, char, real and string
+        EQ(2), LT(2), LE(2), GE(2), GT(2),
+        // the operations of bool that evaluate both operands
+        AND(2), OR(2),
+        // conversions
+        INT_PARSE(1), INT_UNPARSE(1), I2R(1), R2I(1), TRUNC(1), EXPONENT(1), MANTISSA(1), REAL_PARSE(1),
+        REAL_UNPARSE(1), E_FORM(3), F_FORM(3), G_FORM(3), I2C(1), C2I(1),
+        // string
+        SIZE(1), FETCH(2), CONCAT(2), APPEND(2), C2S(1), EMPTY(1), SUBSTR(3), REST(2), INDEXS(2), INDEXC(2),
+        // output to a stream; these have no result
+        PUTS(2), PUTL(2), PUTC(2);
+
+        private final int arity;
+
+        Op(int arity) {
+            this.arity = arity;
+        }
+
+        /** The number of arguments. */
+        public int arity() {
+            return arity;
+        }
+    }
+
+    /** An operation of the basic types; see {@link Op}. {@code kind} is {@code null} for one without result. */
+    public record Prim(Op op, List<Expr> args, Kind kind) implements Expr {
+
+        public Prim {
+            args = List.copyOf(args);
+        }
+    }
+
     /** {@code left cand right} */
     public record Cand(Expr left, Expr right) implements Expr {
 
@@ -255,6 +296,13 @@ public final class Ir {
      * @param by the step; {@code null} for 1
      */
     public record ForRange(Var var, Expr from, Expr to, Expr by, Stmt body, Origin origin) implements Stmt {
+    }
+
+    /**
+     * {@code for c: char in string$chars(string)}: the string is computed once; strings do not
+     * change.
+     */
+    public record ForChars(Var var, Expr string, Stmt body, Origin origin) implements Stmt {
     }
 
     /** {@code return} with no values, one value or several. */

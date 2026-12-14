@@ -22,6 +22,9 @@ import org.junit.jupiter.params.provider.MethodSource;
  * computed from the definitions in the CLU Reference Manual, and {@code lib/} and {@code lib64/},
  * the tests of the libraries, whose expected output comes from the reference implementation.
  * The sets ending in 64 are for a 64-bit {@code int}. A test runs in an empty directory.
+ *
+ * <p>Every test runs on the interpreter and on the bytecode back end; on the latter, a test that
+ * uses something the back end does not support yet is skipped.
  */
 class SpecTest {
 
@@ -36,7 +39,10 @@ class SpecTest {
             try (Stream<Path> tests = Files.list(dir)) {
                 for (Path test : tests.sorted().toList()) {
                     if (Files.isRegularFile(test.resolve("main").resolve("src.clu"))) {
-                        cases.add(Arguments.of(set + "/" + test.getFileName(), test.resolve("main"), options));
+                        for (ProgramRunner.Backend backend : ProgramRunner.Backend.values()) {
+                            cases.add(Arguments.of(set + "/" + test.getFileName() + backend.suffix(),
+                                    test.resolve("main"), options, backend));
+                        }
                     }
                 }
             }
@@ -46,9 +52,12 @@ class SpecTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
-    void spec(String name, Path dir, LanguageOptions options, @TempDir Path work) throws IOException {
+    void spec(String name, Path dir, LanguageOptions options, ProgramRunner.Backend backend, @TempDir Path work)
+            throws IOException {
         assumeTrue(Files.isDirectory(dir), "no " + dir);
-        ProgramRunner.Result r = ProgramRunner.run(dir.resolve("src.clu"), options, work, new byte[0], List.of());
+        ProgramRunner.Result r = ProgramRunner.run(org.clu.source.SourceText.read(dir.resolve("src.clu")), List.of(),
+                work, options, new byte[0], List.of(), backend);
+        assumeTrue(r.status() != ProgramRunner.UNSUPPORTED, () -> "the bytecode back end: " + r.errText());
         assertEquals("", r.status() == -1 ? r.errText() : "", "compile errors");
         assertEquals(Files.readString(dir.resolve("stdout.txt"), StandardCharsets.ISO_8859_1), r.outText());
         assertEquals(Files.readString(dir.resolve("stderr.txt"), StandardCharsets.ISO_8859_1), r.errText());

@@ -23,6 +23,7 @@ import org.clu.rt.CluSignal;
 import org.clu.rt.CluStream;
 import org.clu.rt.Ints;
 import org.clu.rt.Reals;
+import org.clu.rt.Strings;
 import org.clu.sema.Type;
 import org.clu.sema.TypeArg;
 
@@ -755,31 +756,15 @@ final class Builtins {
                 return Reals.bits(Reals.of(n[0].execL(f)) * Reals.of(n[1].execL(f)));
             }
         });
-        put("real_$div", a -> {
-            if (d(a[1]) == 0.0f) {
-                throw signal("zero_divide");
-            }
-            return r(d(a[0]) / d(a[1]));
-        });
+        put("real_$div", a -> r(Reals.div(d(a[0]), d(a[1]))));
         put("real_$minus", a -> r(-d(a[0])));
-        put("real_$abs", a -> r(d(a[0]) >= 0 ? d(a[0]) : -d(a[0])));
-        put("real_$min", a -> d(a[0]) <= d(a[1]) ? a[0] : a[1]);
-        put("real_$max", a -> d(a[0]) >= d(a[1]) ? a[0] : a[1]);
-        put("real_$power", a -> {
-            double result = Math.pow(d(a[0]), d(a[1]));
-            if (Double.isNaN(result)) {
-                throw signal("overflow");
-            }
-            return r((float) result);
-        });
+        put("real_$abs", a -> r(Reals.abs(d(a[0]))));
+        put("real_$min", a -> r(Reals.min(d(a[0]), d(a[1]))));
+        put("real_$max", a -> r(Reals.max(d(a[0]), d(a[1]))));
+        put("real_$power", a -> r(Reals.power(d(a[0]), d(a[1]))));
         put("real_$i2r", a -> r((float) l(a[0])));
         put("real_$r2i", a -> Reals.toInt(d(a[0]), intMin, intMax));
-        put("real_$trunc", a -> {
-            if (d(a[0]) > (float) intMax) {
-                throw signal("overflow");
-            }
-            return Reals.toInt(d(a[0]), intMin, intMax);
-        });
+        put("real_$trunc", a -> Reals.trunc(d(a[0]), intMin, intMax));
         put("real_$exponent", a -> Reals.exponent(d(a[0])));
         put("real_$mantissa", a -> r(Reals.mantissa(d(a[0]))));
         put("real_$parse", a -> r(Reals.parse((String) a[0])));
@@ -844,13 +829,7 @@ final class Builtins {
     // ---------------------------------------------------------------- char
 
     private void registerChar() {
-        put("char_$i2c", a -> {
-            long i = l(a[0]);
-            if (i < 0 || i > 255) {
-                throw signal("illegal_char");
-            }
-            return a[0];
-        });
+        put("char_$i2c", a -> (long) Strings.i2c(l(a[0])));
         put("char_$c2i", a -> a[0], n -> n[0]);
         ordering("char_");
         equality("char_");
@@ -862,25 +841,6 @@ final class Builtins {
         return (String) o;
     }
 
-    private static String substr(String s, long start, long length) {
-        if (start <= 0 || start > s.length() + 1) {
-            throw signal("bounds");
-        }
-        if (length < 0) {
-            throw signal("negative_size");
-        }
-        int from = (int) start - 1;
-        int count = (int) Math.min(length, s.length() - from);
-        return s.substring(from, from + count);
-    }
-
-    private static char fetch(String s, long index) {
-        if (index < 1 || index > s.length()) {
-            throw signal("bounds");
-        }
-        return s.charAt((int) index - 1);
-    }
-
     private void registerString() {
         put("string_$size", a -> (long) str(a[0]).length(), n -> new E.Prim() {
             @Override
@@ -888,27 +848,20 @@ final class Builtins {
                 return ((String) n[0].exec(f)).length();
             }
         });
-        put("string_$indexs", a -> str(a[1]).isEmpty() ? 0L : (long) str(a[1]).indexOf(str(a[0])) + 1);
-        put("string_$indexc", a -> (long) str(a[1]).indexOf((char) l(a[0])) + 1);
-        put("string_$c2s", a -> String.valueOf((char) l(a[0])));
+        put("string_$indexs", a -> (long) Strings.indexs(str(a[0]), str(a[1])));
+        put("string_$indexc", a -> (long) Strings.indexc((char) l(a[0]), str(a[1])));
+        put("string_$c2s", a -> Strings.c2s((char) l(a[0])));
         put("string_$concat", a -> str(a[0]).concat(str(a[1])));
-        put("string_$append", a -> str(a[0]) + (char) l(a[1]));
-        put("string_$fetch", a -> (long) fetch(str(a[0]), l(a[1])), n -> new E.Prim() {
+        put("string_$append", a -> Strings.append(str(a[0]), (char) l(a[1])));
+        put("string_$fetch", a -> (long) Strings.fetch(str(a[0]), l(a[1])), n -> new E.Prim() {
             @Override
             long execL(Frame f) {
-                return fetch((String) n[0].exec(f), n[1].execL(f));
+                return Strings.fetch((String) n[0].exec(f), n[1].execL(f));
             }
         });
         put("string_$empty", a -> bool(str(a[0]).isEmpty()));
-        put("string_$substr", a -> substr(str(a[0]), l(a[1]), l(a[2])));
-        put("string_$rest", a -> {
-            String s = str(a[0]);
-            long start = l(a[1]);
-            if (start <= 0 || start > s.length() + 1) {
-                throw signal("bounds");
-            }
-            return s.substring((int) start - 1);
-        });
+        put("string_$substr", a -> Strings.substr(str(a[0]), l(a[1]), l(a[2])));
+        put("string_$rest", a -> Strings.rest(str(a[0]), l(a[1])));
         put("string_$s2ac", a -> {
             String s = str(a[0]);
             CluArray array = new CluArray(true, 1, s.length());

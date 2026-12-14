@@ -330,6 +330,11 @@ public final class Lower {
                 return new Ir.ForRange(v, expr(a.get(0)), expr(a.get(1)), by, body(f.body(), f.span()),
                         origin(f.span()));
             }
+            if (owner instanceof Type.ClusterType ct && ct.cluster().isLibrary() && ct.cluster().name().equals("string_")
+                    && ref.name().equals("chars")) {
+                return new Ir.ForChars(var(vars.get(0)), expr(invoke.arguments().get(0)), body(f.body(), f.span()),
+                        origin(f.span()));
+            }
         }
         throw new Unsupported("for statements over this iterator");
     }
@@ -364,6 +369,13 @@ public final class Lower {
                     throw new IllegalStateException("no operation " + ct + "$" + ref.name());
                 }
                 if (r.isSpecification()) {
+                    if (ct.cluster().isLibrary() && results.size() <= 1) {
+                        Ir.Expr prim = prim(ct.cluster().name() + "$" + ref.name(), args,
+                                results.isEmpty() ? null : results.get(0));
+                        if (prim != null) {
+                            return prim;
+                        }
+                    }
                     return new Ir.CallBuiltin(new Ir.BuiltinRef(ct, ref.name(), typeArgs), args, kinds(type.args()),
                             results);
                 }
@@ -382,6 +394,12 @@ public final class Lower {
                     throw new Unsupported(ref.name().equals("force") ? "force" : "unbound routine " + ref.name());
                 }
                 if (ref.routine().isSpecification()) {
+                    if (index.isLibrary(ref.routine()) && results.size() == 1) {
+                        Ir.Expr prim = prim(ref.name(), args, results.get(0));
+                        if (prim != null) {
+                            return prim;
+                        }
+                    }
                     return new Ir.CallBuiltin(new Ir.BuiltinRef(null, ref.name(), typeArgs), args,
                             kinds(type.args()), results);
                 }
@@ -389,6 +407,89 @@ public final class Lower {
             }
             default -> throw new IllegalStateException("type " + owner + " has no operations");
         }
+    }
+
+    /** The operations of the basic types that have an {@link Ir.Op}, by {@code cluster$name} or {@code name}. */
+    private static final Map<String, Ir.Op> PRIMS = new java.util.HashMap<>();
+
+    /** The operations that return their argument: {@code copy} of the immutable basic types. */
+    private static final java.util.Set<String> IDENTITIES = java.util.Set.of("int_$copy", "real_$copy", "bool_$copy",
+            "char_$copy", "string_$copy");
+
+    static {
+        for (String c : List.of("int_", "real_")) {
+            PRIMS.put(c + "$add", Ir.Op.ADD);
+            PRIMS.put(c + "$sub", Ir.Op.SUB);
+            PRIMS.put(c + "$mul", Ir.Op.MUL);
+            PRIMS.put(c + "$div", Ir.Op.DIV);
+            PRIMS.put(c + "$power", Ir.Op.POWER);
+            PRIMS.put(c + "$minus", Ir.Op.NEG);
+            PRIMS.put(c + "$abs", Ir.Op.ABS);
+            PRIMS.put(c + "$min", Ir.Op.MIN);
+            PRIMS.put(c + "$max", Ir.Op.MAX);
+        }
+        PRIMS.put("int_$mod", Ir.Op.MOD);
+        for (String c : List.of("int_", "real_", "char_", "string_")) {
+            PRIMS.put(c + "$lt", Ir.Op.LT);
+            PRIMS.put(c + "$le", Ir.Op.LE);
+            PRIMS.put(c + "$ge", Ir.Op.GE);
+            PRIMS.put(c + "$gt", Ir.Op.GT);
+        }
+        for (String c : List.of("int_", "real_", "char_", "string_", "bool_")) {
+            PRIMS.put(c + "$equal", Ir.Op.EQ);
+            PRIMS.put(c + "$similar", Ir.Op.EQ);
+        }
+        PRIMS.put("bool_$and", Ir.Op.AND);
+        PRIMS.put("bool_$or", Ir.Op.OR);
+        PRIMS.put("int_$parse", Ir.Op.INT_PARSE);
+        PRIMS.put("int_$unparse", Ir.Op.INT_UNPARSE);
+        PRIMS.put("real_$i2r", Ir.Op.I2R);
+        PRIMS.put("real_$r2i", Ir.Op.R2I);
+        PRIMS.put("real_$trunc", Ir.Op.TRUNC);
+        PRIMS.put("real_$exponent", Ir.Op.EXPONENT);
+        PRIMS.put("real_$mantissa", Ir.Op.MANTISSA);
+        PRIMS.put("real_$parse", Ir.Op.REAL_PARSE);
+        PRIMS.put("real_$unparse", Ir.Op.REAL_UNPARSE);
+        PRIMS.put("e_form", Ir.Op.E_FORM);
+        PRIMS.put("f_form", Ir.Op.F_FORM);
+        PRIMS.put("g_form", Ir.Op.G_FORM);
+        PRIMS.put("char_$i2c", Ir.Op.I2C);
+        PRIMS.put("char_$c2i", Ir.Op.C2I);
+        PRIMS.put("string_$size", Ir.Op.SIZE);
+        PRIMS.put("string_$fetch", Ir.Op.FETCH);
+        PRIMS.put("string_$concat", Ir.Op.CONCAT);
+        PRIMS.put("string_$append", Ir.Op.APPEND);
+        PRIMS.put("string_$c2s", Ir.Op.C2S);
+        PRIMS.put("string_$empty", Ir.Op.EMPTY);
+        PRIMS.put("string_$substr", Ir.Op.SUBSTR);
+        PRIMS.put("string_$rest", Ir.Op.REST);
+        PRIMS.put("string_$indexs", Ir.Op.INDEXS);
+        PRIMS.put("string_$indexc", Ir.Op.INDEXC);
+        PRIMS.put("stream$puts", Ir.Op.PUTS);
+        PRIMS.put("stream$putl", Ir.Op.PUTL);
+        PRIMS.put("stream$putc", Ir.Op.PUTC);
+    }
+
+    /**
+     * The operation {@code key} of a basic type as an {@link Ir.Prim}, or as the expression it
+     * reduces to, or {@code null} if it has no such form.
+     */
+    private static Ir.Expr prim(String key, List<Ir.Expr> args, Ir.Kind result) {
+        if (result == null) {
+            Ir.Op op = PRIMS.get(key);
+            return op == Ir.Op.PUTS || op == Ir.Op.PUTL || op == Ir.Op.PUTC ? new Ir.Prim(op, args, null) : null;
+        }
+        if (IDENTITIES.contains(key)) {
+            return args.get(0);
+        }
+        if (key.equals("bool_$not")) {
+            return new Ir.Not(args.get(0));
+        }
+        Ir.Op op = PRIMS.get(key);
+        if (op == null || op.arity() != args.size()) {
+            return null;
+        }
+        return new Ir.Prim(op, args, result);
     }
 
     private Ir.Expr constant(TypeArg value) {

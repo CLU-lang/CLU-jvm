@@ -7,6 +7,7 @@ Attractive_numbers/prog1
 Base_16_numbers_needing_a_to_f/prog1
 Bell_numbers/prog1
 Character_codes/prog1
+Count_how_many_vowels_and_consonants_occur_in_a_string/prog1
 Create_a_two-dimensional_array_at_runtime/prog1
 Department_numbers/prog1
 Digit_fifth_powers/prog1
@@ -20,6 +21,7 @@ Generate_lower_case_ASCII_alphabet/prog1
 Hello_world_Standard_error/prog1
 Hello_world_Text/prog1
 Jaro_similarity/prog1
+Jewels_and_stones/prog1
 Least_common_multiple/prog1
 Levenshtein_distance/prog1
 Long_year/prog1
@@ -34,6 +36,8 @@ Odd_and_square_numbers/prog1
 Perfect_totient_numbers/prog1
 Pernicious_numbers/prog1
 Primality_by_Wilson_s_theorem/prog1
+Quine/prog1
+Reverse_a_string/prog1
 Show_ASCII_table/prog1
 Show_the_decimal_value_of_a_number_of_1s_appended_with_a_3_then_squared/prog1
 Sierpinski_triangle/prog1

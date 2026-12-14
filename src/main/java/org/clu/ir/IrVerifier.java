@@ -98,6 +98,15 @@ public final class IrVerifier {
                 stmt(f.body());
                 loops--;
             }
+            case Ir.ForChars f -> {
+                if (f.var().kind() != Ir.Kind.CHAR) {
+                    throw error("a loop over the characters of a string with a variable of kind " + f.var().kind());
+                }
+                expect(Ir.Kind.REF, f.string(), "the string");
+                loops++;
+                stmt(f.body());
+                loops--;
+            }
             case Ir.Return r -> {
                 if (!r.values().isEmpty() && r.values().size() != function.results().size()) {
                     throw error("return with " + r.values().size() + " values from a routine with "
@@ -159,7 +168,80 @@ public final class IrVerifier {
                 expect(Ir.Kind.BOOL, c.right(), "an operand of cor");
             }
             case Ir.Not n -> expect(Ir.Kind.BOOL, n.operand(), "the operand of not");
+            case Ir.Prim p -> prim(p);
         }
         return e.kind();
+    }
+
+    /**
+     * The kinds of the arguments and of the result of an operation, such as {@code "SI>C"}:
+     * {@code I} is int ({@link Ir.Kind#INT} or {@link Ir.Kind#LONG}, the same in all places),
+     * {@code R} real, {@code B} bool, {@code C} char, {@code S} string; {@code N} is int or real,
+     * {@code X} int, real, bool, char or string, the same in all places; {@code -} no value.
+     */
+    private static String signature(Ir.Op op) {
+        return switch (op) {
+            case ADD, SUB, MUL, DIV, POWER, MIN, MAX -> "NN>N";
+            case NEG, ABS -> "N>N";
+            case MOD -> "II>I";
+            case EQ, LT, LE, GE, GT -> "XX>B";
+            case AND, OR -> "BB>B";
+            case INT_PARSE -> "S>I";
+            case INT_UNPARSE -> "I>S";
+            case I2R -> "I>R";
+            case R2I, TRUNC, EXPONENT -> "R>I";
+            case MANTISSA -> "R>R";
+            case REAL_PARSE -> "S>R";
+            case REAL_UNPARSE -> "R>S";
+            case E_FORM, F_FORM, G_FORM -> "RII>S";
+            case I2C -> "I>C";
+            case C2I -> "C>I";
+            case SIZE -> "S>I";
+            case FETCH -> "SI>C";
+            case CONCAT -> "SS>S";
+            case APPEND -> "SC>S";
+            case C2S -> "C>S";
+            case EMPTY -> "S>B";
+            case SUBSTR -> "SII>S";
+            case REST -> "SI>S";
+            case INDEXS -> "SS>I";
+            case INDEXC -> "CS>I";
+            case PUTS, PUTL -> "SS>-";
+            case PUTC -> "SC>-";
+        };
+    }
+
+    private void prim(Ir.Prim p) {
+        if (p.args().size() != p.op().arity()) {
+            throw error(p.op() + " with " + p.args().size() + " arguments");
+        }
+        String sig = signature(p.op());
+        Ir.Kind[] bound = new Ir.Kind[128];
+        for (int i = 0; i <= p.args().size(); i++) {
+            char c = i < p.args().size() ? sig.charAt(i) : sig.charAt(sig.length() - 1);
+            Ir.Kind k = i < p.args().size() ? expr(p.args().get(i)) : p.kind();
+            boolean ok = switch (c) {
+                case 'I' -> k == Ir.Kind.INT || k == Ir.Kind.LONG;
+                case 'N' -> k == Ir.Kind.INT || k == Ir.Kind.LONG || k == Ir.Kind.REAL;
+                case 'X' -> k != null;
+                case 'R' -> k == Ir.Kind.REAL;
+                case 'B' -> k == Ir.Kind.BOOL;
+                case 'C' -> k == Ir.Kind.CHAR;
+                case 'S' -> k == Ir.Kind.REF;
+                case '-' -> k == null;
+                default -> false;
+            };
+            if (ok && (c == 'I' || c == 'N' || c == 'X')) {
+                if (bound[c] == null) {
+                    bound[c] = k;
+                } else {
+                    ok = bound[c] == k;
+                }
+            }
+            if (!ok) {
+                throw error((i < p.args().size() ? "argument " + (i + 1) : "the result") + " of " + p.op() + " is "
+                        + k);
+            }
+        }
     }
 }

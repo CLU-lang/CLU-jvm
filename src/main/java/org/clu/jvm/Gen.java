@@ -11,6 +11,7 @@ import static java.lang.constant.ConstantDescs.CD_void;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.Label;
+import java.lang.classfile.Opcode;
 import java.lang.classfile.TypeKind;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
@@ -46,6 +47,12 @@ final class Gen {
     static final ClassDesc CD_LOADER = ClassDesc.of("org.clu.jvm.CluLoader");
     static final ClassDesc CD_CANCELLED = ClassDesc.of("org.clu.interp.Cancelled");
     static final ClassDesc CD_STACK_OVERFLOW = ClassDesc.of("java.lang.StackOverflowError");
+    static final ClassDesc CD_ARITHMETIC = ClassDesc.of("java.lang.ArithmeticException");
+    static final ClassDesc CD_MATH = ClassDesc.of("java.lang.Math");
+    static final ClassDesc CD_INTEGER = ClassDesc.of("java.lang.Integer");
+    static final ClassDesc CD_INTS = ClassDesc.of("org.clu.rt.Ints");
+    static final ClassDesc CD_STRINGS = ClassDesc.of("org.clu.rt.Strings");
+    static final ClassDesc CD_STREAM = ClassDesc.of("org.clu.rt.CluStream");
     static final ClassDesc CD_CLASS = ClassDesc.of("java.lang.Class");
     static final ClassDesc CD_CLASS_LOADER = ClassDesc.of("java.lang.ClassLoader");
 
@@ -203,8 +210,13 @@ final class Gen {
         Label overflow = cb.newBoundLabel();
         cb.pop();
         failure("stack overflow");
+        // the exact arithmetic of int throws this exception for overflow
+        Label arithmetic = cb.newBoundLabel();
+        cb.pop();
+        failure("overflow");
         cb.exceptionCatch(start, end, signal, CD_SIGNAL);
         cb.exceptionCatch(start, end, overflow, CD_STACK_OVERFLOW);
+        cb.exceptionCatch(start, end, arithmetic, CD_ARITHMETIC);
         for (var e : slots.entrySet()) {
             cb.localVariable(e.getValue(), e.getKey().name(), desc(e.getKey().kind()), start, end);
         }
@@ -231,6 +243,10 @@ final class Gen {
             }
             case Ir.While w -> collect(w.body(), out);
             case Ir.ForRange f -> {
+                out.add(f.var());
+                collect(f.body(), out);
+            }
+            case Ir.ForChars f -> {
                 out.add(f.var());
                 collect(f.body(), out);
             }
@@ -276,10 +292,11 @@ final class Gen {
                 Label end = cb.newLabel();
                 for (int k = 0; k < i.tests().size(); k++) {
                     Label next = cb.newLabel();
-                    expr(i.tests().get(k));
-                    cb.ifeq(next);
+                    branch(i.tests().get(k), false, next);
                     stmt(i.bodies().get(k));
-                    cb.goto_(end);
+                    if (k < i.tests().size() - 1 || i.otherwise() != null) {
+                        cb.goto_(end);
+                    }
                     cb.labelBinding(next);
                 }
                 if (i.otherwise() != null) {
@@ -291,8 +308,7 @@ final class Gen {
                 line(w);
                 Label test = cb.newBoundLabel();
                 Label end = cb.newLabel();
-                expr(w.test());
-                cb.ifeq(end);
+                branch(w.test(), false, end);
                 cancelCheck();
                 loops.push(new Label[] { end, test });
                 stmt(w.body());
@@ -303,6 +319,10 @@ final class Gen {
             case Ir.ForRange f -> {
                 line(f);
                 forRange(f);
+            }
+            case Ir.ForChars f -> {
+                line(f);
+                forChars(f);
             }
             case Ir.Return r -> {
                 line(r);
@@ -495,6 +515,38 @@ final class Gen {
         cb.labelBinding(end);
     }
 
+    /** {@code for c: char in string$chars(s)}: a counted loop over the characters. */
+    private void forChars(Ir.ForChars f) {
+        int string = cb.allocateLocal(TypeKind.REFERENCE);
+        int length = cb.allocateLocal(TypeKind.INT);
+        int i = cb.allocateLocal(TypeKind.INT);
+        string(f.string());
+        cb.dup();
+        cb.astore(string);
+        cb.invokevirtual(CD_STRING, "length", MethodTypeDesc.of(CD_int));
+        cb.istore(length);
+        cb.iconst_0();
+        cb.istore(i);
+        Label top = cb.newBoundLabel();
+        Label next = cb.newLabel();
+        Label end = cb.newLabel();
+        cb.iload(i);
+        cb.iload(length);
+        cb.if_icmpge(end);
+        cancelCheck();
+        cb.aload(string);
+        cb.iload(i);
+        cb.invokevirtual(CD_STRING, "charAt", MethodTypeDesc.of(CD_char, CD_int));
+        store(f.var());
+        loops.push(new Label[] { end, next });
+        stmt(f.body());
+        loops.pop();
+        cb.labelBinding(next);
+        cb.iinc(i, 1);
+        cb.goto_(top);
+        cb.labelBinding(end);
+    }
+
     /** Replaces the value on the stack by an int that has its sign. */
     private void signum(boolean wide) {
         if (wide) {
@@ -588,6 +640,7 @@ final class Gen {
                     cb.pop();
                 }
             }
+            case Ir.Prim p when p.kind() == null -> prim(p);
             default -> {
                 expr(e);
                 pop(e.kind());
@@ -646,6 +699,377 @@ final class Gen {
                 cb.iconst_1();
                 cb.ixor();
             }
+            case Ir.Prim p -> {
+                if (p.kind() == null) {
+                    throw new IllegalStateException(p.op() + " has no value");
+                }
+                prim(p);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- conditions
+
+    /** Jumps to {@code target} if the bool expression {@code e} has the value {@code when}. */
+    private void branch(Ir.Expr e, boolean when, Label target) {
+        switch (e) {
+            case Ir.Const c when c.kind() == Ir.Kind.BOOL -> {
+                if ((Boolean) c.value() == when) {
+                    cb.goto_(target);
+                }
+            }
+            case Ir.Not n -> branch(n.operand(), !when, target);
+            case Ir.Cand c -> {
+                if (when) {
+                    Label skip = cb.newLabel();
+                    branch(c.left(), false, skip);
+                    branch(c.right(), true, target);
+                    cb.labelBinding(skip);
+                } else {
+                    branch(c.left(), false, target);
+                    branch(c.right(), false, target);
+                }
+            }
+            case Ir.Cor c -> {
+                if (when) {
+                    branch(c.left(), true, target);
+                    branch(c.right(), true, target);
+                } else {
+                    Label skip = cb.newLabel();
+                    branch(c.left(), true, skip);
+                    branch(c.right(), false, target);
+                    cb.labelBinding(skip);
+                }
+            }
+            case Ir.Prim p when isComparison(p.op()) -> compare(p, when, target);
+            default -> {
+                expr(e);
+                if (when) {
+                    cb.ifne(target);
+                } else {
+                    cb.ifeq(target);
+                }
+            }
+        }
+    }
+
+    private static boolean isComparison(Ir.Op op) {
+        return switch (op) {
+            case EQ, LT, LE, GE, GT -> true;
+            default -> false;
+        };
+    }
+
+    /** Evaluates a comparison and jumps to {@code target} if its value is {@code when}. */
+    private void compare(Ir.Prim p, boolean when, Label target) {
+        Ir.Kind k = p.args().get(0).kind();
+        Ir.Op op = p.op();
+        if (k == Ir.Kind.REF) {
+            string(p.args().get(0));
+            string(p.args().get(1));
+            if (op == Ir.Op.EQ) {
+                cb.invokevirtual(CD_STRING, "equals", MethodTypeDesc.of(CD_boolean, CD_Object));
+                cb.branch(when ? Opcode.IFNE : Opcode.IFEQ, target);
+                return;
+            }
+            cb.invokevirtual(CD_STRING, "compareTo", MethodTypeDesc.of(CD_int, CD_STRING));
+            cb.branch(zeroTest(op, when), target);
+            return;
+        }
+        expr(p.args().get(0));
+        expr(p.args().get(1));
+        switch (k) {
+            case INT, CHAR, BOOL -> cb.branch(intTest(op, when), target);
+            case LONG -> {
+                cb.lcmp();
+                cb.branch(zeroTest(op, when), target);
+            }
+            case REAL -> {
+                // a comparison with NaN is false: fcmpg gives 1 for it, fcmpl -1
+                if (op == Ir.Op.LT || op == Ir.Op.LE) {
+                    cb.fcmpg();
+                } else {
+                    cb.fcmpl();
+                }
+                cb.branch(zeroTest(op, when), target);
+            }
+            default -> throw new IllegalStateException("comparison of " + k);
+        }
+    }
+
+    /** The jump of a comparison of an int with zero that is taken if the comparison is {@code when}. */
+    private static Opcode zeroTest(Ir.Op op, boolean when) {
+        return switch (op) {
+            case EQ -> when ? Opcode.IFEQ : Opcode.IFNE;
+            case LT -> when ? Opcode.IFLT : Opcode.IFGE;
+            case LE -> when ? Opcode.IFLE : Opcode.IFGT;
+            case GE -> when ? Opcode.IFGE : Opcode.IFLT;
+            case GT -> when ? Opcode.IFGT : Opcode.IFLE;
+            default -> throw new IllegalStateException(op.toString());
+        };
+    }
+
+    /** The jump of a comparison of two ints that is taken if the comparison is {@code when}. */
+    private static Opcode intTest(Ir.Op op, boolean when) {
+        return switch (op) {
+            case EQ -> when ? Opcode.IF_ICMPEQ : Opcode.IF_ICMPNE;
+            case LT -> when ? Opcode.IF_ICMPLT : Opcode.IF_ICMPGE;
+            case LE -> when ? Opcode.IF_ICMPLE : Opcode.IF_ICMPGT;
+            case GE -> when ? Opcode.IF_ICMPGE : Opcode.IF_ICMPLT;
+            case GT -> when ? Opcode.IF_ICMPGT : Opcode.IF_ICMPLE;
+            default -> throw new IllegalStateException(op.toString());
+        };
+    }
+
+    // ---------------------------------------------------------------- operations of the basic types
+
+    /** Whether the verifier knows the value of an expression to be a {@code String}. */
+    private static boolean isString(Ir.Expr e) {
+        return switch (e) {
+            case Ir.Const c -> c.value() instanceof String;
+            case Ir.Prim p -> switch (p.op()) {
+                case CONCAT, APPEND, C2S, SUBSTR, REST, INT_UNPARSE, REAL_UNPARSE, E_FORM, F_FORM, G_FORM -> true;
+                default -> false;
+            };
+            default -> false;
+        };
+    }
+
+    /** Evaluates an expression whose value is a string, as a {@code String}. */
+    private void string(Ir.Expr e) {
+        expr(e);
+        if (!isString(e)) {
+            cb.checkcast(CD_STRING);
+        }
+    }
+
+    /** Evaluates an int expression as a {@code long}. */
+    private void wideInt(Ir.Expr e) {
+        expr(e);
+        if (e.kind() == Ir.Kind.INT) {
+            cb.i2l();
+        }
+    }
+
+    /** Turns an int on the stack into the representation of {@code int} of the given kind. */
+    private void intResult(Ir.Kind kind) {
+        if (kind == Ir.Kind.LONG) {
+            cb.i2l();
+        }
+    }
+
+    private void invoke(ClassDesc owner, String name, ClassDesc result, ClassDesc... params) {
+        cb.invokestatic(owner, name, MethodTypeDesc.of(result, params));
+    }
+
+    private void prim(Ir.Prim p) {
+        List<Ir.Expr> a = p.args();
+        Ir.Kind k = a.get(0).kind();
+        switch (p.op()) {
+            case ADD, SUB, MUL, DIV, MOD, POWER, MIN, MAX -> {
+                expr(a.get(0));
+                expr(a.get(1));
+                binary(p.op(), k);
+            }
+            case NEG -> {
+                expr(a.get(0));
+                switch (k) {
+                    case INT -> invoke(CD_MATH, "negateExact", CD_int, CD_int);
+                    case LONG -> invoke(CD_MATH, "negateExact", CD_long, CD_long);
+                    default -> cb.fneg();
+                }
+            }
+            case ABS -> {
+                expr(a.get(0));
+                switch (k) {
+                    case INT -> invoke(CD_MATH, "absExact", CD_int, CD_int);
+                    case LONG -> invoke(CD_MATH, "absExact", CD_long, CD_long);
+                    default -> invoke(CD_REALS, "abs", CD_float, CD_float);
+                }
+            }
+            case EQ, LT, LE, GE, GT -> {
+                Label no = cb.newLabel();
+                Label end = cb.newLabel();
+                compare(p, false, no);
+                cb.iconst_1();
+                cb.goto_(end);
+                cb.labelBinding(no);
+                cb.iconst_0();
+                cb.labelBinding(end);
+            }
+            case AND, OR -> {
+                expr(a.get(0));
+                expr(a.get(1));
+                if (p.op() == Ir.Op.AND) {
+                    cb.iand();
+                } else {
+                    cb.ior();
+                }
+            }
+            case INT_PARSE -> {
+                string(a.get(0));
+                if (p.kind() == Ir.Kind.LONG) {
+                    invoke(CD_INTS, "parse64", CD_long, CD_STRING);
+                } else {
+                    invoke(CD_INTS, "parse32", CD_int, CD_STRING);
+                }
+            }
+            case INT_UNPARSE -> {
+                expr(a.get(0));
+                if (k == Ir.Kind.LONG) {
+                    invoke(CD_LONG_BOX, "toString", CD_STRING, CD_long);
+                } else {
+                    invoke(CD_INTEGER, "toString", CD_STRING, CD_int);
+                }
+            }
+            case I2R -> {
+                expr(a.get(0));
+                if (k == Ir.Kind.LONG) {
+                    cb.l2f();
+                } else {
+                    cb.i2f();
+                }
+            }
+            case R2I, TRUNC -> {
+                expr(a.get(0));
+                String name = (p.op() == Ir.Op.R2I ? "r2i" : "trunc") + (p.kind() == Ir.Kind.LONG ? "64" : "32");
+                invoke(CD_REALS, name, desc(p.kind()), CD_float);
+            }
+            case EXPONENT -> {
+                expr(a.get(0));
+                invoke(CD_REALS, "exponent", CD_long, CD_float);
+                if (p.kind() == Ir.Kind.INT) {
+                    cb.l2i();
+                }
+            }
+            case MANTISSA -> {
+                expr(a.get(0));
+                invoke(CD_REALS, "mantissa", CD_float, CD_float);
+            }
+            case REAL_PARSE -> {
+                string(a.get(0));
+                invoke(CD_REALS, "parse", CD_float, CD_STRING);
+            }
+            case REAL_UNPARSE -> {
+                expr(a.get(0));
+                invoke(CD_REALS, "unparse", CD_STRING, CD_float);
+            }
+            case E_FORM, F_FORM, G_FORM -> {
+                expr(a.get(0));
+                wideInt(a.get(1));
+                wideInt(a.get(2));
+                String name = switch (p.op()) {
+                    case E_FORM -> "eForm";
+                    case F_FORM -> "fForm";
+                    default -> "gForm";
+                };
+                invoke(CD_REALS, name, CD_STRING, CD_float, CD_long, CD_long);
+            }
+            case I2C -> {
+                wideInt(a.get(0));
+                invoke(CD_STRINGS, "i2c", CD_char, CD_long);
+            }
+            case C2I -> {
+                expr(a.get(0));
+                intResult(p.kind());
+            }
+            case SIZE -> {
+                string(a.get(0));
+                cb.invokevirtual(CD_STRING, "length", MethodTypeDesc.of(CD_int));
+                intResult(p.kind());
+            }
+            case FETCH -> {
+                string(a.get(0));
+                expr(a.get(1));
+                invoke(CD_STRINGS, "fetch", CD_char, CD_STRING, desc(a.get(1).kind()));
+            }
+            case CONCAT -> {
+                string(a.get(0));
+                string(a.get(1));
+                cb.invokevirtual(CD_STRING, "concat", MethodTypeDesc.of(CD_STRING, CD_STRING));
+            }
+            case APPEND -> {
+                string(a.get(0));
+                expr(a.get(1));
+                invoke(CD_STRINGS, "append", CD_STRING, CD_STRING, CD_char);
+            }
+            case C2S -> {
+                expr(a.get(0));
+                invoke(CD_STRINGS, "c2s", CD_STRING, CD_char);
+            }
+            case EMPTY -> {
+                string(a.get(0));
+                cb.invokevirtual(CD_STRING, "isEmpty", MethodTypeDesc.of(CD_boolean));
+            }
+            case SUBSTR -> {
+                string(a.get(0));
+                wideInt(a.get(1));
+                wideInt(a.get(2));
+                invoke(CD_STRINGS, "substr", CD_STRING, CD_STRING, CD_long, CD_long);
+            }
+            case REST -> {
+                string(a.get(0));
+                wideInt(a.get(1));
+                invoke(CD_STRINGS, "rest", CD_STRING, CD_STRING, CD_long);
+            }
+            case INDEXS -> {
+                string(a.get(0));
+                string(a.get(1));
+                invoke(CD_STRINGS, "indexs", CD_int, CD_STRING, CD_STRING);
+                intResult(p.kind());
+            }
+            case INDEXC -> {
+                expr(a.get(0));
+                string(a.get(1));
+                invoke(CD_STRINGS, "indexc", CD_int, CD_char, CD_STRING);
+                intResult(p.kind());
+            }
+            case PUTS, PUTL -> {
+                expr(a.get(0));
+                cb.checkcast(CD_STREAM);
+                string(a.get(1));
+                cb.invokevirtual(CD_STREAM, p.op() == Ir.Op.PUTS ? "puts" : "putl",
+                        MethodTypeDesc.of(CD_void, CD_STRING));
+            }
+            case PUTC -> {
+                expr(a.get(0));
+                cb.checkcast(CD_STREAM);
+                expr(a.get(1));
+                cb.invokevirtual(CD_STREAM, "putc", MethodTypeDesc.of(CD_void, CD_int));
+            }
+        }
+    }
+
+    /** An arithmetic operation of int (exact: overflow throws an {@code ArithmeticException}) or real. */
+    private void binary(Ir.Op op, Ir.Kind k) {
+        switch (k) {
+            case INT, LONG -> {
+                ClassDesc t = desc(k);
+                switch (op) {
+                    case ADD -> invoke(CD_MATH, "addExact", t, t, t);
+                    case SUB -> invoke(CD_MATH, "subtractExact", t, t, t);
+                    case MUL -> invoke(CD_MATH, "multiplyExact", t, t, t);
+                    case DIV -> invoke(CD_INTS, k == Ir.Kind.LONG ? "div64" : "div32", t, t, t);
+                    case MOD -> invoke(CD_INTS, k == Ir.Kind.LONG ? "mod64" : "mod32", t, t, t);
+                    case POWER -> invoke(CD_INTS, k == Ir.Kind.LONG ? "power64" : "power32", t, t, t);
+                    case MIN -> invoke(CD_MATH, "min", t, t, t);
+                    case MAX -> invoke(CD_MATH, "max", t, t, t);
+                    default -> throw new IllegalStateException(op.toString());
+                }
+            }
+            case REAL -> {
+                switch (op) {
+                    case ADD -> cb.fadd();
+                    case SUB -> cb.fsub();
+                    case MUL -> cb.fmul();
+                    case DIV -> invoke(CD_REALS, "div", CD_float, CD_float, CD_float);
+                    case POWER -> invoke(CD_REALS, "power", CD_float, CD_float, CD_float);
+                    case MIN -> invoke(CD_REALS, "min", CD_float, CD_float, CD_float);
+                    case MAX -> invoke(CD_REALS, "max", CD_float, CD_float, CD_float);
+                    default -> throw new IllegalStateException(op + " of real");
+                }
+            }
+            default -> throw new IllegalStateException(op + " of " + k);
         }
     }
 

@@ -6,6 +6,10 @@ import org.clu.LanguageOptions;
  * The arithmetic of int for one width of int: exact results or the exceptions of the reference
  * manual ({@code overflow}, {@code zero_divide}, {@code negative_exponent}, {@code bad_format}).
  * Used by the interpreter and by the evaluation of constants.
+ *
+ * <p>The static methods are the operations on the representation of each width, a Java
+ * {@code int} for 32 bits and a {@code long} for 64 bits; compiled programs invoke them, and the
+ * instance methods delegate to them.
  */
 public final class Ints {
 
@@ -74,22 +78,62 @@ public final class Ints {
 
     /** The remainder r with 0 &lt;= r &lt; |b|. */
     public long mod(long a, long b) {
+        return wide ? mod64(a, b) : mod32((int) a, (int) b);
+    }
+
+    /** The quotient q with a = q * b + r and 0 &lt;= r &lt; |b|. */
+    public long div(long a, long b) {
+        return wide ? div64(a, b) : div32((int) a, (int) b);
+    }
+
+    public long power(long base, long exponent) {
+        return wide ? power64(base, exponent) : power32((int) base, (int) exponent);
+    }
+
+    /** {@link #mod} with 32 bits. */
+    public static int mod32(int a, int b) {
         if (b == 0) {
             throw signal("zero_divide");
         }
-        if (b == Long.MIN_VALUE) {
-            // |b| is not a long: r is a if a >= 0, else a - b
+        if (b == Integer.MIN_VALUE) {
+            // |b| is not an int: r is a if a >= 0, else a - b
             return a >= 0 ? a : a - b;
         }
         return Math.floorMod(a, Math.abs(b));
     }
 
-    /** The quotient q with a = q * b + r and 0 &lt;= r &lt; |b|. */
-    public long div(long a, long b) {
+    /** {@link #mod} with 64 bits. */
+    public static long mod64(long a, long b) {
         if (b == 0) {
             throw signal("zero_divide");
         }
-        if (a == intMin && b == -1) {
+        if (b == Long.MIN_VALUE) {
+            return a >= 0 ? a : a - b;
+        }
+        return Math.floorMod(a, Math.abs(b));
+    }
+
+    /** {@link #div} with 32 bits. */
+    public static int div32(int a, int b) {
+        if (b == 0) {
+            throw signal("zero_divide");
+        }
+        if (a == Integer.MIN_VALUE && b == -1) {
+            throw signal("overflow");
+        }
+        int q = a / b;
+        if (a % b < 0) {
+            q += b > 0 ? -1 : 1;
+        }
+        return q;
+    }
+
+    /** {@link #div} with 64 bits. */
+    public static long div64(long a, long b) {
+        if (b == 0) {
+            throw signal("zero_divide");
+        }
+        if (a == Long.MIN_VALUE && b == -1) {
             throw signal("overflow");
         }
         long q = a / b;
@@ -99,26 +143,69 @@ public final class Ints {
         return q;
     }
 
-    public long power(long base, long exponent) {
+    /** {@link #power} with 32 bits. */
+    public static int power32(int base, int exponent) {
         if (exponent < 0) {
             throw signal("negative_exponent");
         }
-        long result = 1;
-        long b = base;
-        long e = exponent;
-        while (true) {
-            if ((e & 1) != 0) {
-                result = mul(result, b);
+        try {
+            int result = 1;
+            int b = base;
+            int e = exponent;
+            while (true) {
+                if ((e & 1) != 0) {
+                    result = Math.multiplyExact(result, b);
+                }
+                e >>= 1;
+                if (e == 0) {
+                    return result;
+                }
+                b = Math.multiplyExact(b, b);
             }
-            e >>= 1;
-            if (e == 0) {
-                return result;
-            }
-            b = mul(b, b);
+        } catch (ArithmeticException x) {
+            throw signal("overflow");
         }
     }
 
+    /** {@link #power} with 64 bits. */
+    public static long power64(long base, long exponent) {
+        if (exponent < 0) {
+            throw signal("negative_exponent");
+        }
+        try {
+            long result = 1;
+            long b = base;
+            long e = exponent;
+            while (true) {
+                if ((e & 1) != 0) {
+                    result = Math.multiplyExact(result, b);
+                }
+                e >>= 1;
+                if (e == 0) {
+                    return result;
+                }
+                b = Math.multiplyExact(b, b);
+            }
+        } catch (ArithmeticException x) {
+            throw signal("overflow");
+        }
+    }
+
+    /** {@link #parse} with 32 bits. */
+    public static int parse32(String s) {
+        return (int) parse(s, Integer.MIN_VALUE);
+    }
+
+    /** {@link #parse} with 64 bits. */
+    public static long parse64(String s) {
+        return parse(s, Long.MIN_VALUE);
+    }
+
     public long parse(String s) {
+        return parse(s, intMin);
+    }
+
+    private static long parse(String s, long intMin) {
         int i = 0;
         boolean negative = false;
         if (!s.isEmpty() && (s.charAt(0) == '-' || s.charAt(0) == '+')) {

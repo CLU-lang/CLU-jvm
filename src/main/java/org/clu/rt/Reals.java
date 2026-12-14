@@ -151,6 +151,66 @@ public final class Reals {
         return r < 0 ? -mant : mant;
     }
 
+    /** {@code real$div}: signals {@code zero_divide} if the divisor is zero. */
+    public static float div(float a, float b) {
+        if (b == 0.0f) {
+            throw new CluSignal("zero_divide");
+        }
+        return a / b;
+    }
+
+    /** {@code real$abs}: the value itself unless it is less than zero, so -0.0 stays -0.0. */
+    public static float abs(float a) {
+        return a >= 0 ? a : -a;
+    }
+
+    /** {@code real$min}: the first value unless the second is less. */
+    public static float min(float a, float b) {
+        return a <= b ? a : b;
+    }
+
+    /** {@code real$max}: the first value unless the second is greater. */
+    public static float max(float a, float b) {
+        return a >= b ? a : b;
+    }
+
+    /** {@code real$power}: signals {@code overflow} if the result is not a number. */
+    public static float power(float a, float b) {
+        double result = Math.pow(a, b);
+        if (Double.isNaN(result)) {
+            throw new CluSignal("overflow");
+        }
+        return (float) result;
+    }
+
+    /** {@code real$r2i} with 32 bits. */
+    public static int r2i32(float r) {
+        return (int) toInt(r, Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
+    /** {@code real$r2i} with 64 bits. */
+    public static long r2i64(float r) {
+        return toInt(r, Long.MIN_VALUE, Long.MAX_VALUE);
+    }
+
+    /** {@code real$trunc}: {@link #toInt}, but {@code overflow} above the largest int. */
+    public static long trunc(float r, long intMin, long intMax) {
+        if (r > (float) intMax) {
+            throw new CluSignal("overflow");
+        }
+        return toInt(r, intMin, intMax);
+    }
+
+    /** {@code real$trunc} with 32 bits. */
+    public static int trunc32(float r) {
+        return (int) trunc(r, Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
+    /** {@code real$trunc} with 64 bits. */
+    public static long trunc64(float r) {
+        return trunc(r, Long.MIN_VALUE, Long.MAX_VALUE);
+    }
+
     /** {@code (long) r} in C on x86: truncation; a value out of range gives the least int. */
     public static long toInt(float r, long intMin, long intMax) {
         if (Float.isNaN(r) || r >= -(float) intMin || r < (float) intMin) {

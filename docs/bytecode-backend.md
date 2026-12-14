@@ -507,6 +507,24 @@ Consequences:
 - The bridge disappears operation by operation; each step is covered by the
   golden cases on both back ends.
 
+**Operations of the basic types.** Since M1 the lowering turns the operations
+of `int`, `bool`, `char`, `real` and `string`, the output operations
+`stream$puts`, `putl` and `putc`, and `e_form`, `f_form` and `g_form` into
+`Ir.Prim` nodes. The generator translates them inline (`Math.addExact` and the
+other exact methods for `int`, `fadd` and so on for `real`, comparisons as
+jumps that a condition uses directly) or into invocations of typed static
+methods of the runtime (`Ints.div32`, `Reals.power`, `Strings.fetch`, ...).
+The interpreter invokes the same methods, so each operation has one
+implementation. `copy` of these types is the value itself; `bool$not` is
+`Ir.Not`; `for c: char in string$chars(s)` is a counted loop (`Ir.ForChars`).
+
+Until signals have their ABI (M2), an operation that signals throws the
+exception object of the interpreter (`CluSignal`), and the exact arithmetic
+throws `ArithmeticException`; the routine turns either into `failure` as the
+interpreter does with an exception that is not handled. `PrimOpsTest` compares
+both back ends on every one of these operations with values at the edges of
+its domain, on 32 and 64 bits.
+
 **Before the program starts**, the routine instances that can be reached
 from `start_up` are translated to the IR and checked, so a construct the
 back end does not translate yet is reported before the program writes
@@ -568,9 +586,17 @@ back ends; the bytecode back end has pass lists of its own
 (`golden-jvm-pass.txt` and so on) and reports what keeps the other cases
 from running.
 
-**Status:** M0 done. With the operations of the interpreter behind it, the
-skeleton already runs 52 of 210 corpus cases, 11 of 194 solutions and 2 of 14
+**Status:** M1 done. With the operations of the interpreter behind it, the
+back end runs 56 of 210 corpus cases, 11 of 194 solutions and 2 of 14
 programs of several units, on 32 and 64 bits; no case gives a wrong result.
+The rest wait for signals, arrays, records and iterators (M2 to M4).
+`SpecTest` runs the conformance tests on both back ends and skips those the
+bytecode back end does not support yet.
+
+A first measurement, interleaved, median of three runs of the whole program
+(`Amicable_pairs`, which runs entirely in generated code since M1):
+interpreter 10.3 s, bytecode back end 1.5 s (1.46 to 2.80 s); the reference
+implementation needed 2.53 s for it when the golden case was made.
 
 | Milestone | Content |
 |---|---|
