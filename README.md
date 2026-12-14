@@ -16,7 +16,7 @@ those of a PCLU build with a 64-bit `int`.
 | Parser and syntax tree (`org.clu.parse`, `org.clu.ast`) | done; parses the whole corpus |
 | Static analysis (`org.clu.sema`) | done; accepts every corpus program the reference compiler accepts |
 | Interpreter (`org.clu.interp`, `org.clu.rt`) | runs the golden cases; see below for what is missing |
-| Bytecode back end | in progress (M6a of `docs/bytecode-backend.md`): `--backend=jvm` runs every golden case without the interpreter; units can be compiled ahead of time (`--compile`) |
+| Bytecode back end | in progress (M6 of `docs/bytecode-backend.md` done): `--backend=jvm` runs every golden case without the interpreter; units can be compiled ahead of time (`--compile`); the library modules written in CLU are compiled by the build |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
 `useful.lib` (string routines, sorting, `heap`, `table`, `maybe`, `time`,
@@ -137,6 +137,12 @@ clu --backend=jvm --lib word32 --lib digest.jar prog.jar
 - A library unit that uses modules of the program is compiled with the
   program's source given with `--lib`.
 - The interpreter runs the sources stored with the compiled units.
+- The library modules written in CLU are compiled by the build
+  (`mvn process-classes` and later phases) and work the same way: on the JVM
+  a program is checked against their interfaces and takes their classes; a
+  compiled set does not contain them. A build directory whose library is
+  older than its sources falls back to analyzing and generating the library;
+  `-Dclu.jvm.bundled=false` does so on purpose.
 
 The first real libraries are CLU-word32 (unsigned 32-bit words) and
 CLU-digest (SHA-256, RIPEMD-160), kept in the oracle repository under
@@ -178,9 +184,12 @@ the class-file verifier. A case that uses a construct the back end does not
 translate yet counts as unsupported; the test prints the most frequent
 reasons.
 
-Some golden sets run on the bytecode back end in three more ways, with the
+On the bytecode back end a program is checked against the interfaces of the
+library modules written in CLU and takes the classes the build compiled, as
+on the command line. Some golden sets run on it in three more ways, with the
 same pass lists: with every class made from its key alone, as when a class
-compiled ahead of time names it (`golden-jvm-keys-report.txt`); with all
+compiled ahead of time names it, and with the classes of the library
+generated from its sources (`golden-jvm-keys-report.txt`); with all
 units compiled ahead of time (`-jvm-compiled`); and, for the programs of
 several units, with only the library units compiled (`-jvm-libraries`).
 

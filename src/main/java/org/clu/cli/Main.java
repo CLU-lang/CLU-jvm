@@ -27,6 +27,7 @@ import org.clu.parse.Parser;
 import org.clu.rt.World;
 import org.clu.sema.Analysis;
 import org.clu.sema.InterfaceWriter;
+import org.clu.sema.Library;
 import org.clu.sema.Program;
 import org.clu.sema.Sema;
 import org.clu.source.SourceResolver;
@@ -228,11 +229,13 @@ public final class Main {
         Program program;
         Supplier<Program> full;
         Units.Linked linked = null;
-        if (sets.isEmpty()) {
+        if (sets.isEmpty() && !rq.jvm()) {
             program = Sema.analyze(units, options, SourceResolver.FILES);
             full = () -> program;
         } else {
-            linked = Units.link(units, sets, options, SourceResolver.FILES);
+            // On the JVM the program is checked against the interfaces of the library modules
+            // written in CLU, whose classes the build compiled; the interpreter runs their sources.
+            linked = Units.link(units, sets, options, SourceResolver.FILES, rq.jvm() ? Library.front() : Library.get());
             program = linked.front();
             full = linked.full();
         }

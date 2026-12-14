@@ -8,12 +8,9 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +18,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.clu.LanguageOptions;
@@ -71,18 +69,7 @@ public final class Units {
      */
     public static synchronized String abi() {
         if (abi == null) {
-            try {
-                MessageDigest d = MessageDigest.getInstance("SHA-256");
-                for (String name : Library.resources()) {
-                    d.update(name.getBytes(StandardCharsets.UTF_8));
-                    d.update((byte) 0);
-                    d.update(Library.resourceText(name).getBytes(StandardCharsets.ISO_8859_1));
-                    d.update((byte) 0);
-                }
-                abi = "code" + CODE_VERSION + "-lib" + HexFormat.of().formatHex(d.digest(), 0, 16);
-            } catch (NoSuchAlgorithmException e) {
-                throw new IllegalStateException(e);
-            }
+            abi = "code" + CODE_VERSION + "-lib" + Library.sourceHash();
         }
         return abi;
     }
@@ -139,13 +126,25 @@ public final class Units {
      */
     public static Linked link(List<Sema.Unit> sources, List<CompiledSet> sets, LanguageOptions options,
             SourceResolver resolver) {
+        return link(sources, sets, options, resolver, Library.get());
+    }
+
+    /**
+     * Assembles a program from units given as source and compiled units, like
+     * {@link #link(List, List, LanguageOptions, SourceResolver)}, with the front analyzed with a
+     * given form of the library. With the front of the library ({@link Library#front()}), the
+     * library modules written in CLU are interfaces, as the compiled units are; their classes are
+     * those the build compiled ({@link BundledLibrary}).
+     */
+    public static Linked link(List<Sema.Unit> sources, List<CompiledSet> sets, LanguageOptions options,
+            SourceResolver resolver, Library library) {
         List<String> problems = new ArrayList<>();
         List<CompiledUnit> compiled = compiledUnits(sources, sets, options, problems);
         List<Sema.Unit> units = new ArrayList<>(sources);
         for (CompiledUnit cu : compiled) {
             units.add(new Sema.Unit(Parser.parse(cu.interfaceText(), options), Sema.Role.INTERFACE));
         }
-        Program front = Sema.analyze(units, options, resolver);
+        Program front = Sema.analyze(units, options, resolver, library);
         if (problems.isEmpty() && !front.hasErrors()) {
             checkDepends(front, sources, compiled, problems);
         }
@@ -155,7 +154,8 @@ public final class Units {
             a.clusters().forEach(c -> provided.add(c.name()));
         }
         List<String> missing = front.missingImplementations().stream().filter(m -> !provided.contains(m)).toList();
-        Supplier<Program> full = () -> fullProgram(sources, compiled, options, resolver);
+        Supplier<Program> full = compiled.isEmpty() && library.hasBodies() ? () -> front
+                : () -> fullProgram(sources, compiled, options, resolver);
         return new Linked(front, full, new ClassPath(sets), problems, missing, compiled);
     }
 
@@ -334,9 +334,25 @@ public final class Units {
                 }
             }
         }
-        // Generate every class the compiled units need whose code is theirs or the library's.
-        // Classes whose keys are too long for a name, such as the instances that polymorphic
-        // recursion makes without end, are left to the program when it runs.
+        // Generate every class the compiled units need whose code is theirs or the library's,
+        // unless the library compiled by the build or another set of compiled units has it.
+        Map<String, byte[]> classes = closure(jvm, spec -> isOwn(spec, front, compiledTexts));
+        try {
+            write(out, program, compiled, units, linked, included, jvm.keys(), classes, options);
+        } catch (IOException e) {
+            problems.add("cannot write " + out + ": " + e.getMessage());
+        }
+        return new Compiled(program, problems);
+    }
+
+    /**
+     * Generates the classes that the classes registered so far need, and those that they need in
+     * turn, as far as {@code own} accepts what they are made from; a class that the class path
+     * has is not generated again. Classes whose keys are too long for a name, such as the
+     * instances that polymorphic recursion makes without end, are left to the program when it
+     * runs.
+     */
+    static Map<String, byte[]> closure(JvmProgram jvm, Predicate<Object> own) {
         Map<String, byte[]> classes = new TreeMap<>();
         Set<String> done = new HashSet<>();
         while (true) {
@@ -350,21 +366,16 @@ public final class Units {
                 break;
             }
             for (String name : todo) {
-                if (Names.isHashed(name)) {
+                if (Names.isHashed(name) || jvm.classPath().find(name) != null) {
                     continue;
                 }
                 Object spec = jvm.entry(name)[1];
-                if (isOwn(spec, front, compiledTexts)) {
+                if (own.test(spec)) {
                     classes.put(name, jvm.translate(name));
                 }
             }
         }
-        try {
-            write(out, program, compiled, units, linked, included, jvm.keys(), classes, options);
-        } catch (IOException e) {
-            problems.add("cannot write " + out + ": " + e.getMessage());
-        }
-        return new Compiled(program, problems);
+        return classes;
     }
 
     /**

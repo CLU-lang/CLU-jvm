@@ -9,9 +9,21 @@ public final class ClassPath {
     public static final ClassPath EMPTY = new ClassPath(List.of());
 
     private final List<CompiledSet> sets;
+    /** The classes of the library that the build compiled, searched after the sets; or {@code null}. */
+    private final BundledLibrary library;
 
     public ClassPath(List<CompiledSet> sets) {
+        this(sets, null);
+    }
+
+    private ClassPath(List<CompiledSet> sets, BundledLibrary library) {
         this.sets = List.copyOf(sets);
+        this.library = library;
+    }
+
+    /** These sets, followed by the classes of the library; the same path if {@code library} is {@code null}. */
+    ClassPath withLibrary(BundledLibrary library) {
+        return library == null || this.library != null ? this : new ClassPath(sets, library);
     }
 
     public List<CompiledSet> sets() {
@@ -26,7 +38,7 @@ public final class ClassPath {
                 return b;
             }
         }
-        return null;
+        return library == null ? null : library.findClass(className);
     }
 
     /** The key of a class whose name is a hash of its key, from the tables of the compiled units, or {@code null}. */
@@ -37,6 +49,6 @@ public final class ClassPath {
                 return key;
             }
         }
-        return null;
+        return library == null ? null : library.hashedKey(className);
     }
 }

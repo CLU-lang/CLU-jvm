@@ -348,6 +348,50 @@ when a class must be made from it; the runtime therefore includes the front
 end. The facts of a unit are files in `META-INF/clu`, not class-file
 attributes, so tools can read them without parsing classes.
 
+**The library compiled at build time (M6b).** The library modules written in
+CLU (`bigint`, `date`, `file_name`, `file_spec` and the parts of PCLU's
+`misc.lib` and `useful.lib`) are treated like compiled units that every
+program uses (`jvm/BundledLibrary.java`):
+
+- **The build** runs `BundledLibrary` after compiling the Java sources
+  (`exec-maven-plugin`, phase `process-classes`). It writes below
+  `org/clu/lib/bundled/` the interface of each module, with its
+  representations, and for 32-bit and 64-bit `int` the classes of the
+  modules without parameters and every class they need (210 for each width),
+  with an index of the class names. `library.properties`, written last,
+  records the hash of the library sources and `Units.abi()`.
+- **Two forms of the library** (`sema/Library.java`). `Library.get()` analyzes
+  the sources, bodies included; `Library.front()` analyzes `builtin.spc` and
+  the bundled interfaces. They have distinct symbols, and a program records
+  the form it was analyzed with (`Program.library()`); everything that looks
+  up a library symbol asks the program's form. On the JVM the program is
+  checked against the front, and the full library becomes part of the full
+  realm: it is analyzed only if the program needs a class the build did not
+  compile, an instance of a parameterized library module such as
+  `quicksort[point]`, or a copy of a library iterator for a loop of the
+  program. Of 397 golden cases (32-bit, corpus and solutions, up to 3 s) one
+  needs it (`Anagram_generator`). The interpreter runs the sources and uses
+  the full library.
+- **The class path** ends with the bundled classes of the program's width
+  (`ClassPath.withLibrary`), so a class is taken from the compiled units,
+  then from the library, and only then generated. Units compiled with
+  `--compile` no longer contain classes of the library.
+- **Stale classes are not taken.** The bundled library is used only if
+  `library.properties` names the hash of the library sources and the ABI of
+  the running code; otherwise the front is the full library and every class
+  is generated, as before. In a jar file the build made, the hash is taken
+  from `library.properties` (hashing the sources took 66 ms of the start);
+  in a directory of classes it is computed, since the sources may have
+  changed since the build. `-Dclu.jvm.bundled=false` turns the bundled
+  classes off; the golden runs with every class made from its key do so, to
+  keep generating the library from its sources under test.
+- **Checks** (`BundledLibraryTest`): the build is current; the front has the
+  exported headings of the full library; more than 400 programs (the reject
+  cases, the corpus and the golden sources) get the same diagnostics with
+  either form; a program takes the library classes without analyzing the
+  library, and one that needs `quicksort[point]` analyzes it once; a compiled
+  set holds no class of the library.
+
 ## 7. Iterators
 
 **Decision:**
@@ -680,7 +724,8 @@ a unit class that exceeds it is split.
   adapters, so both back ends share one implementation of each library
   semantic.
 - The parts of the library written in CLU (such as `pstream.clu`) are compiled
-  by the back end itself at build time, in a Maven step, and ship as classes.
+  by the back end itself at build time, in a Maven step, and ship as classes
+  (M6b, section 6).
 
 **State of a program.** The runtime classes are shared by every program in a
 JVM and hold no mutable static state. Everything that belongs to one program
@@ -835,7 +880,21 @@ not end; measurements of its cost and a switch to turn it off belong to M9.
   back ends share.
 - On the startup path the runtime uses no lambdas, no `String` concatenation by
   `invokedynamic` and no reflection.
-- An AOT cache for the runtime and the generator is a later step.
+- Measured at M6b, in one fresh JVM for hello world: checking the program
+  against the front of the library takes 130 ms (parsing and checking
+  `builtin.spc` and the bundled interfaces, most of it the cold front end),
+  linking 45 ms, translating and running 50 ms; starting the JVM itself takes
+  85 ms.
+  Against M6a (whole runs of `clu --backend=jvm`, 9 interleaved rounds,
+  medians): hello world 478 → 357 ms, `100_doors` 478 → 374 ms,
+  `Factorial_primes` 1690 → 1588 ms, `Pierpont_primes` 2222 → 2038 ms,
+  `Paraffins` 5451 → 5055 ms. The machine was busy with other work, so the
+  absolute times are high; the differences of 100–400 ms are the gain.
+- An AOT cache for the runtime and the generator is a later step. A first
+  try with the AOT cache of JDK 25 (`-XX:AOTCacheOutput` on one training run,
+  then `-XX:AOTCache`) brought hello world from about 330 ms to 140 ms; the
+  cache depends on the path of the jar and the JDK, so it belongs in a
+  launcher script.
 
 **Command line:**
 - `clu [--backend=jvm|interp] prog.clu`: the default stays `interp` until the
@@ -888,11 +947,13 @@ the library written in CLU at build time moves to M6, which writes compiled
 classes in any case. M6 is done in two parts as well: M6a, compiled units;
 M6b, the library compiled at build time with the same means.
 
-**Status:** M6a done (see section 6, "Compiled units"): units are compiled
+**Status:** M6 done. M6b (see section 6, "The library compiled at build
+time"): the build compiles the library modules written in CLU; a program on
+the JVM is checked against their interfaces and takes their classes. M6a
+(see section 6, "Compiled units"): units are compiled
 ahead of time with `--compile`, and a program runs with them, checked
 against their interfaces only; every golden case passes with every class
-made from its key, and with all units compiled. M6b, compiling the library
-at build time, is next. M7c done (see section 12, "`any`, `force` and dates"): the
+made from its key, and with all units compiled. M8, cutting methods, is next. M7c done (see section 12, "`any`, `force` and dates"): the
 generated code needs nothing of the interpreter; the bridge, the constants of
 generated classes and `CompiledRoutine` are gone. M7b done (see section 12,
 "Generic operations"). M7a done (see

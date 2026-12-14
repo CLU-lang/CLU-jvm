@@ -134,7 +134,7 @@ final class KeyReader {
     }
 
     private Symbol libraryModule(String name) {
-        Symbol.Cluster c = org.clu.sema.Library.get().cluster(name);
+        Symbol.Cluster c = index.library().cluster(name);
         return c != null ? c : index.libraryRoutine(name);
     }
 

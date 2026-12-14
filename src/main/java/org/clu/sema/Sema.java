@@ -62,12 +62,23 @@ public final class Sema {
      * @param units at most one of them is the program
      */
     public static Program analyze(List<Unit> units, LanguageOptions options, SourceResolver resolver) {
-        Scope global = new Scope(Library.get().scope, Scope.Level.GLOBAL);
+        return analyze(units, options, resolver, Library.get());
+    }
+
+    /**
+     * Analyzes compilation units together, like {@link #analyze(List, LanguageOptions, SourceResolver)},
+     * with a given form of the library: the full library, or its front, which has the library
+     * modules written in CLU without their bodies.
+     */
+    public static Program analyze(List<Unit> units, LanguageOptions options, SourceResolver resolver,
+            Library library) {
+        Scope global = new Scope(library.scope, Scope.Level.GLOBAL);
         List<Analysis> analyses = new ArrayList<>();
         List<Checker> checkers = new ArrayList<>();
         Analysis main = null;
         for (Unit unit : units) {
             Analysis analysis = new Analysis(unit.parse());
+            analysis.library = library;
             if (unit.role() == Role.PROGRAM) {
                 if (main != null) {
                     throw new IllegalArgumentException("more than one program unit");
@@ -104,7 +115,7 @@ public final class Sema {
         List<String> missing = new ArrayList<>();
         checkers.forEach(c -> missing.addAll(c.unimplemented()));
         missing.sort(null);
-        return new Program(analyses, main, missing);
+        return new Program(analyses, main, missing, library);
     }
 
     private static final Pattern WIDTH = Pattern.compile("(?m)^%[ \\t]*int-bits:[ \\t]*(\\d+)[ \\t]*\\r?$");

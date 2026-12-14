@@ -17,6 +17,7 @@ import org.clu.parse.ParseResult;
 import org.clu.parse.Parser;
 import org.clu.rt.World;
 import org.clu.sema.Analysis;
+import org.clu.sema.Library;
 import org.clu.sema.Sema;
 import org.clu.source.SourceResolver;
 import org.clu.source.SourceText;
@@ -127,7 +128,13 @@ final class ProgramRunner {
         for (SourceText library : libraries) {
             units.add(new Sema.Unit(Parser.parse(library, options), Sema.Role.LIBRARY));
         }
-        org.clu.sema.Program analysis = Sema.analyze(units, options, org.clu.source.SourceResolver.FILES);
+        // On the JVM a program is checked against the front of the library, as the command line
+        // does; the test of the keys generates the classes of the library from its sources.
+        Units.Linked linked = backend.isJvm() && backend != Backend.JVM_KEYS
+                ? Units.link(units, List.of(), options, SourceResolver.FILES, Library.front())
+                : null;
+        org.clu.sema.Program analysis = linked != null ? linked.front()
+                : Sema.analyze(units, options, org.clu.source.SourceResolver.FILES);
         if (analysis.hasErrors() || !Interpreter.hasStartUp(analysis)) {
             StringBuilder messages = new StringBuilder();
             for (Analysis a : analysis.units()) {
@@ -150,10 +157,12 @@ final class ProgramRunner {
         int status;
         if (backend.isJvm()) {
             JvmProgram.Options jvm = JvmProgram.Options.of(options).withVerify(true)
-                    .withDecode(backend == Backend.JVM_KEYS);
+                    .withDecode(backend == Backend.JVM_KEYS).withBundled(backend != Backend.JVM_KEYS);
             try {
                 if (backend == Backend.JVM_LIBRARIES && units.size() > 1 || backend == Backend.JVM_COMPILED) {
                     status = runCompiled(units, backend == Backend.JVM_COMPILED, options, world, jvm);
+                } else if (linked != null) {
+                    status = JvmProgram.run(linked.front(), linked.full(), linked.classPath(), world, jvm);
                 } else {
                     status = JvmProgram.run(analysis, world, jvm);
                 }
@@ -190,7 +199,8 @@ final class ProgramRunner {
                 throw new IllegalStateException("the units do not compile: " + c.problems());
             }
             try (CompiledSet set = CompiledSet.open(dir)) {
-                Units.Linked linked = Units.link(all ? List.of() : uses, List.of(set), options, SourceResolver.FILES);
+                Units.Linked linked = Units.link(all ? List.of() : uses, List.of(set), options, SourceResolver.FILES,
+                        Library.front());
                 if (!linked.problems().isEmpty() || linked.front().hasErrors()) {
                     throw new IllegalStateException("the units do not link: " + linked.problems());
                 }

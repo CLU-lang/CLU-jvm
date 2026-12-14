@@ -3,7 +3,6 @@ package org.clu.ir;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.clu.sema.Library;
 import org.clu.sema.OpRef;
 import org.clu.sema.Symbol;
 import org.clu.sema.Type;
@@ -52,8 +51,8 @@ final class Generics {
         this.istream = library("istream");
     }
 
-    private static Type library(String cluster) {
-        Symbol.Cluster c = Library.get().cluster(cluster);
+    private Type library(String cluster) {
+        Symbol.Cluster c = index.library().cluster(cluster);
         if (c == null) {
             throw new IllegalStateException("the library has no cluster " + cluster);
         }
@@ -65,7 +64,7 @@ final class Generics {
     /** The type of the operation {@code name} of {@code owner}, as its callers see it. */
     private Type.ApplyType signature(Type owner, String name) {
         if (owner == null) {
-            Symbol.Routine r = Library.get().routine(name);
+            Symbol.Routine r = index.library().routine(name);
             if (r == null) {
                 throw new IllegalStateException("the library has no routine " + name);
             }
@@ -152,7 +151,7 @@ final class Generics {
         Ir.CallStatic fields = switch (g.toString()) {
             case "now" -> runtime("Sys", "now", six);
             case "_local_time" -> runtime("Sys", "localTime", six, local(p.get(0)), local(p.get(1)));
-            case "file_date" -> runtime("Sys", "fileDate", six, RuntimeCalls.text(local(p.get(0))), local(p.get(1)));
+            case "file_date" -> runtime("Sys", "fileDate", six, new RuntimeCalls(index).text(local(p.get(0))), local(p.get(1)));
             case "stream$get_date" -> runtime("Streams", "date", six, local(p.get(0)));
             case "istream$get_date" -> runtime("Istreams", "fileDate", six, local(p.get(0)));
             default -> throw new IllegalStateException("no date operation " + g);
@@ -403,7 +402,7 @@ final class Generics {
     }
 
     private Ir.Stmt sequence(String name, Type element, List<Ir.Var> p) {
-        Type arrayType = new Type.ClusterType(Library.get().cluster("array_"), List.of(element));
+        Type arrayType = new Type.ClusterType(index.library().cluster("array_"), List.of(element));
         switch (name) {
             case "equal", "similar" -> {
                 Ir.Expr a = local(p.get(0));

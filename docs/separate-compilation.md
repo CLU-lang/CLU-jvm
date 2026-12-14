@@ -311,7 +311,9 @@ bytecode back end runs them with units compiled ahead of time.
    interfaces and sources, the instance registry, classes made from their
    keys when the program runs, and the link-time consistency check. The
    facts of a unit are files next to its classes, not class-file attributes,
-   and the intermediate form is the source.
+   and the intermediate form is the source. With M6b the library modules
+   written in CLU are compiled at build time the same way: a program on the
+   JVM is checked against their interfaces and takes their classes.
 
 What the implementation decided beyond the sections above:
 

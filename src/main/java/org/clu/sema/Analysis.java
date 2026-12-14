@@ -25,6 +25,8 @@ public final class Analysis {
 
     private final ParseResult parse;
     final List<Diagnostic> diagnostics = new ArrayList<>();
+    /** The form of the library the unit is analyzed with; {@code null} for a unit of the library. */
+    Library library;
     final Map<Expr, Den> denotations = new IdentityHashMap<>();
     final Map<Node, OpRef> operations = new IdentityHashMap<>();
     final Map<Name, Symbol> symbols = new IdentityHashMap<>();
@@ -40,6 +42,11 @@ public final class Analysis {
 
     public ParseResult parse() {
         return parse;
+    }
+
+    /** The form of the library the unit is analyzed with: the full library unless a program chose its front. */
+    public Library library() {
+        return library != null ? library : Library.get();
     }
 
     /**
@@ -135,10 +142,10 @@ public final class Analysis {
             }
         }
         units.remove(parse.source());
-        for (Analysis a : Library.get().sources()) {
+        for (Analysis a : library().sources()) {
             units.remove(a.parse().source());
         }
-        for (Analysis a : Library.get().specifications()) {
+        for (Analysis a : library().specifications()) {
             units.remove(a.parse().source());
         }
         return units;

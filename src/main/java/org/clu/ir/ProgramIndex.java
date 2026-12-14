@@ -48,10 +48,10 @@ public final class ProgramIndex {
                 modules.merge(c.name(), c, ProgramIndex::implementation);
             }
         }
-        for (Analysis a : Library.get().sources()) {
+        for (Analysis a : library().sources()) {
             register(a, true, false);
         }
-        for (Analysis a : Library.get().specifications()) {
+        for (Analysis a : library().specifications()) {
             register(a, true, true);
         }
     }
@@ -118,16 +118,21 @@ public final class ProgramIndex {
 
     /** The cluster of the library with this type name ({@code int} for {@code int_}), or {@code null}. */
     public Symbol.Cluster libraryCluster(String typeName) {
-        Symbol.Cluster c = Library.get().cluster(typeName + "_");
+        Symbol.Cluster c = library().cluster(typeName + "_");
         if (c != null && c.typeName().equals(typeName)) {
             return c;
         }
-        return Library.get().cluster(typeName);
+        return library().cluster(typeName);
     }
 
     /** The routine of the library with this name that is not an operation of a type, or {@code null}. */
     public Symbol.Routine libraryRoutine(String name) {
-        return Library.get().routine(name);
+        return library().routine(name);
+    }
+
+    /** The form of the library the program was analyzed with. */
+    public Library library() {
+        return program.library();
     }
 
     public Program program() {

@@ -62,22 +62,29 @@ public final class JvmProgram {
      * @param decode      whether every class is made from its key, as if only a compiled class had
      *                    named it, instead of from what the class that names it registered: a
      *                    test of {@link KeyReader}
+     * @param bundled     whether the classes of the library modules written in CLU are taken as
+     *                    the build compiled them ({@link BundledLibrary}) instead of being generated
      */
     public record Options(LanguageOptions language, boolean cancellable, boolean verify, Path dump,
-            boolean decode) {
+            boolean decode, boolean bundled) {
 
         public static Options of(LanguageOptions language) {
             String dump = System.getProperty("clu.jvm.dump");
             return new Options(language, true, Boolean.getBoolean("clu.jvm.verify"),
-                    dump == null ? null : Path.of(dump), Boolean.getBoolean("clu.jvm.decode"));
+                    dump == null ? null : Path.of(dump), Boolean.getBoolean("clu.jvm.decode"),
+                    !"false".equals(System.getProperty("clu.jvm.bundled")));
         }
 
         public Options withVerify(boolean v) {
-            return new Options(language, cancellable, v, dump, decode);
+            return new Options(language, cancellable, v, dump, decode, bundled);
         }
 
         public Options withDecode(boolean d) {
-            return new Options(language, cancellable, verify, dump, d);
+            return new Options(language, cancellable, verify, dump, d, bundled);
+        }
+
+        public Options withBundled(boolean b) {
+            return new Options(language, cancellable, verify, dump, decode, b);
         }
     }
 
@@ -147,7 +154,9 @@ public final class JvmProgram {
     JvmProgram(Program front, Supplier<Program> fullProgram, ClassPath classPath, World world, Options options) {
         this.world = world;
         this.options = options;
-        this.classPath = classPath;
+        this.classPath = options.bundled()
+                ? classPath.withLibrary(BundledLibrary.forWidth(options.language().intBits()))
+                : classPath;
         this.fullProgram = fullProgram;
         this.front = new Realm(this, new ProgramIndex(front, options.language()));
         this.loader = new CluLoader(this, JvmProgram.class.getClassLoader());
@@ -261,6 +270,11 @@ public final class JvmProgram {
         return front;
     }
 
+    /** The classes compiled ahead of time: of the compiled units and of the library. */
+    ClassPath classPath() {
+        return classPath;
+    }
+
     // ---------------------------------------------------------------- names
 
     /**
@@ -320,7 +334,8 @@ public final class JvmProgram {
             return front;
         }
         if (full == null) {
-            full = new Realm(this, new ProgramIndex(fullProgram.get(), options.language()));
+            Program p = fullProgram.get();
+            full = p == front.index().program() ? front : new Realm(this, new ProgramIndex(p, options.language()));
         }
         return full;
     }

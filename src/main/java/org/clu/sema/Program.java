@@ -11,16 +11,23 @@ public final class Program {
     private final List<Analysis> units;
     private final Analysis main;
     private final List<String> missing;
+    private final Library library;
 
-    Program(List<Analysis> units, Analysis main, List<String> missing) {
+    Program(List<Analysis> units, Analysis main, List<String> missing, Library library) {
         this.units = List.copyOf(units);
         this.main = main;
         this.missing = List.copyOf(missing);
+        this.library = library;
     }
 
-    /** A program that consists of one unit. */
+    /** A program that consists of one unit, analyzed with the full library. */
     public static Program of(Analysis main) {
-        return new Program(List.of(main), main, List.of());
+        return new Program(List.of(main), main, List.of(), main.library());
+    }
+
+    /** The form of the library the units were analyzed with. */
+    public Library library() {
+        return library;
     }
 
     /** The analyses of the units, in the order in which the units were given. */

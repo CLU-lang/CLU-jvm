@@ -3,7 +3,6 @@ package org.clu.ir;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.clu.sema.Library;
 import org.clu.sema.Symbol;
 import org.clu.sema.Type;
 
@@ -63,8 +62,8 @@ final class RuntimeCalls {
     }
 
     /** An invocation of an operation of a library cluster written in CLU, such as {@code file_name$unparse}. */
-    private static Ir.CallUser library(String cluster, String name, List<Ir.Expr> args, Ir.Kind result) {
-        Symbol.Cluster c = Library.get().cluster(cluster);
+    private Ir.CallUser library(String cluster, String name, List<Ir.Expr> args, Ir.Kind result) {
+        Symbol.Cluster c = index.library().cluster(cluster);
         Symbol.Routine r = c == null ? null : c.routine(name);
         if (r == null) {
             throw new IllegalStateException("the library has no operation " + cluster + "$" + name);
@@ -73,7 +72,7 @@ final class RuntimeCalls {
     }
 
     /** The text of a {@code file_name}. */
-    static Ir.Expr text(Ir.Expr fileName) {
+    Ir.Expr text(Ir.Expr fileName) {
         return library("file_name", "unparse", List.of(fileName), Ir.Kind.REF);
     }
 

@@ -31,6 +31,7 @@ public final class Interpreter {
     private final Analysis program;
     private final World world;
     private final Builtins builtins;
+    private final Library library;
     /** The analysis that holds the tables for a routine or cluster. */
     private final Map<Symbol, Analysis> analyses = new IdentityHashMap<>();
     private final Map<List<Object>, UserRoutine> routines = new HashMap<>();
@@ -65,7 +66,11 @@ public final class Interpreter {
         for (Analysis a : program.units()) {
             register(a);
         }
-        for (Analysis a : Library.get().sources()) {
+        if (!program.library().hasBodies()) {
+            throw new IllegalArgumentException("the interpreter needs the full library");
+        }
+        this.library = program.library();
+        for (Analysis a : library.sources()) {
             register(a);
         }
     }
@@ -167,7 +172,7 @@ public final class Interpreter {
 
     /** The operation {@code name} of a library cluster without parameters. */
     CluRoutine libraryOperation(String cluster, String name) {
-        Symbol.Cluster c = Library.get().cluster(cluster);
+        Symbol.Cluster c = library.cluster(cluster);
         if (c == null) {
             throw new IllegalStateException("the library has no cluster " + cluster);
         }
