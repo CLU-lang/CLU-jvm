@@ -399,6 +399,7 @@ _gc = cluster is count, gc
     count = proc () returns (int) end count
     gc = proc () end gc
     end _gc
+
 _gc_control = proc (add, mask: int) signals (illegal) end _gc_control
 _get_active_heap = proc () returns (int) signals (not_applicable) end _get_active_heap
 _get_max_heap = proc () returns (int) signals (not_applicable) end _get_max_heap
