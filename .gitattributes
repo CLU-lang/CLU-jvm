@@ -4,11 +4,10 @@ testdata/** -text
 mvnw text eol=lf
 *.cmd text eol=crlf
 
-#*.spc linguist-language=Modula-2
-#*.spc linguist-language=Ada linguist-detectable=false
-#*.spc linguist-language=Ruby linguist-vendored
-#*.spc linguist-language=MATLAB -linguist-vendored
+# '-linguist-vendored' for files under /lib
 *.spc linguist-language=Nim -linguist-vendored linguist-documentation
+*.clu linguist-language=Nim -linguist-vendored linguist-documentation
+
 #*.spc linguist-language=SystemVerilog -linguist-vendored
 #*.spc linguist-language=Tcl -linguist-vendored
 #*.spc linguist-language=Pascal -linguist-vendored

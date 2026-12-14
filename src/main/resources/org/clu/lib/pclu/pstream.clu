@@ -16,8 +16,8 @@ rep = record[stream:    stream,     % output stream
          flat:  bool,       % false -> newline at every pause
          wrap:  bool,       % true -> wrap at edge of screen
          abort: bool,       % abort flag -> no printing
-         max_depth: int,        % max print depth
-         max_width: int,        % max print width
+         max_depth: int,    % max print depth
+         max_width: int,    % max print width
          depth: int,        % current print depth
          hpos:  int,        % current horizontal print position
          rhpos: int,        % current real hpos
