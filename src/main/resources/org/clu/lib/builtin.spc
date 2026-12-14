@@ -230,6 +230,7 @@ sequence_ = cluster [t: type] is new, cons, e2s, size, subseq, fill, fill_copy, 
     encode = proc (s: seq, ist: istream) signals (not_possible(string)) where t in encode_set end encode
     decode = proc (ist: istream) returns (seq) signals (end_of_file, not_possible(string)) where t in decode_set end decode
     end sequence_
+
 delete_file = proc (fn: file_name) signals (not_possible(string)) end delete_file
 rename_file = proc (from, to: file_name) signals (not_possible(string)) end rename_file
 working_dir = proc () returns (string) end working_dir
@@ -332,6 +333,7 @@ stream = cluster is open, primary_input, primary_output, error_output, add_scrip
     _open_streams = iter () yields (stream) end _open_streams
     print = proc (x: stream, ps: pstream) end print
     end stream
+
 e_form = proc (x: real, i, f: int) returns (string) signals (illegal_field_width) end e_form
 f_form = proc (x: real, i, f: int) returns (string) signals (illegal_field_width, insufficient_field_width) end f_form
 g_form = proc (x: real, i, f: int) returns (string) signals (illegal_field_width, insufficient_field_width) end g_form
@@ -387,6 +389,7 @@ set_argv = proc (ss: sequence[string]) end set_argv
 host_address = proc (host: string) returns (int, int) signals (not_found, bad_address) end host_address
 _get_version = proc () returns (int) end _get_version
 _local_time = proc (l, r: int) returns (date) end _local_time
+
 _gc = cluster is count, gc
     rep = any
     count = proc () returns (int) end count
@@ -417,5 +420,6 @@ i_get1 = proc (i, bit: int) returns (bool) signals (bounds) end i_get1
 i_set1 = proc (i, bit: int, val: bool) returns (int) signals (bounds, overflow) end i_set1
 i_first1 = proc (i: int) returns (int) signals (none) end i_first1
 i_last1 = proc (i: int) returns (int) signals (none) end i_last1
+
 hash = proc (s: string, size: int) returns (int) end hash
 hash_int = proc (i, size: int) returns (int) end hash_int
