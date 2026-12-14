@@ -440,6 +440,31 @@ class InterpreterTest {
                 """));
     }
 
+    /** Real literals in equates of an include file are read from that file's text. */
+    @Test
+    void realEquatesFromAnIncludeFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws java.io.IOException {
+        java.nio.file.Files.writeString(dir.resolve("c.equ"), """
+                half = 0.5
+                big_one = 12345.678
+                sum = half + big_one
+                """);
+        java.nio.file.Path prog = dir.resolve("prog.clu");
+        java.nio.file.Files.writeString(prog, """
+                # include "c"
+                twice = 2.0 * half
+                start_up = proc ()
+                    po: stream := stream$primary_output()
+                    x: real := half
+                    stream$putl(po, real$unparse(x) || " " || real$unparse(big_one) || " "
+                                    || real$unparse(sum) || " " || real$unparse(twice))
+                    end start_up
+                """);
+        ProgramRunner.Result r = ProgramRunner.run(prog, dir, new byte[0], java.util.List.of());
+        // Output of the reference implementation.
+        assertEquals("5.000000e-01 1.234568e+04 1.234618e+04 1.000000e+00\n", r.outText() + r.errText());
+    }
+
     @Test
     void commandLine() {
         ProgramRunner.Result r = ProgramRunner.run(new org.clu.source.SourceText("test", PRELUDE + """

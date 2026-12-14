@@ -19,6 +19,7 @@ import org.clu.sema.OpRef;
 import org.clu.sema.Symbol;
 import org.clu.sema.Type;
 import org.clu.sema.TypeArg;
+import org.clu.source.SourceText;
 
 /**
  * Translates the syntax tree of one routine instance into executable nodes.
@@ -43,6 +44,11 @@ final class Lowerer {
     private int ownRef;
     /** Guards against equates that refer to themselves. */
     private int equateDepth;
+    /**
+     * The include file of the equate whose value is being translated, or {@code null} while
+     * translating text of the analyzed file. Spans of literals refer to this text.
+     */
+    private SourceText equateSource;
 
     Lowerer(Interpreter in, Analysis analysis, Map<Symbol.Param, TypeArg> bindings, Type rep,
             ClusterInstance cluster, Nodes.Owns owns) {
@@ -546,7 +552,8 @@ final class Lowerer {
         }
         switch (e) {
             case Expr.RealLit r -> {
-                return Float.parseFloat(analysis.parse().source().slice(r.span()));
+                SourceText text = equateSource != null ? equateSource : analysis.parse().source();
+                return Float.parseFloat(text.slice(r.span()));
             }
             case Expr.Minus m -> {
                 Float c = realConstant(m.operand(), inEquate, depth + 1);
@@ -555,7 +562,13 @@ final class Lowerer {
             case Expr.Ident id -> {
                 if (analysis.symbol(id.name()) instanceof Symbol.Constant k && k.node().value() != null
                         && analysis.denotation(e) instanceof Den.Value v && isReal(v.type())) {
-                    return realConstant(k.node().value(), true, depth + 1);
+                    SourceText saved = equateSource;
+                    equateSource = k.source();
+                    try {
+                        return realConstant(k.node().value(), true, depth + 1);
+                    } finally {
+                        equateSource = saved;
+                    }
                 }
                 return null;
             }
@@ -774,15 +787,19 @@ final class Lowerer {
         if (node.value() == null || equateDepth > 64) {
             throw new IllegalStateException("equate " + k.name() + " has no value");
         }
-        Float constant = realConstant(node.value(), true, 0);
-        if (constant != null && analysis.denotation(node.value()) instanceof Den.Value v && isReal(v.type())) {
-            return new Nodes.ConstL(Reals.bits(Reals.constant(constant)));
-        }
+        SourceText saved = equateSource;
+        equateSource = k.source();
         equateDepth++;
         try {
+            Float constant = realConstant(node.value(), true, 0);
+            if (constant != null && analysis.denotation(node.value()) instanceof Den.Value v
+                    && isReal(v.type())) {
+                return new Nodes.ConstL(Reals.bits(Reals.constant(constant)));
+            }
             return expr(node.value());
         } finally {
             equateDepth--;
+            equateSource = saved;
         }
     }
 
