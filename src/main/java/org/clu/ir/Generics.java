@@ -19,6 +19,9 @@ import org.clu.sema.Type;
  * <p>The code does what the interpreter's objects for these operations do. The text they print
  * and the parts of encoding and decoding that need no other operation are methods of the
  * runtime that both back ends use ({@code Forms}, {@code Codec}).
+ *
+ * <p>The operations that return a {@code date}, a cluster written in CLU, are written here too:
+ * a method of the runtime gives the six fields, {@code date$create} makes the date.
  */
 final class Generics {
 
@@ -61,6 +64,13 @@ final class Generics {
 
     /** The type of the operation {@code name} of {@code owner}, as its callers see it. */
     private Type.ApplyType signature(Type owner, String name) {
+        if (owner == null) {
+            Symbol.Routine r = Library.get().routine(name);
+            if (r == null) {
+                throw new IllegalStateException("the library has no routine " + name);
+            }
+            return (Type.ApplyType) r.signature();
+        }
         if (owner instanceof Type.ClusterType ct) {
             Symbol.Routine r = ct.cluster().routine(name);
             if (r == null) {
@@ -104,6 +114,9 @@ final class Generics {
 
     private Ir.Stmt body(List<Ir.Var> p) {
         String name = g.name();
+        if (DATES.contains(g.toString())) {
+            return date(p);
+        }
         switch (g.owner()) {
             case Type.ClusterType ct -> {
                 String c = ct.cluster().name();
@@ -122,6 +135,37 @@ final class Generics {
             }
         }
         throw new IllegalStateException("no generic operation " + g);
+    }
+
+    // ---------------------------------------------------------------- dates
+
+    /** The operations that return a {@code date}, a cluster written in CLU. */
+    static final java.util.Set<String> DATES = java.util.Set.of("now", "_local_time", "file_date",
+            "stream$get_date", "istream$get_date");
+
+    /**
+     * An operation that returns a {@code date}: a method of the runtime gives its six fields,
+     * {@code date$create} makes the date.
+     */
+    private Ir.Stmt date(List<Ir.Var> p) {
+        List<Ir.Kind> six = java.util.Collections.nCopies(6, intKind);
+        Ir.CallStatic fields = switch (g.toString()) {
+            case "now" -> runtime("Sys", "now", six);
+            case "_local_time" -> runtime("Sys", "localTime", six, local(p.get(0)), local(p.get(1)));
+            case "file_date" -> runtime("Sys", "fileDate", six, RuntimeCalls.text(local(p.get(0))), local(p.get(1)));
+            case "stream$get_date" -> runtime("Streams", "date", six, local(p.get(0)));
+            case "istream$get_date" -> runtime("Istreams", "fileDate", six, local(p.get(0)));
+            default -> throw new IllegalStateException("no date operation " + g);
+        };
+        List<Ir.Var> vars = new ArrayList<>();
+        List<Ir.Expr> values = new ArrayList<>();
+        for (String n : List.of("day", "month", "year", "hour", "minute", "second")) {
+            Ir.Var v = temp(n, intType);
+            vars.add(v);
+            values.add(local(v));
+        }
+        Type date = library("date");
+        return block(new Ir.MultiAssign(vars, fields, at), ret(op(date, "create", values.toArray(Ir.Expr[]::new))));
     }
 
     // ---------------------------------------------------------------- building blocks

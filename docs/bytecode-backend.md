@@ -141,7 +141,7 @@ implementation are the oracles.
 | `record`/`struct` | a layout class per sequence of field kinds (`clu.s.R$IJO`) | typed fields, sorted by selector name |
 | `oneof`/`variant` | one runtime class `Oneof` with `int tag`, `long prim`, `Object ref` | primitive values packed into `prim` |
 | cluster type | its rep, unwrapped | `up`, `down`, `cvt` generate no code |
-| `any` | `Any`: value (boxed if primitive) plus canonical type descriptor | |
+| `any` | `CluAny`: value (boxed if primitive) plus canonical type descriptor (M7c: the text of `TypeKeys`) | |
 | proctype, itertype | an interface per JVM signature (section 5) | |
 
 - Record and struct differ in mutability and equality, not in layout, so they
@@ -521,7 +521,7 @@ bridge still receive them:
   array, so hoisting them out of a loop is left to the JIT compiler until the
   typed array classes exist. Hoisting, the typed classes `ArrayI` to
   `ArrayO`, plain Java arrays for sequences and the layout classes for records
-  follow when the bridge is gone (M7) and are measured in M9.
+  are possible since the bridge is gone (M7c) and are measured in M9.
 
 ## 10. Method size
 
@@ -633,32 +633,24 @@ state of section 8) or in objects reached through its `CluLoader`. This is
 what lets `GoldenTest` run several programs in one JVM at the same time, and
 it keeps the runtime eligible for the AOT cache.
 
-**Transition: operations of the interpreter.** Until the back end translates
-an operation itself, it invokes the interpreter's object for it: the
-arguments are boxed the interpreter's way (int, bool, char and real as
-`Long`), the result is unboxed. Each class fetches these objects from its
-loader once, in its static initializer, into `static final` fields. The
-interpreter of the same program shares the environment of the program (its
-`World`, see "Operations of the library" below) and handles the end of the
-program.
+**No interpreter (since M7c).** Until M7c the back end invoked the
+interpreter's objects for the operations it did not translate itself (the
+"bridge"): with boxed arguments, through objects that each class fetched from
+its loader, and with the interpreter's objects for routines written in CLU
+made by the back end (`CompiledRoutine`) so that every routine instance
+existed once. All of that is gone: every operation of the library is inline
+code, a static method of the runtime, a routine written in CLU or code that
+the back end writes for one type (`ir/Generics.java`). A library operation
+the lowering does not know is an error of the back end, not a fallback. The
+end of a program (`_stop`, an unhandled exception) is handled by
+`org.clu.rt.Execution`, which the interpreter uses too.
 Consequences:
-- Scalars are unboxed in generated code from the start; records, arrays and
-  other objects keep the interpreter's representation as long as any
-  operation of the interpreter can see them, because a value must have one
-  representation for every operation that sees it. Arrays and sequences are
-  handed to many operations of the library (`sort`, `print`, `similar`,
-  `copy`, the stream operations), so the typed classes of section 4 come only
-  when the bridge is gone (M7); see section 9.
-- An operation of the interpreter that calls back into CLU code, such as
-  `array[t]$similar` calling `t$similar` or `print` calling `t$print`, runs
-  the generated code: since M5 the interpreter of a bytecode program makes
-  its objects for routines written in CLU through the back end
-  (`CompiledRoutine`), so every routine instance exists once, with one set of
-  own variables, whichever code invokes it. These objects box and unbox the
-  arguments and results and turn a pending exception into a thrown one; they
-  are slow, but only operations of the bridge use them.
-- The bridge disappears operation by operation; each step is covered by the
-  golden cases on both back ends.
+- Records, arrays and the other objects still have the interpreter's
+  representation (`CluArray`, `CluRecord`, ...), shared with the runtime
+  methods that both back ends call; the typed classes of section 4 can now
+  replace them, as measurements in M9 decide.
+- Compiled classes hold no numbers of objects that only mean something in one
+  program, so they can be written ahead of time (M6).
 
 **Operations of the basic types.** Since M1 the lowering turns the operations
 of `int`, `bool`, `char`, `real` and `string`, the output operations
@@ -740,6 +732,33 @@ the code of such an operation for each type it is used with:
   real, string, null) is `copy1`; `copy` of such a sequence is the sequence
   itself, which no operation can tell from a copy.
 
+**`any`, `force` and dates (M7c).**
+- An object of type `any` is a `CluAny`: the value, boxed the interpreter's
+  way, and the canonical text of its type (`ir/TypeKeys.java`, the text the
+  keys of generated classes use). Two types are the same exactly when their
+  texts are equal, so the descriptor also works across units compiled
+  separately (M6). The interpreter's `CluAny` holds the `Type` instead; the
+  two back ends never share such an object.
+- The lowering converts a value to `any` (`Anys.make`) wherever it goes to a
+  place of type `any`: assignments, arguments, results, values of exceptions
+  and yields, elements and fields, multiple assignments and the variables of
+  `for` statements (through a variable of the value's own type, converted at
+  the start of the body). Inside a parameterized module the type is the
+  bound actual parameter, since every instance has code of its own.
+- `force[t]` is `Anys.force`, which compares the texts and signals
+  `wrong_type`; `force[any]` is the identity. As a procedure object `force[t]`
+  is a routine value like any other operation of the library.
+- The variables of `when` arms and tag arms must have exactly the type of the
+  value, as in PCLU, so no conversion is needed there.
+- The operations that return a `date` (`now`, `_local_time`, `file_date`,
+  `get_date` of streams and istreams) are written by `ir/Generics.java`: a
+  method of the runtime gives the six fields, `date$create`, written in CLU,
+  makes the date.
+- `AnyTest` compares both back ends, also on the conversions that PCLU does
+  not translate (multiple assignment and `for` variables of type `any`,
+  conversions of type parameters; see `testdata/pclu-notes.md`); the
+  conformance test `any_force` checks the rest against PCLU.
+
 **Before the program starts**, the routine instances that can be reached
 from `start_up` are translated to the IR and checked, so a construct the
 back end does not translate yet is reported before the program writes
@@ -812,10 +831,11 @@ that return a `date`, and the removal of the bridge. Compiling the parts of
 the library written in CLU at build time moves to M6, which writes compiled
 classes in any case.
 
-**Status:** M7b done (see section 12, "Generic operations"): only the
-operations that return a `date` (`now`, `_local_time`, `file_date`,
-`get_date` of streams and istreams) still use the bridge. M7a done (see
-section 12, "Operations of the library"). M5 done. With the operations of the interpreter behind it, the
+**Status:** M7c done (see section 12, "`any`, `force` and dates"): the
+generated code needs nothing of the interpreter; the bridge, the constants of
+generated classes and `CompiledRoutine` are gone. M7b done (see section 12,
+"Generic operations"). M7a done (see
+section 12, "Operations of the library"). M5 done. Since M5 the
 back end runs every golden case: 221 corpus cases (223 with 64-bit `int`),
 200 solutions (200) and 14 programs of several units, the slow cases
 included, with output equal to the golden output. `SpecTest` runs the

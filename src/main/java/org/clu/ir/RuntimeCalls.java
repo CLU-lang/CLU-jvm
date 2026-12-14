@@ -73,7 +73,7 @@ final class RuntimeCalls {
     }
 
     /** The text of a {@code file_name}. */
-    private static Ir.Expr text(Ir.Expr fileName) {
+    static Ir.Expr text(Ir.Expr fileName) {
         return library("file_name", "unparse", List.of(fileName), Ir.Kind.REF);
     }
 

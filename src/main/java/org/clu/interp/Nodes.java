@@ -108,9 +108,21 @@ final class Nodes {
     }
 
     /** Where a value is stored: a slot of the frame or of some own variables. */
-    record Target(boolean prim, int slot, Owns owns) {
+    record Target(boolean prim, int slot, Owns owns, Object anyType) {
+
+        Target(boolean prim, int slot, Owns owns) {
+            this(prim, slot, owns, null);
+        }
+
+        /** This target, for a variable of type any that takes values of the type {@code type}. */
+        Target toAny(Object type) {
+            return new Target(prim, slot, owns, type);
+        }
 
         void storeBoxed(Frame f, Object v) {
+            if (anyType != null) {
+                v = new CluAny(anyType, v);
+            }
             if (owns != null) {
                 if (prim) {
                     owns.p[slot] = (Long) v;

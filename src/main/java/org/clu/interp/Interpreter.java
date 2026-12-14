@@ -8,8 +8,7 @@ import java.util.Map;
 
 import org.clu.LanguageOptions;
 import org.clu.rt.CluRoutine;
-import org.clu.rt.CluSignal;
-import org.clu.rt.ProgramExit;
+import org.clu.rt.Execution;
 import org.clu.rt.World;
 import org.clu.sema.Analysis;
 import org.clu.sema.Library;
@@ -27,7 +26,7 @@ import org.clu.sema.TypeArg;
 public final class Interpreter {
 
     /** The exit status of a program that ends with an unhandled exception. */
-    public static final int EXIT_FAILURE = 255;
+    public static final int EXIT_FAILURE = Execution.EXIT_FAILURE;
 
     private final Analysis program;
     private final World world;
@@ -36,25 +35,6 @@ public final class Interpreter {
     private final Map<Symbol, Analysis> analyses = new IdentityHashMap<>();
     private final Map<List<Object>, UserRoutine> routines = new HashMap<>();
     /** The objects of routine instances that another back end runs, if it runs them. */
-    private final Map<List<Object>, CluRoutine> compiled = new HashMap<>();
-    private RoutineFactory factory;
-
-    /** Makes the objects of routine instances written in CLU that another back end runs. */
-    @FunctionalInterface
-    public interface RoutineFactory {
-
-        /** The object of the instance of {@code routine} with these actual parameters. */
-        CluRoutine routine(Symbol.Routine routine, List<TypeArg> clusterArgs, List<TypeArg> routineArgs);
-    }
-
-    /**
-     * Has the operations of this interpreter invoke routines written in CLU through objects
-     * that another back end makes, so that every routine instance of the program, with its own
-     * variables, exists once.
-     */
-    public void runCompiledRoutines(RoutineFactory factory) {
-        this.factory = factory;
-    }
     private final Map<List<Object>, ClusterInstance> clusters = new HashMap<>();
 
     /**
@@ -129,57 +109,7 @@ public final class Interpreter {
         if (start == null) {
             throw new IllegalStateException("the program has no procedure start_up");
         }
-        try {
-            instance(start, List.of(), List.of()).call(new Object[0]);
-            world.flush();
-            return 0;
-        } catch (ProgramExit e) {
-            world.flush();
-            return e.status;
-        } catch (CluSignal s) {
-            world.output.flush();
-            world.error.puts("failure: " + s.failureText() + "\n");
-            world.flush();
-            return EXIT_FAILURE;
-        }
-    }
-
-    /**
-     * Runs code of the program, such as compiled code that calls operations of this interpreter,
-     * with the same handling of the end of the program as {@link #run()}.
-     *
-     * @return the exit status: 0, or {@link #EXIT_FAILURE} after an unhandled exception
-     */
-    public int execute(Runnable code) {
-        try {
-            code.run();
-            world.flush();
-            return 0;
-        } catch (ProgramExit e) {
-            world.flush();
-            return e.status;
-        } catch (CluSignal s) {
-            world.output.flush();
-            world.error.puts("failure: " + s.failureText() + "\n");
-            world.flush();
-            return EXIT_FAILURE;
-        }
-    }
-
-    /**
-     * An operation that is implemented in Java, for code that is compiled outside of this
-     * interpreter.
-     *
-     * @param owner    the type the operation belongs to, without parameters of an enclosing
-     *                 module; {@code null} for a library routine of no type
-     * @param name     the name of the operation
-     * @param typeArgs the actual parameters of the operation itself
-     */
-    public CluRoutine builtin(Type owner, String name, List<TypeArg> typeArgs) {
-        if (owner == null) {
-            return builtins.lookup(null, name, List.of());
-        }
-        return resolve(owner, name, null, typeArgs);
+        return Execution.run(world, () -> instance(start, List.of(), List.of()).call(new Object[0]));
     }
 
     Builtins builtins() {
@@ -251,11 +181,7 @@ public final class Interpreter {
 
     /** The object of a routine instance written in CLU. */
     private CluRoutine routine(Symbol.Routine r, List<TypeArg> clusterArgs, List<TypeArg> routineArgs) {
-        if (factory == null) {
-            return instance(r, clusterArgs, routineArgs);
-        }
-        return compiled.computeIfAbsent(List.of(r, clusterArgs, routineArgs),
-                k -> factory.routine(r, clusterArgs, routineArgs));
+        return instance(r, clusterArgs, routineArgs);
     }
 
     private UserRoutine instance(Symbol.Routine r, List<TypeArg> clusterArgs, List<TypeArg> routineArgs) {

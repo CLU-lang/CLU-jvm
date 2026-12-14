@@ -19,7 +19,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -33,9 +32,8 @@ import org.clu.sema.Type;
  *
  * <p>The class has one public static method with the routine's name. Its first result is the
  * method's result; further results go to the static fields {@code r1}, {@code r2}, ... of the
- * class, which the caller reads right after the invocation. Operations implemented in Java that
- * the generator does not translate inline are invoked through the interpreter's objects for them,
- * which the class fetches from its loader when it is initialized.
+ * class, which the caller reads right after the invocation. Operations of the library that the
+ * generator does not translate inline are static methods of the runtime.
  *
  * <p>Signals: a routine that signals stores the exception in the static field {@code pending}
  * of the program's class {@code clu.Sig} and returns; after invoking a routine that can signal,
@@ -48,11 +46,9 @@ final class Gen {
 
     static final ClassDesc CD_STRING = ClassDesc.of("java.lang.String");
     static final ClassDesc CD_LONG_BOX = ClassDesc.of("java.lang.Long");
-    static final ClassDesc CD_ROUTINE = ClassDesc.of("org.clu.rt.CluRoutine");
     static final ClassDesc CD_SIGNAL = ClassDesc.of("org.clu.rt.CluSignal");
     static final ClassDesc CD_NULL = ClassDesc.of("org.clu.rt.CluNull");
     static final ClassDesc CD_REALS = ClassDesc.of("org.clu.rt.Reals");
-    static final ClassDesc CD_LOADER = ClassDesc.of("org.clu.jvm.CluLoader");
     static final ClassDesc CD_CANCELLED = ClassDesc.of("org.clu.rt.Cancelled");
     static final ClassDesc CD_STACK_OVERFLOW = ClassDesc.of("java.lang.StackOverflowError");
     static final ClassDesc CD_ARITHMETIC = ClassDesc.of("java.lang.ArithmeticException");
@@ -67,7 +63,6 @@ final class Gen {
     static final ClassDesc CD_RECORD = ClassDesc.of("org.clu.rt.CluRecord");
     static final ClassDesc CD_ONEOF = ClassDesc.of("org.clu.rt.CluOneof");
     static final ClassDesc CD_ARRAY_OPS = ClassDesc.of("org.clu.rt.ArrayOps");
-    static final ClassDesc CD_CLASS_LOADER = ClassDesc.of("java.lang.ClassLoader");
     /** The class of a program that holds its pending exception. */
     static final String SIG_CLASS = "clu.Sig";
     static final ClassDesc CD_SIG = ClassDesc.of(SIG_CLASS);
@@ -123,8 +118,6 @@ final class Gen {
     private final Ir.RoutineValue value;
     /** HOLDER: the own variables and their initialization. */
     private final Lower.Owns owns;
-    /** The constants the class uses: the field name of each constant number. */
-    private final Map<Integer, String> constantFields = new LinkedHashMap<>();
     private final Map<Ir.Var, Integer> slots = new IdentityHashMap<>();
     /** The targets of {@code break} and {@code continue} of the enclosing loops, innermost first. */
     private final Deque<Label[]> loops = new ArrayDeque<>();
@@ -421,23 +414,9 @@ final class Gen {
      * @param more more code for the initializer, or {@code null}
      */
     private void constants(java.lang.classfile.ClassBuilder clb, java.util.function.Consumer<CodeBuilder> more) {
-            for (String field : constantFields.values()) {
-                clb.withField(field, CD_ROUTINE, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL);
-            }
-            if (!constantFields.isEmpty() || more != null) {
+            if (more != null) {
                 clb.withMethodBody("<clinit>", MethodTypeDesc.of(CD_void), ClassFile.ACC_STATIC, b -> {
-                    if (more != null) {
-                        more.accept(b);
-                    }
-                    for (var e : constantFields.entrySet()) {
-                        b.loadConstant(self);
-                        b.invokevirtual(CD_CLASS, "getClassLoader", MethodTypeDesc.of(CD_CLASS_LOADER));
-                        b.checkcast(CD_LOADER);
-                        b.loadConstant(e.getKey());
-                        b.invokevirtual(CD_LOADER, "constant", MethodTypeDesc.of(CD_Object, CD_int));
-                        b.checkcast(CD_ROUTINE);
-                        b.putstatic(self, e.getValue(), CD_ROUTINE);
-                    }
+                    more.accept(b);
                     b.return_();
                 });
             }
@@ -1260,19 +1239,6 @@ final class Gen {
                     store(m.targets().get(i));
                 }
             }
-            case Ir.CallBuiltin c -> {
-                callBuiltin(c);
-                cb.checkcast(CD_Object.arrayType());
-                for (int i = 0; i < m.targets().size(); i++) {
-                    if (i < m.targets().size() - 1) {
-                        cb.dup();
-                    }
-                    cb.loadConstant(i);
-                    cb.aaload();
-                    unbox(c.results().get(i));
-                    store(m.targets().get(i));
-                }
-            }
             case Ir.CallStatic c -> {
                 callStatic(c);
                 for (int i = 0; i < m.targets().size(); i++) {
@@ -1348,14 +1314,6 @@ final class Gen {
                     pop(c.results().get(0));
                 }
             }
-            case Ir.CallBuiltin c -> {
-                callBuiltin(c);
-                if (c.results().size() == 1) {
-                    pop(c.results().get(0));
-                } else if (c.results().size() > 1) {
-                    cb.pop();
-                }
-            }
             case Ir.CallValue c -> {
                 callValue(c);
                 if (c.results().size() == 1) {
@@ -1404,12 +1362,6 @@ final class Gen {
                     throw new IllegalStateException("the invocation of " + c.callee() + " has no value");
                 }
                 callUser(c);
-            }
-            case Ir.CallBuiltin c -> {
-                callBuiltin(c);
-                if (c.results().size() != 1) {
-                    throw new IllegalStateException("the invocation of " + c.ref() + " has no single value");
-                }
             }
             case Ir.CallStatic c -> {
                 if (c.results().size() != 1) {
@@ -2771,32 +2723,6 @@ final class Gen {
             case REAL -> float.class;
             case REF -> Object.class;
         };
-    }
-
-    /**
-     * Invokes an operation implemented in Java through the interpreter's object for it. The
-     * arguments are boxed the interpreter's way; the result is left on the stack: unboxed if it
-     * is a single value, an {@code Object[]} if there are several, nothing if there is none.
-     */
-    private void callBuiltin(Ir.CallBuiltin c) {
-        int index = program.constant(c.ref());
-        String field = constantFields.computeIfAbsent(index, i -> "c" + i);
-        cb.getstatic(self, field, CD_ROUTINE);
-        cb.loadConstant(c.args().size());
-        cb.anewarray(CD_Object);
-        for (int i = 0; i < c.args().size(); i++) {
-            cb.dup();
-            cb.loadConstant(i);
-            expr(c.args().get(i));
-            box(c.argKinds().get(i));
-            cb.aastore();
-        }
-        cb.invokevirtual(CD_ROUTINE, "call", MethodTypeDesc.of(CD_Object, CD_Object.arrayType()));
-        if (c.results().size() == 1) {
-            unbox(c.results().get(0));
-        } else if (c.results().isEmpty()) {
-            cb.pop();
-        }
     }
 
     /** Boxes a value the interpreter's way: int, bool, char and real as a {@code Long}. */

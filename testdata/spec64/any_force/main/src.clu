@@ -1,0 +1,122 @@
+% Conversion to any and force: CLU Reference Manual (MIT/LCS/TR-225, 1979),
+% the type any and the procedure force (Appendix II).
+pt = record[x, y: int]
+ai = array[int]
+ou = oneof[a: int, b: string]
+
+ctr = cluster is create, get
+    rep = int
+    create = proc (n: int) returns (cvt)
+        return (n)
+        end create
+    get = proc (c: cvt) returns (int)
+        return (c)
+        end get
+    end ctr
+
+tryint = proc (po: stream, a: any)
+    stream$puts(po, int$unparse(force[int](a)) || " ")
+       except when wrong_type: stream$puts(po, "wrong_type ")
+       end
+    end tryint
+
+give = proc (n: int) returns (any)
+    return (n)
+    end give
+
+signal_it = proc (n: int) signals (foo(any))
+    signal foo(n)
+    end signal_it
+
+each = iter () yields (any)
+    yield (1)
+    yield ("two")
+    yield (3)
+    end each
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    % values of the basic types
+    x: any := 3
+    tryint(po, x)
+    s: any := "abc"
+    tryint(po, s)
+    stream$putl(po, force[string](s))
+    b: any := true
+    if force[bool](b) then stream$putl(po, "bool") end
+    c: any := 'q'
+    stream$putc(po, force[char](c))
+    stream$putl(po, "")
+    r: any := 2.5
+    stream$putl(po, real$unparse(force[real](r)))
+    n: any := nil
+    tryint(po, n)
+    stream$putl(po, "")
+    % force returns the object itself, not a copy
+    a: ai := ai$[1, 2, 3]
+    aa: any := a
+    ai$addh(force[ai](aa), 4)
+    stream$putl(po, int$unparse(ai$size(a)))
+    tryint(po, aa)
+    stream$putl(po, "")
+    % types are equal if they are the same type, however they are written
+    p: any := pt${x: 1, y: 2}
+    stream$putl(po, int$unparse(force[pt](p).y))
+    stream$putl(po, int$unparse(force[record[y, x: int]](p).x))
+    stream$putl(po, int$unparse(force[record[y: int, x: int]](p).y))
+    ia: any := array[int]$new()
+    stream$putl(po, int$unparse(ai$size(force[ai](ia))))
+    stream$puts(po, int$unparse(sequence[int]$size(force[sequence[int]](ia))))
+       except when wrong_type: stream$putl(po, "wrong_type")
+       end
+    stream$puts(po, int$unparse(array[bool]$size(force[array[bool]](ia))))
+       except when wrong_type: stream$putl(po, "wrong_type")
+       end
+    % an abstract type is not its representation
+    k: any := ctr$create(9)
+    stream$putl(po, int$unparse(ctr$get(force[ctr](k))))
+    tryint(po, k)
+    stream$putl(po, "")
+    % force[any] is the identity
+    y: any := force[any](x)
+    tryint(po, y)
+    stream$putl(po, "")
+    % assignment, results, exception values and yielded values
+    v: any
+    v := 13
+    tryint(po, v)
+    tryint(po, give(14))
+    signal_it(15)
+       except when foo (e: any): tryint(po, e)
+       end
+    for e: any in each() do tryint(po, e) end
+    stream$putl(po, "")
+    % force as a procedure object
+    f: proctype (any) returns (int) signals (wrong_type) := force[int]
+    stream$putl(po, int$unparse(f(x)))
+    stream$putl(po, int$unparse(f(s)))
+       except when wrong_type: stream$putl(po, "f: wrong_type")
+       end
+    % objects of type any in other objects
+    arr: array[any] := array[any]$[1, "two", 3]
+    for e: any in array[any]$elements(arr) do tryint(po, e) end
+    arr[2] := 5
+    tryint(po, arr[2])
+    stream$putl(po, "")
+    sq: sequence[any] := sequence[any]$[x, s]
+    tryint(po, sq[1])
+    tryint(po, sq[2])
+    stream$putl(po, "")
+    ri: record[a: any] := record[a: any]${a: 21}
+    tryint(po, ri.a)
+    ri.a := "z"
+    tryint(po, ri.a)
+    stream$putl(po, "")
+    oi: any := ou$make_a(4)
+    tagcase force[ou](oi)
+       tag a (z: int): stream$putl(po, int$unparse(z))
+       others: stream$putl(po, "other")
+       end
+    % an exception of force that no handler catches
+    stream$putl(po, force[string](x))
+    end start_up

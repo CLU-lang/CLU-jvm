@@ -53,7 +53,6 @@ public final class IrVerifier {
             case Ir.MultiAssign m -> {
                 List<Ir.Kind> results = switch (m.call()) {
                     case Ir.CallUser c -> c.results();
-                    case Ir.CallBuiltin c -> c.results();
                     case Ir.CallStatic c -> c.results();
                     case Ir.CallValue c -> c.results();
                     default -> throw error("several values from something that is not an invocation");
@@ -252,14 +251,6 @@ public final class IrVerifier {
                 // the wrapper is checked as code of its own; its callees are callees of this code
                 verify(v.wrapper());
                 callees.addAll(callees(v.wrapper()));
-            }
-            case Ir.CallBuiltin c -> {
-                if (c.args().size() != c.argKinds().size()) {
-                    throw error(c.ref() + " with " + c.args().size() + " arguments for " + c.argKinds().size());
-                }
-                for (int i = 0; i < c.args().size(); i++) {
-                    expect(c.argKinds().get(i), c.args().get(i), "argument " + (i + 1) + " of " + c.ref());
-                }
             }
             case Ir.CallGeneric c -> {
                 if (c.results().size() > 1) {

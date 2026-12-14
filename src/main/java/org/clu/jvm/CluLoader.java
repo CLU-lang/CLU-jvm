@@ -28,13 +28,4 @@ public final class CluLoader extends ClassLoader {
         }
         throw new ClassNotFoundException(name);
     }
-
-    /**
-     * A constant of the program that generated code refers to by number, such as an operation
-     * implemented in Java. Generated classes fetch their constants once, when they are
-     * initialized.
-     */
-    public Object constant(int index) {
-        return program.constant(index);
-    }
 }

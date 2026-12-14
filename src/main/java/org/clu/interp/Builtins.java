@@ -1265,6 +1265,9 @@ final class Builtins {
 
     /** {@code force[t]} as a procedure object. */
     Builtin force(Type t) {
+        if (t == Type.ANY) {
+            return Builtin.proc("force[any]", a -> a[0]);
+        }
         return Builtin.proc("force[" + t + "]", a -> Nodes.force(a[0], t));
     }
 

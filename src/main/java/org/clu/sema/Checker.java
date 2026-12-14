@@ -1744,10 +1744,13 @@ final class Checker {
             return;
         }
         for (int i = 0; i < n; i++) {
-            if (!assignable(r.types().get(i), variables.get(i).type())) {
-                error(at, "value " + (i + 1) + " of " + what + " has type " + r.types().get(i) + ", but "
-                        + variables.get(i).name() + " of the when arm that catches it has type "
-                        + variables.get(i).type());
+            // the types must be equal, as for the arms of a tagcase statement: like PCLU, a
+            // variable of type any does not take a value of another type here
+            Type from = r.types().get(i);
+            Type to = variables.get(i).type();
+            if (from != Type.ERROR && to != Type.ERROR && !from.equals(to)) {
+                error(at, "value " + (i + 1) + " of " + what + " has type " + from + ", but "
+                        + variables.get(i).name() + " of the when arm that catches it has type " + to);
             }
         }
     }

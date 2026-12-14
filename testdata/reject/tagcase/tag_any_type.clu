@@ -1,0 +1,12 @@
+% The variable of a tag arm has the type of the value: a variable of type any
+% does not take a value of another type (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    o: oneof[a: int, b: string] := oneof[a: int, b: string]$make_a(1)
+    tagcase o
+       tag a (v: any):   % error
+           stream$putl(po, "a")
+       others:
+           stream$putl(po, "other")
+       end
+    end start_up

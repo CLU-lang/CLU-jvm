@@ -153,7 +153,6 @@ public final class Uses {
             }
             case Ir.Local l -> use(l.var());
             case Ir.CallUser c -> c.args().forEach(this::expr);
-            case Ir.CallBuiltin c -> c.args().forEach(this::expr);
             case Ir.CallStatic c -> c.args().forEach(this::expr);
             case Ir.CallGeneric c -> c.args().forEach(this::expr);
             case Ir.CallValue c -> {

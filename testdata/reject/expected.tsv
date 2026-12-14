@@ -85,6 +85,7 @@ signals/exit_not_caught.clu	reject	5	5	exit 'found' not caught
 signals/exit_value_count.clu	reject	5	5	1 values accompany exit 'found', 0 expected
 signals/exit_value_type.clu	reject	5	5	value assigned to 'n' by exit 'found' of wrong type
 signals/failure_handler_type.clu	reject	5	4	value assigned to 'n' by exception 'failure' of wrong type
+signals/handler_any_type.clu	reject	10	10	value assigned to 'v' by exception 'foo' of wrong type
 signals/handler_in_two_arms.clu	reject	6	5	multiple handlers for condition 'bad'
 signals/handler_listed_twice.clu	reject	5	5	condition 'bad' listed twice
 signals/handler_without_values.clu	reject	4	4	1 values accompany exception 'bad', 0 expected
@@ -103,5 +104,6 @@ tagcase/duplicate_tag.clu	reject	7	7	duplicate selector 'num'
 tagcase/missing_tag.clu	reject	5	6	others arm required - selectors missing
 tagcase/not_oneof.clu	reject	4	4	tagcase expression not a oneof/variant: int
 tagcase/others_not_needed.clu	reject	8	7	others arm not allowed - all selectors present
+tagcase/tag_any_type.clu	reject	7	7	value for tag 'a' of wrong type
 tagcase/tag_value_type.clu	reject	6	6	value for tag 'num' of wrong type
 tagcase/unknown_tag.clu	reject	7	7	'letter' not a legal selector

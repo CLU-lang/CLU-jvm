@@ -307,10 +307,51 @@ public final class Lower {
 
     /** An expression whose value goes to a place of type {@code formal}. */
     private Ir.Expr coerce(Expr e, Type formal) {
-        if (conc(formal) == Type.ANY && typeOf(e) != Type.ANY) {
-            throw new Unsupported("conversion to any");
+        Ir.Expr value = expr(e);
+        if (conc(formal) == Type.ANY) {
+            return toAny(value, typeOf(e));
         }
-        return expr(e);
+        return value;
+    }
+
+    /** A value of type {@code actual} converted to type {@code any}, which remembers the type. */
+    private static Ir.Expr toAny(Ir.Expr value, Type actual) {
+        if (actual == Type.ANY) {
+            return value;
+        }
+        return new Ir.CallStatic("Anys", "make", List.of(new Ir.Const(TypeKeys.of(actual), Ir.Kind.REF), value),
+                List.of(Ir.Pass.VALUE, Ir.Pass.BOXED), List.of(Ir.Kind.REF), Ir.Pass.VALUE);
+    }
+
+    /** {@code force[target](value)}: the value of an {@code any} object converted from type {@code target}. */
+    private Ir.Expr force(Ir.Expr value, Type target) {
+        if (target == Type.ANY) {
+            return value;
+        }
+        return new Ir.CallStatic("Anys", "force", List.of(value, new Ir.Const(TypeKeys.of(target), Ir.Kind.REF)),
+                List.of(Ir.Pass.VALUE, Ir.Pass.VALUE), List.of(index.kind(target)), Ir.Pass.BOXED);
+    }
+
+    /**
+     * Variables that take values of the types {@code values}. A variable of type {@code any}
+     * that takes a value of another type is replaced by a temporary variable of that type, and
+     * an assignment that converts the value is added to {@code conversions}.
+     */
+    private List<Ir.Var> anyTargets(List<Ir.Var> vars, List<Type> values, List<Ir.Stmt> conversions,
+            Ir.Origin origin) {
+        List<Ir.Var> targets = new ArrayList<>();
+        for (int i = 0; i < vars.size(); i++) {
+            Ir.Var v = vars.get(i);
+            Type t = conc(values.get(i));
+            if (v.type() == Type.ANY && t != Type.ANY) {
+                Ir.Var temp = new Ir.Var(v.name() + "$value", t, index.kind(t));
+                targets.add(temp);
+                conversions.add(new Ir.Assign(v, toAny(new Ir.Local(temp), t), origin));
+            } else {
+                targets.add(v);
+            }
+        }
+        return targets;
     }
 
     // ---------------------------------------------------------------- statements
@@ -348,14 +389,15 @@ public final class Lower {
         if (values.size() == 1) {
             // a, b := invocation
             List<Type> results = ((Den.Multi) analysis.denotation(values.get(0))).types();
-            List<Ir.Var> targets = new ArrayList<>();
-            for (int i = 0; i < vars.size(); i++) {
-                if (conc(vars.get(i).type()) == Type.ANY && conc(results.get(i)) != Type.ANY) {
-                    throw new Unsupported("conversion to any");
-                }
-                targets.add(var(vars.get(i)));
+            List<Ir.Var> vs = new ArrayList<>();
+            for (Symbol.Variable v : vars) {
+                vs.add(var(v));
             }
-            return new Ir.MultiAssign(targets, expr(values.get(0)), origin(span));
+            Ir.Origin origin = origin(span);
+            List<Ir.Stmt> statements = new ArrayList<>();
+            List<Ir.Var> targets = anyTargets(vs, results, statements, origin);
+            statements.add(0, new Ir.MultiAssign(targets, expr(values.get(0)), origin));
+            return statements.size() == 1 ? statements.get(0) : new Ir.Block(statements, origin);
         }
         // a, b := x, y: all values are computed before any variable changes
         List<Ir.Stmt> list = new ArrayList<>();
@@ -479,10 +521,8 @@ public final class Lower {
         List<Ir.Handler> handlers = new ArrayList<>();
         for (Stmt.Handler h : x.handlers()) {
             List<Ir.Var> vars = new ArrayList<>();
+            // the checker requires the types of the values: a variable of type any takes an any
             for (Symbol.Variable v : declared(h.decls())) {
-                if (conc(v.type()) == Type.ANY) {
-                    throw new Unsupported("conversion to any");
-                }
                 vars.add(var(v));
             }
             handlers.add(new Ir.Handler(h.names().stream().map(Name::text).toList(), h.anyArguments(), vars,
@@ -512,11 +552,8 @@ public final class Lower {
             for (Name tag : arm.tags()) {
                 for (int i = 0; i < n; i++) {
                     if (type.fields().get(i).name().equals(tag.text())) {
+                        // the checker requires the type of the field
                         armOfTag.set(i, arms.size());
-                        if (variable != null && variable.type() == Type.ANY
-                                && conc(type.fields().get(i).type()) != Type.ANY) {
-                            throw new Unsupported("conversion to any");
-                        }
                     }
                 }
             }
@@ -548,20 +585,23 @@ public final class Lower {
         }
         // an iterator value
         Type.ApplyType type = (Type.ApplyType) typeOf(invoke.target());
-        anyVariables(vars, type);
+        Ir.Origin origin = origin(f.span());
+        List<Ir.Stmt> conversions = new ArrayList<>();
+        vars = anyTargets(vars, type.results(), conversions, origin);
         Ir.Expr target = expr(invoke.target());
         List<Ir.Expr> args = arguments(invoke.arguments(), type.args());
-        return new Ir.ForIter(vars, declared, null, target, type, args, body(f.body(), f.span()), sites++,
-                origin(f.span()));
+        return new Ir.ForIter(vars, declared, null, target, type, args,
+                converted(conversions, body(f.body(), f.span()), origin), sites++, origin);
     }
 
-    /** Rejects a loop variable of type {@code any} for values of another type. */
-    private static void anyVariables(List<Ir.Var> vars, Type.ApplyType type) {
-        for (int i = 0; i < vars.size(); i++) {
-            if (vars.get(i).type() == Type.ANY && type.results().get(i) != Type.ANY) {
-                throw new Unsupported("conversion to any");
-            }
+    /** A loop body that first converts the values of loop variables of type {@code any}. */
+    private static Ir.Stmt converted(List<Ir.Stmt> conversions, Ir.Stmt body, Ir.Origin origin) {
+        if (conversions.isEmpty()) {
+            return body;
         }
+        List<Ir.Stmt> statements = new ArrayList<>(conversions);
+        statements.add(body);
+        return new Ir.Block(statements, origin);
     }
 
     /** {@code for vars in ref(args) do body end} over a known iterator. */
@@ -569,7 +609,9 @@ public final class Lower {
             Ir.Origin origin) {
         Type owner = ref.owner() == null ? null : conc(ref.owner());
         Type.ApplyType type = (Type.ApplyType) conc(ref.type());
-        anyVariables(vars, type);
+        List<Ir.Stmt> conversions = new ArrayList<>();
+        vars = anyTargets(vars, type.results(), conversions, origin);
+        body = converted(conversions, body, origin);
         if (vars.size() == 1 && owner instanceof Type.ClusterType ct && ct.cluster().isLibrary()) {
             String cluster = ct.cluster().name();
             String name = ref.name();
@@ -629,8 +671,8 @@ public final class Lower {
      * its results, the values it yields and its exceptions.
      */
     private Ir.Expr routineValue(OpRef ref, Span span) {
-        if (ref.owner() == null && ref.routine() == null) {
-            throw new Unsupported(ref.name().equals("force") ? "force" : "unbound routine " + ref.name());
+        if (ref.owner() == null && ref.routine() == null && !ref.name().equals("force")) {
+            throw new IllegalStateException("unbound routine " + ref.name());
         }
         Type.ApplyType type = (Type.ApplyType) conc(ref.type());
         Object target = userRoutine(ref);
@@ -765,9 +807,11 @@ public final class Lower {
                         if (rt != null) {
                             return rt;
                         }
+                        if (Generics.DATES.contains(ct.cluster().name() + "$" + ref.name())) {
+                            return new Ir.CallGeneric(new Ir.Generic(ct, ref.name()), args, results);
+                        }
                     }
-                    return new Ir.CallBuiltin(new Ir.BuiltinRef(ct, ref.name(), typeArgs), args, kinds(type.args()),
-                            results);
+                    throw noTranslation(ct, ref.name());
                 }
                 return new Ir.CallUser(new Ir.Instance(r, ct.args(), typeArgs), args, results);
             }
@@ -783,20 +827,21 @@ public final class Lower {
                 if (GENERIC_SELECTOR_OPS.contains(ref.name())) {
                     return new Ir.CallGeneric(new Ir.Generic(st, ref.name()), args, results);
                 }
-                return new Ir.CallBuiltin(new Ir.BuiltinRef(st, ref.name(), typeArgs), args, kinds(type.args()),
-                        results);
+                throw noTranslation(st, ref.name());
             }
             case Type.ApplyType at -> {
                 Ir.Expr rt = runtime.apply(ref.name(), args, results);
                 if (rt != null) {
                     return rt;
                 }
-                return new Ir.CallBuiltin(new Ir.BuiltinRef(at, ref.name(), typeArgs), args, kinds(type.args()),
-                        results);
+                throw noTranslation(at, ref.name());
             }
             case null -> {
+                if (ref.routine() == null && ref.name().equals("force")) {
+                    return force(args.get(0), conc((Type) typeArgs.get(0)));
+                }
                 if (ref.routine() == null) {
-                    throw new Unsupported(ref.name().equals("force") ? "force" : "unbound routine " + ref.name());
+                    throw new IllegalStateException("unbound routine " + ref.name());
                 }
                 if (ref.routine().isSpecification()) {
                     if (index.isLibrary(ref.routine()) && results.size() == 1) {
@@ -810,14 +855,22 @@ public final class Lower {
                         if (rt != null) {
                             return rt;
                         }
+                        if (Generics.DATES.contains(ref.name())) {
+                            return new Ir.CallGeneric(new Ir.Generic(null, ref.name()), args, results);
+                        }
                     }
-                    return new Ir.CallBuiltin(new Ir.BuiltinRef(null, ref.name(), typeArgs), args,
-                            kinds(type.args()), results);
+                    throw noTranslation(null, ref.name());
                 }
                 return new Ir.CallUser(new Ir.Instance(ref.routine(), List.of(), typeArgs), args, results);
             }
             default -> throw new IllegalStateException("type " + owner + " has no operations");
         }
+    }
+
+    /** A library operation that the back end does not translate: an error in the back end. */
+    private static IllegalStateException noTranslation(Type owner, String name) {
+        return new IllegalStateException("the back end has no translation of "
+                + (owner == null ? name : owner + "$" + name));
     }
 
     /** The operations of selector types that invoke operations of the types of their fields. */
@@ -1107,7 +1160,9 @@ public final class Lower {
                 }
                 throw new IllegalStateException("an operation that denotes no routine: " + e);
             }
-            case Expr.Force f -> throw new Unsupported("force");
+            case Expr.Force f -> {
+                return routineValue(((Den.Routine) analysis.denotation(e)).ref(), e.span());
+            }
             case Expr.Invoke i -> {
                 Den den = analysis.denotation(i.target());
                 if (den instanceof Den.Routine r) {

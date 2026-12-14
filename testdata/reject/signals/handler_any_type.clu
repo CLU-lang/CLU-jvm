@@ -1,0 +1,14 @@
+% A when arm declares the types of the values exactly: a variable of type any
+% does not take a value of another type, as in the arms of a tagcase statement
+% (PCLU).
+sig = proc () signals (foo(int))
+    signal foo(1)
+    end sig
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    sig()   % error
+       except when foo (v: any):
+                   stream$putl(po, "foo")
+       end
+    end start_up

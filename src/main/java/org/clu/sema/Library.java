@@ -102,6 +102,11 @@ public final class Library {
         return scope.local(name) instanceof Symbol.Cluster c ? c : null;
     }
 
+    /** The library routine of no type with this name, or {@code null}. */
+    public Symbol.Routine routine(String name) {
+        return scope.local(name) instanceof Symbol.Routine r ? r : null;
+    }
+
     /** The analyses of the interface specifications. */
     public List<Analysis> specifications() {
         return List.copyOf(specifications);

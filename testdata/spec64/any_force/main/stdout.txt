@@ -1,0 +1,23 @@
+3 wrong_type abc
+bool
+q
+2.500000e+00
+wrong_type 
+4
+wrong_type 
+2
+1
+2
+0
+wrong_type
+wrong_type
+9
+wrong_type 
+3 
+13 14 15 1 wrong_type 3 
+3
+f: wrong_type
+1 wrong_type 3 5 
+3 wrong_type 
+21 wrong_type 
+4

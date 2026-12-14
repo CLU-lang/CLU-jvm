@@ -7,6 +7,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 import org.clu.ir.Ir;
+import org.clu.ir.TypeKeys;
 import org.clu.sema.Symbol;
 import org.clu.sema.Type;
 import org.clu.sema.TypeArg;
@@ -39,11 +40,11 @@ public final class Names {
         Symbol.Routine r = instance.routine();
         if (r.owner() != null) {
             b.append(r.owner().name());
-            args(b, instance.clusterArgs());
+            TypeKeys.args(b, instance.clusterArgs());
             b.append('$');
         }
         b.append(r.name());
-        args(b, instance.routineArgs());
+        TypeKeys.args(b, instance.routineArgs());
         return b.toString();
     }
 
@@ -55,7 +56,7 @@ public final class Names {
     public static String clusterKey(org.clu.sema.Symbol.Cluster cluster, List<TypeArg> args, boolean isLibrary) {
         StringBuilder b = new StringBuilder(isLibrary ? "l." : "u.");
         b.append(cluster.name());
-        args(b, args);
+        TypeKeys.args(b, args);
         return b.toString();
     }
 
@@ -68,94 +69,11 @@ public final class Names {
         if (owner == null) {
             b.append('-');
         } else {
-            type(b, owner);
+            TypeKeys.type(b, owner);
         }
         b.append('$').append(name);
-        args(b, typeArgs);
+        TypeKeys.args(b, typeArgs);
         return b.toString();
-    }
-
-    private static void args(StringBuilder b, List<TypeArg> args) {
-        if (args.isEmpty()) {
-            return;
-        }
-        b.append('[');
-        for (int i = 0; i < args.size(); i++) {
-            if (i > 0) {
-                b.append(',');
-            }
-            arg(b, args.get(i));
-        }
-        b.append(']');
-    }
-
-    private static void arg(StringBuilder b, TypeArg arg) {
-        switch (arg) {
-            case Type t -> type(b, t);
-            case TypeArg.Const c -> {
-                switch (c.value()) {
-                    case String s -> b.append('"').append(s.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
-                    case Character ch -> b.append('\'').append(ch).append('\'');
-                    default -> b.append(c.value());
-                }
-            }
-            case TypeArg.ParamConst p -> throw new IllegalStateException("unbound parameter " + p);
-        }
-    }
-
-    /**
-     * The canonical form of a type. Library clusters appear with their type name, clusters of
-     * the program with a {@code @} before it, so that a cluster of the program that hides one of
-     * the library gives a different key.
-     */
-    private static void type(StringBuilder b, Type t) {
-        switch (t) {
-            case Type.ClusterType ct -> {
-                if (!ct.cluster().isLibrary()) {
-                    b.append('@');
-                }
-                b.append(ct.cluster().typeName());
-                args(b, ct.args());
-            }
-            case Type.SelectorType st -> {
-                b.append(st.kind().spelling()).append('[');
-                for (int i = 0; i < st.fields().size(); i++) {
-                    if (i > 0) {
-                        b.append(',');
-                    }
-                    b.append(st.fields().get(i).name()).append(':');
-                    type(b, st.fields().get(i).type());
-                }
-                b.append(']');
-            }
-            case Type.ApplyType at -> {
-                b.append(at.isIter() ? "itertype(" : "proctype(");
-                types(b, at.args());
-                b.append(")(");
-                types(b, at.results());
-                b.append(")(");
-                for (int i = 0; i < at.signals().size(); i++) {
-                    if (i > 0) {
-                        b.append(',');
-                    }
-                    b.append(at.signals().get(i).name()).append('(');
-                    types(b, at.signals().get(i).types());
-                    b.append(')');
-                }
-                b.append(')');
-            }
-            case Type.Special s -> b.append(s);
-            case Type.ParamType p -> throw new IllegalStateException("unbound parameter " + p);
-        }
-    }
-
-    private static void types(StringBuilder b, List<Type> types) {
-        for (int i = 0; i < types.size(); i++) {
-            if (i > 0) {
-                b.append(',');
-            }
-            type(b, types.get(i));
-        }
     }
 
     /** The binary name of the class for a key. */

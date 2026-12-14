@@ -58,8 +58,10 @@ public final class Ir {
     }
 
     /**
-     * An operation that is implemented in Java: an operation of a built-in type, of a selector
-     * type or of a routine type, or a routine of the library that has no CLU body.
+     * An operation of the library that has no CLU body, as the target of a routine value: an
+     * operation of a built-in type, of a selector type or of a routine type, a routine of no
+     * type, or {@code force[t]}. The method of the routine value invokes it as the code of an
+     * invocation does.
      *
      * @param owner    the type, with actual parameters; {@code null} for a routine of no type
      * @param name     the operation name
@@ -221,27 +223,6 @@ public final class Ir {
         }
     }
 
-    /**
-     * An invocation of an operation implemented in Java.
-     *
-     * @param argKinds the kinds of the formal arguments
-     * @param results  the kinds of the results, in order
-     */
-    public record CallBuiltin(BuiltinRef ref, List<Expr> args, List<Kind> argKinds, List<Kind> results)
-            implements Expr {
-
-        public CallBuiltin {
-            args = List.copyOf(args);
-            argKinds = List.copyOf(argKinds);
-            results = List.copyOf(results);
-        }
-
-        @Override
-        public Kind kind() {
-            return results.size() == 1 ? results.get(0) : null;
-        }
-    }
-
     /** How a value is passed to or returned from a method of the runtime. */
     public enum Pass {
         /**
@@ -307,13 +288,14 @@ public final class Ir {
                 case "encode" -> List.of("not_possible");
                 case "decode" -> List.of("end_of_file", "not_possible");
                 case "fill_copy" -> List.of("negative_size");
+                case "get_date", "file_date" -> List.of("not_possible");
                 default -> List.of();
             };
         }
 
         @Override
         public String toString() {
-            return owner + "$" + name;
+            return owner == null ? name : owner + "$" + name;
         }
     }
 
@@ -543,7 +525,7 @@ public final class Ir {
     /**
      * Assignment of the results of one invocation to several variables.
      *
-     * @param call a {@link CallUser}, {@link CallBuiltin}, {@link CallStatic} or {@link CallValue}
+     * @param call a {@link CallUser}, {@link CallStatic} or {@link CallValue}
      *             with as many results as targets
      */
     public record MultiAssign(List<Var> targets, Expr call, Origin origin) implements Stmt {

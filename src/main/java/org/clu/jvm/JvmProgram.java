@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.clu.LanguageOptions;
-import org.clu.interp.Interpreter;
 import org.clu.ir.Ir;
 import org.clu.ir.IrVerifier;
 import org.clu.ir.Lower;
@@ -33,12 +32,12 @@ import org.clu.sema.Program;
 import org.clu.sema.Symbol;
 
 /**
- * A program translated to JVM classes: the registry of its classes, its constants and its class
- * loader.
+ * A program translated to JVM classes: the registry of its classes and its class loader.
  *
- * <p>Operations that the back end does not translate itself are taken from an interpreter for
- * the same program, which also provides the environment (the standard streams, files and the
- * command line) and the handling of the end of the program.
+ * <p>The generated code needs nothing of the interpreter: the operations of the library are
+ * generated code or static methods of the runtime ({@code org.clu.rt}), which the interpreter
+ * shares. The environment of the program (the standard streams, files and the command line) is
+ * a {@link World} in the class {@code clu.Env} of the program.
  */
 public final class JvmProgram {
 
@@ -72,7 +71,6 @@ public final class JvmProgram {
     private final Options options;
     /** The environment of the program, which the class {@code clu.Env} holds for the generated code. */
     private final World world;
-    private final Interpreter interpreter;
     private final CluLoader loader;
     /** The routine instance of each generated class, by class name. */
     private final Map<String, Ir.Instance> instances = new HashMap<>();
@@ -103,12 +101,8 @@ public final class JvmProgram {
     private final Map<String, Iface> interfaces = new HashMap<>();
     /** The keys of code that belongs to no routine instance: the methods of routine values. */
     private final Map<Ir.Function, String> functionKeys = new java.util.IdentityHashMap<>();
-    /** The field {@code pending} of the class {@code clu.Sig} of the program, once it is needed. */
-    private java.lang.reflect.Field pending;
     /** The class-file context, which knows the superclasses of the generated classes. */
     private final ClassFile classFile;
-    private final List<Object> constants = new ArrayList<>();
-    private final Map<Object, Integer> constantIndex = new HashMap<>();
     /** The first error of a translation while the program runs. */
     private RuntimeException failure;
 
@@ -116,7 +110,6 @@ public final class JvmProgram {
         this.world = world;
         this.index = new ProgramIndex(program, options.language());
         this.options = options;
-        this.interpreter = new Interpreter(program, world, options.language());
         this.loader = new CluLoader(this, JvmProgram.class.getClassLoader());
         ClassHierarchyResolver generated = desc -> {
             String name = desc.packageName().isEmpty() ? desc.displayName()
@@ -139,10 +132,6 @@ public final class JvmProgram {
         this.classFile = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(generated.orElse(
                 ClassHierarchyResolver.defaultResolver().orElse(
                         ClassHierarchyResolver.ofResourceParsing(JvmProgram.class.getClassLoader())))));
-        // the operations of the interpreter that invoke routines written in CLU, such as
-        // array[t]$similar, invoke the generated code
-        interpreter.runCompiledRoutines((r, clusterArgs, routineArgs) ->
-                new CompiledRoutine(this, new Ir.Instance(r, clusterArgs, routineArgs)));
     }
 
     /** The interface of routine values with these kinds. */
@@ -185,7 +174,7 @@ public final class JvmProgram {
      *
      * @param program a program unit with its library units, without errors, with an
      *                implementation for every module and with a procedure {@code start_up}
-     * @return the exit status: 0, or {@link Interpreter#EXIT_FAILURE} after an unhandled exception
+     * @return the exit status: 0, or {@link org.clu.rt.Execution#EXIT_FAILURE} after an unhandled exception
      * @throws Unsupported if the program uses a construct the back end does not translate yet
      */
     public static int run(Program program, World world, Options options) {
@@ -208,7 +197,7 @@ public final class JvmProgram {
         } catch (ReflectiveOperationException | LinkageError e) {
             throw failure != null ? failure : new IllegalStateException(e);
         }
-        int status = interpreter.execute(() -> {
+        int status = org.clu.rt.Execution.run(world, () -> {
             try {
                 entry.invokeExact();
             } catch (RuntimeException | Error e) {
@@ -453,27 +442,6 @@ public final class JvmProgram {
         return Gen.methodType(params, results);
     }
 
-    /** The class loader of the program. */
-    CluLoader loader() {
-        return loader;
-    }
-
-    /** Throws the pending exception of the program, if there is one, and clears it. */
-    void throwPending() {
-        try {
-            if (pending == null) {
-                pending = loader.loadClass(Gen.SIG_CLASS).getField("pending");
-            }
-            Object s = pending.get(null);
-            if (s != null) {
-                pending.set(null, null);
-                throw (org.clu.rt.CluSignal) s;
-            }
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     private List<Ir.Kind> kinds(List<org.clu.sema.Type> types) {
         List<Ir.Kind> list = new ArrayList<>();
         for (org.clu.sema.Type t : types) {
@@ -484,21 +452,6 @@ public final class JvmProgram {
 
     ClassFile classFile() {
         return classFile;
-    }
-
-    /** The number of a constant of the program, which {@link CluLoader#constant} returns. */
-    int constant(Ir.BuiltinRef ref) {
-        Integer i = constantIndex.get(ref);
-        if (i == null) {
-            i = constants.size();
-            constants.add(interpreter.builtin(ref.owner(), ref.name(), ref.typeArgs()));
-            constantIndex.put(ref, i);
-        }
-        return i;
-    }
-
-    Object constant(int index) {
-        return constants.get(index);
     }
 
     /** Generates the class with the given name, or returns {@code null} if there is none. */

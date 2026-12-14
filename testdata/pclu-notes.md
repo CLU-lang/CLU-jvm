@@ -585,6 +585,42 @@ print with `<` instead of `>` (`<...<`). A `pstream$stop` without a
 matching `start` fails with `failure: bounds`; that is left as it is.
 `tests/lib/lib_print` and `tests/lib64/lib64_print` check printing.
 
+## The type any
+
+An object of type `any` remembers the type of the value it was made from;
+`force[t]` returns the value if that type is `t` and signals `wrong_type`
+otherwise. The test `tests/spec/any_force` (all three oracles) shows:
+
+- Types are compared as types, not as text: `force[record[y, x: int]]`
+  accepts a `pt = record[x, y: int]`. A `struct` is not a `record` with the
+  same fields, and an abstract type is not its representation.
+- `force` returns the object itself, not a copy; `force[any]` is the identity;
+  `force[t]` is a procedure object of type
+  `proctype (any) returns (t) signals (wrong_type)`.
+- Values become `any` in assignments, as arguments and results, as values of
+  exceptions and yields, and as elements and fields of arrays, sequences and
+  records of `any`.
+- The variable of a `when` arm or of a tag arm must have exactly the type of the
+  value: a variable of type `any` does not take an `int`, and PCLU rejects the
+  program ("value assigned to 'v' by exception 'foo' of wrong type", "value for
+  tag 'a' of wrong type"; `tests/reject/signals/handler_any_type.clu`,
+  `tests/reject/tagcase/tag_any_type.clu`).
+
+Three conversions to `any` that the language allows do not work in PCLU (not
+patched):
+- a multiple assignment from an invocation to variables of type `any`, as in
+  `i, s: any := pair()`: the program crashes (segmentation fault);
+- the variables of a `for` statement of type `any` for values of another type,
+  as in `for i: any in int$from_to(1, 3)`: the program crashes;
+- a value of a type parameter converted to `any`, as in
+  `wrap = proc [t: type] (v: t) returns (any)`: the program does not link
+  (undefined reference to `t_ops`).
+
+The compiler also writes `TIME to fix ANYS` for every program that converts to
+`any`, and `test_pb: force: others` with `typespec: any_` for `force[any]`;
+neither changes the program. The JVM implementation converts in all these places
+as the language defines it.
+
 ## Binary streams
 
 `istream` (`lib/clu/istream.clu`) writes and reads the values that the

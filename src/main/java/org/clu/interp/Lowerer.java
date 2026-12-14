@@ -418,6 +418,17 @@ final class Lowerer {
         }
         Expr.Invoke invoke = (Expr.Invoke) f.call();
         Den den = analysis.denotation(invoke.target());
+        // loop variables of type any convert the values of other types
+        Type.ApplyType iterType = den instanceof Den.Routine r ? (Type.ApplyType) conc(r.ref().type())
+                : (Type.ApplyType) typeOf(invoke.target());
+        boolean converts = false;
+        for (int i = 0; i < targets.length; i++) {
+            Type yielded = conc(iterType.results().get(i));
+            if (conc(vars.get(i).type()) == Type.ANY && yielded != Type.ANY) {
+                targets[i] = targets[i].toAny(yielded);
+                converts = true;
+            }
+        }
         if (!(den instanceof Den.Routine routine)) {
             // an iterator held in a variable
             Type.ApplyType type = (Type.ApplyType) typeOf(invoke.target());
@@ -427,7 +438,7 @@ final class Lowerer {
         OpRef ref = routine.ref();
         Type owner = ref.owner() == null ? null : conc(ref.owner());
         List<Expr> a = invoke.arguments();
-        boolean plain = targets.length == 1 && targets[0].owns() == null;
+        boolean plain = targets.length == 1 && targets[0].owns() == null && !converts;
         if (plain && owner instanceof Type.ClusterType ct && ct.cluster().isLibrary()) {
             Nodes.Target t = targets[0];
             String operation = ct.cluster().name() + "$" + ref.name();
