@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeMap;
@@ -46,6 +47,10 @@ import org.junit.jupiter.api.io.TempDir;
  * only grow. Cases that took the reference implementation three seconds or more (in either set)
  * are skipped unless {@code -Dclu.golden.slow=true} is given.
  *
+ * <p>The cases of a set run in parallel, each in a working directory of its own. The number of
+ * cases at a time is {@code -Dclu.golden.threads=N}; the default is half the number of available
+ * processors, which on most machines is the number of physical cores.
+ *
  * <p>A report of all cases is written to {@code target/golden-report.txt}
  * ({@code target/golden64-report.txt}).
  */
@@ -54,6 +59,8 @@ class GoldenTest {
     /** Name of the pristine copy of the corpus data files in the temporary directory. */
     private static final String DATA_COPY = "data";
     private static final int TIMEOUT_SECONDS = Integer.getInteger("clu.golden.timeout", 20);
+    private static final int THREADS = Math.max(1,
+            Integer.getInteger("clu.golden.threads", Runtime.getRuntime().availableProcessors() / 2));
     private static final int SLOW_TIMEOUT_SECONDS = 1800;
     /** A case is slow if the reference implementation needed at least this long for it. */
     private static final double SLOW_SECONDS = 3.0;
@@ -119,12 +126,46 @@ class GoldenTest {
     }
 
     /**
-     * Runs a case; returns {@code null} if it passes, else what is wrong.
-     *
-     * @param work a directory with the data files of the corpus; a case with files of its own
-     *             gets them copied into a directory of its own next to it
+     * Deletes a directory and everything in it, as far as possible: a program that timed out may
+     * still hold a file open. What is left goes with the temporary directory of the test.
      */
-    private static String check(Case c, LanguageOptions options, Path work, ExecutorService executor)
+    private static void deleteTree(Path dir) {
+        try (Stream<Path> paths = Files.walk(dir)) {
+            for (Path p : (Iterable<Path>) paths.sorted(Comparator.reverseOrder())::iterator) {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException e) {
+                    // left for the cleanup of the temporary directory
+                }
+            }
+        } catch (IOException e) {
+            // left for the cleanup of the temporary directory
+        }
+    }
+
+    /**
+     * Runs a case in a working directory of its own, which holds the data files of the corpus and
+     * the files of the case; returns {@code null} if the case passes, else what is wrong.
+     *
+     * @param temp the directory that holds the pristine copy of the corpus data files
+     */
+    private static String check(Case c, LanguageOptions options, Path temp, ExecutorService executor)
+            throws IOException {
+        Path directory = Files.createDirectories(temp.resolve("case-" + c.name().replace('/', '-')));
+        try {
+            copyFiles(temp.resolve(DATA_COPY), directory);
+            Path files = c.dir().resolve("files");
+            if (Files.isDirectory(files)) {
+                copyFiles(files, directory);
+            }
+            return runCase(c, options, directory, executor);
+        } finally {
+            deleteTree(directory);
+        }
+    }
+
+    /** Runs a case in the given working directory and compares the results. */
+    private static String runCase(Case c, LanguageOptions options, Path directory, ExecutorService executor)
             throws IOException {
         byte[] wantOut = Files.readAllBytes(c.dir().resolve("stdout.txt"));
         byte[] wantErr = Files.readAllBytes(c.dir().resolve("stderr.txt"));
@@ -134,13 +175,6 @@ class GoldenTest {
         Path argsFile = c.dir().resolve("args.txt");
         List<String> arguments = Files.exists(argsFile) ? Files.readAllLines(argsFile, StandardCharsets.UTF_8)
                 : List.of();
-        Path directory = work;
-        Path files = c.dir().resolve("files");
-        if (Files.isDirectory(files)) {
-            directory = Files.createDirectories(work.resolveSibling("case-" + c.name().replace('/', '-')));
-            copyFiles(work.resolveSibling(DATA_COPY), directory);
-            copyFiles(files, directory);
-        }
         Path cwd = directory;
         Future<ProgramRunner.Result> future = executor
                 .submit(() -> ProgramRunner.run(c.dir().resolve("src.clu"), options, cwd, stdin, arguments));
@@ -227,8 +261,6 @@ class GoldenTest {
         // the programs read their input files from the working directory
         Path data = Files.createDirectories(temp.resolve(DATA_COPY));
         copyFiles(TestData.root().resolve("corpus").resolve("data"), data);
-        Path work = Files.createDirectories(temp.resolve("work"));
-        copyFiles(data, work);
         boolean runSlow = Boolean.getBoolean("clu.golden.slow");
         Set<String> listed = new TreeSet<>();
         if (Files.exists(passList)) {
@@ -240,21 +272,41 @@ class GoldenTest {
         }
         TreeMap<String, String> results = new TreeMap<>();
         Set<String> skipped = new TreeSet<>();
+        // Programs run on threads with a large stack; each worker waits for one program at a time,
+        // so at most THREADS programs run at once, apart from ones that are being cancelled.
         ExecutorService executor = Executors.newCachedThreadPool(r -> {
             Thread t = new Thread(null, r, "clu-program", 512L << 20);
             t.setDaemon(true);
             return t;
         });
+        ExecutorService workers = Executors.newFixedThreadPool(THREADS, r -> {
+            Thread t = new Thread(r, "golden-worker");
+            t.setDaemon(true);
+            return t;
+        });
         try {
+            TreeMap<String, Future<String>> pending = new TreeMap<>();
             for (Case c : cases(suite.dir())) {
                 if (c.slow() && !runSlow) {
                     skipped.add(c.name());
                     continue;
                 }
-                String problem = check(c, suite.options(), work, executor);
-                results.put(c.name(), problem == null ? "pass" : problem);
+                pending.put(c.name(), workers.submit(() -> check(c, suite.options(), temp, executor)));
+            }
+            for (var e : pending.entrySet()) {
+                String problem;
+                try {
+                    problem = e.getValue().get();
+                } catch (ExecutionException x) {
+                    problem = "test error: " + x.getCause();
+                } catch (InterruptedException x) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("interrupted", x);
+                }
+                results.put(e.getKey(), problem == null ? "pass" : problem);
             }
         } finally {
+            workers.shutdownNow();
             executor.shutdownNow();
         }
         Set<String> passing = new TreeSet<>();
