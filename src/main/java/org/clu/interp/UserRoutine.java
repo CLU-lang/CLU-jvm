@@ -2,6 +2,7 @@ package org.clu.interp;
 
 import java.util.Map;
 
+import org.clu.rt.Cancelled;
 import org.clu.rt.CluRoutine;
 import org.clu.rt.CluSignal;
 import org.clu.sema.Symbol;

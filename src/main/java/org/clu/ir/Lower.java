@@ -31,6 +31,8 @@ import org.clu.source.Span;
 public final class Lower {
 
     private final ProgramIndex index;
+    /** The operations of the library that are invocations of the runtime. */
+    private final RuntimeCalls runtime;
     private final Ir.Instance instance;
     private final Symbol.Routine routine;
     private final Analysis analysis;
@@ -54,6 +56,7 @@ public final class Lower {
 
     private Lower(ProgramIndex index, Ir.Instance instance) {
         this.index = index;
+        this.runtime = new RuntimeCalls(index);
         this.instance = instance;
         this.routine = instance.routine();
         this.analysis = index.analysis(routine);
@@ -78,6 +81,7 @@ public final class Lower {
     /** A translator for the initialization of the own variables of a cluster instance. */
     private Lower(ProgramIndex index, Symbol.Cluster cluster, List<TypeArg> clusterArgs) {
         this.index = index;
+        this.runtime = new RuntimeCalls(index);
         this.instance = null;
         this.routine = null;
         this.analysis = index.analysis(cluster);
@@ -557,6 +561,13 @@ public final class Lower {
                 return new Ir.ForChars(v, args.get(0), body, origin);
             }
         }
+        if (vars.size() == 1) {
+            // the other iterators of the library yield the elements of a sequence the runtime makes
+            Ir.Expr elements = runtime.iteration(owner instanceof Type.ClusterType ct ? ct : null, ref, args);
+            if (elements != null) {
+                return new Ir.ForElements(vars.get(0), elements, false, false, false, body, origin);
+            }
+        }
         Ir.Instance iterator = userRoutine(ref);
         if (iterator != null) {
             return new Ir.ForIter(vars, declared, iterator, null, type, args, body, sites++, origin);
@@ -716,6 +727,12 @@ public final class Lower {
                             return prim;
                         }
                     }
+                    if (ct.cluster().isLibrary()) {
+                        Ir.Expr rt = runtime.lower(ct, ref.name(), args, results);
+                        if (rt != null) {
+                            return rt;
+                        }
+                    }
                     return new Ir.CallBuiltin(new Ir.BuiltinRef(ct, ref.name(), typeArgs), args, kinds(type.args()),
                             results);
                 }
@@ -742,6 +759,12 @@ public final class Lower {
                         Ir.Expr prim = prim(ref.name(), args, results.get(0));
                         if (prim != null) {
                             return prim;
+                        }
+                    }
+                    if (index.isLibrary(ref.routine())) {
+                        Ir.Expr rt = runtime.lower(null, ref.name(), args, results);
+                        if (rt != null) {
+                            return rt;
                         }
                     }
                     return new Ir.CallBuiltin(new Ir.BuiltinRef(null, ref.name(), typeArgs), args,

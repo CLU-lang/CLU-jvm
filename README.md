@@ -16,7 +16,7 @@ those of a PCLU build with a 64-bit `int`.
 | Parser and syntax tree (`org.clu.parse`, `org.clu.ast`) | done; parses the whole corpus |
 | Static analysis (`org.clu.sema`) | done; accepts every corpus program the reference compiler accepts |
 | Interpreter (`org.clu.interp`, `org.clu.rt`) | runs the golden cases; see below for what is missing |
-| Bytecode back end | in progress (M5 of `docs/bytecode-backend.md`): `--backend=jvm` runs every golden case |
+| Bytecode back end | in progress (M7a of `docs/bytecode-backend.md`): `--backend=jvm` runs every golden case; the library without operations of type parameters is shared code of the runtime |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
 `useful.lib` (string routines, sorting, `heap`, `table`, `maybe`, `time`,
@@ -156,7 +156,7 @@ available processors. The time limit of a case, `-Dclu.golden.timeout=SECONDS`
 load of the machine; it only has to catch programs that do not end.
 
 `scripts/check_golden.sh` checks the built jar end to end with the oracle
-harness in WSL (`check_impl.py`).
+harness (`check_impl.py`).
 
 Two larger comparisons with the reference run only on request; their data is
 made in the oracle harness (see its README) and read from there:
@@ -165,12 +165,12 @@ made in the oracle harness (see its README) and read from there:
 # about 5,000 variants of the corpus programs with one change each: the
 # static analysis must accept exactly the variants the reference accepts
 ./mvnw test -Dtest=MutationCampaignTest -Dsurefire.failIfNoSpecifiedTests=false \
-    -Dclu.mutants=//wsl.localhost/Ubuntu/home/sz/clu-scratch/mutants
+    -Dclu.mutants=/path/to/mutants
 #   with -Dclu.mutants.oracle=oracle64-jon -Dclu.mutants.intBits=64 for a 64-bit int
 
 # random programs: their output must be that of the reference
 ./mvnw test -Dtest=DifferentialTest -Dsurefire.failIfNoSpecifiedTests=false \
-    -Dclu.random=//wsl.localhost/Ubuntu/home/sz/clu-scratch/random32
+    -Dclu.random=/path/to/random32
 #   with -Dclu.random.intBits=64 for the programs made for a 64-bit int
 ```
 

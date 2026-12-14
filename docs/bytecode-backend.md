@@ -638,8 +638,9 @@ an operation itself, it invokes the interpreter's object for it: the
 arguments are boxed the interpreter's way (int, bool, char and real as
 `Long`), the result is unboxed. Each class fetches these objects from its
 loader once, in its static initializer, into `static final` fields. The
-interpreter of the same program also provides the environment (standard
-streams, files, command line) and the handling of the end of the program.
+interpreter of the same program shares the environment of the program (its
+`World`, see "Operations of the library" below) and handles the end of the
+program.
 Consequences:
 - Scalars are unboxed in generated code from the start; records, arrays and
   other objects keep the interpreter's representation as long as any
@@ -675,6 +676,36 @@ Operations that signal throw a `CluSignal`, and the exact arithmetic throws
 compares both back ends on every one of these operations with values at the
 edges of its domain, on 32 and 64 bits, also with the exceptions handled
 inside the program.
+
+**Operations of the library (M7a).** The other operations of the library that
+need no operation of a type parameter are static methods of the runtime, which
+the interpreter calls as well: `ArrayOps` and `SeqOps` (the operations of
+arrays and sequences beyond element access), `Strings` (`s2ac`, `ac2s`,
+`s2sc`, `sc2s`), `Streams` (every operation of `stream`), `Bits` (the bit
+operations and `hash`), `Reals` (`sqrt`, `exp`, `log`, `sin`, `cos`, `tan`)
+and `Sys` (files and directories, the command line, the environment, the
+garbage collector interface, `random`).
+- The lowering turns an invocation of such an operation into an
+  `Ir.CallStatic` (`ir/RuntimeCalls.java` has the table). The generator finds
+  the method by its name and number of arguments, converts each argument to
+  the type of its parameter (an int widens to `long`, an object is cast to the
+  class of the parameter, an element of an array or sequence is boxed the
+  interpreter's way) and the result back to its kind. A method that signals
+  throws a `CluSignal`, which reaches the handlers as the exceptions of the
+  basic operations do; one with several results returns a `long[]`.
+- The state of the library that belongs to one program (the standard streams,
+  the files it has opened, the command line, the working directory, the
+  generator of `random`) is in an `org.clu.rt.World`. A parameter of type
+  `World` is not an argument: the generated code passes the field `world` of
+  the class `clu.Env` of the program, which the loader generates and the back
+  end sets before `start_up` runs. The interpreter passes its own.
+- An operation that takes or returns a `file_name` invokes `file_name$unparse`
+  or `file_name$parse`, which are written in CLU, around the method.
+- The iterators `stream$scripts`, `stream$_open_streams` and `_environs` are
+  loops over the elements of a sequence that a method of the runtime returns.
+- `PrimOpsTest`, `AggregateOpsTest` and `LibraryOpsTest` compare both back
+  ends on these operations at the edges of their domains, `SystemRoutinesTest`
+  checks the system routines on both.
 
 **Before the program starts**, the routine instances that can be reached
 from `start_up` are translated to the IR and checked, so a construct the
@@ -737,13 +768,25 @@ back ends; the bytecode back end has pass lists of its own
 (`golden-jvm-pass.txt` and so on) and reports what keeps the other cases
 from running.
 
-**Status:** M5 done. With the operations of the interpreter behind it, the
+**Order.** M7 comes before M6: classes compiled ahead of time (M6) must not
+hold numbers of operations of the bridge, which only mean something in one
+program, so the bridge goes first. M7 is done in three parts: M7a, the
+operations of the library that need no operation of a type parameter, as
+methods of the runtime; M7b, the operations that do (`equal`, `similar`,
+`copy`, `print`, `encode`, `decode` of arrays, sequences, records, structs,
+oneofs and variants) and `istream`; M7c, `any` and `force`, the operations
+that return a `date`, and the removal of the bridge. Compiling the parts of
+the library written in CLU at build time moves to M6, which writes compiled
+classes in any case.
+
+**Status:** M7a done (see section 12, "Operations of the library"). M5 done. With the operations of the interpreter behind it, the
 back end runs every golden case: 221 corpus cases (223 with 64-bit `int`),
 200 solutions (200) and 14 programs of several units, the slow cases
 included, with output equal to the golden output. `SpecTest` runs the
 conformance tests on both back ends and skips those the bytecode back end
-does not support yet: `bigint_arith`, `hash` and `int_bits` have methods
-longer than 8000 bytes (M8). `PrimOpsTest` and `AggregateOpsTest` compare
+does not support yet: `bigint_arith` and `int_bits` have methods longer
+than 8000 bytes (M8); `hash` runs since M7a, whose invocations of the runtime
+make its code smaller. `PrimOpsTest` and `AggregateOpsTest` compare
 the two back ends on the operations the generator translates itself, at the
 edges of their domains; `IteratorTest` on iterators written in CLU and every
 way out of a loop body; `OwnAndValueTest` on own variables (of routines and
@@ -758,7 +801,7 @@ implementation needed 2.53 s for it when the golden case was made.
 
 After M4, against the reference implementation (oracle32, compiled with
 `-opt`), interleaved: per round one run of the native program, timed inside
-WSL, and one run of `java -jar clu-jvm.jar --backend=jvm`, timed around the
+Linux, and one run of `java -jar clu-jvm.jar --backend=jvm`, timed around the
 process, so the bytecode back end includes the start of the JVM, the front
 end and the code generation. Median and range of 5 rounds (3 for the last
 three programs), on a machine without other load; every output equal to
@@ -795,8 +838,8 @@ then the bounds of `fetch` again. These are the first targets of M9.
 | M3 | arrays, sequences, records, structs, oneofs, variants, `tagcase`; hoisting and inline checks |
 | M4 | user iterators: cloned callbacks with body classes, inlining of small iterators; built-in iterators |
 | M5 | clusters, `own` variables, `up`/`down`/`cvt`, procedure and iterator values, several results |
-| M6 | parameterized modules: IR serialization, specializer, instance registry in the loader, `where` operations; `cluc` and the class-file attributes of separate compilation |
-| M7 | the whole library: streams, `pstream`, `istream`, `file_spec`, `any`/`force`, system routines; the CLU-written parts compiled at build time |
+| M6 (after M7) | parameterized modules: IR serialization, specializer, instance registry in the loader, `where` operations; `cluc` and the class-file attributes of separate compilation; the CLU-written parts of the library compiled at build time |
+| M7 | the whole library without the bridge: M7a operations without operations of type parameters, M7b the generic operations and `istream`, M7c `any`/`force`, dates, removal of the bridge |
 | M8 | cutting in rounds, stress modes; all golden cases green on both back ends; `--backend=jvm` becomes the default |
 | M9 | performance work driven by the benchmark set: range facts, constant-operand checks, loop versions, string building |
 | M10 | debug mode and the `CLU 1` text; then the DAP adapter and the language server, each with its own plan |

@@ -1,10 +1,7 @@
 package org.clu.interp;
 
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +10,7 @@ import org.clu.LanguageOptions;
 import org.clu.ast.TypeSpec;
 import org.clu.interp.Builtin.Fn;
 import org.clu.rt.ArrayOps;
+import org.clu.rt.Bits;
 import org.clu.rt.CluArray;
 import org.clu.rt.CluIstream;
 import org.clu.rt.CluNull;
@@ -24,7 +22,11 @@ import org.clu.rt.CluSignal;
 import org.clu.rt.CluStream;
 import org.clu.rt.Ints;
 import org.clu.rt.Reals;
+import org.clu.rt.SeqOps;
+import org.clu.rt.Streams;
 import org.clu.rt.Strings;
+import org.clu.rt.Sys;
+import org.clu.rt.World;
 import org.clu.sema.Type;
 import org.clu.sema.TypeArg;
 
@@ -78,242 +80,77 @@ final class Builtins {
 
     // ---------------------------------------------------------------- system routines
 
-    private static CluSignal notApplicable() {
-        return new CluSignal("not_applicable");
+    /** A date of the library, from its fields: day, month, year, hour, minute and second. */
+    private Object date(long[] f) {
+        return in.libraryOperation("date", "create").call(new Object[] { f[0], f[1], f[2], f[3], f[4], f[5] });
     }
 
-    private Object date(java.time.LocalDateTime d) {
-        return in.libraryOperation("date", "create").call(new Object[] { (long) d.getDayOfMonth(),
-                (long) d.getMonthValue(), (long) d.getYear(), (long) d.getHour(), (long) d.getMinute(),
-                (long) d.getSecond() });
+    private static Object[] boxed(long[] values) {
+        Object[] o = new Object[values.length];
+        for (int i = 0; i < o.length; i++) {
+            o[i] = values[i];
+        }
+        return o;
     }
 
     /** The system routines of useful.lib and lowlev.lib that make sense on the JVM. */
     private void registerSystem() {
-        put("_environ", a -> {
-            String v = System.getenv(str(a[0]));
-            if (v == null) {
-                throw new CluSignal("not_found");
-            }
-            return v;
-        });
-        fixed.put("_environs", Builtin.iter("_environs", (a, body) -> {
-            for (Map.Entry<String, String> e : System.getenv().entrySet()) {
-                if (!body.yield(e.getKey() + "=" + e.getValue())) {
-                    return;
-                }
-            }
-        }));
-        put("_get_pid", a -> ProcessHandle.current().pid());
-        put("_host_name", a -> {
-            try {
-                return java.net.InetAddress.getLocalHost().getHostName();
-            } catch (IOException e) {
-                return "localhost";
-            }
-        });
-        // milliseconds since an unknown event in the past, kept in the range of int
-        put("_real_time", a -> System.nanoTime() / 1_000_000 & intMax);
+        put("_environ", a -> Sys.environ(str(a[0])));
+        fixed.put("_environs", Builtin.iter("_environs", (a, body) -> yieldAll(Sys.environs(), body)));
+        put("_get_pid", a -> Sys.getPid());
+        put("_host_name", a -> Sys.hostName());
+        put("_real_time", a -> Sys.realTime(wide));
         put("_sleep", a -> {
-            long millis = l(a[0]);
-            if (millis > 0) {
-                try {
-                    Thread.sleep(millis);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    Cancelled.check();
-                }
-            }
+            Sys.sleepMillis(l(a[0]));
             return null;
         });
         put("_exit", a -> {
-            throw new ProgramExit((int) l(a[0]));
+            Sys.exit(l(a[0]));
+            return null;
         });
-        put("_home_dir", a -> {
-            String user = str(a[0]);
-            String me = System.getProperty("user.name");
-            if (user.isEmpty() || user.equals(me)) {
-                return System.getProperty("user.home");
-            }
-            throw new CluSignal("not_found");
-        });
-        put("_file_exists", a -> {
-            Path p = world.resolve(str(a[0]));
-            boolean found = switch ((int) l(a[1])) {
-                case 4 -> Files.isDirectory(p);
-                case 8 -> Files.isRegularFile(p);
-                case 2, 3, 6, 7 -> Files.exists(p) && !Files.isDirectory(p) && !Files.isRegularFile(p)
-                        && !Files.isSymbolicLink(p);
-                default -> false;
-            };
-            return bool(found);
-        });
-        put("_file_facts", a -> {
-            Path p = world.resolve(fileName(a[0]));
-            try {
-                java.nio.file.attribute.BasicFileAttributes attrs = Files.readAttributes(p,
-                        java.nio.file.attribute.BasicFileAttributes.class);
-                try {
-                    Object links = Files.getAttribute(p, "unix:nlink");
-                    Object mode = Files.getAttribute(p, "unix:mode");
-                    return new Object[] { ((Number) links).longValue(), ((Number) mode).longValue() };
-                } catch (UnsupportedOperationException | IllegalArgumentException e) {
-                    // no unix attributes: one link, and the mode from the file type and access
-                    long mode = attrs.isDirectory() ? 0040000 : attrs.isRegularFile() ? 0100000 : 0;
-                    mode |= (Files.isReadable(p) ? 0444 : 0) | (Files.isWritable(p) ? 0200 : 0)
-                            | (Files.isExecutable(p) ? 0111 : 0);
-                    return new Object[] { 1L, mode };
-                }
-            } catch (IOException e) {
-                throw new CluSignal("not_possible", "No such file or directory");
-            }
-        });
+        put("_home_dir", a -> Sys.homeDir(str(a[0])));
+        put("_file_exists", a -> bool(Sys.fileExistsOfType(world, str(a[0]), l(a[1]))));
+        put("_file_facts", a -> boxed(Sys.fileFacts(world, fileName(a[0]))));
         put("link_file", a -> {
-            try {
-                Files.createLink(world.resolve(fileName(a[1])), world.resolve(fileName(a[0])));
-            } catch (IOException | UnsupportedOperationException e) {
-                throw new CluSignal("not_possible", linkError(e));
-            }
+            Sys.linkFile(world, fileName(a[0]), fileName(a[1]));
             return null;
         });
         put("symlink_file", a -> {
-            try {
-                Files.createSymbolicLink(world.resolve(fileName(a[1])), Path.of(fileName(a[0])));
-            } catch (IOException | UnsupportedOperationException e) {
-                throw new CluSignal("not_possible", linkError(e));
-            }
+            Sys.symlinkFile(world, fileName(a[0]), fileName(a[1]));
             return null;
         });
         put("unix_cmd", a -> {
-            unixCommand(str(a[0]));
+            Sys.unixCmd(world, str(a[0]));
             return null;
         });
         put("set_argv", a -> {
-            CluSeq ss = seq(a[0]);
-            List<String> args = new java.util.ArrayList<>();
-            for (int i = 0; i < ss.size(); i++) {
-                args.add(str(ss.at(i)));
-            }
-            world.arguments = List.copyOf(args);
+            Sys.setArgv(world, seq(a[0]));
             return null;
         });
-        put("host_address", a -> {
-            java.net.InetAddress address;
-            try {
-                address = java.net.InetAddress.getByName(str(a[0]));
-            } catch (java.net.UnknownHostException e) {
-                throw new CluSignal("not_found");
-            }
-            if (!(address instanceof java.net.Inet4Address)) {
-                throw new CluSignal("bad_address");
-            }
-            byte[] b = address.getAddress();
-            return new Object[] { (long) ((b[0] & 0xff) << 8 | b[1] & 0xff), (long) ((b[2] & 0xff) << 8 | b[3] & 0xff) };
-        });
-        put("_get_version", a -> 0L);
-        // the time (l * 2^16 + r) seconds after 1 January 1970 00:00 UTC, as a local date
-        put("_local_time", a -> date(java.time.LocalDateTime.ofInstant(
-                java.time.Instant.ofEpochSecond((l(a[0]) << 16) + l(a[1])), java.time.ZoneId.systemDefault())));
+        put("host_address", a -> boxed(Sys.hostAddress(str(a[0]))));
+        put("_get_version", a -> Sys.getVersion());
+        put("_local_time", a -> date(Sys.localTime(l(a[0]), l(a[1]))));
 
         // the garbage collector interface
-        put("_gc$count", a -> {
-            long n = 0;
-            for (java.lang.management.GarbageCollectorMXBean gc : java.lang.management.ManagementFactory
-                    .getGarbageCollectorMXBeans()) {
-                n += Math.max(0, gc.getCollectionCount());
-            }
-            return Math.min(n, intMax);
-        });
+        put("_gc$count", a -> Sys.gcCount(wide));
         put("_gc$gc", a -> {
-            System.gc();
+            Sys.collect();
             return null;
         });
         put("_gc_control", a -> {
-            long add = l(a[0]);
-            long mask = l(a[1]);
-            if (add <= 0 || Long.compareUnsigned(mask, add) >= 0) {
-                throw new CluSignal("illegal");
-            }
+            Sys.gcControl(l(a[0]), l(a[1]));
             return null;
         });
-        put("_get_active_heap", a -> {
-            throw notApplicable();
-        });
-        put("_get_max_heap", a -> {
-            throw notApplicable();
-        });
-        put("_set_max_heap", a -> {
-            throw notApplicable();
-        });
-        put("_get_min_gc", a -> {
-            throw notApplicable();
-        });
-        put("_set_min_gc", a -> {
-            throw notApplicable();
-        });
-        put("_cluref_size", a -> {
-            throw notApplicable();
-        });
-        // the size of the allocated objects in words of 8 bytes
-        put("_heap_size", a -> {
-            Runtime r = Runtime.getRuntime();
-            return Math.min((r.totalMemory() - r.freeMemory()) / 8, intMax);
-        });
-    }
-
-    private static String linkError(Exception e) {
-        if (e instanceof java.nio.file.FileAlreadyExistsException) {
-            return "File exists";
+        for (String name : List.of("_get_active_heap", "_get_max_heap", "_get_min_gc", "_cluref_size")) {
+            put(name, a -> Sys.notApplicable());
         }
-        if (e instanceof java.nio.file.NoSuchFileException) {
-            return "No such file or directory";
+        for (String name : List.of("_set_max_heap", "_set_min_gc")) {
+            put(name, a -> {
+                Sys.notApplicable(l(a[0]));
+                return null;
+            });
         }
-        if (e instanceof UnsupportedOperationException || e instanceof java.nio.file.FileSystemException) {
-            return "Operation not permitted";
-        }
-        return e.getMessage() == null ? "input/output error" : e.getMessage();
-    }
-
-    /**
-     * Runs a command with the shell ({@code /bin/sh -c}, or {@code cmd /c} on Windows), in the
-     * working directory of the program and with empty input; its output goes to the primary
-     * output and error streams, after what they hold so far.
-     */
-    private void unixCommand(String command) {
-        world.output.flush();
-        world.error.flush();
-        boolean windows = System.getProperty("os.name", "").startsWith("Windows");
-        ProcessBuilder pb = windows ? new ProcessBuilder("cmd", "/c", command) : new ProcessBuilder("/bin/sh", "-c", command);
-        pb.directory(world.resolve(".").toFile());
-        try {
-            Process p = pb.start();
-            p.getOutputStream().close();
-            Thread err = Thread.ofVirtual().start(() -> copy(p.getErrorStream(), world.error));
-            copy(p.getInputStream(), world.output);
-            err.join();
-            p.waitFor();
-        } catch (IOException e) {
-            // the command could not be run; like system(3), unix_cmd reports nothing
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            Cancelled.check();
-        }
-        world.output.flush();
-        world.error.flush();
-    }
-
-    private static void copy(java.io.InputStream from, CluStream to) {
-        byte[] buf = new byte[8192];
-        try (from) {
-            int n;
-            while ((n = from.read(buf)) > 0) {
-                synchronized (to) {
-                    to.puts(new String(buf, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1));
-                }
-            }
-        } catch (IOException e) {
-            // the output ends here
-        }
+        put("_heap_size", a -> Sys.heapSize(wide));
     }
 
     // ---------------------------------------------------------------- istream, encode, decode
@@ -785,46 +622,21 @@ final class Builtins {
         put("e_form", a -> Reals.eForm(d(a[0]), l(a[1]), l(a[2])));
         put("f_form", a -> Reals.fForm(d(a[0]), l(a[1]), l(a[2])));
         put("g_form", a -> Reals.gForm(d(a[0]), l(a[1]), l(a[2])));
-        put("log", a -> {
-            if (d(a[0]) <= 0) {
-                throw signal("undefined");
-            }
-            return r((float) Math.log(d(a[0])));
-        });
+        put("log", a -> r(Reals.log(d(a[0]))));
     }
 
     // ---------------------------------------------------------------- random
 
-    /** The generator of the reference implementation: two 32-bit words of state. */
-    private int randomHi = 0xbfc896df;
-    private int randomLo = 0x6ab8724a;
-
     private void registerRandom() {
         put("random$reset", a -> {
-            randomHi = 0xbfc896df;
-            randomLo = 0x6ab8724a;
+            Sys.randomReset(world);
             return null;
         });
         put("random$seed", a -> {
-            randomHi ^= (int) l(a[0]);
+            Sys.randomSeed(world, l(a[0]));
             return null;
         });
-        put("random$next", a -> {
-            int x = (int) l(a[0]);
-            int templo = randomLo;
-            int temphi = randomHi;
-            randomLo = temphi;
-            int save = temphi;
-            int flag = temphi & 1;
-            templo = templo >> 1 & 0x7fffffff | flag << 31;
-            save ^= templo;
-            randomHi = save;
-            save >>= 2;
-            if (x == 0) {
-                throw CluSignal.failure("random$next: division by zero");
-            }
-            return (long) ((save & 0x7fffffff) % x);
-        });
+        put("random$next", a -> Sys.randomNext(world, l(a[0])));
     }
 
     // ---------------------------------------------------------------- char
@@ -863,38 +675,10 @@ final class Builtins {
         put("string_$empty", a -> bool(str(a[0]).isEmpty()));
         put("string_$substr", a -> Strings.substr(str(a[0]), l(a[1]), l(a[2])));
         put("string_$rest", a -> Strings.rest(str(a[0]), l(a[1])));
-        put("string_$s2ac", a -> {
-            String s = str(a[0]);
-            CluArray array = new CluArray(true, 1, s.length());
-            for (int i = 0; i < s.length(); i++) {
-                array.addhL(s.charAt(i));
-            }
-            return array;
-        });
-        put("string_$ac2s", a -> {
-            CluArray array = (CluArray) a[0];
-            StringBuilder b = new StringBuilder(array.size());
-            for (int i = 0; i < array.size(); i++) {
-                b.append((char) array.atL(i));
-            }
-            return b.toString();
-        });
-        put("string_$s2sc", a -> {
-            String s = str(a[0]);
-            long[] chars = new long[s.length()];
-            for (int i = 0; i < chars.length; i++) {
-                chars[i] = s.charAt(i);
-            }
-            return new CluSeq(chars);
-        });
-        put("string_$sc2s", a -> {
-            CluSeq seq = (CluSeq) a[0];
-            StringBuilder b = new StringBuilder(seq.size());
-            for (int i = 0; i < seq.size(); i++) {
-                b.append((char) seq.atL(i));
-            }
-            return b.toString();
-        });
+        put("string_$s2ac", a -> Strings.s2ac(str(a[0])));
+        put("string_$ac2s", a -> Strings.ac2s((CluArray) a[0]));
+        put("string_$s2sc", a -> Strings.s2sc(str(a[0])));
+        put("string_$sc2s", a -> Strings.sc2s((CluSeq) a[0]));
         fixed.put("string_$chars", Builtin.iter("string$chars", (a, body) -> {
             String s = str(a[0]);
             for (int i = 0; i < s.length(); i++) {
@@ -932,13 +716,7 @@ final class Builtins {
     }
 
     private static int count(long n) {
-        if (n < 0) {
-            throw signal("negative_size");
-        }
-        if (n > Integer.MAX_VALUE - 16) {
-            throw CluSignal.failure("huge allocation request");
-        }
-        return (int) n;
+        return ArrayOps.count(n);
     }
 
     private Builtin array(String name, Type element) {
@@ -946,13 +724,11 @@ final class Builtins {
         String shown = "array[" + element + "]$" + name;
         return switch (name) {
             // any low bound: a constructor with a low bound is create(low) and addh, as in PCLU
-            case "create" -> Builtin.proc(shown, a -> new CluArray(prim, index(l(a[0])), 0));
+            case "create" -> Builtin.proc(shown, a -> ArrayOps.create(index(l(a[0])), prim));
             case "new" -> Builtin.proc(shown, a -> new CluArray(prim));
-            case "predict" -> Builtin.proc(shown,
-                    a -> new CluArray(prim, index(l(a[0])), (int) Math.min(Math.abs(l(a[1])), 1 << 20)));
-            case "cons" -> Builtin.proc(shown, a -> fromSeq(prim, 1, (CluSeq) a[0]));
-            case "cons2" -> Builtin.proc(shown,
-                    a -> fromSeq(prim, checkArray(l(a[0]), ((CluSeq) a[1]).size()), (CluSeq) a[1]));
+            case "predict" -> Builtin.proc(shown, a -> ArrayOps.predict(index(l(a[0])), l(a[1]), prim));
+            case "cons" -> Builtin.proc(shown, a -> ArrayOps.cons((CluSeq) a[0], prim));
+            case "cons2" -> Builtin.proc(shown, a -> ArrayOps.cons2(l(a[0]), (CluSeq) a[1], prim, wide));
             case "empty" -> Builtin.proc(shown, a -> bool(arr(a[0]).size() == 0));
             case "low" -> Builtin.proc(shown, a -> (long) arr(a[0]).low(), n -> new E.Prim() {
                 @Override
@@ -973,18 +749,14 @@ final class Builtins {
                 }
             });
             case "set_low" -> Builtin.proc(shown, a -> {
-                arr(a[0]).setLow(checkArray(l(a[1]), arr(a[0]).size()));
+                ArrayOps.setLow(arr(a[0]), l(a[1]), wide);
                 return null;
             });
             case "trim" -> Builtin.proc(shown, a -> {
-                arr(a[0]).trim(l(a[1]), l(a[2]));
+                ArrayOps.trim(arr(a[0]), l(a[1]), l(a[2]));
                 return null;
             });
-            case "fill" -> Builtin.proc(shown, a -> {
-                int n = count(l(a[1]));
-                long low = checkArray(l(a[0]), n);
-                return prim ? CluArray.fillL(low, n, l(a[2])) : CluArray.fillO(low, n, a[2]);
-            });
+            case "fill" -> Builtin.proc(shown, a -> ArrayOps.fill(l(a[0]), l(a[1]), a[2], prim, wide));
             case "fill_copy" -> {
                 Lazy copy = new Lazy(element, "copy");
                 yield Builtin.proc(shown, a -> {
@@ -1081,7 +853,7 @@ final class Builtins {
                     }
                 }
             });
-            case "equal" -> Builtin.proc(shown, a -> bool(a[0] == a[1]));
+            case "equal" -> Builtin.proc(shown, a -> bool(ArrayOps.same(a[0], a[1])));
             case "similar", "similar1" -> {
                 Lazy same = new Lazy(element, name.equals("similar") ? "similar" : "equal");
                 yield Builtin.proc(shown, a -> {
@@ -1109,7 +881,7 @@ final class Builtins {
                     return result;
                 });
             }
-            case "copy1" -> Builtin.proc(shown, a -> arr(a[0]).copy1());
+            case "copy1" -> Builtin.proc(shown, a -> ArrayOps.copy1(arr(a[0])));
             case "print" -> {
                 Lazy print = new Lazy(element, "print");
                 yield Builtin.proc(shown, a -> {
@@ -1164,13 +936,6 @@ final class Builtins {
         return ArrayOps.high(array, wide);
     }
 
-    private static CluArray fromSeq(boolean prim, long low, CluSeq s) {
-        CluArray a = new CluArray(prim, low, s.size());
-        for (int i = 0; i < s.size(); i++) {
-            a.addh(s.at(i));
-        }
-        return a;
-    }
 
     /** An operation of a type that is looked up when it is first needed. */
     private final class Lazy {
@@ -1201,46 +966,17 @@ final class Builtins {
         boolean prim = in.isPrim(element);
         String shown = "sequence[" + element + "]$" + name;
         return switch (name) {
-            case "new" -> Builtin.proc(shown, a -> CluSeq.empty(prim));
+            case "new" -> Builtin.proc(shown, a -> SeqOps.create(prim));
             case "cons" -> Builtin.proc(shown, a -> a[0]);
-            case "e2s" -> Builtin.proc(shown, a -> CluSeq.empty(prim).addh(a[0]));
+            case "e2s" -> Builtin.proc(shown, a -> SeqOps.e2s(a[0], prim));
             case "size" -> Builtin.proc(shown, a -> (long) seq(a[0]).size(), n -> new E.Prim() {
                 @Override
                 long execL(Frame f) {
                     return ((CluSeq) n[0].exec(f)).size();
                 }
             });
-            case "subseq" -> Builtin.proc(shown, a -> {
-                CluSeq s = seq(a[0]);
-                long first = l(a[1]);
-                long length = l(a[2]);
-                if (first < 1) {
-                    throw signal("bounds");
-                }
-                if (first == 1 && length == s.size()) {
-                    return s;
-                }
-                if (first > s.size() + 1) {
-                    throw signal("bounds");
-                }
-                if (length < 0) {
-                    throw signal("negative_size");
-                }
-                int from = (int) first - 1;
-                int n = (int) Math.min(length, s.size() - from);
-                return s.slice(from, from + n);
-            });
-            case "fill" -> Builtin.proc(shown, a -> {
-                int n = count(l(a[0]));
-                if (prim) {
-                    long[] p = new long[n];
-                    java.util.Arrays.fill(p, l(a[1]));
-                    return new CluSeq(p);
-                }
-                Object[] o = new Object[n];
-                java.util.Arrays.fill(o, a[1]);
-                return new CluSeq(o);
-            });
+            case "subseq" -> Builtin.proc(shown, a -> SeqOps.subseq(seq(a[0]), l(a[1]), l(a[2])));
+            case "fill" -> Builtin.proc(shown, a -> SeqOps.fill(l(a[0]), a[1], prim));
             case "fill_copy" -> {
                 Lazy copy = new Lazy(element, "copy");
                 yield Builtin.proc(shown, a -> {
@@ -1264,42 +1000,17 @@ final class Builtins {
                     return ((CluSeq) n[0].exec(f)).fetchO(n[1].execL(f));
                 }
             });
-            case "bottom" -> Builtin.proc(shown, a -> seq(a[0]).fetch(1));
-            case "top" -> Builtin.proc(shown, a -> {
-                CluSeq s = seq(a[0]);
-                if (s.size() == 0) {
-                    throw signal("bounds");
-                }
-                return s.at(s.size() - 1);
-            });
-            case "replace" -> Builtin.proc(shown, a -> seq(a[0]).replace(l(a[1]), a[2]));
-            case "addh" -> Builtin.proc(shown, a -> seq(a[0]).addh(a[1]));
-            case "addl" -> Builtin.proc(shown, a -> seq(a[0]).addl(a[1]));
-            case "remh" -> Builtin.proc(shown, a -> {
-                CluSeq s = seq(a[0]);
-                if (s.size() == 0) {
-                    throw signal("bounds");
-                }
-                return s.slice(0, s.size() - 1);
-            });
-            case "reml" -> Builtin.proc(shown, a -> {
-                CluSeq s = seq(a[0]);
-                if (s.size() == 0) {
-                    throw signal("bounds");
-                }
-                return s.slice(1, s.size());
-            });
-            case "concat" -> Builtin.proc(shown, a -> seq(a[0]).concat(seq(a[1])));
-            case "a2s" -> Builtin.proc(shown, a -> {
-                CluArray x = arr(a[0]);
-                Object[] o = new Object[x.size()];
-                for (int i = 0; i < o.length; i++) {
-                    o[i] = x.at(i);
-                }
-                return fromObjects(prim, o);
-            });
-            case "s2a" -> Builtin.proc(shown, a -> fromSeq(prim, 1, seq(a[0])));
-            case "empty" -> Builtin.proc(shown, a -> bool(seq(a[0]).size() == 0));
+            case "bottom" -> Builtin.proc(shown, a -> SeqOps.bottom(seq(a[0])));
+            case "top" -> Builtin.proc(shown, a -> SeqOps.top(seq(a[0])));
+            case "replace" -> Builtin.proc(shown, a -> SeqOps.replace(seq(a[0]), l(a[1]), a[2]));
+            case "addh" -> Builtin.proc(shown, a -> SeqOps.addh(seq(a[0]), a[1]));
+            case "addl" -> Builtin.proc(shown, a -> SeqOps.addl(seq(a[0]), a[1]));
+            case "remh" -> Builtin.proc(shown, a -> SeqOps.remh(seq(a[0])));
+            case "reml" -> Builtin.proc(shown, a -> SeqOps.reml(seq(a[0])));
+            case "concat" -> Builtin.proc(shown, a -> SeqOps.concat(seq(a[0]), seq(a[1])));
+            case "a2s" -> Builtin.proc(shown, a -> SeqOps.a2s(arr(a[0]), prim));
+            case "s2a" -> Builtin.proc(shown, a -> SeqOps.s2a(seq(a[0]), prim));
+            case "empty" -> Builtin.proc(shown, a -> bool(SeqOps.empty(seq(a[0]))));
             case "elements" -> Builtin.iter(shown, (a, body) -> {
                 CluSeq s = seq(a[0]);
                 for (int i = 0; i < s.size(); i++) {
@@ -1379,14 +1090,7 @@ final class Builtins {
     }
 
     private static CluSeq fromObjects(boolean prim, Object[] o) {
-        if (!prim) {
-            return new CluSeq(o);
-        }
-        long[] p = new long[o.length];
-        for (int i = 0; i < p.length; i++) {
-            p[i] = (Long) o[i];
-        }
-        return new CluSeq(p);
+        return SeqOps.fromObjects(prim, o);
     }
 
     // ---------------------------------------------------------------- selector types
@@ -1635,101 +1339,68 @@ final class Builtins {
     }
 
     private void registerStream() {
-        put("stream$primary_output", a -> world.output);
-        put("stream$primary_input", a -> world.input);
-        put("stream$error_output", a -> world.error);
-        put("stream$open", a -> open(fileName(a[0]), (String) a[1]));
+        put("stream$primary_output", a -> Streams.primaryOutput(world));
+        put("stream$primary_input", a -> Streams.primaryInput(world));
+        put("stream$error_output", a -> Streams.errorOutput(world));
+        put("stream$open", a -> Streams.open(world, fileName(a[0]), (String) a[1]));
         put("stream$reset", a -> {
-            stream(a[0]).reset();
+            Streams.reset(stream(a[0]));
             return null;
         });
-        put("stream$get_name", a -> in.libraryOperation("file_name", "parse").call(new Object[] { stream(a[0]).name() }));
-        put("stream$can_read", a -> bool(stream(a[0]).canRead()));
-        put("stream$can_write", a -> bool(stream(a[0]).canWrite()));
-        put("stream$getc", a -> (long) stream(a[0]).getc());
-        put("stream$peekc", a -> (long) stream(a[0]).peekc());
-        put("stream$empty", a -> bool(stream(a[0]).empty()));
+        put("stream$get_name", a -> in.libraryOperation("file_name", "parse")
+                .call(new Object[] { Streams.name(stream(a[0])) }));
+        put("stream$can_read", a -> bool(Streams.canRead(stream(a[0]))));
+        put("stream$can_write", a -> bool(Streams.canWrite(stream(a[0]))));
+        put("stream$getc", a -> (long) Streams.getc(stream(a[0])));
+        put("stream$peekc", a -> (long) Streams.peekc(stream(a[0])));
+        put("stream$empty", a -> bool(Streams.empty(stream(a[0]))));
         put("stream$putc", a -> {
-            stream(a[0]).putc((int) l(a[1]));
+            Streams.putc(stream(a[0]), (char) l(a[1]));
             return null;
         });
-        put("stream$getl", a -> {
-            if (a[0] == world.input) {
-                world.output.flush();
-            }
-            return stream(a[0]).getl();
-        });
-        put("stream$gets", a -> {
-            if (a[0] == world.input) {
-                world.output.flush();
-            }
-            return stream(a[0]).gets((String) a[1]);
-        });
+        put("stream$getl", a -> Streams.getl(world, stream(a[0])));
+        put("stream$gets", a -> Streams.gets(world, stream(a[0]), (String) a[1]));
         put("stream$putl", a -> {
-            stream(a[0]).putl((String) a[1]);
+            Streams.putl(stream(a[0]), (String) a[1]);
             return null;
         });
         put("stream$puts", a -> {
-            stream(a[0]).puts((String) a[1]);
+            Streams.puts(stream(a[0]), (String) a[1]);
             return null;
         });
         put("stream$putzero", a -> {
-            stream(a[0]).putzero((String) a[1], l(a[2]));
+            Streams.putzero(stream(a[0]), (String) a[1], l(a[2]));
             return null;
         });
         put("stream$putleft", a -> {
-            stream(a[0]).putleft((String) a[1], l(a[2]));
+            Streams.putleft(stream(a[0]), (String) a[1], l(a[2]));
             return null;
         });
         put("stream$putright", a -> {
-            stream(a[0]).putright((String) a[1], l(a[2]));
+            Streams.putright(stream(a[0]), (String) a[1], l(a[2]));
             return null;
         });
         put("stream$putspace", a -> {
-            stream(a[0]).putspace(l(a[1]));
+            Streams.putspace(stream(a[0]), l(a[1]));
             return null;
         });
         put("stream$flush", a -> {
-            stream(a[0]).flush();
+            Streams.flush(stream(a[0]));
             return null;
         });
         put("stream$close", a -> {
-            stream(a[0]).close(world.isStandard(stream(a[0])));
+            Streams.close(world, stream(a[0]));
             return null;
         });
-        put("stream$is_closed", a -> bool(stream(a[0]).isClosed()));
-        put("stream$get_lineno", a -> (long) stream(a[0]).lineNumber());
-        put("stream$create_input", a -> CluStream.ofString((String) a[0]));
-        put("stream$create_output", a -> CluStream.toString_());
-        put("stream$get_contents", a -> stream(a[0]).contents());
-        put("stream$equal", a -> bool(a[0] == a[1]));
-        put("stream$similar", a -> bool(a[0] == a[1]));
+        put("stream$is_closed", a -> bool(Streams.isClosed(stream(a[0]))));
+        put("stream$get_lineno", a -> Streams.lineNumber(stream(a[0])));
+        put("stream$create_input", a -> Streams.createInput((String) a[0]));
+        put("stream$create_output", a -> Streams.createOutput());
+        put("stream$get_contents", a -> Streams.contents(stream(a[0])));
+        put("stream$equal", a -> bool(Streams.same(stream(a[0]), stream(a[1]))));
+        put("stream$similar", a -> bool(Streams.same(stream(a[0]), stream(a[1]))));
         put("stream$copy", a -> a[0]);
         registerStreamExtras();
-    }
-
-    private CluStream open(String fileName, String mode) {
-        Path path = world.resolve(fileName);
-        try {
-            CluStream s;
-            switch (mode) {
-                case "read" -> s = CluStream.reading(fileName, new java.io.BufferedInputStream(Files.newInputStream(path)));
-                case "write" -> {
-                    OutputStream out = Files.newOutputStream(path);
-                    s = CluStream.writing(fileName, new java.io.BufferedOutputStream(out));
-                }
-                case "append" -> {
-                    OutputStream out = Files.newOutputStream(path, StandardOpenOption.CREATE,
-                            StandardOpenOption.APPEND);
-                    s = CluStream.writing(fileName, new java.io.BufferedOutputStream(out));
-                }
-                default -> throw new CluSignal("not_possible", "bad access mode");
-            }
-            world.files.add(s);
-            return s;
-        } catch (IOException e) {
-            throw new CluSignal("not_possible", "No such file or directory");
-        }
     }
 
     /** The text of a file_name object; the type is defined by a library cluster written in CLU. */
@@ -1738,159 +1409,71 @@ final class Builtins {
     }
 
     private void registerFileName() {
-        put("file_exists", a -> bool(Files.exists(world.resolve(fileName(a[0])))));
+        put("file_exists", a -> bool(Sys.fileExists(world, fileName(a[0]))));
         put("delete_file", a -> {
-            try {
-                Files.delete(world.resolve(fileName(a[0])));
-            } catch (IOException e) {
-                throw new CluSignal("not_possible", "No such file or directory");
-            }
+            Sys.deleteFile(world, fileName(a[0]));
             return null;
         });
-        put("now", a -> {
-            java.time.LocalDateTime t = java.time.LocalDateTime.now();
-            return in.libraryOperation("date", "create").call(new Object[] { (long) t.getDayOfMonth(),
-                    (long) t.getMonthValue(), (long) t.getYear(), (long) t.getHour(), (long) t.getMinute(),
-                    (long) t.getSecond() });
-        });
+        put("now", a -> date(Sys.now()));
     }
 
     private void registerUseful() {
-        Bits bits = new Bits(wide);
-        put("i_and", a -> bits.and(l(a[0]), l(a[1])));
-        put("i_or", a -> bits.or(l(a[0]), l(a[1])));
-        put("i_xor", a -> bits.xor(l(a[0]), l(a[1])));
-        put("i_not", a -> bits.not(l(a[0])));
-        put("i_shift", a -> bits.shift(l(a[0]), l(a[1])));
-        put("i_rotate", a -> bits.rotate(l(a[0]), l(a[1])));
-        put("i_get", a -> bits.get(l(a[0]), l(a[1]), l(a[2])));
-        put("i_set", a -> bits.set(l(a[0]), l(a[1]), l(a[2]), l(a[3])));
-        put("i_get1", a -> bool(bits.get1(l(a[0]), l(a[1]))));
-        put("i_set1", a -> bits.set1(l(a[0]), l(a[1]), l(a[2]) != 0));
-        put("i_first1", a -> bits.first1(l(a[0])));
-        put("i_last1", a -> bits.last1(l(a[0])));
-        put("hash", a -> bits.hash(str(a[0]), l(a[1])));
-        put("hash_int", a -> bits.hashInt(l(a[0]), l(a[1])));
+        put("i_and", a -> Bits.and(l(a[0]), l(a[1])));
+        put("i_or", a -> Bits.or(l(a[0]), l(a[1])));
+        put("i_xor", a -> Bits.xor(l(a[0]), l(a[1])));
+        put("i_not", a -> Bits.not(l(a[0])));
+        put("i_shift", a -> Bits.shift(l(a[0]), l(a[1]), wide));
+        put("i_rotate", a -> Bits.rotate(l(a[0]), l(a[1]), wide));
+        put("i_get", a -> Bits.get(l(a[0]), l(a[1]), l(a[2]), wide));
+        put("i_set", a -> Bits.set(l(a[0]), l(a[1]), l(a[2]), l(a[3]), wide));
+        put("i_get1", a -> bool(Bits.get1(l(a[0]), l(a[1]), wide)));
+        put("i_set1", a -> Bits.set1(l(a[0]), l(a[1]), l(a[2]) != 0, wide));
+        put("i_first1", a -> Bits.first1(l(a[0]), wide));
+        put("i_last1", a -> Bits.last1(l(a[0])));
+        put("hash", a -> Bits.hash(str(a[0]), l(a[1])));
+        put("hash_int", a -> Bits.hashInt(l(a[0]), l(a[1]), wide));
 
-        // The reference implementation declares sqrt, exp and sin but does not implement them, and
-        // its cos and tan call sin (see pclu-notes.md); these compute the single precision results.
-        put("sqrt", a -> {
-            float x = d(a[0]);
-            if (x < 0) {
-                throw signal("complex_result");
-            }
-            return r((float) Math.sqrt(x));
-        });
-        put("exp", a -> {
-            float x = d(a[0]);
-            float v = (float) Math.exp(x);
-            if (Float.isInfinite(v)) {
-                throw signal("overflow");
-            }
-            if (v == 0 && !Float.isInfinite(x)) {
-                throw signal("underflow");
-            }
-            return r(v);
-        });
-        put("sin", a -> r((float) Math.sin(d(a[0]))));
-        put("cos", a -> r((float) Math.cos(d(a[0]))));
-        put("tan", a -> {
-            float v = (float) Math.tan(d(a[0]));
-            if (Float.isInfinite(v)) {
-                throw signal("overflow");
-            }
-            return r(v);
-        });
+        put("sqrt", a -> r(Reals.sqrt(d(a[0]))));
+        put("exp", a -> r(Reals.exp(d(a[0]))));
+        put("sin", a -> r(Reals.sin(d(a[0]))));
+        put("cos", a -> r(Reals.cos(d(a[0]))));
+        put("tan", a -> r(Reals.tan(d(a[0]))));
 
-        put("_get_runtime", a -> {
-            long nanos = java.lang.management.ManagementFactory.getThreadMXBean().isCurrentThreadCpuTimeSupported()
-                    ? java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime()
-                    : System.nanoTime();
-            long micros = nanos / 1000;
-            return new Object[] { micros / 1_000_000, micros / 1000 % 1000, micros % 1000 };
-        });
-        put("gc", a -> 0L);
+        put("_get_runtime", a -> boxed(Sys.getRuntime()));
+        put("gc", a -> Sys.gc());
         put("sleep", a -> {
-            long secs = l(a[0]);
-            if (secs > 0) {
-                try {
-                    Thread.sleep(secs * 1000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    Cancelled.check();
-                }
-            }
+            Sys.sleep(l(a[0]));
             return null;
         });
         put("quit_", a -> {
-            throw new ProgramExit(0);
+            Sys.quit();
+            return null;
         });
-        put("user_name", a -> {
-            String user = System.getenv("USER");
-            if (user == null) {
-                user = System.getenv("USERNAME");
-            }
-            return user == null ? "" : user;
-        });
-        put("get_jcl", a -> {
-            StringBuilder b = new StringBuilder();
-            for (String arg : world.arguments) {
-                b.append(arg).append(' ');
-            }
-            return b.toString();
-        });
-        put("connected_dir", a -> connectedDir());
-        put("working_dir", a -> world.workingDir);
+        put("user_name", a -> Sys.userName());
+        put("get_jcl", a -> Sys.getJcl(world));
+        put("connected_dir", a -> Sys.connectedDir(world));
+        put("working_dir", a -> Sys.workingDir(world));
         put("set_working_dir", a -> {
-            setWorkingDir(str(a[0]));
+            Sys.setWorkingDir(world, str(a[0]));
             return null;
         });
         put("set_connected_dir", a -> {
-            setWorkingDir(str(a[0]));
+            Sys.setWorkingDir(world, str(a[0]));
             return null;
         });
         put("rename_file", a -> {
-            try {
-                Files.move(world.resolve(fileName(a[0])), world.resolve(fileName(a[1])),
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException e) {
-                throw new CluSignal("not_possible", "No such file or directory");
-            }
+            Sys.renameFile(world, fileName(a[0]), fileName(a[1]));
             return null;
         });
         put("create_directory", a -> {
-            try {
-                Files.createDirectory(world.resolve(fileName(a[0])));
-            } catch (IOException e) {
-                throw new CluSignal("not_possible", e instanceof java.nio.file.FileAlreadyExistsException
-                        ? "File exists" : "No such file or directory");
-            }
+            Sys.createDirectory(world, fileName(a[0]), l(a[1]));
             return null;
         });
         put("delete_directory", a -> {
-            try {
-                Files.delete(world.resolve(fileName(a[0])));
-            } catch (IOException e) {
-                throw new CluSignal("not_possible", e instanceof java.nio.file.DirectoryNotEmptyException
-                        ? "Directory not empty" : "No such file or directory");
-            }
+            Sys.deleteDirectory(world, fileName(a[0]));
             return null;
         });
-        put("file_date", a -> {
-            try {
-                Path p = world.resolve(fileName(a[0]));
-                java.nio.file.attribute.BasicFileAttributes attrs = Files.readAttributes(p,
-                        java.nio.file.attribute.BasicFileAttributes.class);
-                java.nio.file.attribute.FileTime t = l(a[1]) != 0 ? attrs.lastAccessTime() : attrs.lastModifiedTime();
-                java.time.LocalDateTime d = java.time.LocalDateTime.ofInstant(t.toInstant(),
-                        java.time.ZoneId.systemDefault());
-                return in.libraryOperation("date", "create").call(new Object[] { (long) d.getDayOfMonth(),
-                        (long) d.getMonthValue(), (long) d.getYear(), (long) d.getHour(), (long) d.getMinute(),
-                        (long) d.getSecond() });
-            } catch (IOException e) {
-                throw new CluSignal("not_possible", "No such file or directory");
-            }
-        });
+        put("file_date", a -> date(Sys.fileDate(world, fileName(a[0]), l(a[1]) != 0)));
     }
 
     /**
@@ -1899,147 +1482,99 @@ final class Builtins {
      */
     private void registerStreamExtras() {
         put("stream$add_script", a -> {
-            stream(a[0]).addScript(stream(a[1]));
+            Streams.addScript(stream(a[0]), stream(a[1]));
             return null;
         });
         put("stream$rem_script", a -> {
-            stream(a[0]).removeScript(stream(a[1]));
+            Streams.removeScript(stream(a[0]), stream(a[1]));
             return null;
         });
         put("stream$unscript", a -> {
-            stream(a[0]).unscript();
+            Streams.unscript(stream(a[0]));
             return null;
         });
-        fixed.put("stream$scripts", Builtin.iter("stream$scripts", (a, body) -> {
-            for (CluStream s : stream(a[0]).scripts()) {
-                if (!body.yield(s)) {
-                    return;
-                }
-            }
-        }));
-        put("stream$pending", a -> bool(!stream(a[0]).empty()));
+        fixed.put("stream$scripts", Builtin.iter("stream$scripts", (a, body) -> yieldAll(Streams.scripts(stream(a[0])),
+                body)));
+        put("stream$pending", a -> bool(Streams.pending(stream(a[0]))));
         put("stream$putc_image", a -> {
-            stream(a[0]).putc((int) l(a[1]));
+            Streams.putc(stream(a[0]), (char) l(a[1]));
             return null;
         });
         put("stream$puts_image", a -> {
-            stream(a[0]).puts(str(a[1]));
+            Streams.puts(stream(a[0]), str(a[1]));
             return null;
         });
-        put("stream$getc_image", a -> (long) stream(a[0]).getc());
-        put("stream$gets_image", a -> stream(a[0]).gets(str(a[1])));
-        put("stream$getbuf", a -> stream(a[0]).gets(str(a[1])));
-        put("stream$set_lineno", a -> null);
-        put("stream$get_line_length", a -> {
-            throw signal("no_limit");
+        put("stream$getc_image", a -> (long) Streams.getc(stream(a[0])));
+        put("stream$gets_image", a -> Streams.getsImage(stream(a[0]), str(a[1])));
+        put("stream$getbuf", a -> Streams.getsImage(stream(a[0]), str(a[1])));
+        put("stream$set_lineno", a -> {
+            Streams.setLineNumber(stream(a[0]), l(a[1]));
+            return null;
         });
-        put("stream$get_page_length", a -> {
-            throw signal("no_limit");
-        });
-        put("stream$get_date", a -> {
-            CluStream s = stream(a[0]);
-            if (s.isClosed() || s.isStringInput() || s.isStringOutput()) {
-                throw new CluSignal("not_possible", "cannot get date");
-            }
-            java.time.LocalDateTime d = java.time.LocalDateTime.now();
-            try {
-                if (!world.isStandard(s)) {
-                    d = java.time.LocalDateTime.ofInstant(Files.getLastModifiedTime(world.resolve(s.name())).toInstant(),
-                            java.time.ZoneId.systemDefault());
-                }
-            } catch (IOException | java.nio.file.InvalidPathException e) {
-                // the file is gone: its date is unknown, use the current one
-            }
-            return in.libraryOperation("date", "create").call(new Object[] { (long) d.getDayOfMonth(),
-                    (long) d.getMonthValue(), (long) d.getYear(), (long) d.getHour(), (long) d.getMinute(),
-                    (long) d.getSecond() });
-        });
+        put("stream$get_line_length", a -> Streams.noLimit(stream(a[0])));
+        put("stream$get_page_length", a -> Streams.noLimit(stream(a[0])));
+        put("stream$get_date", a -> date(Streams.date(world, stream(a[0]))));
         put("stream$set_date", a -> {
-            throw new CluSignal("not_possible", "cannot set date");
+            Streams.setDate(stream(a[0]), a[1]);
+            return null;
         });
         put("stream$abort", a -> {
-            stream(a[0]).abort();
-            world.files.remove(stream(a[0]));
+            Streams.abort(world, stream(a[0]));
             return null;
         });
-        put("stream$is_terminal", a -> FALSE);
-        put("stream$display", a -> {
-            CluStream s = stream(a[0]);
-            if (!s.canWrite()) {
-                throw new CluSignal("not_possible", "cannot write to this stream");
-            }
-            return FALSE;
-        });
+        put("stream$is_terminal", a -> bool(Streams.isTerminal(stream(a[0]))));
+        put("stream$display", a -> bool(Streams.display(stream(a[0]), str(a[1]))));
         put("stream$modify_display", a -> {
-            throw new CluSignal("not_possible", "not a terminal stream");
+            Streams.modifyDisplay(stream(a[0]), str(a[1]));
+            return null;
         });
-        put("stream$get_prompt", a -> "");
-        put("stream$set_prompt", a -> null);
-        put("stream$get_rescan", a -> "");
+        put("stream$get_prompt", a -> Streams.getPrompt(stream(a[0])));
+        put("stream$set_prompt", a -> {
+            Streams.setPrompt(stream(a[0]), str(a[1]));
+            return null;
+        });
+        put("stream$get_rescan", a -> Streams.getRescan(stream(a[0])));
         put("stream$set_rescan", a -> {
-            throw new CluSignal("not_possible", "cannot rescan on this stream");
+            Streams.setRescan(stream(a[0]), str(a[1]));
+            return null;
         });
-        put("stream$get_input_buffered", a -> bool(stream(a[0]).canRead()));
+        put("stream$get_input_buffered", a -> bool(Streams.getInputBuffered(stream(a[0]))));
         put("stream$set_input_buffered", a -> {
-            if (!stream(a[0]).canRead()) {
-                throw new CluSignal("not_possible", "cannot read from this stream");
-            }
-            if (l(a[1]) == 0) {
-                throw new CluSignal("not_possible", "input is always buffered");
-            }
+            Streams.setInputBuffered(stream(a[0]), l(a[1]) != 0);
             return null;
         });
-        put("stream$get_output_buffered", a -> bool(stream(a[0]).isOutputBuffered()));
+        put("stream$get_output_buffered", a -> bool(Streams.getOutputBuffered(stream(a[0]))));
         put("stream$set_output_buffered", a -> {
-            stream(a[0]).setOutputBuffered(l(a[1]) != 0);
+            Streams.setOutputBuffered(stream(a[0]), l(a[1]) != 0);
             return null;
         });
-        put("stream$get_eof_flag", a -> bool(!stream(a[0]).canWrite()));
+        put("stream$get_eof_flag", a -> bool(Streams.getEofFlag(stream(a[0]))));
         put("stream$set_eof_flag", a -> {
-            boolean readOnly = !stream(a[0]).canWrite();
-            if (readOnly && l(a[1]) == 0) {
-                throw new CluSignal("not_possible", "cannot disable eof on this stream");
-            }
-            if (!readOnly && l(a[1]) != 0) {
-                throw new CluSignal("not_possible", "cannot enable eof on this stream");
-            }
+            Streams.setEofFlag(stream(a[0]), l(a[1]) != 0);
             return null;
         });
-        put("stream$_reset", a -> null);
+        put("stream$_reset", a -> {
+            Streams.resetAll();
+            return null;
+        });
         put("stream$_close_all", a -> {
-            world.closeAll();
+            Streams.closeAll(world);
             return null;
         });
-        fixed.put("stream$_open_streams", Builtin.iter("stream$_open_streams", (a, body) -> {
-            for (CluStream s : world.openStreams()) {
-                if (!body.yield(s)) {
-                    return;
-                }
+        fixed.put("stream$_open_streams", Builtin.iter("stream$_open_streams",
+                (a, body) -> yieldAll(Streams.openStreams(world), body)));
+    }
+
+    /** Yields the elements of a sequence of objects in order. */
+    private static void yieldAll(CluSeq s, CluRoutine.LoopBody body) {
+        for (int i = 0; i < s.size(); i++) {
+            if (!body.yield(s.atO(i))) {
+                return;
             }
-        }));
-    }
-
-    /** The directory the program runs in, with a trailing slash. */
-    private String connectedDir() {
-        String d = world.directory.toAbsolutePath().normalize().toString().replace('\\', '/');
-        return d.endsWith("/") ? d : d + "/";
-    }
-
-    private void setWorkingDir(String s) {
-        if (s.isEmpty()) {
-            world.workingDir = "";
-            return;
         }
-        String base = world.workingDir.isEmpty() ? connectedDir() : world.workingDir;
-        Path p = s.startsWith("/") ? Path.of(s) : Path.of(base).resolve(s);
-        String d = p.normalize().toString().replace('\\', '/');
-        world.workingDir = d.endsWith("/") ? d : d + "/";
     }
 
     private void registerMisc() {
-        put("get_argv", a -> {
-            Object[] args = world.arguments.toArray();
-            return new CluSeq(args);
-        });
+        put("get_argv", a -> Sys.getArgv(world));
     }
 }

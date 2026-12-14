@@ -54,6 +54,7 @@ public final class IrVerifier {
                 List<Ir.Kind> results = switch (m.call()) {
                     case Ir.CallUser c -> c.results();
                     case Ir.CallBuiltin c -> c.results();
+                    case Ir.CallStatic c -> c.results();
                     case Ir.CallValue c -> c.results();
                     default -> throw error("several values from something that is not an invocation");
                 };
@@ -258,6 +259,18 @@ public final class IrVerifier {
                 }
                 for (int i = 0; i < c.args().size(); i++) {
                     expect(c.argKinds().get(i), c.args().get(i), "argument " + (i + 1) + " of " + c.ref());
+                }
+            }
+            case Ir.CallStatic c -> {
+                for (int i = 0; i < c.args().size(); i++) {
+                    Ir.Expr a = c.args().get(i);
+                    expr(a);
+                    if (a.kind() == null) {
+                        throw error("argument " + (i + 1) + " of " + c.owner() + "." + c.method() + " has no value");
+                    }
+                    if (c.passes().get(i) == Ir.Pass.LONG && a.kind() == Ir.Kind.REF) {
+                        throw error("an object passed as a long to " + c.owner() + "." + c.method());
+                    }
                 }
             }
             case Ir.Cand c -> {

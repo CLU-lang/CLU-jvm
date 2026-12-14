@@ -12,6 +12,7 @@ import org.clu.ir.Unsupported;
 import org.clu.jvm.JvmProgram;
 import org.clu.parse.ParseResult;
 import org.clu.parse.Parser;
+import org.clu.rt.World;
 import org.clu.sema.Analysis;
 import org.clu.sema.Sema;
 import org.clu.source.SourceText;

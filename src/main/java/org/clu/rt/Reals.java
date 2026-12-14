@@ -454,4 +454,48 @@ public final class Reals {
         }
         throw new CluSignal("insufficient_field_width");
     }
+
+    // The reference implementation declares sqrt, exp and sin but does not implement them, and
+    // its cos and tan call sin (see pclu-notes.md); these compute the single precision results.
+
+    public static float sqrt(float x) {
+        if (x < 0) {
+            throw new CluSignal("complex_result");
+        }
+        return (float) Math.sqrt(x);
+    }
+
+    public static float exp(float x) {
+        float v = (float) Math.exp(x);
+        if (Float.isInfinite(v)) {
+            throw new CluSignal("overflow");
+        }
+        if (v == 0 && !Float.isInfinite(x)) {
+            throw new CluSignal("underflow");
+        }
+        return v;
+    }
+
+    public static float log(float x) {
+        if (x <= 0) {
+            throw new CluSignal("undefined");
+        }
+        return (float) Math.log(x);
+    }
+
+    public static float sin(float x) {
+        return (float) Math.sin(x);
+    }
+
+    public static float cos(float x) {
+        return (float) Math.cos(x);
+    }
+
+    public static float tan(float x) {
+        float v = (float) Math.tan(x);
+        if (Float.isInfinite(v)) {
+            throw new CluSignal("overflow");
+        }
+        return v;
+    }
 }

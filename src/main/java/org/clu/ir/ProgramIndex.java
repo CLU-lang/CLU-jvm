@@ -39,6 +39,9 @@ public final class ProgramIndex {
         for (Analysis a : Library.get().sources()) {
             register(a, true);
         }
+        for (Analysis a : Library.get().specifications()) {
+            register(a, true);
+        }
     }
 
     private void register(Analysis a, boolean isLibrary) {

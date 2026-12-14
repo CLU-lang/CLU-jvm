@@ -22,13 +22,13 @@ import java.util.Map;
 
 import org.clu.LanguageOptions;
 import org.clu.interp.Interpreter;
-import org.clu.interp.World;
 import org.clu.ir.Ir;
 import org.clu.ir.IrVerifier;
 import org.clu.ir.Lower;
 import org.clu.ir.ProgramIndex;
 import org.clu.ir.Unsupported;
 import org.clu.ir.Uses;
+import org.clu.rt.World;
 import org.clu.sema.Program;
 import org.clu.sema.Symbol;
 
@@ -70,6 +70,8 @@ public final class JvmProgram {
 
     private final ProgramIndex index;
     private final Options options;
+    /** The environment of the program, which the class {@code clu.Env} holds for the generated code. */
+    private final World world;
     private final Interpreter interpreter;
     private final CluLoader loader;
     /** The routine instance of each generated class, by class name. */
@@ -107,6 +109,7 @@ public final class JvmProgram {
     private RuntimeException failure;
 
     private JvmProgram(Program program, World world, Options options) {
+        this.world = world;
         this.index = new ProgramIndex(program, options.language());
         this.options = options;
         this.interpreter = new Interpreter(program, world, options.language());
@@ -122,7 +125,8 @@ public final class JvmProgram {
                 return ClassHierarchyResolver.ClassHierarchyInfo.ofInterface();
             }
             if (bases.containsKey(name) || clones.containsKey(name) || instances.containsKey(name)
-                    || holders.containsKey(name) || values.containsKey(name) || name.equals(Gen.SIG_CLASS)) {
+                    || holders.containsKey(name) || values.containsKey(name) || name.equals(Gen.SIG_CLASS)
+                    || name.equals(Gen.ENV_CLASS)) {
                 return ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object);
             }
             return null;
@@ -193,6 +197,7 @@ public final class JvmProgram {
         String name = classFor(main);
         MethodHandle entry;
         try {
+            loader.loadClass(Gen.ENV_CLASS).getField("world").set(null, world);
             Class<?> c = loader.loadClass(name);
             entry = MethodHandles.publicLookup().findStatic(c, "start_up", MethodType.methodType(void.class));
         } catch (ReflectiveOperationException | LinkageError e) {
@@ -468,6 +473,9 @@ public final class JvmProgram {
     byte[] generate(String className) {
         if (className.equals(Gen.SIG_CLASS)) {
             return Gen.signalClass();
+        }
+        if (className.equals(Gen.ENV_CLASS)) {
+            return Gen.envClass();
         }
         try {
             byte[] bytes;

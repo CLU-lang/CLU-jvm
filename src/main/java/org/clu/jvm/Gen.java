@@ -53,7 +53,7 @@ final class Gen {
     static final ClassDesc CD_NULL = ClassDesc.of("org.clu.rt.CluNull");
     static final ClassDesc CD_REALS = ClassDesc.of("org.clu.rt.Reals");
     static final ClassDesc CD_LOADER = ClassDesc.of("org.clu.jvm.CluLoader");
-    static final ClassDesc CD_CANCELLED = ClassDesc.of("org.clu.interp.Cancelled");
+    static final ClassDesc CD_CANCELLED = ClassDesc.of("org.clu.rt.Cancelled");
     static final ClassDesc CD_STACK_OVERFLOW = ClassDesc.of("java.lang.StackOverflowError");
     static final ClassDesc CD_ARITHMETIC = ClassDesc.of("java.lang.ArithmeticException");
     static final ClassDesc CD_MATH = ClassDesc.of("java.lang.Math");
@@ -71,6 +71,9 @@ final class Gen {
     /** The class of a program that holds its pending exception. */
     static final String SIG_CLASS = "clu.Sig";
     static final ClassDesc CD_SIG = ClassDesc.of(SIG_CLASS);
+    static final String ENV_CLASS = "clu.Env";
+    static final ClassDesc CD_ENV = ClassDesc.of(ENV_CLASS);
+    static final ClassDesc CD_WORLD = ClassDesc.of("org.clu.rt.World");
 
     /** What the generated class is for. */
     private enum Mode {
@@ -217,6 +220,14 @@ final class Gen {
         return ClassFile.of().build(CD_SIG, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             clb.withField("pending", CD_SIGNAL, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
+        });
+    }
+
+    /** The class {@code clu.Env} of a program: one static field {@code world}, its environment. */
+    static byte[] envClass() {
+        return ClassFile.of().build(CD_ENV, clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
+            clb.withField("world", CD_WORLD, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
         });
     }
 
@@ -1262,6 +1273,18 @@ final class Gen {
                     store(m.targets().get(i));
                 }
             }
+            case Ir.CallStatic c -> {
+                callStatic(c);
+                for (int i = 0; i < m.targets().size(); i++) {
+                    if (i < m.targets().size() - 1) {
+                        cb.dup();
+                    }
+                    cb.loadConstant(i);
+                    cb.laload();
+                    fromLong(c.results().get(i));
+                    store(m.targets().get(i));
+                }
+            }
             case Ir.CallValue c -> {
                 callValue(c);
                 for (int i = 0; i < m.targets().size(); i++) {
@@ -1341,6 +1364,14 @@ final class Gen {
                     cb.pop();
                 }
             }
+            case Ir.CallStatic c -> {
+                callStatic(c);
+                if (c.results().size() == 1) {
+                    pop(c.results().get(0));
+                } else if (c.results().size() > 1) {
+                    cb.pop();
+                }
+            }
             case Ir.Prim p when p.kind() == null -> prim(p);
             case Ir.Agg a when a.kind() == null -> agg(a);
             default -> {
@@ -1373,6 +1404,12 @@ final class Gen {
                 if (c.results().size() != 1) {
                     throw new IllegalStateException("the invocation of " + c.ref() + " has no single value");
                 }
+            }
+            case Ir.CallStatic c -> {
+                if (c.results().size() != 1) {
+                    throw new IllegalStateException(c.owner() + "." + c.method() + " has no single value");
+                }
+                callStatic(c);
             }
             case Ir.Cand c -> {
                 Label no = cb.newLabel();
@@ -2550,6 +2587,152 @@ final class Gen {
             list.add(a.kind());
         }
         return list;
+    }
+
+    /** The methods of the runtime that {@link Ir.CallStatic} invokes, by class, name and number of arguments. */
+    private static final Map<String, java.lang.reflect.Method> RUNTIME_METHODS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The public static method {@code org.clu.rt.owner.name} with {@code arity} arguments, not
+     * counting a parameter of type {@code World}.
+     */
+    static java.lang.reflect.Method runtimeMethod(String owner, String name, int arity) {
+        return RUNTIME_METHODS.computeIfAbsent(owner + "." + name + "/" + arity, k -> {
+            Class<?> c;
+            try {
+                c = Class.forName("org.clu.rt." + owner, false, Gen.class.getClassLoader());
+            } catch (ClassNotFoundException e) {
+                throw new IllegalStateException("no runtime class " + owner, e);
+            }
+            java.lang.reflect.Method found = null;
+            for (java.lang.reflect.Method m : c.getMethods()) {
+                if (!m.getName().equals(name) || !java.lang.reflect.Modifier.isStatic(m.getModifiers())) {
+                    continue;
+                }
+                int n = 0;
+                for (Class<?> p : m.getParameterTypes()) {
+                    if (p != org.clu.rt.World.class) {
+                        n++;
+                    }
+                }
+                if (n != arity) {
+                    continue;
+                }
+                if (found != null) {
+                    throw new IllegalStateException("two methods " + k + " in the runtime");
+                }
+                found = m;
+            }
+            if (found == null) {
+                throw new IllegalStateException("no method " + k + " in the runtime");
+            }
+            return found;
+        });
+    }
+
+    private static ClassDesc classDesc(Class<?> c) {
+        return ClassDesc.ofDescriptor(c.descriptorString());
+    }
+
+    /**
+     * Invokes a method of the runtime. Its result is left on the stack as a value of the kind of
+     * the result, a {@code long[]} if there are several, nothing if there is none.
+     */
+    private void callStatic(Ir.CallStatic c) {
+        java.lang.reflect.Method m = runtimeMethod(c.owner(), c.method(), c.args().size());
+        Class<?>[] params = m.getParameterTypes();
+        int arg = 0;
+        for (Class<?> p : params) {
+            if (p == org.clu.rt.World.class) {
+                cb.getstatic(CD_ENV, "world", CD_WORLD);
+                continue;
+            }
+            Ir.Expr a = c.args().get(arg);
+            Ir.Pass pass = c.passes().get(arg);
+            arg++;
+            expr(a);
+            switch (pass) {
+                case LONG -> {
+                    toLong(a.kind());
+                    expectParam(c, p, long.class);
+                }
+                case BOXED -> {
+                    box(a.kind());
+                    expectParam(c, p, Object.class);
+                }
+                case VALUE -> {
+                    Ir.Kind k = a.kind();
+                    if (p == long.class && k == Ir.Kind.INT) {
+                        cb.i2l();
+                    } else if (p.isPrimitive()) {
+                        expectParam(c, p, javaType(k));
+                    } else if (k != Ir.Kind.REF) {
+                        throw new IllegalStateException(c.owner() + "." + c.method() + " takes " + p.getName()
+                                + " for a value of kind " + k);
+                    } else if (p != Object.class) {
+                        cb.checkcast(classDesc(p));
+                    }
+                }
+            }
+        }
+        ClassDesc[] descs = new ClassDesc[params.length];
+        for (int i = 0; i < params.length; i++) {
+            descs[i] = classDesc(params[i]);
+        }
+        Class<?> r = m.getReturnType();
+        cb.invokestatic(classDesc(m.getDeclaringClass()), m.getName(), MethodTypeDesc.of(classDesc(r), descs));
+        if (c.results().size() > 1) {
+            if (r != long[].class) {
+                throw new IllegalStateException(c.owner() + "." + c.method() + " does not return a long[]");
+            }
+            return;
+        }
+        if (c.results().isEmpty()) {
+            if (r != void.class) {
+                pop(r == long.class || r == double.class ? Ir.Kind.LONG : Ir.Kind.INT);
+            }
+            return;
+        }
+        Ir.Kind k = c.results().get(0);
+        switch (c.result()) {
+            case LONG -> {
+                if (r != long.class) {
+                    throw new IllegalStateException(c.owner() + "." + c.method() + " does not return a long");
+                }
+                fromLong(k);
+            }
+            case BOXED -> unbox(k);
+            case VALUE -> {
+                if (r == long.class && k == Ir.Kind.INT) {
+                    cb.l2i();
+                } else if (r == int.class && k == Ir.Kind.LONG) {
+                    cb.i2l();
+                } else if (r.isPrimitive() ? r != javaType(k) : k != Ir.Kind.REF) {
+                    throw new IllegalStateException(c.owner() + "." + c.method() + " returns " + r.getName()
+                            + " for a value of kind " + k);
+                }
+            }
+        }
+    }
+
+    private static void expectParam(Ir.CallStatic c, Class<?> param, Class<?> want) {
+        if (param != want) {
+            throw new IllegalStateException(c.owner() + "." + c.method() + " takes " + param.getName()
+                    + " where " + want.getName() + " is passed");
+        }
+    }
+
+    /** The Java type of a value of a kind. */
+    private static Class<?> javaType(Ir.Kind k) {
+        return switch (k) {
+            case INT -> int.class;
+            case LONG -> long.class;
+            case BOOL -> boolean.class;
+            case CHAR -> char.class;
+            case REAL -> float.class;
+            case REF -> Object.class;
+        };
     }
 
     /**

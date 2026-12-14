@@ -1,4 +1,4 @@
-package org.clu.interp;
+package org.clu.rt;
 
 /**
  * Thrown inside a running program when its thread has been interrupted. Loops and invocations

@@ -1,4 +1,4 @@
-package org.clu.interp;
+package org.clu.rt;
 
 import org.clu.rt.CluSignal;
 
@@ -26,14 +26,9 @@ import org.clu.rt.CluSignal;
  *   <li>{@code hash_int(i, n)}: i as an unsigned W-bit number mod |n|, 0 for n = 0.
  * </ul>
  */
-final class Bits {
+public final class Bits {
 
-    /** The number of bits of an int. */
-    private final int w;
-
-    /** @param wide whether {@code int} has 64 bits */
-    Bits(boolean wide) {
-        this.w = wide ? 64 : 32;
+    private Bits() {
     }
 
     private static CluSignal signal(String name) {
@@ -41,7 +36,7 @@ final class Bits {
     }
 
     /** The value of the language whose W-bit pattern is the low W bits of {@code u}. */
-    private long wrap(long u) {
+    private static long wrap(long u, int w) {
         return w == 64 ? u : (int) u;
     }
 
@@ -50,23 +45,24 @@ final class Bits {
         return n >= 64 ? -1L : (1L << n) - 1;
     }
 
-    long and(long i, long j) {
+    public static long and(long i, long j) {
         return i & j;
     }
 
-    long or(long i, long j) {
+    public static long or(long i, long j) {
         return i | j;
     }
 
-    long xor(long i, long j) {
+    public static long xor(long i, long j) {
         return i ^ j;
     }
 
-    long not(long i) {
+    public static long not(long i) {
         return ~i;
     }
 
-    long shift(long i, long n) {
+    public static long shift(long i, long n, boolean wide) {
+        int w = wide ? 64 : 32;
         if (n >= 0) {
             if (i == 0) {
                 return 0;
@@ -76,7 +72,7 @@ final class Bits {
             }
             long r = i << n;
             // no bit, including the sign, may be lost
-            if (r >> n != i || wrap(r) != r) {
+            if (r >> n != i || wrap(r, w) != r) {
                 throw signal("overflow");
             }
             return r;
@@ -87,12 +83,13 @@ final class Bits {
         return i >> -n;
     }
 
-    long rotate(long i, long n) {
+    public static long rotate(long i, long n, boolean wide) {
+        int w = wide ? 64 : 32;
         int k = (int) Math.floorMod(n, (long) w);
         return w == 64 ? Long.rotateLeft(i, k) : Integer.rotateLeft((int) i, k);
     }
 
-    private void checkField(long start, long cnt) {
+    private static void checkField(long start, long cnt, int w) {
         if (cnt <= 0) {
             throw signal("illegal_size");
         }
@@ -101,43 +98,48 @@ final class Bits {
         }
     }
 
-    long get(long i, long start, long cnt) {
-        checkField(start, cnt);
+    public static long get(long i, long start, long cnt, boolean wide) {
+        int w = wide ? 64 : 32;
+        checkField(start, cnt, w);
         long low = start - cnt + 1;
-        return wrap((i >>> low) & lowBits(cnt));
+        return wrap((i >>> low) & lowBits(cnt), w);
     }
 
-    long set(long i, long start, long cnt, long val) {
-        checkField(start, cnt);
+    public static long set(long i, long start, long cnt, long val, boolean wide) {
+        int w = wide ? 64 : 32;
+        checkField(start, cnt, w);
         long low = start - cnt + 1;
         long mask = lowBits(cnt) << low;
-        return wrap((i & ~mask) | ((val << low) & mask));
+        return wrap((i & ~mask) | ((val << low) & mask), w);
     }
 
-    private void checkBit(long bit) {
+    private static void checkBit(long bit, int w) {
         if (bit < 0 || bit >= w) {
             throw signal("bounds");
         }
     }
 
-    boolean get1(long i, long bit) {
-        checkBit(bit);
+    public static boolean get1(long i, long bit, boolean wide) {
+        int w = wide ? 64 : 32;
+        checkBit(bit, w);
         return ((i >>> bit) & 1) != 0;
     }
 
-    long set1(long i, long bit, boolean b) {
-        checkBit(bit);
-        return wrap(b ? i | (1L << bit) : i & ~(1L << bit));
+    public static long set1(long i, long bit, boolean b, boolean wide) {
+        int w = wide ? 64 : 32;
+        checkBit(bit, w);
+        return wrap(b ? i | (1L << bit) : i & ~(1L << bit), w);
     }
 
-    long first1(long i) {
+    public static long first1(long i, boolean wide) {
+        int w = wide ? 64 : 32;
         if (i == 0) {
             throw signal("none");
         }
         return i < 0 ? w - 1 : 63 - Long.numberOfLeadingZeros(i);
     }
 
-    long last1(long i) {
+    public static long last1(long i) {
         if (i == 0) {
             throw signal("none");
         }
@@ -149,7 +151,7 @@ final class Bits {
         return n < 0 ? -n : n;
     }
 
-    long hash(String s, long size) {
+    public static long hash(String s, long size) {
         int sum = 0;
         for (int j = 0; j < s.length(); j += 2) {
             sum += (byte) s.charAt(j) << 16;
@@ -163,7 +165,8 @@ final class Bits {
         return Long.remainderUnsigned(Math.abs((long) sum), unsignedAbs(size));
     }
 
-    long hashInt(long i, long size) {
+    public static long hashInt(long i, long size, boolean wide) {
+        int w = wide ? 64 : 32;
         if (size == 0) {
             return 0;
         }

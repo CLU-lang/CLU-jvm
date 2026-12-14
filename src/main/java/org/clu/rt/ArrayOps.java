@@ -114,4 +114,71 @@ public final class ArrayOps {
     public static boolean isTag(CluOneof o, int tag) {
         return o.tag == tag;
     }
+
+    // ---------------------------------------------------------------- operations of the library
+
+    /**
+     * The number of elements of a new array or sequence.
+     *
+     * @throws CluSignal {@code negative_size} if it is negative, a failure if it is too large
+     */
+    public static int count(long n) {
+        if (n < 0) {
+            throw new CluSignal("negative_size");
+        }
+        if (n > Integer.MAX_VALUE - 16) {
+            throw CluSignal.failure("huge allocation request");
+        }
+        return (int) n;
+    }
+
+    /** {@code array$create}: any low bound, as a constructor with a low bound is create and addh. */
+    public static CluArray create(long low, boolean prim) {
+        return new CluArray(prim, low, 0);
+    }
+
+    public static CluArray predict(long low, long size, boolean prim) {
+        return new CluArray(prim, low, (int) Math.min(Math.abs(size), 1 << 20));
+    }
+
+    /** An array with the elements of a sequence. */
+    public static CluArray fromSeq(boolean prim, long low, CluSeq s) {
+        CluArray a = new CluArray(prim, low, s.size());
+        for (int i = 0; i < s.size(); i++) {
+            a.addh(s.at(i));
+        }
+        return a;
+    }
+
+    public static CluArray cons(CluSeq s, boolean prim) {
+        return fromSeq(prim, 1, s);
+    }
+
+    public static CluArray cons2(long low, CluSeq s, boolean prim, boolean wide) {
+        return fromSeq(prim, checkArray(low, s.size(), wide), s);
+    }
+
+    public static void setLow(CluArray a, long low, boolean wide) {
+        a.setLow(checkArray(low, a.size(), wide));
+    }
+
+    public static void trim(CluArray a, long low, long size) {
+        a.trim(low, size);
+    }
+
+    /** {@code array$fill}; the element is boxed the interpreter's way. */
+    public static CluArray fill(long low, long size, Object element, boolean prim, boolean wide) {
+        int n = count(size);
+        long l = checkArray(low, n, wide);
+        return prim ? CluArray.fillL(l, n, (Long) element) : CluArray.fillO(l, n, element);
+    }
+
+    public static CluArray copy1(CluArray a) {
+        return a.copy1();
+    }
+
+    /** {@code equal} of arrays and of other mutable objects: the same object. */
+    public static boolean same(Object a, Object b) {
+        return a == b;
+    }
 }

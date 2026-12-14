@@ -1,5 +1,6 @@
 package org.clu.interp;
 
+import org.clu.rt.Cancelled;
 import org.clu.rt.CluAny;
 import org.clu.rt.CluArray;
 import org.clu.rt.CluOneof;

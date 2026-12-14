@@ -9,6 +9,8 @@ import java.util.Map;
 import org.clu.LanguageOptions;
 import org.clu.rt.CluRoutine;
 import org.clu.rt.CluSignal;
+import org.clu.rt.ProgramExit;
+import org.clu.rt.World;
 import org.clu.sema.Analysis;
 import org.clu.sema.Library;
 import org.clu.sema.Program;

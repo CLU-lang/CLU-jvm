@@ -13,13 +13,21 @@ import org.clu.LanguageOptions;
 import org.clu.source.SourceText;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The system routines of useful.lib and lowlev.lib (environment, files, links, commands, the
  * garbage collector interface). Their results depend on the machine, so they are checked here
- * and not against the reference implementation.
+ * and not against the reference implementation. Every test runs on both back ends.
  */
+@ParameterizedClass
+@EnumSource(ProgramRunner.Backend.class)
 class SystemRoutinesTest {
+
+    @Parameter
+    ProgramRunner.Backend backend;
 
     @TempDir
     Path dir;
@@ -35,9 +43,10 @@ class SystemRoutinesTest {
 
     private ProgramRunner.Result run(String body, List<String> arguments) {
         String program = PRELUDE + "start_up = proc ()\n" + body + "\nend start_up\n";
-        ProgramRunner.Result r = ProgramRunner.run(new SourceText("test", program), dir, LanguageOptions.DEFAULT,
-                new byte[0], arguments);
+        ProgramRunner.Result r = ProgramRunner.run(new SourceText("test", program), List.of(), dir,
+                LanguageOptions.DEFAULT, new byte[0], arguments, backend);
         assertEquals("", r.status() == -1 ? r.errText() : "", "compile errors");
+        assertTrue(r.status() != ProgramRunner.UNSUPPORTED, () -> "not supported: " + r.errText());
         return r;
     }
 

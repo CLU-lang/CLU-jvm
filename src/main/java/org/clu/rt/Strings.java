@@ -78,4 +78,36 @@ public final class Strings {
         }
         return (char) code;
     }
+
+    public static CluArray s2ac(String s) {
+        CluArray array = new CluArray(true, 1, s.length());
+        for (int i = 0; i < s.length(); i++) {
+            array.addhL(s.charAt(i));
+        }
+        return array;
+    }
+
+    public static String ac2s(CluArray array) {
+        StringBuilder b = new StringBuilder(array.size());
+        for (int i = 0; i < array.size(); i++) {
+            b.append((char) array.atL(i));
+        }
+        return b.toString();
+    }
+
+    public static CluSeq s2sc(String s) {
+        long[] chars = new long[s.length()];
+        for (int i = 0; i < chars.length; i++) {
+            chars[i] = s.charAt(i);
+        }
+        return new CluSeq(chars);
+    }
+
+    public static String sc2s(CluSeq seq) {
+        StringBuilder b = new StringBuilder(seq.size());
+        for (int i = 0; i < seq.size(); i++) {
+            b.append((char) seq.atL(i));
+        }
+        return b.toString();
+    }
 }

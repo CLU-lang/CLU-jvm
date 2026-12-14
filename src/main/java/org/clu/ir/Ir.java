@@ -242,6 +242,53 @@ public final class Ir {
         }
     }
 
+    /** How a value is passed to or returned from a method of the runtime. */
+    public enum Pass {
+        /**
+         * As the JVM type of its kind ({@code int} or {@code long}, {@code boolean}, {@code char},
+         * {@code float}, an object); an int widens to a {@code long} parameter, and a
+         * {@code long} result narrows to an int.
+         */
+        VALUE,
+        /** As the {@code long} an array or sequence of a basic type stores. */
+        LONG,
+        /** Boxed the interpreter's way: int, bool, char and real as a {@link Long}. */
+        BOXED
+    }
+
+    /**
+     * An invocation of a public static method of the runtime ({@code org.clu.rt}), which
+     * implements an operation of the library for both back ends. The class has one such method
+     * of this name with this number of arguments. A parameter of type
+     * {@link org.clu.rt.World} is not an argument: the generator passes the environment of the
+     * program. A method that signals throws a {@link org.clu.rt.CluSignal}. A method with several
+     * results returns them as a {@code long[]}.
+     *
+     * @param owner   the simple name of the class
+     * @param method  the name of the method
+     * @param args    the arguments
+     * @param passes  how each argument is passed
+     * @param results the kinds of the results
+     * @param result  how the result is returned
+     */
+    public record CallStatic(String owner, String method, List<Expr> args, List<Pass> passes, List<Kind> results,
+            Pass result) implements Expr {
+
+        public CallStatic {
+            args = List.copyOf(args);
+            passes = List.copyOf(passes);
+            results = List.copyOf(results);
+            if (args.size() != passes.size()) {
+                throw new IllegalArgumentException(args.size() + " arguments, " + passes.size() + " passes");
+            }
+        }
+
+        @Override
+        public Kind kind() {
+            return results.size() == 1 ? results.get(0) : null;
+        }
+    }
+
     /**
      * An operation of {@code int}, {@code bool}, {@code char}, {@code real} or {@code string}
      * that the generator translates inline or into an invocation of a typed method of the
@@ -450,7 +497,8 @@ public final class Ir {
     /**
      * Assignment of the results of one invocation to several variables.
      *
-     * @param call a {@link CallUser} or {@link CallBuiltin} with as many results as targets
+     * @param call a {@link CallUser}, {@link CallBuiltin}, {@link CallStatic} or {@link CallValue}
+     *             with as many results as targets
      */
     public record MultiAssign(List<Var> targets, Expr call, Origin origin) implements Stmt {
 
