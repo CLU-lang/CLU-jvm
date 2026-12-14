@@ -58,7 +58,7 @@ final class RuntimeCalls {
         return new Ir.CallStatic(owner, method, args, passes, results, result);
     }
 
-    private static Ir.CallStatic call(String owner, String method, List<Ir.Kind> results, Object... arguments) {
+    static Ir.CallStatic call(String owner, String method, List<Ir.Kind> results, Object... arguments) {
         return call(owner, method, results, Ir.Pass.VALUE, arguments);
     }
 
@@ -155,7 +155,70 @@ final class RuntimeCalls {
             case "_set_max_heap", "_set_min_gc" -> call("Sys", "notApplicable", results, a.get(0));
             case "_heap_size" -> call("Sys", "heapSize", results, wide);
 
-            default -> stream(key, a, results);
+            case "null_$equal", "null_$similar" -> call("ArrayOps", "nullEqual", results, a.get(0), a.get(1));
+            case "null_$copy" -> a.get(0);
+            case "null_$encode" -> call("Codec", "encodeNull", results, a.get(0), a.get(1));
+            case "null_$decode" -> call("Codec", "decodeNull", results, a.get(0), wide);
+            case "bool_$encode" -> call("Codec", "encodeBool", results, a.get(0), a.get(1));
+            case "bool_$decode" -> call("Codec", "decodeBool", results, a.get(0), wide);
+            case "int_$encode" -> call("Codec", "encodeInt", results, a.get(0), a.get(1));
+            case "int_$decode" -> call("Codec", "decodeInt", results, a.get(0), wide);
+            case "char_$encode" -> call("Codec", "encodeChar", results, a.get(0), a.get(1));
+            case "char_$decode" -> call("Codec", "decodeChar", results, a.get(0), wide);
+            case "real_$encode" -> call("Codec", "encodeReal", results, a.get(0), a.get(1));
+            case "real_$decode" -> call("Codec", "decodeReal", results, a.get(0), wide);
+            case "string_$encode" -> call("Codec", "encodeString", results, a.get(0), a.get(1));
+            case "string_$decode" -> call("Codec", "decodeString", results, a.get(0), wide);
+
+            default -> key.startsWith("istream$") ? istream(name, a, results) : stream(key, a, results);
+        };
+    }
+
+    private Ir.Expr istream(String name, List<Ir.Expr> a, List<Ir.Kind> results) {
+        return switch (name) {
+            case "open" -> call("Istreams", "open", results, text(a.get(0)), a.get(1));
+            case "can_read", "can_write", "empty", "reset", "flush", "close", "abort", "is_closed" ->
+                    call("Istreams", camel(name), results, a.get(0));
+            case "get_name" -> library("file_name", "parse", List.of(call("Istreams", "name", List.of(Ir.Kind.REF),
+                    a.get(0))), Ir.Kind.REF);
+            case "set_date" -> call("Istreams", "setDate", results, a.get(0));
+            case "equal", "similar" -> call("ArrayOps", "same", results, a.get(0), a.get(1));
+            case "copy" -> a.get(0);
+            default -> null;
+        };
+    }
+
+    /**
+     * An operation of a record, struct, oneof or variant type that needs no operation of the
+     * types of its fields, as an invocation of the runtime, or {@code null}.
+     */
+    Ir.Expr selector(Type.SelectorType st, String name, List<Ir.Expr> a, List<Ir.Kind> results) {
+        if (name.startsWith("replace_") && !st.isTagged()) {
+            String field = name.substring("replace_".length());
+            for (int i = 0; i < st.fields().size(); i++) {
+                if (st.fields().get(i).name().equals(field)) {
+                    return call("ArrayOps", "replaceField", results, a.get(0), new Ir.Const(i, Ir.Kind.INT),
+                            boxed(a.get(1)));
+                }
+            }
+            return null;
+        }
+        return switch (name) {
+            case "equal" -> st.isMutable() ? call("ArrayOps", "same", results, a.get(0), a.get(1)) : null;
+            case "copy1", "s2r", "r2s", "o2v", "v2o" ->
+                    call("ArrayOps", st.isTagged() ? "copyOneof" : "copyRecord", results, a.get(0));
+            case "r_gets_r", "r_gets_s" -> call("ArrayOps", "assignRecord", results, a.get(0), a.get(1));
+            case "v_gets_v" -> call("ArrayOps", "assignOneof", results, a.get(0), a.get(1));
+            default -> null;
+        };
+    }
+
+    /** {@code equal}, {@code similar} and {@code copy} of a procedure or iterator type. */
+    Ir.Expr apply(String name, List<Ir.Expr> a, List<Ir.Kind> results) {
+        return switch (name) {
+            case "equal", "similar" -> call("ArrayOps", "same", results, a.get(0), a.get(1));
+            case "copy" -> a.get(0);
+            default -> null;
         };
     }
 

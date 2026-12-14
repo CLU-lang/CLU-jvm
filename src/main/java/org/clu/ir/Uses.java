@@ -155,6 +155,7 @@ public final class Uses {
             case Ir.CallUser c -> c.args().forEach(this::expr);
             case Ir.CallBuiltin c -> c.args().forEach(this::expr);
             case Ir.CallStatic c -> c.args().forEach(this::expr);
+            case Ir.CallGeneric c -> c.args().forEach(this::expr);
             case Ir.CallValue c -> {
                 expr(c.target());
                 c.args().forEach(this::expr);

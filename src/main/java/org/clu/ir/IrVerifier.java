@@ -261,6 +261,16 @@ public final class IrVerifier {
                     expect(c.argKinds().get(i), c.args().get(i), "argument " + (i + 1) + " of " + c.ref());
                 }
             }
+            case Ir.CallGeneric c -> {
+                if (c.results().size() > 1) {
+                    throw error(c.op() + " with several results");
+                }
+                for (int i = 0; i < c.args().size(); i++) {
+                    if (expr(c.args().get(i)) == null) {
+                        throw error("argument " + (i + 1) + " of " + c.op() + " has no value");
+                    }
+                }
+            }
             case Ir.CallStatic c -> {
                 for (int i = 0; i < c.args().size(); i++) {
                     Ir.Expr a = c.args().get(i);

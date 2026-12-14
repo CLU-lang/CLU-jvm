@@ -264,7 +264,7 @@ final class Gen {
         }
         MethodTypeDesc type = mode == Mode.CLONE ? cloneType(params, bodyType)
                 : methodType(params, function.results());
-        String methodName = function.instance().routine().name();
+        String methodName = function.instance() != null ? function.instance().routine().name() : GENERIC_METHOD;
         // the method is generated first: it decides which constants the class needs
         return program.classFile().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
@@ -477,7 +477,7 @@ final class Gen {
             }
         }
         cb.labelBinding(start);
-        if (mode != Mode.HOLDER && value == null) {
+        if (mode != Mode.HOLDER && value == null && function.instance() != null) {
             // the first invocation initializes the own variables of the routine and its cluster
             String holder = program.entryHolder(function.instance());
             if (holder != null) {
@@ -1372,6 +1372,12 @@ final class Gen {
                     cb.pop();
                 }
             }
+            case Ir.CallGeneric c -> {
+                callGeneric(c);
+                if (!c.results().isEmpty()) {
+                    pop(c.results().get(0));
+                }
+            }
             case Ir.Prim p when p.kind() == null -> prim(p);
             case Ir.Agg a when a.kind() == null -> agg(a);
             default -> {
@@ -1410,6 +1416,12 @@ final class Gen {
                     throw new IllegalStateException(c.owner() + "." + c.method() + " has no single value");
                 }
                 callStatic(c);
+            }
+            case Ir.CallGeneric c -> {
+                if (c.results().size() != 1) {
+                    throw new IllegalStateException("the invocation of " + c.op() + " has no value");
+                }
+                callGeneric(c);
             }
             case Ir.Cand c -> {
                 Label no = cb.newLabel();
@@ -2572,6 +2584,32 @@ final class Gen {
         cb.invokestatic(ClassDesc.of(owner), c.callee().routine().name(), methodType(params, results));
         if (!signature.signals().isEmpty()) {
             // the callee may have signalled: throw its exception to the handler around the call
+            Label ok = cb.newLabel();
+            cb.getstatic(CD_SIG, "pending", CD_SIGNAL);
+            cb.ifnull(ok);
+            takePending();
+            cb.athrow();
+            cb.labelBinding(ok);
+        }
+    }
+
+    /** The name of the method of the class of a {@link Ir.Generic} operation. */
+    static final String GENERIC_METHOD = "op";
+
+    /** Invokes a {@link Ir.Generic} operation: the static method of its class. */
+    private void callGeneric(Ir.CallGeneric c) {
+        Ir.Function f = program.genericFunction(c.op());
+        List<Ir.Kind> params = f.params().stream().map(Ir.Var::kind).toList();
+        if (!params.equals(argKinds(c.args())) || !f.results().equals(c.results())) {
+            throw new IllegalStateException("invocation of " + c.op() + " with " + argKinds(c.args()) + " -> "
+                    + c.results() + " for " + params + " -> " + f.results());
+        }
+        for (Ir.Expr a : c.args()) {
+            expr(a);
+        }
+        cb.invokestatic(ClassDesc.of(program.generic(c.op())), GENERIC_METHOD, methodType(params, f.results()));
+        if (!c.op().signals().isEmpty()) {
+            // the operation may have signalled: throw its exception to the handler around the call
             Label ok = cb.newLabel();
             cb.getstatic(CD_SIG, "pending", CD_SIGNAL);
             cb.ifnull(ok);

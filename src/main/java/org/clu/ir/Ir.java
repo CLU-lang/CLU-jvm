@@ -290,6 +290,52 @@ public final class Ir {
     }
 
     /**
+     * An operation of the library that invokes operations of the types its type has as
+     * parameters or fields, such as {@code array[t]$similar}, which invokes {@code t$similar},
+     * or {@code record[a: t]$print}. The lowering writes its code for each type it is used
+     * with ({@link Lower#generic}); it is a procedure of its own, which signals as a routine
+     * written in CLU does.
+     *
+     * @param owner the type, with all parameters bound
+     * @param name  the name of the operation
+     */
+    public record Generic(Type owner, String name) {
+
+        /** The exceptions the operation signals, other than failure. */
+        public List<String> signals() {
+            return switch (name) {
+                case "encode" -> List.of("not_possible");
+                case "decode" -> List.of("end_of_file", "not_possible");
+                case "fill_copy" -> List.of("negative_size");
+                default -> List.of();
+            };
+        }
+
+        @Override
+        public String toString() {
+            return owner + "$" + name;
+        }
+    }
+
+    /**
+     * An invocation of a {@link Generic} operation.
+     *
+     * @param results the kinds of the results, in order: none or one
+     */
+    public record CallGeneric(Generic op, List<Expr> args, List<Kind> results) implements Expr {
+
+        public CallGeneric {
+            args = List.copyOf(args);
+            results = List.copyOf(results);
+        }
+
+        @Override
+        public Kind kind() {
+            return results.size() == 1 ? results.get(0) : null;
+        }
+    }
+
+    /**
      * An operation of {@code int}, {@code bool}, {@code char}, {@code real} or {@code string}
      * that the generator translates inline or into an invocation of a typed method of the
      * runtime. The operation applies to the kind of its first argument: {@link Op#ADD} adds ints

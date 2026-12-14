@@ -78,6 +78,33 @@ public final class Lower {
         ownFields(routine.node().owns(), analysis, new Ir.Holder(null, List.of(), instance));
     }
 
+    /** The text that the code of {@link Ir.Generic} operations is attributed to. */
+    static final SourceText GENERATED = new SourceText("library", "\n");
+
+    /** A translator for the code of a {@link Ir.Generic} operation, which belongs to no routine. */
+    private Lower(ProgramIndex index) {
+        this.index = index;
+        this.runtime = new RuntimeCalls(index);
+        this.instance = null;
+        this.routine = null;
+        this.analysis = null;
+        this.bindings = Map.of();
+        this.rep = null;
+        this.signature = null;
+        this.source = GENERATED;
+    }
+
+    /** The code of a {@link Ir.Generic} operation for its type. */
+    public static Ir.Function generic(ProgramIndex index, Ir.Generic g) {
+        Lower lower = new Lower(index);
+        return new Generics(lower, index, g, new Ir.Origin(GENERATED, new Span(0, 0))).function();
+    }
+
+    /** An invocation of an operation with arguments already translated; see {@link Generics}. */
+    Ir.Expr invoke(OpRef ref, List<Ir.Expr> args) {
+        return callWith(ref, args);
+    }
+
     /** A translator for the initialization of the own variables of a cluster instance. */
     private Lower(ProgramIndex index, Symbol.Cluster cluster, List<TypeArg> clusterArgs) {
         this.index = index;
@@ -716,6 +743,12 @@ public final class Lower {
                     throw new IllegalStateException("no operation " + ct + "$" + ref.name());
                 }
                 if (r.isSpecification()) {
+                    if (ct.cluster().isLibrary()) {
+                        Ir.Expr generic = generic(ct, ref.name(), args, results);
+                        if (generic != null) {
+                            return generic;
+                        }
+                    }
                     if (ct.cluster().isLibrary() && results.size() <= 1) {
                         Ir.Expr agg = collectionOp(ct, ref.name(), args, results.isEmpty() ? null : results.get(0));
                         if (agg != null) {
@@ -743,10 +776,21 @@ public final class Lower {
                 if (agg != null) {
                     return agg;
                 }
+                Ir.Expr rt = runtime.selector(st, ref.name(), args, results);
+                if (rt != null) {
+                    return rt;
+                }
+                if (GENERIC_SELECTOR_OPS.contains(ref.name())) {
+                    return new Ir.CallGeneric(new Ir.Generic(st, ref.name()), args, results);
+                }
                 return new Ir.CallBuiltin(new Ir.BuiltinRef(st, ref.name(), typeArgs), args, kinds(type.args()),
                         results);
             }
             case Type.ApplyType at -> {
+                Ir.Expr rt = runtime.apply(ref.name(), args, results);
+                if (rt != null) {
+                    return rt;
+                }
                 return new Ir.CallBuiltin(new Ir.BuiltinRef(at, ref.name(), typeArgs), args, kinds(type.args()),
                         results);
             }
@@ -774,6 +818,63 @@ public final class Lower {
             }
             default -> throw new IllegalStateException("type " + owner + " has no operations");
         }
+    }
+
+    /** The operations of selector types that invoke operations of the types of their fields. */
+    private static final java.util.Set<String> GENERIC_SELECTOR_OPS = java.util.Set.of("equal", "similar", "similar1",
+            "copy", "print", "encode", "decode");
+
+    /** The basic types, whose {@code print} writes the text of the value. */
+    private static final java.util.Set<String> PRINTED = java.util.Set.of("null_", "bool_", "int_", "real_", "char_",
+            "string_", "stream");
+
+    /**
+     * An operation of a library cluster that invokes operations of its type parameter, as a
+     * {@link Ir.CallGeneric}, or the simpler form it has for some types, or {@code null}.
+     */
+    private Ir.Expr generic(Type.ClusterType ct, String name, List<Ir.Expr> args, List<Ir.Kind> results) {
+        String c = ct.cluster().name();
+        boolean isSeq = c.equals("sequence_");
+        if (c.equals("array_") || isSeq) {
+            Type element = (Type) ct.args().get(0);
+            switch (name) {
+                case "copy" -> {
+                    if (identityCopy(element)) {
+                        // the elements are their own copies
+                        return isSeq ? args.get(0) : RuntimeCalls.call("ArrayOps", "copy1", results, args.get(0));
+                    }
+                }
+                case "similar", "fill_copy", "print", "encode", "decode" -> {
+                }
+                case "similar1" -> {
+                    if (isSeq) {
+                        return null;
+                    }
+                }
+                case "equal" -> {
+                    if (!isSeq) {
+                        return null;
+                    }
+                }
+                default -> {
+                    return null;
+                }
+            }
+            return new Ir.CallGeneric(new Ir.Generic(ct, name), args, results);
+        }
+        if (name.equals("print") && PRINTED.contains(c)) {
+            return new Ir.CallGeneric(new Ir.Generic(ct, name), args, results);
+        }
+        return null;
+    }
+
+    /** Whether {@code copy} of a type returns its argument. */
+    private static boolean identityCopy(Type t) {
+        return t instanceof Type.ClusterType ct && ct.cluster().isLibrary() && ct.cluster().isSpecification()
+                && switch (ct.cluster().name()) {
+                    case "int_", "bool_", "char_", "real_", "string_", "null_" -> true;
+                    default -> false;
+                };
     }
 
     /**

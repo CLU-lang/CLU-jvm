@@ -707,6 +707,39 @@ garbage collector interface, `random`).
   ends on these operations at the edges of their domains, `SystemRoutinesTest`
   checks the system routines on both.
 
+**Generic operations (M7b).** `equal`, `similar`, `similar1`, `copy`,
+`fill_copy`, `print`, `encode` and `decode` of arrays, sequences, records,
+structs, oneofs and variants invoke these operations of the types of their
+elements or fields, and `print` of the basic types and of `stream` invokes
+the operations of `pstream`, a cluster written in CLU. The back end writes
+the code of such an operation for each type it is used with:
+- The lowering turns an invocation into an `Ir.CallGeneric` of an
+  `Ir.Generic` (the type with all parameters bound and the name of the
+  operation). `ir/Generics.java` writes its code as an IR function, with
+  loops over the elements, a `tagcase` over the tags, and invocations of the
+  operations of the element and field types that the lowering translates as
+  any other invocation: inline for the basic types, a routine instance for a
+  cluster, another generic operation for an array of arrays.
+- Each such function is a class of its own (key `g.`, method `op`), made when
+  first invoked, so a program has one for each type and operation it uses.
+  It signals as a routine written in CLU does; `encode`, `decode` and
+  `fill_copy` resignal the exceptions of the operations they invoke.
+- The text that `print` hands to `pstream` (`Forms`) and the parts of
+  `encode` and `decode` that need no other operation (`Codec`: the operations
+  of the basic types, the headers of arrays, sequences, records and oneofs)
+  are methods of the runtime that the interpreter uses too; so are the
+  operations of `istream` (`Istreams`) and the operations of selector types
+  that need no operation of a field (`copy1`, `s2r`, `r2s`, `o2v`, `v2o`,
+  `r_gets_r`, `r_gets_s`, `v_gets_v`, `replace_`; `equal` of records and
+  variants, which is identity). The loops of the interpreter's own objects
+  for these operations stay in the interpreter; `GenericOpsTest` compares
+  both back ends on every operation, with a cluster that has operations of
+  its own as element type, with output cut off by `pstream` and with the
+  exceptions of `encode` and `decode`.
+- `copy` of an array whose elements are their own copies (int, bool, char,
+  real, string, null) is `copy1`; `copy` of such a sequence is the sequence
+  itself, which no operation can tell from a copy.
+
 **Before the program starts**, the routine instances that can be reached
 from `start_up` are translated to the IR and checked, so a construct the
 back end does not translate yet is reported before the program writes
@@ -779,7 +812,10 @@ that return a `date`, and the removal of the bridge. Compiling the parts of
 the library written in CLU at build time moves to M6, which writes compiled
 classes in any case.
 
-**Status:** M7a done (see section 12, "Operations of the library"). M5 done. With the operations of the interpreter behind it, the
+**Status:** M7b done (see section 12, "Generic operations"): only the
+operations that return a `date` (`now`, `_local_time`, `file_date`,
+`get_date` of streams and istreams) still use the bridge. M7a done (see
+section 12, "Operations of the library"). M5 done. With the operations of the interpreter behind it, the
 back end runs every golden case: 221 corpus cases (223 with 64-bit `int`),
 200 solutions (200) and 14 programs of several units, the slow cases
 included, with output equal to the golden output. `SpecTest` runs the

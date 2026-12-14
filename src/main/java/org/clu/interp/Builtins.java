@@ -1,7 +1,5 @@
 package org.clu.interp;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +18,10 @@ import org.clu.rt.CluRoutine;
 import org.clu.rt.CluSeq;
 import org.clu.rt.CluSignal;
 import org.clu.rt.CluStream;
+import org.clu.rt.Codec;
+import org.clu.rt.Forms;
 import org.clu.rt.Ints;
+import org.clu.rt.Istreams;
 import org.clu.rt.Reals;
 import org.clu.rt.SeqOps;
 import org.clu.rt.Streams;
@@ -155,130 +156,83 @@ final class Builtins {
 
     // ---------------------------------------------------------------- istream, encode, decode
 
-    private int intBits() {
-        return wide ? 64 : 32;
-    }
-
     private static CluIstream ist(Object o) {
         return (CluIstream) o;
     }
 
     private static CluSignal badFormat() {
-        return new CluSignal("not_possible", "bad format");
+        return Codec.badFormat();
     }
 
     /** istream and the encode and decode operations of the types without parameters. */
     private void registerIstream() {
-        put("istream$open", a -> {
-            String name = fileName(a[0]);
-            return CluIstream.open(name, world.resolve(name), str(a[1]));
-        });
-        put("istream$can_read", a -> bool(ist(a[0]).canRead()));
-        put("istream$can_write", a -> bool(ist(a[0]).canWrite()));
-        put("istream$empty", a -> bool(ist(a[0]).empty()));
+        put("istream$open", a -> Istreams.open(world, fileName(a[0]), str(a[1])));
+        put("istream$can_read", a -> bool(Istreams.canRead(ist(a[0]))));
+        put("istream$can_write", a -> bool(Istreams.canWrite(ist(a[0]))));
+        put("istream$empty", a -> bool(Istreams.empty(ist(a[0]))));
         put("istream$reset", a -> {
-            ist(a[0]).reset();
+            Istreams.reset(ist(a[0]));
             return null;
         });
         put("istream$flush", a -> {
-            ist(a[0]).flush();
+            Istreams.flush(ist(a[0]));
             return null;
         });
-        put("istream$get_date", a -> {
-            CluIstream x = ist(a[0]);
-            if (x.isClosed()) {
-                throw new CluSignal("not_possible", "cannot get date");
-            }
-            try {
-                java.time.LocalDateTime d = java.time.LocalDateTime.ofInstant(
-                        Files.getLastModifiedTime(x.path()).toInstant(), java.time.ZoneId.systemDefault());
-                return in.libraryOperation("date", "create").call(new Object[] { (long) d.getDayOfMonth(),
-                        (long) d.getMonthValue(), (long) d.getYear(), (long) d.getHour(), (long) d.getMinute(),
-                        (long) d.getSecond() });
-            } catch (IOException e) {
-                throw new CluSignal("not_possible", "No such file or directory");
-            }
-        });
+        put("istream$get_date", a -> date(Istreams.fileDate(ist(a[0]))));
         put("istream$set_date", a -> {
-            throw new CluSignal("not_possible", "cannot set date");
+            Istreams.setDate(ist(a[0]));
+            return null;
         });
-        put("istream$get_name", a -> in.libraryOperation("file_name", "parse").call(new Object[] { ist(a[0]).name() }));
+        put("istream$get_name", a -> in.libraryOperation("file_name", "parse")
+                .call(new Object[] { Istreams.name(ist(a[0])) }));
         put("istream$close", a -> {
-            ist(a[0]).close();
+            Istreams.close(ist(a[0]));
             return null;
         });
         put("istream$abort", a -> {
-            ist(a[0]).abort();
+            Istreams.abort(ist(a[0]));
             return null;
         });
-        put("istream$is_closed", a -> bool(ist(a[0]).isClosed()));
+        put("istream$is_closed", a -> bool(Istreams.isClosed(ist(a[0]))));
         put("istream$equal", a -> bool(a[0] == a[1]));
         put("istream$similar", a -> bool(a[0] == a[1]));
         put("istream$copy", a -> a[0]);
 
         put("null_$encode", a -> {
-            ist(a[1]).puti(0);
+            Codec.encodeNull(a[0], ist(a[1]));
             return null;
         });
-        put("null_$decode", a -> {
-            if (ist(a[0]).geti(intBits()) != 0) {
-                throw badFormat();
-            }
-            return CluNull.NIL;
-        });
+        put("null_$decode", a -> Codec.decodeNull(ist(a[0]), wide));
         put("bool_$encode", a -> {
-            ist(a[1]).puti(l(a[0]));
+            Codec.encodeBool(l(a[0]) != 0, ist(a[1]));
             return null;
         });
-        put("bool_$decode", a -> {
-            long v = ist(a[0]).geti(intBits());
-            if (v != 0 && v != 1) {
-                throw badFormat();
-            }
-            return bool(v != 0);
-        });
+        put("bool_$decode", a -> bool(Codec.decodeBool(ist(a[0]), wide)));
         put("int_$encode", a -> {
-            ist(a[1]).puti(l(a[0]));
+            Codec.encodeInt(l(a[0]), ist(a[1]));
             return null;
         });
-        put("int_$decode", a -> ist(a[0]).geti(intBits()));
+        put("int_$decode", a -> Codec.decodeInt(ist(a[0]), wide));
         put("char_$encode", a -> {
-            ist(a[1]).puti(l(a[0]));
+            Codec.encodeChar((char) l(a[0]), ist(a[1]));
             return null;
         });
-        put("char_$decode", a -> {
-            long v = ist(a[0]).geti(intBits());
-            if (v < 0 || v > 255) {
-                throw badFormat();
-            }
-            return v;
-        });
-        // a real is the bit pattern of its single precision value, as a signed 32-bit int
+        put("char_$decode", a -> (long) Codec.decodeChar(ist(a[0]), wide));
         put("real_$encode", a -> {
-            ist(a[1]).puti(Float.floatToRawIntBits(d(a[0])));
+            Codec.encodeReal(d(a[0]), ist(a[1]));
             return null;
         });
-        put("real_$decode", a -> {
-            long v = ist(a[0]).geti(intBits());
-            if (v != (int) v) {
-                throw badFormat();
-            }
-            return Reals.bits(Float.intBitsToFloat((int) v));
-        });
+        put("real_$decode", a -> Reals.bits(Codec.decodeReal(ist(a[0]), wide)));
         put("string_$encode", a -> {
-            ist(a[1]).putbv(str(a[0]));
+            Codec.encodeString(str(a[0]), ist(a[1]));
             return null;
         });
-        put("string_$decode", a -> ist(a[0]).getbv(intBits()));
+        put("string_$decode", a -> Codec.decodeString(ist(a[0]), wide));
     }
 
     /** Reads the size of an array or sequence. */
     private int decodeSize(CluIstream x) {
-        long size = x.geti(intBits());
-        if (size < 0 || size > Integer.MAX_VALUE - 16) {
-            throw badFormat();
-        }
-        return (int) size;
+        return (int) Codec.size(x, wide);
     }
 
     // ---------------------------------------------------------------- print
@@ -290,15 +244,15 @@ final class Builtins {
             return null;
         });
         put("bool_$print", a -> {
-            printing.text(a[1], l(a[0]) != 0 ? "true" : "false");
+            printing.text(a[1], Forms.boolForm(l(a[0]) != 0));
             return null;
         });
         put("int_$print", a -> {
-            printing.text(a[1], Long.toString(l(a[0])));
+            printing.text(a[1], Forms.intForm(l(a[0])));
             return null;
         });
         put("real_$print", a -> {
-            printing.text(a[1], Reals.unparse(d(a[0])));
+            printing.text(a[1], Forms.realForm(d(a[0])));
             return null;
         });
         put("char_$print", a -> {
@@ -312,9 +266,8 @@ final class Builtins {
         put("stream$print", a -> {
             CluStream x = stream(a[0]);
             Object ps = a[1];
-            printing.text(ps, "stream[" + (x.canRead() ? "R" : "") + (x.canWrite() ? "W" : "")
-                    + (x.isClosed() ? "C" : "") + " ");
-            if (x.isStringInput() || x.isStringOutput()) {
+            printing.text(ps, Forms.streamHead(x));
+            if (Forms.isInternal(x)) {
                 printing.text(ps, "(internal)");
             } else {
                 Object name = in.libraryOperation("file_name", "parse").call(new Object[] { x.name() });
@@ -760,8 +713,8 @@ final class Builtins {
             case "fill_copy" -> {
                 Lazy copy = new Lazy(element, "copy");
                 yield Builtin.proc(shown, a -> {
-                    int n = count(l(a[1]));
-                    CluArray result = new CluArray(prim, checkArray(l(a[0]), n), n);
+                    CluArray result = ArrayOps.forFill(l(a[0]), l(a[1]), prim, wide);
+                    int n = (int) l(a[1]);
                     for (int i = 0; i < n; i++) {
                         result.addh(copy.call(a[2]));
                     }
@@ -906,11 +859,9 @@ final class Builtins {
                 Lazy decode = new Lazy(element, "decode");
                 yield Builtin.proc(shown, a -> {
                     CluIstream from = ist(a[0]);
-                    long low = from.geti(intBits());
-                    int size = decodeSize(from);
-                    if (low > intMax - size) {
-                        throw badFormat();
-                    }
+                    long[] header = Codec.arrayHeader(from, wide);
+                    long low = header[0];
+                    int size = (int) header[1];
                     CluArray x = new CluArray(prim, low, Math.min(size, 1 << 12));
                     for (int i = 0; i < size; i++) {
                         x.addh(decode.call(from));
@@ -1136,11 +1087,7 @@ final class Builtins {
             }
             int replace = fieldIndex(t, name, "replace_");
             if (replace >= 0) {
-                return Builtin.proc(shown, a -> {
-                    Object[] fields = ((CluRecord) a[0]).fields.clone();
-                    fields[replace] = a[1];
-                    return new CluRecord(fields);
-                });
+                return Builtin.proc(shown, a -> ArrayOps.replaceField((CluRecord) a[0], replace, a[1]));
             }
         } else {
             int make = fieldIndex(t, name, "make_");
@@ -1198,12 +1145,12 @@ final class Builtins {
             }
             case "copy1", "s2r", "r2s", "o2v", "v2o":
                 if (tagged) {
-                    return Builtin.proc(shown, a -> new CluOneof(((CluOneof) a[0]).tag, ((CluOneof) a[0]).value));
+                    return Builtin.proc(shown, a -> ArrayOps.copyOneof((CluOneof) a[0]));
                 }
-                return Builtin.proc(shown, a -> new CluRecord(((CluRecord) a[0]).fields.clone()));
+                return Builtin.proc(shown, a -> ArrayOps.copyRecord((CluRecord) a[0]));
             case "r_gets_r", "r_gets_s":
                 return Builtin.proc(shown, a -> {
-                    System.arraycopy(((CluRecord) a[1]).fields, 0, ((CluRecord) a[0]).fields, 0, n);
+                    ArrayOps.assignRecord((CluRecord) a[0], (CluRecord) a[1]);
                     return null;
                 });
             case "print": {
@@ -1258,18 +1205,12 @@ final class Builtins {
                 }
                 if (tagged) {
                     return Builtin.proc(shown, a -> {
-                        long tag = ist(a[0]).geti(intBits());
-                        if (tag < 1 || tag > n) {
-                            throw badFormat();
-                        }
-                        int k = (int) tag - 1;
+                        int k = (int) Codec.tag(ist(a[0]), n, wide);
                         return new CluOneof(k, decode[k].call(a[0]));
                     });
                 }
                 return Builtin.proc(shown, a -> {
-                    if (ist(a[0]).geti(intBits()) != n) {
-                        throw badFormat();
-                    }
+                    Codec.fields(ist(a[0]), n, wide);
                     Object[] fields = new Object[n];
                     for (int i = 0; i < n; i++) {
                         fields[i] = decode[i].call(a[0]);
@@ -1279,8 +1220,7 @@ final class Builtins {
             }
             case "v_gets_v":
                 return Builtin.proc(shown, a -> {
-                    ((CluOneof) a[0]).tag = ((CluOneof) a[1]).tag;
-                    ((CluOneof) a[0]).value = ((CluOneof) a[1]).value;
+                    ArrayOps.assignOneof((CluOneof) a[0], (CluOneof) a[1]);
                     return null;
                 });
             default:

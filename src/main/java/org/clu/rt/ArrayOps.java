@@ -177,6 +177,48 @@ public final class ArrayOps {
         return a.copy1();
     }
 
+    /**
+     * The empty array that {@code array$fill_copy} fills: it checks the size and the bounds the
+     * array will have.
+     */
+    public static CluArray forFill(long low, long size, boolean prim, boolean wide) {
+        int n = count(size);
+        return new CluArray(prim, checkArray(low, n, wide), n);
+    }
+
+    /** {@code copy1} of a record or struct, and {@code s2r} and {@code r2s}: a new record with the same fields. */
+    public static CluRecord copyRecord(CluRecord r) {
+        return new CluRecord(r.fields.clone());
+    }
+
+    /** {@code copy1} of a oneof or variant, and {@code o2v} and {@code v2o}. */
+    public static CluOneof copyOneof(CluOneof o) {
+        return new CluOneof(o.tag, o.value);
+    }
+
+    /** {@code r_gets_r} and {@code r_gets_s}: the fields of {@code from} into {@code to}. */
+    public static void assignRecord(CluRecord to, CluRecord from) {
+        System.arraycopy(from.fields, 0, to.fields, 0, to.fields.length);
+    }
+
+    /** {@code v_gets_v}: the tag and value of {@code from} into {@code to}. */
+    public static void assignOneof(CluOneof to, CluOneof from) {
+        to.tag = from.tag;
+        to.value = from.value;
+    }
+
+    /** {@code replace_f} of a struct: a new struct with one field replaced; the value is boxed the interpreter's way. */
+    public static CluRecord replaceField(CluRecord r, int field, Object value) {
+        Object[] fields = r.fields.clone();
+        fields[field] = value;
+        return new CluRecord(fields);
+    }
+
+    /** {@code equal} and {@code similar} of {@code null}: there is one value of the type. */
+    public static boolean nullEqual(Object a, Object b) {
+        return true;
+    }
+
     /** {@code equal} of arrays and of other mutable objects: the same object. */
     public static boolean same(Object a, Object b) {
         return a == b;

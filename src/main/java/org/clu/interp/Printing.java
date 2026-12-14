@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import org.clu.rt.CluArray;
 import org.clu.rt.CluRoutine;
 import org.clu.rt.CluSeq;
+import org.clu.rt.Forms;
 
 /**
  * The print operations of the built-in types. They write to a {@code pstream}, the library
@@ -71,65 +72,19 @@ final class Printing {
         return (Long) maxWidth.call(new Object[] { ps });
     }
 
-    /**
-     * Appends the printed form of a character: printable ASCII stands for itself, except the
-     * quote and the backslash; control characters are written as {@code \n}, {@code \t},
-     * {@code \p}, {@code \b}, {@code \r}, {@code \v} or {@code \^X}, delete as {@code \^?}; a
-     * character with the eighth bit set gets the prefix {@code \&} if its lower seven bits are
-     * printable and is written as {@code \!X} otherwise.
-     */
-    private static void escape(StringBuilder b, int c, char quote) {
-        boolean meta = (c & 0x80) != 0;
-        int low = c & 0x7f;
-        if (low == 0x7f) {
-            b.append(meta ? "\\!" : "\\^").append('?');
-        } else if (low == quote || low == '\\') {
-            b.append(meta ? "\\&" : "\\").append((char) low);
-        } else if (low >= ' ') {
-            b.append(meta ? "\\&" : "").append((char) low);
-        } else if (meta) {
-            b.append("\\!").append((char) (low + 0x40));
-        } else {
-            switch (low) {
-                case '\n' -> b.append("\\n");
-                case '\t' -> b.append("\\t");
-                case '\f' -> b.append("\\p");
-                case '\b' -> b.append("\\b");
-                case '\r' -> b.append("\\r");
-                case 0x0B -> b.append("\\v");
-                default -> b.append("\\^").append((char) (low + 0x40));
-            }
-        }
-    }
-
     void printChar(long c, Object ps) {
-        StringBuilder b = new StringBuilder("'");
-        escape(b, (int) c, '\'');
-        text(ps, b.append('\'').toString());
+        text(ps, Forms.charForm((char) c));
     }
 
     /** A string; only the first {@code 16 * max_width + 4} characters, then {@code ...}. */
     void printString(String s, Object ps) {
-        long limit = maxWidth(ps) * 16 + 4;
-        StringBuilder b = new StringBuilder("\"");
-        for (int i = 0; i < s.length(); i++) {
-            if (i >= limit) {
-                b.append("...");
-                break;
-            }
-            escape(b, s.charAt(i), '"');
-        }
-        text(ps, b.append('"').toString());
+        text(ps, Forms.stringForm(s, maxWidth(ps)));
     }
 
     /** {@code [low: e1, e2]}, with {@code [low..high: ...]} if the array is cut off. */
     void printArray(CluArray a, Object ps, Consumer<Object> element) {
         int size = a.size();
-        String head = "[" + a.low();
-        if (size >= maxWidth(ps)) {
-            head += ".." + a.high();
-        }
-        text(ps, head);
+        text(ps, Forms.arrayHead(a, maxWidth(ps)));
         if (start(ps, ": ") && size != 0) {
             for (int i = 0; i < size; i++) {
                 if (i != 0 && !pause(ps, ",")) {

@@ -95,6 +95,10 @@ public final class JvmProgram {
     /** The routine values, by class name. */
     private final Map<String, Ir.RoutineValue> values = new HashMap<>();
     private final Map<Object, String> valueNames = new HashMap<>();
+    /** The operations of the library written for each type they are used with, by class name. */
+    private final Map<String, Ir.Generic> generics = new HashMap<>();
+    private final Map<Ir.Generic, String> genericNames = new HashMap<>();
+    private final Map<Ir.Generic, Ir.Function> genericFunctions = new HashMap<>();
     /** The interfaces of routine values, by class name. */
     private final Map<String, Iface> interfaces = new HashMap<>();
     /** The keys of code that belongs to no routine instance: the methods of routine values. */
@@ -125,7 +129,8 @@ public final class JvmProgram {
                 return ClassHierarchyResolver.ClassHierarchyInfo.ofInterface();
             }
             if (bases.containsKey(name) || clones.containsKey(name) || instances.containsKey(name)
-                    || holders.containsKey(name) || values.containsKey(name) || name.equals(Gen.SIG_CLASS)
+                    || holders.containsKey(name) || values.containsKey(name) || generics.containsKey(name)
+                    || name.equals(Gen.SIG_CLASS)
                     || name.equals(Gen.ENV_CLASS)) {
                 return ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object);
             }
@@ -398,6 +403,33 @@ public final class JvmProgram {
         return name;
     }
 
+    /** The name of the class of a {@link Ir.Generic} operation. */
+    String generic(Ir.Generic g) {
+        String name = genericNames.get(g);
+        if (name == null) {
+            name = register(genericKey(g));
+            genericNames.put(g, name);
+            generics.put(name, g);
+        }
+        return name;
+    }
+
+    private static String genericKey(Ir.Generic g) {
+        return "g." + Names.builtinKey(g.owner(), g.name(), List.of());
+    }
+
+    /** The code of a {@link Ir.Generic} operation. */
+    Ir.Function genericFunction(Ir.Generic g) {
+        Ir.Function f = genericFunctions.get(g);
+        if (f == null) {
+            f = Lower.generic(index, g);
+            IrVerifier.verify(f);
+            genericFunctions.put(g, f);
+            functionKeys.put(f, genericKey(g));
+        }
+        return f;
+    }
+
     /** The name of the interface of routine values with these kinds. */
     String iface(boolean iter, List<Ir.Kind> params, List<Ir.Kind> results) {
         String name = register("p." + (iter ? "i." : "p.") + letters(params) + "." + letters(results));
@@ -489,6 +521,8 @@ public final class JvmProgram {
                 bytes = Gen.baseClass(this, className, kinds);
             } else if (holders.get(className) instanceof Ir.Holder h) {
                 bytes = new Gen(this, owns(h), className).generate();
+            } else if (generics.get(className) instanceof Ir.Generic g) {
+                bytes = new Gen(this, genericFunction(g), className).generate();
             } else if (values.get(className) instanceof Ir.RoutineValue v) {
                 bytes = new Gen(this, v, className).generate();
             } else if (interfaces.get(className) instanceof Iface i) {
