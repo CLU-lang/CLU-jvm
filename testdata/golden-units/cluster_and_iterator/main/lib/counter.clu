@@ -1,0 +1,14 @@
+counter = cluster is create, bump
+    rep = record[n: int]
+    create = proc () returns (cvt)
+        return(rep${n: 0})
+        end create
+    bump = proc (c: cvt) returns (int) signals (too_big(int))
+        c.n := c.n + step()
+        if c.n > 5 then signal too_big(c.n) end
+        return(c.n)
+        end bump
+    end counter
+upto = iter (n: int) yields (int)
+    for i: int in int$from_to(1, n) do yield(i * step()) end
+    end upto

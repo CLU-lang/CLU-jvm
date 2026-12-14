@@ -1,0 +1,9 @@
+% Two clusters in two units that use each other.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    f: forest := forest$add(forest$add(forest$empty(), tree$leaf(1)), tree$leaf(2))
+    t: tree := tree$node(10, f)
+    g: forest := forest$add(forest$empty(), t)
+    stream$putl(po, int$unparse(tree$sum(t)) || " " || int$unparse(forest$size(tree$kids(t))) || " "
+                    || int$unparse(forest$sum(g)))
+    end start_up

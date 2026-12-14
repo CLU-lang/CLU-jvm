@@ -1,0 +1,5 @@
+size = 3
+unit_name = "small"
+small_sizes = proc () returns (string)
+    return(unit_name || ":" || int$unparse(size))
+    end small_sizes

@@ -1,0 +1,8 @@
+% Own variables exist once for each instantiation, whichever unit uses it.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    tick[int]()
+    tick[int]()
+    stream$putl(po, int$unparse(tick[int]()) || " " || int$unparse(tick[bool]()) || " "
+                    || int$unparse(other()) || " " || int$unparse(tick[array[int]]()))
+    end start_up

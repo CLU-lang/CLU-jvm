@@ -1,0 +1,15 @@
+tree = cluster is leaf, node, sum, kids
+    rep = record[value: int, kids: forest]
+    leaf = proc (v: int) returns (cvt)
+        return(rep${value: v, kids: forest$empty()})
+        end leaf
+    node = proc (v: int, f: forest) returns (cvt)
+        return(rep${value: v, kids: f})
+        end node
+    sum = proc (t: cvt) returns (int)
+        return(t.value + forest$sum(t.kids))
+        end sum
+    kids = proc (t: cvt) returns (forest)
+        return(t.kids)
+        end kids
+    end tree

@@ -1,0 +1,12 @@
+apply = proc [t, u: type] (s: stack[t], f: proctype (t) returns (u)) returns (stack[u])
+            where t has equal: proctype (t, t) returns (bool),
+                  u has equal: proctype (u, u) returns (bool)
+    r: stack[u] := stack[u]$new()
+    for x: t in stack[t]$elements(s) do stack[u]$push(r, f(x)) end
+    return(r)
+    end apply
+count_made = proc [t: type] () returns (int)
+    own made: int := 0
+    made := made + 1
+    return(made)
+    end count_made

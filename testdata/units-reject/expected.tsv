@@ -1,0 +1,8 @@
+case	oracle32
+duplicate_module	accept
+equate_of_another_unit	reject
+interface_mismatch	accept
+missing_requirement	reject
+start_up_in_library	accept
+unexported_operation	reject
+wrong_argument_type	reject

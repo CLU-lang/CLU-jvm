@@ -11,6 +11,7 @@ import org.clu.rt.CluRoutine;
 import org.clu.rt.CluSignal;
 import org.clu.sema.Analysis;
 import org.clu.sema.Library;
+import org.clu.sema.Program;
 import org.clu.sema.Symbol;
 import org.clu.sema.Type;
 import org.clu.sema.TypeArg;
@@ -35,16 +36,33 @@ public final class Interpreter {
     private final Map<List<Object>, ClusterInstance> clusters = new HashMap<>();
 
     /**
-     * @param program a program without errors
+     * @param program a program of one unit, without errors
      */
     public Interpreter(Analysis program, World world, LanguageOptions options) {
+        this(Program.of(program), world, options);
+    }
+
+    /**
+     * @param program a program unit with its library units, without errors and with an
+     *                implementation for every module
+     */
+    public Interpreter(Program program, World world, LanguageOptions options) {
         if (program.hasErrors()) {
             throw new IllegalArgumentException("the program has errors");
         }
-        this.program = program;
+        if (program.main() == null) {
+            throw new IllegalArgumentException("there is no program unit");
+        }
+        if (!program.missingImplementations().isEmpty()) {
+            throw new IllegalArgumentException("no implementation for: "
+                    + String.join(", ", program.missingImplementations()));
+        }
+        this.program = program.main();
         this.world = world;
         this.builtins = new Builtins(this, world, options);
-        register(program);
+        for (Analysis a : program.units()) {
+            register(a);
+        }
         for (Analysis a : Library.get().sources()) {
             register(a);
         }
@@ -62,6 +80,11 @@ public final class Interpreter {
     /** Whether the program defines the procedure {@code start_up}. */
     public static boolean hasStartUp(Analysis program) {
         return startUp(program) != null;
+    }
+
+    /** Whether the program unit defines the procedure {@code start_up}. */
+    public static boolean hasStartUp(Program program) {
+        return program.main() != null && hasStartUp(program.main());
     }
 
     private static Symbol.Routine startUp(Analysis program) {

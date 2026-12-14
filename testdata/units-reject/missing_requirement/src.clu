@@ -1,0 +1,9 @@
+plain = cluster is make
+    rep = int
+    make = proc () returns (cvt)
+        return(1)
+        end make
+    end plain
+start_up = proc ()
+    b: box[plain] := box[plain]$make(plain$make())    % error: plain has no operation equal
+    end start_up

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -68,11 +69,19 @@ final class Checker {
     private final Analysis out;
     private final Scope global;
     /**
-     * The scope of the top-level equates of the unit. For a library module written in CLU it is
-     * local to its file, as each file of the library is a compilation unit of its own; otherwise
-     * it is the global scope.
+     * The scope of the top-level equates of the unit. It is local to the unit, as the equates of
+     * one compilation unit are not visible in another; only the equates of the library
+     * specifications are in the global scope.
      */
     private final Scope file;
+    /** The names of the modules that this unit has entered into the global scope. */
+    private final Set<String> modules = new HashSet<>();
+    /**
+     * The modules of an interface unit that another unit implements, with their
+     * implementations. They are not in the global scope: every use of the name refers to the
+     * implementation, and the interface is only compared with it.
+     */
+    private final Map<Symbol, Symbol> implemented = new LinkedHashMap<>();
     private final boolean library;
     private final boolean spec;
 
@@ -135,7 +144,7 @@ final class Checker {
     Checker(Analysis out, Scope global, boolean library, boolean spec) {
         this.out = out;
         this.global = global;
-        this.file = library && !spec ? new Scope(global, Scope.Level.GLOBAL) : global;
+        this.file = library && spec ? global : new Scope(global, Scope.Level.GLOBAL);
         this.library = library;
         this.spec = spec;
         this.scope = file;
@@ -217,14 +226,17 @@ final class Checker {
             switch (d) {
                 case Definition.Routine r -> {
                     Symbol.Routine symbol = new Symbol.Routine(r, null);
+                    symbol.unit = out.parse().source();
                     symbol.extended = extend;
-                    declareGlobal(symbol);
+                    declareModule(symbol);
                     setUp(symbol, file);
                 }
                 case Definition.Cluster c -> {
                     Symbol.Cluster symbol = new Symbol.Cluster(c, library);
+                    symbol.unit = out.parse().source();
                     symbol.extended = extend;
-                    declareGlobal(symbol);
+                    symbol.spec = spec;
+                    declareModule(symbol);
                     setUp(symbol);
                 }
                 case Equate e -> declareFile(new Symbol.Constant(e, file));
@@ -284,22 +296,53 @@ final class Checker {
         }
     }
 
+    /** Enters a module into the global scope, unless it is the interface of a module that has an implementation. */
+    private void declareModule(Symbol symbol) {
+        if (spec && !library) {
+            Symbol existing = global.local(symbol.name());
+            if (existing != null && existing.unit != null && !isInterface(existing)) {
+                implemented.put(symbol, existing);
+                record(symbol.declaration(), symbol);
+                return;
+            }
+        }
+        declareGlobal(symbol);
+    }
+
+    private static boolean isInterface(Symbol module) {
+        return module instanceof Symbol.Routine r ? r.spec : module instanceof Symbol.Cluster c && c.spec;
+    }
+
+    /**
+     * Enters a module into the global scope. Its name must be new there, also among the modules
+     * of the other units, and it may not be an equate of this unit.
+     */
     private void declareGlobal(Symbol symbol) {
         Symbol existing = global.local(symbol.name());
+        if (existing == null && file != global) {
+            existing = file.local(symbol.name());
+        }
         if (existing != null) {
-            error(symbol.declaration().span(), "duplicate definition of " + symbol.name());
+            SourceText other = existing.unit;
+            String where = other != null && other != out.parse().source() ? ", also defined in " + other.name() : "";
+            error(symbol.declaration().span(), "duplicate definition of " + symbol.name() + where);
             return;
         }
         global.put(symbol);
+        modules.add(symbol.name());
         record(symbol.declaration(), symbol);
     }
 
+    /**
+     * Enters a top-level equate into the scope of the unit. Its name must be new in the unit; it
+     * hides a module of another unit with the same name.
+     */
     private void declareFile(Symbol.Constant symbol) {
         if (file == global) {
             declareGlobal(symbol);
             return;
         }
-        if (file.local(symbol.name()) != null) {
+        if (file.local(symbol.name()) != null || modules.contains(symbol.name())) {
             error(symbol.declaration().span(), "duplicate definition of " + symbol.name());
             return;
         }
@@ -379,18 +422,38 @@ final class Checker {
 
     // ---------------------------------------------------------------- driver
 
-    /** Checks everything that {@link #collect} has entered. */
-    void checkAll() {
-        // Parameters first: headings refer to them.
+    /*
+     * A unit is checked in phases, after the definitions of all units have been collected. Each
+     * phase is run for all units before the next one starts, so that a unit sees the headings of
+     * the modules of every other unit, whatever the order of the units.
+     */
+
+    /** Phase 1: declares the parameters of the modules; headings refer to them. */
+    void declareParameters() {
         for (Symbol.Cluster c : out.clusters) {
             inContext(c, null, c.scope, () -> declareParams(c.node().parameters(), c.params, c.scope, c));
         }
         for (Symbol.Routine r : out.routines) {
             inContext(r.owner(), r, r.scope, () -> declareParams(r.node().parameters(), r.params, r.scope, r));
         }
+    }
+
+    /** Phase 2: the requirements that the clusters put on their parameters. */
+    void clusterRequirements() {
+        for (Symbol.Cluster c : out.clusters) {
+            inContext(c, null, c.scope, () -> c.requirements = requirements(c.node().where()));
+        }
+    }
+
+    /** Phase 3: the headings of the routines. */
+    void signatures() {
         for (Symbol.Routine r : out.routines) {
             signature(r);
         }
+    }
+
+    /** Phase 4: the bodies of the modules. */
+    void checkBodies() {
         for (Symbol.Cluster c : out.clusters) {
             beginModule(c.node().name(), c.node().routines(), c.node().equates());
             checkCluster(c);
@@ -440,6 +503,136 @@ final class Checker {
                     + s.kind() + " " + text);
         } else {
             externalUses.putIfAbsent(text, name);
+        }
+    }
+
+    /**
+     * The names of the modules of this interface unit that are in the global scope: those that
+     * no other unit implements.
+     */
+    List<String> unimplemented() {
+        return spec && !library ? List.copyOf(modules) : List.of();
+    }
+
+    /**
+     * Compares the modules of this interface unit with their implementations in other units.
+     * Needs the headings of all units.
+     */
+    void conformance() {
+        for (Map.Entry<Symbol, Symbol> e : implemented.entrySet()) {
+            Symbol declared = e.getKey();
+            Symbol actual = e.getValue();
+            String problem;
+            if (declared instanceof Symbol.Routine s && actual instanceof Symbol.Routine m) {
+                problem = difference(s, m, Map.of(), null);
+            } else if (declared instanceof Symbol.Cluster s && actual instanceof Symbol.Cluster m) {
+                problem = difference(s, m);
+            } else {
+                problem = "it is a " + actual.kind();
+            }
+            if (problem != null) {
+                error(declared.declaration().span(), "the interface of " + declared.name()
+                        + " does not match its implementation in " + actual.unit.name() + ": " + problem);
+            }
+        }
+    }
+
+    /** How the interface of a cluster differs from its implementation, or {@code null}. */
+    private String difference(Symbol.Cluster s, Symbol.Cluster m) {
+        Map<Symbol.Param, TypeArg> bindings = new HashMap<>();
+        if (!bind(s.params, m.params, bindings)) {
+            return "the parameters differ";
+        }
+        Set<String> declared = new java.util.TreeSet<>();
+        s.node().operations().forEach(n -> declared.add(n.text()));
+        Set<String> actual = new java.util.TreeSet<>();
+        m.node().operations().forEach(n -> actual.add(n.text()));
+        if (!declared.equals(actual)) {
+            return "it exports " + String.join(", ", actual);
+        }
+        Type self = selfType(m);
+        if (!sameRequirements(s.requirements, m.requirements, bindings, self)) {
+            return "the where clauses differ";
+        }
+        for (String name : declared) {
+            Symbol.Routine sr = s.routines.get(name);
+            Symbol.Routine mr = m.routines.get(name);
+            if (sr == null || mr == null) {
+                continue; // reported where the cluster is defined
+            }
+            String problem = difference(sr, mr, bindings, self);
+            if (problem != null) {
+                return "operation " + name + ": " + problem;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * How the interface of a routine differs from its implementation, or {@code null}.
+     *
+     * @param outer the parameters of the interface cluster, bound to those of the implementation
+     * @param self  the type of the implementing cluster, which {@code cvt} stands for to clients
+     */
+    private String difference(Symbol.Routine s, Symbol.Routine m, Map<Symbol.Param, TypeArg> outer, Type self) {
+        if (s.isIter() != m.isIter()) {
+            return "it is " + (m.isIter() ? "an iterator" : "a procedure");
+        }
+        Map<Symbol.Param, TypeArg> bindings = new HashMap<>(outer);
+        if (!bind(s.params, m.params, bindings)) {
+            return "the parameters differ";
+        }
+        Type declared = Type.substitute(signature(s), bindings, self);
+        Type actual = Type.substitute(signature(m), Map.of(), self);
+        if (!declared.equals(actual)) {
+            return "its type is " + actual;
+        }
+        if (!sameRequirements(s.requirements, m.requirements, bindings, self)) {
+            return "the where clauses differ";
+        }
+        return null;
+    }
+
+    /** Binds the parameters of an interface to those of the implementation; false if they do not agree. */
+    private static boolean bind(List<Symbol.Param> declared, List<Symbol.Param> actual,
+            Map<Symbol.Param, TypeArg> bindings) {
+        if (declared.size() != actual.size()) {
+            return false;
+        }
+        for (int i = 0; i < declared.size(); i++) {
+            Symbol.Param p = actual.get(i);
+            if (declared.get(i).isType() != p.isType() || !p.isType() && !declared.get(i).type().equals(p.type())) {
+                return false;
+            }
+            bindings.put(declared.get(i), p.isType() ? new ParamType(p) : new TypeArg.ParamConst(p));
+        }
+        return true;
+    }
+
+    private static boolean sameRequirements(List<Requirement> declared, List<Requirement> actual,
+            Map<Symbol.Param, TypeArg> bindings, Type self) {
+        Set<Requirement> mapped = new HashSet<>();
+        if (declared != null) {
+            for (Requirement q : declared) {
+                Symbol.Param p = bindings.get(q.param()) instanceof ParamType t ? t.param() : q.param();
+                mapped.add(new Requirement(p, q.operation(), (ApplyType) Type.substitute(q.type(), bindings, self)));
+            }
+        }
+        Set<Requirement> wanted = new HashSet<>();
+        if (actual != null) {
+            for (Requirement q : actual) {
+                wanted.add(new Requirement(q.param(), q.operation(), (ApplyType) Type.substitute(q.type(), Map.of(), self)));
+            }
+        }
+        return mapped.equals(wanted);
+    }
+
+    /** Reports a procedure {@code start_up} in a unit that is not the program. */
+    void forbidStartUp() {
+        for (Symbol.Routine r : out.routines) {
+            if (r.owner() == null && r.name().equals("start_up") && global.local("start_up") == r) {
+                error(r.declaration().span(), "start_up can only be defined in the program, not in a library unit");
+            }
         }
     }
 
@@ -500,14 +693,12 @@ final class Checker {
 
     private void checkCluster(Symbol.Cluster c) {
         inContext(c, null, c.scope, () -> {
-            c.requirements = requirements(c.node().where());
-            addConstraints(c.requirements);
             for (Equate e : c.node().equates()) {
                 if (c.scope.local(e.name().text()) instanceof Symbol.Constant k && k.node() == e) {
                     denotation(k);
                 }
             }
-            if (!library && !(c.scope.local("rep") instanceof Symbol.Constant)) {
+            if (!library && !spec && !(c.scope.local("rep") instanceof Symbol.Constant)) {
                 error(c.node().name().span(), "cluster " + c.name() + " has no rep equate");
             }
             c.rep = repType(c, null);
@@ -557,6 +748,9 @@ final class Checker {
         inContext(r.owner(), r, r.scope, () -> {
             Definition.Routine node = r.node();
             boolean cvtOk = r.owner() != null;
+            // The where clause first: the types of the heading may depend on it.
+            r.requirements = requirements(node.where());
+            addConstraints(r.requirements);
             List<Type> args = new ArrayList<>();
             for (Stmt.Decl d : node.arguments()) {
                 Type t = resolveType(d.type(), cvtOk);
@@ -569,7 +763,6 @@ final class Checker {
                 results.add(resolveType(t, cvtOk));
             }
             r.signature = new ApplyType(r.isIter(), args, results, signals(node.signals(), cvtOk));
-            r.requirements = requirements(node.where());
         });
         r.resolving = false;
         return r.signature;
@@ -609,7 +802,7 @@ final class Checker {
             }
             return Type.ERROR;
         }
-        if (use != null && !c.isLibrary()) {
+        if (use != null && !c.isLibrary() && !c.spec) {
             error(use, "cluster " + c.name() + " has no rep equate");
         }
         return Type.ERROR;

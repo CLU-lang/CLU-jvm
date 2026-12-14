@@ -1,0 +1,5 @@
+1 4 9 16 25 5
+equal
+different
+25 16 9 4 1 empty
+121

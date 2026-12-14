@@ -1,0 +1,4 @@
+start_up = proc ()
+    c: counter := counter$create()
+    n: int := counter$value(c)    % error: value is not exported
+    end start_up

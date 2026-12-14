@@ -1,0 +1,8 @@
+# include "consts"
+scaled = proc (n: int) returns (real) signals (too_big)
+    if n > limit then signal too_big end
+    return(real$i2r(n) * scale)
+    end scaled
+labels = proc () returns (names)
+    return(names$["a", "b", "c"])
+    end labels

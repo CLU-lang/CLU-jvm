@@ -1,0 +1,11 @@
+step = proc () returns (int)
+    return(2)
+    end step
+start_up = proc ()
+    po: stream := stream$primary_output()
+    c: counter := counter$create()
+    for i: int in upto(4) do
+        stream$puts(po, int$unparse(i) || ":" || int$unparse(counter$bump(c)) || " ")
+        end except when too_big(n: int): stream$puts(po, "too big " || int$unparse(n)) end
+    stream$putl(po, "")
+    end start_up

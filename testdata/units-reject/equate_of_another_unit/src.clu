@@ -1,0 +1,5 @@
+start_up = proc ()
+    if at_limit(limit) then    % error: limit is an equate of the library unit
+        stream$putl(stream$primary_output(), "yes")
+        end
+    end start_up

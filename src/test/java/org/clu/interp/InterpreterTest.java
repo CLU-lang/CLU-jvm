@@ -1,6 +1,7 @@
 package org.clu.interp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -474,5 +475,92 @@ class InterpreterTest {
                 """), java.nio.file.Path.of("."), org.clu.LanguageOptions.DEFAULT, new byte[0],
                 java.util.List.of("a", "b c"));
         assertEquals("[a b c ]\n", r.outText());
+    }
+
+    // ---------------------------------------------------------------- several units
+    // The expected outputs are those of the reference implementation.
+
+    @Test
+    void aProgramUsesAClusterAndAnIteratorOfALibraryUnit() {
+        String program = """
+                step = proc () returns (int)
+                    return(2)
+                    end step
+                start_up = proc ()
+                    po: stream := stream$primary_output()
+                    c: counter := counter$create()
+                    for i: int in upto(4) do
+                        stream$puts(po, int$unparse(i) || ":" || int$unparse(counter$bump(c)) || " ")
+                        end except when too_big(n: int): stream$puts(po, "too big " || int$unparse(n)) end
+                    stream$putl(po, "")
+                    end start_up
+                """;
+        String library = """
+                counter = cluster is create, bump
+                    rep = record[n: int]
+                    create = proc () returns (cvt)
+                        return(rep${n: 0})
+                        end create
+                    bump = proc (c: cvt) returns (int) signals (too_big(int))
+                        c.n := c.n + step()
+                        if c.n > 5 then signal too_big(c.n) end
+                        return(c.n)
+                        end bump
+                    end counter
+                upto = iter (n: int) yields (int)
+                    for i: int in int$from_to(1, n) do yield(i * step()) end
+                    end upto
+                """;
+        ProgramRunner.Result r = ProgramRunner.runUnits("prog.clu", program, "counter.clu", library);
+        assertEquals("2:2 4:4 too big 6\n", r.outText() + r.errText());
+        assertEquals(0, r.status());
+    }
+
+    /** Own variables exist once for each instantiation, whichever unit uses it. */
+    @Test
+    void ownVariablesOfAnInstantiationAreSharedByAllUnits() {
+        ProgramRunner.Result r = ProgramRunner.runUnits("prog.clu", """
+                start_up = proc ()
+                    po: stream := stream$primary_output()
+                    tick[int]()
+                    tick[int]()
+                    stream$putl(po, int$unparse(tick[int]()) || " " || int$unparse(tick[bool]()) || " "
+                                    || int$unparse(other()))
+                    end start_up
+                """, "tick.clu", """
+                tick = proc [t: type] () returns (int)
+                    own n: int := 0
+                    n := n + 1
+                    return (n)
+                    end tick
+                """, "other.clu", """
+                other = proc () returns (int)
+                    return (tick[int]())
+                    end other
+                """);
+        assertEquals("3 1 4\n", r.outText() + r.errText());
+    }
+
+    @Test
+    void polymorphicRecursionAcrossUnits() {
+        ProgramRunner.Result r = ProgramRunner.runUnits("prog.clu", """
+                start_up = proc ()
+                    stream$putl(stream$primary_output(), int$unparse(depth[int](5)))
+                    end start_up
+                """, "depth.clu", """
+                depth = proc [t: type] (n: int) returns (int)
+                    if n = 0 then return (0) end
+                    return (1 + depth[array[t]](n - 1))
+                    end depth
+                """);
+        assertEquals("5\n", r.outText() + r.errText());
+    }
+
+    @Test
+    void errorsOfALibraryUnitNameTheUnit() {
+        ProgramRunner.Result r = ProgramRunner.runUnits("prog.clu", "start_up = proc ()\n end start_up\n",
+                "lib.clu", "f = proc () returns (int)\n return(\"no\")\n end f\n");
+        assertEquals(-1, r.status());
+        assertTrue(r.errText().startsWith("lib.clu:2:"), r.errText());
     }
 }

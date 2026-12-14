@@ -1,0 +1,12 @@
+% Exceptions pass from unit to unit; the last one is not handled and ends the program.
+start_up = proc ()
+    ws = sequence[string]
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(parse_all(ws$["1", "20", "300"])))
+    stream$putl(po, int$unparse(parse_all(ws$["1", "-2", "3"])))
+        except when bad(w: string, n: int): stream$putl(po, "bad " || w || " " || int$unparse(n)) end
+    stream$putl(po, int$unparse(parse_all(ws$["1", "x"])))
+        except when failure(why: string): stream$putl(po, "failure: " || why) end
+    stream$putl(po, int$unparse(parse_all(ws$["7", "-8"])))
+    stream$putl(po, "not reached")
+    end start_up

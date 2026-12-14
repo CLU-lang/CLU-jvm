@@ -17,6 +17,8 @@ public abstract sealed class Symbol {
 
     private final String name;
     private final Name declaration;
+    /** The text of the unit that defines a top-level routine or cluster; {@code null} otherwise. */
+    SourceText unit;
 
     private Symbol(String name, Name declaration) {
         this.name = name;
@@ -30,6 +32,14 @@ public abstract sealed class Symbol {
     /** The declaring occurrence of the name. */
     public Name declaration() {
         return declaration;
+    }
+
+    /**
+     * The source text of the compilation unit that defines this top-level routine or cluster;
+     * {@code null} for every other symbol.
+     */
+    public SourceText unit() {
+        return unit;
     }
 
     /** A short description for messages, such as "variable" or "cluster". */
@@ -50,6 +60,7 @@ public abstract sealed class Symbol {
         List<Checker.Requirement> requirements;
         boolean resolvingRep;
         boolean extended;
+        boolean spec;
         Type rep = Type.ERROR;
         Scope scope;
 
@@ -66,6 +77,11 @@ public abstract sealed class Symbol {
         /** Whether the cluster comes from the library specifications. */
         public boolean isLibrary() {
             return library;
+        }
+
+        /** Whether this is only the interface of a cluster: headings without bodies. */
+        public boolean isSpecification() {
+            return spec;
         }
 
         public List<Param> params() {
@@ -146,8 +162,8 @@ public abstract sealed class Symbol {
         }
 
         /**
-         * Whether this is only the interface specification of a routine that is implemented
-         * outside of CLU.
+         * Whether this is only the interface specification of a routine: one of the library that
+         * is implemented outside of CLU, or one of an interface unit.
          */
         public boolean isSpecification() {
             return spec;

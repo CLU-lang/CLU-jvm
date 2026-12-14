@@ -247,6 +247,38 @@ file scope of the program. `pclu_run.sh` and `check_impl.py` copy the
 `*.equ` files next to a test program into its work directory
 (`tests/lib/lib_include`).
 
+### Programs of several units
+
+A program can be compiled from several files and linked from their object
+files. `pclu_run_units.sh` compiles all units of a case in one session:
+`pclu -spec a b src -opt -compile a b src`, then `plink -opt -o prog a.o b.o
+src.o`. `-spec` first puts the headings of all units into the type library,
+so the units can use each other in any order. What `oracle32` does
+(`tests/units`, `tests/units-reject`):
+
+- A unit is checked against the specifications of the modules it uses.
+  Without them the compiler reports `specifications for X missing`.
+- Top-level equates are local to their file. Two units can have equates with
+  the same name, and a unit cannot use an equate of another one.
+- Own variables of a parameterized routine exist once for each instantiation
+  in the whole program, whichever unit uses it (`own_instances`).
+- A parameterized routine can call itself with other parameters at every
+  level of a recursion (`polymorphic_recursion`).
+- A cluster of a unit can have the name of a library cluster such as
+  `random`; the program gets the cluster of the unit (`hide_library_module`).
+- A specification file (`.spc`) holds headings without bodies. A cluster in
+  it needs a `rep` equate, for example `rep = any`; without one the compiler
+  reports `REP undefined`.
+- Not checked: two units that define the same module, also `start_up`
+  (`duplicate_module`, `start_up_in_library`). Nothing is reported, and the
+  order of the files decides which definition a caller gets.
+- Not checked: whether a specification file agrees with the implementation
+  (`interface_mismatch`), and whether an object file was compiled against the
+  current heading of a module. A caller compiled against an old heading links
+  and runs with wrong values.
+
+The JVM implementation reports the three unchecked cases as errors.
+
 ## Compile-time checking
 
 What PCLU rejects, found with the tests in `tests/reject*` and `tests/accept*`

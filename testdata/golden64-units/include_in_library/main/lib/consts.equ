@@ -1,0 +1,3 @@
+limit = 5
+scale = 2.5
+names = sequence[string]

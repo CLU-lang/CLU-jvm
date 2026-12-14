@@ -1,0 +1,18 @@
+forest = cluster is empty, add, sum, size
+    rep = array[tree]
+    empty = proc () returns (cvt)
+        return(rep$new())
+        end empty
+    add = proc (f: cvt, t: tree) returns (cvt)
+        rep$addh(f, t)
+        return(f)
+        end add
+    sum = proc (f: cvt) returns (int)
+        s: int := 0
+        for t: tree in rep$elements(f) do s := s + tree$sum(t) end
+        return(s)
+        end sum
+    size = proc (f: cvt) returns (int)
+        return(rep$size(f))
+        end size
+    end forest

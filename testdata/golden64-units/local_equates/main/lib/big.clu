@@ -1,0 +1,5 @@
+size = 1000000
+unit_name = "big"
+big_sizes = proc () returns (string)
+    return(unit_name || ":" || int$unparse(size))
+    end big_sizes

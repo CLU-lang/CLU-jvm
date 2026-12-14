@@ -1,0 +1,4 @@
+depth = proc [t: type] (n: int) returns (int)
+    if n = 0 then return(0) end
+    return(1 + depth[array[t]](n - 1))
+    end depth

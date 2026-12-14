@@ -64,8 +64,11 @@ public final class Library {
         for (int i = 0; i < all.size(); i++) {
             checkers.get(i).collect(all.get(i).parse().unit());
         }
+        checkers.forEach(Checker::declareParameters);
+        checkers.forEach(Checker::clusterRequirements);
+        checkers.forEach(Checker::signatures);
+        checkers.forEach(Checker::checkBodies);
         for (int i = 0; i < all.size(); i++) {
-            checkers.get(i).checkAll();
             checkers.get(i).checkEquates(all.get(i).parse().unit());
         }
         List<String> problems = new ArrayList<>();

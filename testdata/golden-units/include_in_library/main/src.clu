@@ -1,0 +1,10 @@
+% A library unit takes its equates from an include file; the program does not see them.
+limit = "none"
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for i: int in int$from_to(4, 6) do
+        stream$putl(po, real$unparse(scaled(i)))
+        end except when too_big: stream$putl(po, "too big") end
+    for s: string in sequence[string]$elements(labels()) do stream$puts(po, s) end
+    stream$putl(po, " " || limit)
+    end start_up

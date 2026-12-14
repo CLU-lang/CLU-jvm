@@ -1,0 +1,12 @@
+% A cluster with the name of a library cluster.
+random = cluster is seed, next
+    rep = null
+    own state: int := 1
+    seed = proc (n: int)
+        state := n
+        end seed
+    next = proc (n: int) returns (int)
+        state := (state * 75 + 74) // 65537
+        return(state // n)
+        end next
+    end random

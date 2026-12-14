@@ -6,19 +6,22 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.clu.LanguageOptions;
 import org.clu.diag.Diagnostic;
 import org.clu.interp.Interpreter;
 import org.clu.interp.World;
 import org.clu.parse.AstPrinter;
-import org.clu.parse.ParseResult;
 import org.clu.parse.Parser;
 import org.clu.sema.Analysis;
+import org.clu.sema.InterfaceWriter;
+import org.clu.sema.Program;
 import org.clu.sema.Sema;
 import org.clu.source.SourceResolver;
 import org.clu.source.SourceText;
@@ -28,9 +31,15 @@ public final class Main {
 
     private static final String USAGE = """
             usage: clu [options] <source.clu> [arguments of the program]
-              --check         check the program and report problems, do not run it
-              --print         print the parsed program as CLU source text
-              --int-bits=N    width of int: 32 (default, the reference language) or 64
+                   clu [options] --interface <unit.clu>
+              --check           check the program and report problems, do not run it
+              --print           print the parsed program as CLU source text
+              --int-bits=N      width of int: 32 (default, the reference language) or 64
+              --lib PATH        a library unit that the program uses: a .clu file, a .spc
+                                file (headings only), or a directory with such files;
+                                may be given several times
+              --interface FILE  print the interface of the unit FILE as the text of a
+                                .spc file; the library units are used to check it
             """;
 
     /** Exit status for a wrong command line or a file that cannot be read. */
@@ -59,8 +68,11 @@ public final class Main {
         boolean print = false;
         int intBits = 32;
         String file = null;
+        String interfaceOf = null;
+        List<String> libraries = new ArrayList<>();
         List<String> programArgs = new ArrayList<>();
-        for (String arg : args) {
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
             if (file != null) {
                 programArgs.add(arg);
             } else if (arg.equals("--check")) {
@@ -71,6 +83,14 @@ public final class Main {
                 intBits = 32;
             } else if (arg.equals("--int-bits=64")) {
                 intBits = 64;
+            } else if (arg.startsWith("--lib=")) {
+                libraries.add(arg.substring("--lib=".length()));
+            } else if (arg.equals("--lib") && i + 1 < args.length) {
+                libraries.add(args[++i]);
+            } else if (arg.startsWith("--interface=")) {
+                interfaceOf = arg.substring("--interface=".length());
+            } else if (arg.equals("--interface") && i + 1 < args.length) {
+                interfaceOf = args[++i];
             } else if (arg.startsWith("-")) {
                 err.print(USAGE);
                 return EXIT_USAGE;
@@ -78,49 +98,67 @@ public final class Main {
                 file = arg;
             }
         }
-        if (file == null) {
+        if ((file == null) == (interfaceOf == null) || interfaceOf != null && (check || print)) {
             err.print(USAGE);
             return EXIT_USAGE;
         }
-        SourceText source;
-        try {
-            source = SourceText.read(Path.of(file));
-        } catch (NoSuchFileException e) {
-            err.println("clu: no such file: " + file);
-            return EXIT_USAGE;
-        } catch (IOException e) {
-            err.println("clu: cannot read " + file + ": " + e.getMessage());
-            return EXIT_USAGE;
-        }
         LanguageOptions options = new LanguageOptions(intBits);
-        ParseResult result = Parser.parse(source, options);
-        for (Diagnostic d : result.diagnostics()) {
-            err.println(d.format(source));
+
+        // The first unit is the program, or the unit whose interface is wanted.
+        List<Sema.Unit> units = new ArrayList<>();
+        try {
+            Path first = Path.of(file != null ? file : interfaceOf);
+            units.add(new Sema.Unit(Parser.parse(read(first), options),
+                    file != null ? Sema.Role.PROGRAM : Sema.Role.LIBRARY));
+            for (Path library : libraryFiles(libraries, first)) {
+                units.add(new Sema.Unit(Parser.parse(read(library), options),
+                        library.toString().endsWith(".spc") ? Sema.Role.INTERFACE : Sema.Role.LIBRARY));
+            }
+        } catch (UsageException e) {
+            err.println("clu: " + e.getMessage());
+            return EXIT_USAGE;
         }
-        if (result.hasErrors()) {
+        boolean errors = false;
+        for (Sema.Unit unit : units) {
+            for (Diagnostic d : unit.parse().diagnostics()) {
+                err.println(d.format(unit.parse().source()));
+            }
+            errors |= unit.parse().hasErrors();
+        }
+        if (errors) {
             return EXIT_ERRORS;
         }
         if (print) {
-            out.print(AstPrinter.print(result.unit()));
+            out.print(AstPrinter.print(units.get(0).parse().unit()));
             return 0;
         }
-        Analysis analysis = Sema.analyze(result, options, SourceResolver.FILES);
-        for (Diagnostic d : analysis.diagnostics()) {
-            err.println(d.format(source));
+        Program program = Sema.analyze(units, options, SourceResolver.FILES);
+        for (Analysis analysis : program.units()) {
+            for (Diagnostic d : analysis.diagnostics()) {
+                err.println(d.format(analysis.parse().source()));
+            }
         }
-        if (analysis.hasErrors()) {
+        if (program.hasErrors()) {
             return EXIT_ERRORS;
+        }
+        if (interfaceOf != null) {
+            out.print(InterfaceWriter.write(program.units().get(0), options));
+            return 0;
         }
         if (check) {
             return 0;
         }
-        if (!Interpreter.hasStartUp(analysis)) {
+        if (!Interpreter.hasStartUp(program)) {
             err.println("clu: " + file + " has no procedure start_up");
+            return EXIT_ERRORS;
+        }
+        if (!program.missingImplementations().isEmpty()) {
+            err.println("clu: no implementation for: " + String.join(", ", program.missingImplementations()));
             return EXIT_ERRORS;
         }
         OutputStream stdout = new BufferedOutputStream(out, 1 << 16);
         World world = new World(System.in, stdout, err, Path.of("").toAbsolutePath(), programArgs);
-        Interpreter interpreter = new Interpreter(analysis, world, options);
+        Interpreter interpreter = new Interpreter(program, world, options);
         // A CLU program may recurse deeply, and every CLU invocation takes several Java frames.
         int[] status = { EXIT_INTERNAL };
         Throwable[] crash = { null };
@@ -151,5 +189,70 @@ public final class Main {
             }
         }
         return status[0];
+    }
+
+    /** A problem with the command line or with a file that is named there. */
+    private static final class UsageException extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        UsageException(String message) {
+            super(message);
+        }
+    }
+
+    private static SourceText read(Path file) throws UsageException {
+        try {
+            return SourceText.read(file);
+        } catch (NoSuchFileException e) {
+            throw new UsageException("no such file: " + file);
+        } catch (IOException e) {
+            throw new UsageException("cannot read " + file + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * The files of the library units: each path is a {@code .clu} or {@code .spc} file, or a
+     * directory, which stands for the files of these two kinds in it, in the order of their
+     * names. A file is taken once, and {@code first} is left out, so that the program can be in
+     * a directory of library units.
+     */
+    private static List<Path> libraryFiles(List<String> paths, Path first) throws UsageException {
+        List<Path> files = new ArrayList<>();
+        for (String name : paths) {
+            Path path = Path.of(name);
+            List<Path> found = new ArrayList<>();
+            if (Files.isDirectory(path)) {
+                try (Stream<Path> entries = Files.list(path)) {
+                    entries.filter(f -> isUnit(f) && Files.isRegularFile(f)).sorted().forEach(found::add);
+                } catch (IOException e) {
+                    throw new UsageException("cannot read " + name + ": " + e.getMessage());
+                }
+            } else if (!Files.exists(path)) {
+                throw new UsageException("no such file: " + name);
+            } else if (!isUnit(path)) {
+                throw new UsageException("not a .clu or .spc file: " + name);
+            } else {
+                found.add(path);
+            }
+            for (Path f : found) {
+                if (!isSame(f, first) && files.stream().noneMatch(g -> isSame(f, g))) {
+                    files.add(f);
+                }
+            }
+        }
+        return files;
+    }
+
+    private static boolean isUnit(Path file) {
+        String name = file.getFileName().toString();
+        return name.endsWith(".clu") || name.endsWith(".spc");
+    }
+
+    private static boolean isSame(Path a, Path b) {
+        try {
+            return Files.isSameFile(a, b);
+        } catch (IOException e) {
+            return a.toAbsolutePath().normalize().equals(b.toAbsolutePath().normalize());
+        }
     }
 }

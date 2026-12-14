@@ -1,0 +1,20 @@
+% A parameterized cluster with a where clause, used with two types and by a routine of a third unit.
+start_up = proc ()
+    si = stack[int]
+    ss = stack[string]
+    po: stream := stream$primary_output()
+    s: si := si$new()
+    for i: int in int$from_to(1, 5) do si$push(s, i * i) end
+    t: ss := apply[int, string](s, int$unparse)
+    for x: string in ss$elements(t) do stream$puts(po, x || " ") end
+    stream$putl(po, int$unparse(ss$size(t)))
+    u: si := si$new()
+    for i: int in int$from_to(1, 5) do si$push(u, i * i) end
+    if s = u then stream$putl(po, "equal") end
+    si$pop(u)
+    if s ~= u then stream$putl(po, "different") end
+    while true do stream$puts(po, ss$pop(t) || " ") end
+        except when empty: stream$putl(po, "empty") end
+    stream$putl(po, int$unparse(count_made[si]()) || int$unparse(count_made[si]())
+                    || int$unparse(count_made[ss]()))
+    end start_up

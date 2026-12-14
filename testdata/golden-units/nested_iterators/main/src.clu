@@ -1,0 +1,9 @@
+% An iterator of one unit uses an iterator of another; the loop is left early.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for a, b: int in pairs(8) do
+        if a + b > 12 then break end
+        stream$puts(po, int$unparse(a) || "," || int$unparse(b) || " ")
+        end
+    stream$putl(po, "")
+    end start_up

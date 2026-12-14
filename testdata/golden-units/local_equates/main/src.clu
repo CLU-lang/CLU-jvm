@@ -1,0 +1,6 @@
+% The equates of a unit are not visible in another unit.
+size = "program"
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, small_sizes() || " " || big_sizes() || " " || size)
+    end start_up

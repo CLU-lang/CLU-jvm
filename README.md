@@ -59,9 +59,15 @@ to use another one, or just have a JDK 25 in `JAVA_HOME`.
 
 ```
 clu [options] <source.clu> [arguments of the program]
-  --check         check the program and report problems, do not run it
-  --print         print the parsed program as CLU source text
-  --int-bits=N    width of int: 32 (default, the reference language) or 64
+clu [options] --interface <unit.clu>
+  --check           check the program and report problems, do not run it
+  --print           print the parsed program as CLU source text
+  --int-bits=N      width of int: 32 (default, the reference language) or 64
+  --lib PATH        a library unit that the program uses: a .clu file, a .spc
+                    file (headings only), or a directory with such files;
+                    may be given several times
+  --interface FILE  print the interface of the unit FILE as the text of a
+                    .spc file; the library units are used to check it
 ```
 
 Without `--check` or `--print` the program is run: `start_up` is invoked, the
@@ -71,6 +77,35 @@ current directory.
 Exit status: that of the program (0, or 255 after an unhandled exception,
 which prints `failure: <text>` on standard error); 1 if the program has
 errors; 2 for a wrong command line; 3 for an internal error.
+
+### Programs of several units
+
+A program can consist of several source files (units): the program itself,
+which defines `start_up`, and library units given with `--lib`.
+
+```
+clu --lib lib prog.clu                    # all *.clu and *.spc files in lib/
+clu --lib stack.clu --lib queue.clu prog.clu
+```
+
+- The modules of all units share one name space. The units are checked
+  together, so they can use each other in any order.
+- Two units cannot define the same module. A module of a unit hides a module
+  of the bundled library with the same name.
+- Top-level equates are visible only in their own unit. Shared equates go
+  into an include file.
+- Only the program defines `start_up`.
+
+`clu --interface unit.clu` prints the interface of a unit: the headings of
+its modules, with equates expanded, in the form of a PCLU specification file.
+A `.spc` file given with `--lib` is an interface unit. It is enough to check
+a program (`--check`); to run it, every module needs its implementation. If
+both the interface and the implementation of a module are given, they must
+agree. An interface names the width of `int` it was written for and cannot be
+used with the other width.
+
+`docs/separate-compilation.md` has the design, including the plan for
+compiled libraries.
 
 ## Tests
 
@@ -86,6 +121,10 @@ errors; 2 for a wrong command line; 3 for an internal error.
   wrong programs, each with a `% error` comment on the line that must get an
   error, and correct programs at the edges of the rules. The reference
   implementation agrees with every case; the messages are not compared.
+- the same for programs of several units: golden cases in
+  `testdata/golden-units` and `testdata/golden64-units` (`src.clu` with the
+  library units in `lib/`), and wrong programs in `testdata/units-reject`
+  (`UnitRejectTest`).
 
 `src/test/resources/golden-pass.txt` lists the golden cases that pass. A
 listed case that fails breaks the build; the list may only grow
@@ -199,6 +238,8 @@ compiled reference programs.
 | `testdata/golden/` | expected stdout, stderr and exit status per program, with the input of the case |
 | `testdata/golden64/` | the same from the 64-bit build, run with `--int-bits=64` |
 | `testdata/golden-solutions/`, `testdata/golden64-solutions/` | the same for the new Rosetta Code solutions of the oracle harness (`solutions/`), from the 32-bit and the 64-bit build |
+| `testdata/golden-units/`, `testdata/golden64-units/` | golden cases for programs of several units: `src.clu`, the library units in `lib/`, and the expected output |
+| `testdata/units-reject/` | wrong programs of several units; `expected.tsv` has the verdict of the reference, which accepts some of them (`README.md` there) |
 | `testdata/spec/`, `testdata/spec64/` | conformance tests derived from the reference manual (`int`, `array$trim`) and, for the bit operations and hash routines, from `testdata/pclu-notes.md` |
 | `testdata/lib/`, `testdata/lib64/` | tests of the libraries and of `stream`, expected output from the reference |
 | `testdata/reject/`, `testdata/reject64/` | wrong programs (and programs that deserve a warning); `expected.tsv` has the verdict and first message of the reference |

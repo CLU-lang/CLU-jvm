@@ -51,15 +51,38 @@ final class ProgramRunner {
 
     static Result run(SourceText source, Path directory, LanguageOptions options, byte[] stdin,
             List<String> arguments) {
-        ParseResult parse = Parser.parse(source, options);
-        Analysis analysis = Sema.analyze(parse, options, org.clu.source.SourceResolver.FILES);
+        return run(source, List.of(), directory, options, stdin, arguments);
+    }
+
+    /** Runs a program made of several units, given as name and text; the first unit is the program. */
+    static Result runUnits(String... namesAndTexts) {
+        List<SourceText> units = new java.util.ArrayList<>();
+        for (int i = 0; i < namesAndTexts.length; i += 2) {
+            units.add(new SourceText(namesAndTexts[i], namesAndTexts[i + 1]));
+        }
+        return run(units.get(0), units.subList(1, units.size()), Path.of("."), LanguageOptions.DEFAULT, new byte[0],
+                List.of());
+    }
+
+    /** Runs a program with its library units. */
+    static Result run(SourceText source, List<SourceText> libraries, Path directory, LanguageOptions options,
+            byte[] stdin, List<String> arguments) {
+        List<Sema.Unit> units = new java.util.ArrayList<>();
+        units.add(new Sema.Unit(Parser.parse(source, options), Sema.Role.PROGRAM));
+        for (SourceText library : libraries) {
+            units.add(new Sema.Unit(Parser.parse(library, options), Sema.Role.LIBRARY));
+        }
+        org.clu.sema.Program analysis = Sema.analyze(units, options, org.clu.source.SourceResolver.FILES);
         if (analysis.hasErrors() || !Interpreter.hasStartUp(analysis)) {
             StringBuilder messages = new StringBuilder();
-            for (Diagnostic d : parse.diagnostics()) {
-                messages.append(d.format(source)).append('\n');
-            }
-            for (Diagnostic d : analysis.diagnostics()) {
-                messages.append(d.format(source)).append('\n');
+            for (Analysis a : analysis.units()) {
+                SourceText text = a.parse().source();
+                for (Diagnostic d : a.parse().diagnostics()) {
+                    messages.append(d.format(text)).append('\n');
+                }
+                for (Diagnostic d : a.diagnostics()) {
+                    messages.append(d.format(text)).append('\n');
+                }
             }
             if (messages.isEmpty()) {
                 messages.append("no procedure start_up\n");

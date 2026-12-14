@@ -1,0 +1,5 @@
+% Every level of the recursion uses another instantiation of depth.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(depth[int](5)) || " " || int$unparse(depth[string](12)))
+    end start_up

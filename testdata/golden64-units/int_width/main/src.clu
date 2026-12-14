@@ -1,0 +1,6 @@
+% The width of int is the same in all units of a program.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, power_text(2, 30) || " " || power_text(2, 40) || " " || power_text(3, 39) || " "
+                    || power_text(7, 30))
+    end start_up

@@ -32,6 +32,7 @@ import java.util.stream.Stream;
 
 import org.clu.LanguageOptions;
 import org.clu.testing.TestData;
+import org.clu.source.SourceText;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -46,7 +47,9 @@ import org.junit.jupiter.api.io.TempDir;
  * with a 32-bit {@code int}, and {@code golden64/}, made by a 64-bit build of it; the second set
  * runs with {@code --int-bits=64} and is skipped if the test data does not contain it. The new
  * Rosetta Code solutions of the oracle harness form two more sets in the same way,
- * {@code golden-solutions/} and {@code golden64-solutions/}.
+ * {@code golden-solutions/} and {@code golden64-solutions/}. Programs that consist of several
+ * units ({@code src.clu} and the library units {@code lib/*.clu}) are in {@code golden-units/}
+ * and {@code golden64-units/}.
  *
  * <p>The file {@code golden-pass.txt} ({@code golden64-pass.txt}) lists the cases that pass. A
  * listed case that fails fails the test; a case that passes without being listed is reported.
@@ -227,7 +230,8 @@ class GoldenTest {
             cpuStart.set(cpuTime(self));
             runner.set(self);
             try {
-                return ProgramRunner.run(c.dir().resolve("src.clu"), options, cwd, stdin, arguments);
+                return ProgramRunner.run(SourceText.read(c.dir().resolve("src.clu")), libraryUnits(c.dir()), cwd,
+                        options, stdin, arguments);
             } finally {
                 cpuUsed.set(cpuTime(self) - cpuStart.get());
             }
@@ -298,6 +302,23 @@ class GoldenTest {
         return s.length() > 70 ? s.substring(0, 70) + "..." : s;
     }
 
+    /** The library units of a case that consists of several units: the files {@code lib/*.clu}. */
+    private static List<SourceText> libraryUnits(Path dir) throws IOException {
+        Path lib = dir.resolve("lib");
+        if (!Files.isDirectory(lib)) {
+            return List.of();
+        }
+        List<Path> files;
+        try (Stream<Path> entries = Files.list(lib)) {
+            files = entries.filter(f -> f.getFileName().toString().endsWith(".clu")).sorted().toList();
+        }
+        List<SourceText> units = new ArrayList<>();
+        for (Path f : files) {
+            units.add(SourceText.read(f));
+        }
+        return units;
+    }
+
     @Test
     void goldenCases(@TempDir Path temp) throws IOException {
         run(new Suite("golden", LanguageOptions.DEFAULT), temp);
@@ -320,6 +341,21 @@ class GoldenTest {
     @Test
     void golden64SolutionCases(@TempDir Path temp) throws IOException {
         Suite suite = new Suite("golden64-solutions", new LanguageOptions(64));
+        assumeTrue(Files.isDirectory(suite.dir()), "no " + suite.dir());
+        run(suite, temp);
+    }
+
+    /** Programs that consist of several units: {@code src.clu} and the library units in {@code lib/}. */
+    @Test
+    void goldenUnitCases(@TempDir Path temp) throws IOException {
+        Suite suite = new Suite("golden-units", LanguageOptions.DEFAULT);
+        assumeTrue(Files.isDirectory(suite.dir()), "no " + suite.dir());
+        run(suite, temp);
+    }
+
+    @Test
+    void golden64UnitCases(@TempDir Path temp) throws IOException {
+        Suite suite = new Suite("golden64-units", new LanguageOptions(64));
         assumeTrue(Files.isDirectory(suite.dir()), "no " + suite.dir());
         run(suite, temp);
     }

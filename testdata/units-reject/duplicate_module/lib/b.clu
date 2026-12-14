@@ -1,0 +1,3 @@
+twice = proc (n: int) returns (int)    % error: also defined in a.clu
+    return(n + n)
+    end twice

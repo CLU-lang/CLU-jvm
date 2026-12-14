@@ -1,0 +1,5 @@
+checked = proc (s: string) returns (int) signals (negative(int))
+    n: int := int$parse(s)
+    if n < 0 then signal negative(n) end
+    return(n)
+    end checked

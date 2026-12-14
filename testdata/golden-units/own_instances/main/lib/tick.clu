@@ -1,0 +1,5 @@
+tick = proc [t: type] () returns (int)
+    own n: int := 0
+    n := n + 1
+    return(n)
+    end tick

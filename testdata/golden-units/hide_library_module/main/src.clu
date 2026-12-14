@@ -1,0 +1,9 @@
+% The module of a unit hides the library module with the same name.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    random$seed(7)
+    for i: int in int$from_to(1, 6) do
+        stream$puts(po, int$unparse(random$next(100)) || " ")
+        end
+    stream$putl(po, "")
+    end start_up

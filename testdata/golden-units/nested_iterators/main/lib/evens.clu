@@ -1,0 +1,5 @@
+evens = iter (lo, hi: int) yields (int)
+    for i: int in int$from_to(lo, hi) do
+        if i // 2 = 0 then yield(i) end
+        end
+    end evens

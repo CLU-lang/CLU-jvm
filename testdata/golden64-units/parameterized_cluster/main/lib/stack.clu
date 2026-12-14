@@ -1,0 +1,30 @@
+stack = cluster [t: type] is new, push, pop, empty, size, elements, equal
+            where t has equal: proctype (t, t) returns (bool)
+    rep = array[t]
+    new = proc () returns (cvt)
+        return(rep$new())
+        end new
+    push = proc (s: cvt, x: t)
+        rep$addh(s, x)
+        end push
+    pop = proc (s: cvt) returns (t) signals (empty)
+        return(rep$remh(s))
+            except when bounds: signal empty end
+        end pop
+    empty = proc (s: cvt) returns (bool)
+        return(rep$size(s) = 0)
+        end empty
+    size = proc (s: cvt) returns (int)
+        return(rep$size(s))
+        end size
+    elements = iter (s: cvt) yields (t)
+        for x: t in rep$elements(s) do yield(x) end
+        end elements
+    equal = proc (a, b: cvt) returns (bool)
+        if rep$size(a) ~= rep$size(b) then return(false) end
+        for i: int in rep$indexes(a) do
+            if a[i] ~= b[i] then return(false) end
+            end
+        return(true)
+        end equal
+    end stack

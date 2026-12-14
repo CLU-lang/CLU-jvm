@@ -1,0 +1,13 @@
+slug	unit	exit_status
+cluster_and_iterator	main	0
+hide_library_module	main	0
+include_in_library	main	0
+input_and_arguments	main	0
+int_width	main	0
+local_equates	main	0
+mutual_clusters	main	0
+nested_iterators	main	0
+own_instances	main	0
+parameterized_cluster	main	0
+polymorphic_recursion	main	0
+signals_across_units	main	255

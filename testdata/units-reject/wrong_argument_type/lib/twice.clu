@@ -1,0 +1,3 @@
+twice = proc (n: int) returns (int)
+    return(2 * n)
+    end twice

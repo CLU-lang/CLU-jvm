@@ -1,0 +1,7 @@
+pairs = iter (n: int) yields (int, int)
+    for a: int in evens(1, n) do
+        for b: int in evens(a, n) do
+            yield(a, b)
+            end
+        end
+    end pairs

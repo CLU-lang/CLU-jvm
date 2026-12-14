@@ -1,0 +1,4 @@
+power_text = proc (base, n: int) returns (string)
+    return(int$unparse(base ** n))
+        except when overflow: return("overflow") end
+    end power_text

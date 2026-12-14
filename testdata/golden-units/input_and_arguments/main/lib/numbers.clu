@@ -1,0 +1,6 @@
+numbers = iter () yields (int)
+    pi: stream := stream$primary_input()
+    while true do
+        yield(int$parse(stream$getl(pi)))
+        end except when end_of_file: end
+    end numbers

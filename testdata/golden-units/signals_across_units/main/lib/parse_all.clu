@@ -1,0 +1,8 @@
+parse_all = proc (words: sequence[string]) returns (int) signals (bad(string, int))
+    sum: int := 0
+    for i: int in int$from_to(1, sequence[string]$size(words)) do
+        sum := sum + checked(words[i])
+            except when negative(n: int): signal bad(words[i], n) end
+        end
+    return(sum)
+    end parse_all

@@ -1,0 +1,3 @@
+other = proc () returns (int)
+    return(tick[int]())
+    end other

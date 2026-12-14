@@ -1,0 +1,4 @@
+limit = 10
+at_limit = proc (n: int) returns (bool)
+    return(n = limit)
+    end at_limit
