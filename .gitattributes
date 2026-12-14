@@ -6,4 +6,5 @@ mvnw text eol=lf
 
 #*.spc linguist-language=Modula-2
 #*.spc linguist-language=Ada linguist-detectable=false
-*.spc linguist-language=Ruby linguist-vendored
+#*.spc linguist-language=Ruby linguist-vendored
+*.spc linguist-language=MATLAB -linguist-vendored
