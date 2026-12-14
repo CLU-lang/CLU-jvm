@@ -1,0 +1,10 @@
+% Record fields in any order; arrays with a low bound (manual 10.6).
+rec = record[name: string, age: int]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    r: rec := rec${age: 3, name: "Ann"}
+    a: array[int] := array[int]$[0: 2, 3]
+    s: sequence[string] := sequence[string]$["x", "y"]
+    stream$putl(po, r.name || int$unparse(array[int]$low(a)) || s[2])
+    end start_up

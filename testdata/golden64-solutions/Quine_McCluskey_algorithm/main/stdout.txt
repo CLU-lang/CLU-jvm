@@ -1,0 +1,9 @@
+Minterms 1, 2, 5 with don't-cares 0, 7:
+0X0 X01
+  = A'C' + B'C
+Minterms 4, 8, 10, 11, 12, 15 with don't-cares 9, 14:
+X100 10XX 1X1X
+  = BC'D' + AB' + AC
+Minterms 0, 1, 2, 5, 6, 7 (no don't-cares):
+0X0 X01 11X
+  = A'C' + B'C + AB

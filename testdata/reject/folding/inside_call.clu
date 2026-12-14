@@ -1,0 +1,5 @@
+% PCLU computes an operator expression of constants when it compiles; if it signals, that is an error.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(2147483647 + 1))   % error
+    end start_up

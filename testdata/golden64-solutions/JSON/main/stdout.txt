@@ -1,0 +1,41 @@
+Loading a JSON string:
+  { "foo": 1, "bar": [10, "apples"] }
+foo = 1
+bar[1] is a number: 10
+bar[2] is a string: "apples"
+written back: {"foo":1,"bar":[10,"apples"]}
+
+A larger document, indented:
+{
+  "name": "Widget \"Pro\"",
+  "price": 12.5e-1,
+  "tags": [
+    "a/b",
+    "tab\there"
+  ],
+  "stock": {
+    "left": 3,
+    "right": null,
+    "backorder": false
+  },
+  "empty": [],
+  "café": true,
+  "note": "line 1\nline 2"
+}
+
+Creating a new data structure and writing it as JSON:
+{"blue":[1,2],"ocean":"water"}
+{"foo":2,"bar":["20","oranges"],"nested":{"blue":[1,2],"ocean":"water"},"ok":true,"nothing":null}
+and read back, it is the same: {"foo":2,"bar":["20","oranges"],"nested":{"blue":[1,2],"ocean":"water"},"ok":true,"nothing":null}
+
+Invalid JSON:
+  {"a": 1,}  -->  expected a string as key at position 9
+  [1 2]  -->  expected ',' at position 4
+  "open  -->  unterminated string at position 6
+  {"a" 1}  -->  expected ':' at position 6
+  01  -->  leading zero at position 2
+  [1, 2] x  -->  unexpected text after the value at position 8
+  {"a": 1, "a": 2}  -->  duplicate key "a" at position 16
+  [tru]  -->  unexpected character 't' at position 2
+  -  -->  expected a digit at position 2
+  "\x"  -->  bad escape at position 3

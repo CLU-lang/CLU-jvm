@@ -1,0 +1,9 @@
+% A routine can only signal the exceptions of its signals clause (manual 12.1).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    check(1)
+    end start_up
+
+check = proc (n: int)
+    if n < 0 then signal negative end   % error
+    end check

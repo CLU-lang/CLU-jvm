@@ -1,0 +1,119 @@
+% Rosetta Code: Determinant and permanent
+% https://rosettacode.org/wiki/Determinant_and_permanent
+% Both are sums over all permutations of the columns. An iterator yields
+% the permutations by Heap's method, where each one differs from the one
+% before by a swap, so that the sign simply alternates. For the matrix of
+% a permutation of orthonormal basis vectors the determinant is the
+% Levi-Civita symbol of the permutation. The sums are bigints.
+
+matrix = array[array[int]]
+
+% All permutations of 1..n with their signs, by Heap's method.
+permutations = iter (n: int) yields (array[int], int)
+    p: array[int] := array[int]$new()
+    for i: int in int$from_to(1, n) do array[int]$addh(p, i) end
+    c: array[int] := array[int]$fill(0, n, 0)    % c[i] counts swaps at level i
+    sign: int := 1
+    yield (p, sign)
+    i: int := 1
+    while i < n do
+        if c[i] < i then
+            j: int := 0
+            if i // 2 = 1 then j := c[i] end
+            t: int := p[j + 1]
+            p[j + 1] := p[i + 1]
+            p[i + 1] := t
+            sign := -sign
+            yield (p, sign)
+            c[i] := c[i] + 1
+            i := 1
+        else
+            c[i] := 0
+            i := i + 1
+        end
+        end
+    end permutations
+
+det_perm = proc (a: matrix) returns (bigint, bigint)
+    n: int := matrix$size(a)
+    det: bigint := bigint$i2bi(0)
+    perm: bigint := bigint$i2bi(0)
+    for p: array[int], sign: int in permutations(n) do
+        prod: bigint := bigint$i2bi(1)
+        for i: int in int$from_to(1, n) do
+            prod := prod * bigint$i2bi(a[i][p[i]])
+            end
+        perm := perm + prod
+        if sign > 0 then det := det + prod else det := det - prod end
+        end
+    return (det, perm)
+    end det_perm
+
+pad = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := " " || s end
+    return (s)
+    end pad
+
+show = proc (po: stream, a: matrix)
+    width: int := 1
+    for row: array[int] in matrix$elements(a) do
+        for x: int in array[int]$elements(row) do
+            width := int$max(width, string$size(int$unparse(x)))
+            end
+        end
+    for row: array[int] in matrix$elements(a) do
+        line: string := ""
+        for x: int in array[int]$elements(row) do
+            line := line || " " || pad(int$unparse(x), width)
+            end
+        stream$putl(po, line)
+        end
+    det, perm: bigint := det_perm(a)
+    stream$putl(po, "determinant: " || bigint$unparse(det) ||
+                    "   permanent: " || bigint$unparse(perm))
+    stream$putl(po, "")
+    end show
+
+% The n x n matrix with rows r, r + step, ... starting at first.
+ramp = proc (n, first, step: int) returns (matrix)
+    a: matrix := matrix$new()
+    for i: int in int$from_to(0, n - 1) do
+        row: array[int] := array[int]$new()
+        for j: int in int$from_to(0, n - 1) do
+            array[int]$addh(row, first + i * step + j)
+            end
+        matrix$addh(a, row)
+        end
+    return (a)
+    end ramp
+
+% The matrix whose rows are the unit vectors e[p[1]], ..., e[p[n]].
+basis = proc (p: sequence[int]) returns (matrix)
+    n: int := sequence[int]$size(p)
+    a: matrix := matrix$new()
+    for k: int in sequence[int]$elements(p) do
+        row: array[int] := array[int]$fill(1, n, 0)
+        row[k] := 1
+        matrix$addh(a, row)
+        end
+    return (a)
+    end basis
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    show(po, matrix$[array[int]$[1, 2], array[int]$[3, 4]])
+    show(po, matrix$[array[int]$[-2, 2, -3], array[int]$[-1, 1, 3], array[int]$[2, 0, -1]])
+    show(po, ramp(4, 1, 3))
+    show(po, ramp(5, 0, 5))
+    show(po, matrix$[array[int]$[2, 9, 4, 7, 1, 8],
+                     array[int]$[3, 5, 1, 6, 2, 4],
+                     array[int]$[8, 1, 6, 3, 5, 7],
+                     array[int]$[4, 3, 8, 1, 9, 2],
+                     array[int]$[9, 5, 7, 2, 6, 3],
+                     array[int]$[1, 6, 2, 8, 4, 5]])
+    stream$putl(po, "Orthonormal basis vectors, the determinant is the Levi-Civita symbol:")
+    stream$putl(po, "")
+    show(po, basis(sequence[int]$[2, 3, 1]))
+    show(po, basis(sequence[int]$[2, 1, 3]))
+    show(po, basis(sequence[int]$[4, 1, 3, 2]))
+    end start_up

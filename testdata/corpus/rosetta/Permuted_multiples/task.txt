@@ -1,0 +1,2 @@
+Permuted multiples
+https://rosettacode.org/wiki/Permuted_multiples

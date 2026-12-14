@@ -1,0 +1,108 @@
+% Rosetta Code: Algebraic data types
+% https://rosettacode.org/wiki/Algebraic_data_types
+% Insertion into a red-black tree after Okasaki. The tree is a oneof of
+% the empty tree and a node, and the four cases in which balance rotates
+% are found by tagcase on the node and on its red child and grandchild.
+% Trees are never changed; an insertion builds the new path. Follows the
+% Java solution and prints the tree of 1..16 the same way.
+
+rbtree = cluster [t: type] is empty, insert, unparse
+        where t has lt: proctype (t, t) returns (bool),
+                    unparse: proctype (t) returns (string)
+
+    node = struct[color: char, left: rbtree[t], value: t, right: rbtree[t]]
+    rep = oneof[empty: null, node: node]
+
+    empty = proc () returns (cvt)
+        return (rep$make_empty(nil))
+        end empty
+
+    make = proc (c: char, l: rbtree[t], v: t, r: rbtree[t]) returns (rbtree[t])
+        return (up(rep$make_node(node${color: c, left: l, value: v, right: r})))
+        end make
+
+    % The node of a red tree.
+    red = proc (x: rbtree[t]) returns (node) signals (not_red)
+        tagcase down(x)
+            tag node (n: node):
+                if n.color = 'R' then return (n) end
+            others:
+            end
+        signal not_red
+        end red
+
+    % A black node with a red child that has a red child becomes a red
+    % node with two black children; otherwise the node is made as it is.
+    balance = proc (c: char, l: rbtree[t], v: t, r: rbtree[t]) returns (rbtree[t])
+        if c = 'B' then
+            begin
+                a: node := red(l)
+                b: node := red(a.left)
+                return (make('R', make('B', b.left, b.value, b.right), a.value,
+                             make('B', a.right, v, r)))
+                end except when not_red: end
+            begin
+                a: node := red(l)
+                b: node := red(a.right)
+                return (make('R', make('B', a.left, a.value, b.left), b.value,
+                             make('B', b.right, v, r)))
+                end except when not_red: end
+            begin
+                a: node := red(r)
+                b: node := red(a.left)
+                return (make('R', make('B', l, v, b.left), b.value,
+                             make('B', b.right, a.value, a.right)))
+                end except when not_red: end
+            begin
+                a: node := red(r)
+                b: node := red(a.right)
+                return (make('R', make('B', l, v, a.left), a.value,
+                             make('B', b.left, b.value, b.right)))
+                end except when not_red: end
+            end
+        return (make(c, l, v, r))
+        end balance
+
+    ins = proc (x: rbtree[t], v: t) returns (rbtree[t])
+        tagcase down(x)
+            tag empty:
+                return (make('R', up(rep$make_empty(nil)), v, up(rep$make_empty(nil))))
+            tag node (n: node):
+                if v < n.value then
+                    return (balance(n.color, ins(n.left, v), n.value, n.right))
+                elseif n.value < v then
+                    return (balance(n.color, n.left, n.value, ins(n.right, v)))
+                else
+                    return (x)
+                end
+            end
+        end ins
+
+    % The tree with v added; the root is always black.
+    insert = proc (x: cvt, v: t) returns (cvt)
+        tagcase down(ins(up(x), v))
+            tag empty: return (rep$make_empty(nil))
+            tag node (n: node):
+                return (down(make('B', n.left, n.value, n.right)))
+            end
+        end insert
+
+    unparse = proc (x: cvt) returns (string)
+        tagcase x
+            tag empty: return ("E")
+            tag node (n: node):
+                return ("T[" || string$c2s(n.color) || ", " || unparse(n.left) || ", " ||
+                        t$unparse(n.value) || ", " || unparse(n.right) || "]")
+            end
+        end unparse
+
+    end rbtree
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    tree: rbtree[int] := rbtree[int]$empty()
+    for i: int in int$from_to(1, 16) do
+        tree := rbtree[int]$insert(tree, i)
+        end
+    stream$putl(po, rbtree[int]$unparse(tree))
+    end start_up

@@ -1,0 +1,138 @@
+% Rosetta Code: ADFGVX cipher
+% https://rosettacode.org/wiki/ADFGVX_cipher
+% Each character of the plaintext becomes the row and column letters of
+% its place in a shuffled 6 x 6 Polybius square. The letters are written
+% in rows under the key and read out column by column, in the alphabetical
+% order of the key letters; a short last row leaves some columns one
+% shorter, which decryption takes into account. The square is shuffled
+% and the 9-letter key (with no repeated letter) is picked from
+% unixdict.txt with the "minimal standard" generator of Park and Miller
+% and a fixed seed, so the output is the same on every run.
+
+adfgvx = "ADFGVX"
+
+random = cluster is create, next_below
+    rep = record[seed: int]
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+        end create
+
+    next_below = proc (g: cvt, n: int) returns (int)
+        s: int := 16807 * (g.seed // 127773) - 2836 * (g.seed / 127773)
+        if s <= 0 then s := s + 2147483647 end
+        g.seed := s
+        return (s // n)
+        end next_below
+    end random
+
+square = proc (g: random) returns (string)
+    a: array[char] := string$s2ac("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+    for i: int in int$from_to_by(36, 2, -1) do
+        j: int := random$next_below(g, i) + 1
+        c: char := a[i]
+        a[i] := a[j]
+        a[j] := c
+        end
+    return (string$ac2s(a))
+    end square
+
+distinct = proc (w: string) returns (bool)
+    for i: int in int$from_to(1, string$size(w)) do
+        if w[i] < 'a' cor w[i] > 'z' then return (false) end
+        for j: int in int$from_to(i + 1, string$size(w)) do
+            if w[i] = w[j] then return (false) end
+            end
+        end
+    return (true)
+    end distinct
+
+key_of_size = proc (g: random, size: int) returns (string)
+    words: array[string] := array[string]$new()
+    input: stream := stream$open(file_name$parse("unixdict.txt"), "read")
+    while true do
+        w: string := stream$getl(input)
+        if string$size(w) = size cand distinct(w) then array[string]$addh(words, w) end
+        end except when end_of_file: end
+    stream$close(input)
+    w: string := words[random$next_below(g, array[string]$size(words)) + 1]
+    u: array[char] := string$s2ac(w)
+    for i: int in array[char]$indexes(u) do u[i] := char$i2c(char$c2i(u[i]) - 32) end
+    return (string$ac2s(u))
+    end key_of_size
+
+% The key's column numbers in alphabetical order of their letters.
+column_order = proc (key: string) returns (array[int])
+    order: array[int] := array[int]$new()
+    for c: char in string$chars("ABCDEFGHIJKLMNOPQRSTUVWXYZ") do
+        k: int := string$indexc(c, key)
+        if k > 0 then array[int]$addh(order, k) end
+        end
+    return (order)
+    end column_order
+
+encrypt = proc (plain, sq, key: string) returns (string)
+    code: string := ""
+    for c: char in string$chars(plain) do
+        i: int := string$indexc(c, sq) - 1
+        code := code || string$c2s(adfgvx[i / 6 + 1]) || string$c2s(adfgvx[i // 6 + 1])
+        end
+    n: int := string$size(key)
+    out: string := ""
+    for k: int in array[int]$elements(column_order(key)) do
+        if ~string$empty(out) then out := out || " " end
+        for i: int in int$from_to_by(k, string$size(code), n) do
+            out := out || string$c2s(code[i])
+            end
+        end
+    return (out)
+    end encrypt
+
+decrypt = proc (cipher, sq, key: string) returns (string)
+    letters: string := ""
+    for c: char in string$chars(cipher) do
+        if c ~= ' ' then letters := letters || string$c2s(c) end
+        end
+    len: int := string$size(letters)
+    n: int := string$size(key)
+    code: array[char] := array[char]$fill(1, len, ' ')
+    p: int := 1
+    for k: int in array[int]$elements(column_order(key)) do
+        for i: int in int$from_to_by(k, len, n) do
+            code[i] := letters[p]
+            p := p + 1
+            end
+        end
+    out: string := ""
+    for i: int in int$from_to_by(1, len - 1, 2) do
+        row: int := string$indexc(code[i], adfgvx) - 1
+        col: int := string$indexc(code[i + 1], adfgvx) - 1
+        out := out || string$c2s(sq[6 * row + col + 1])
+        end
+    return (out)
+    end decrypt
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: random := random$create(20261214)
+    sq: string := square(g)
+    stream$putl(po, "The 6 x 6 Polybius square:")
+    stream$putl(po, " | A D F G V X")
+    stream$putl(po, "--------------")
+    for r: int in int$from_to(0, 5) do
+        line: string := string$c2s(adfgvx[r + 1]) || "|"
+        for c: int in int$from_to(1, 6) do line := line || " " || string$c2s(sq[6 * r + c]) end
+        stream$putl(po, line)
+        end
+    stream$putl(po, "")
+    key: string := key_of_size(g, 9)
+    stream$putl(po, "The key is " || key)
+    stream$putl(po, "")
+    plain: string := "ATTACKAT1200AM"
+    stream$putl(po, "Plaintext: " || plain)
+    stream$putl(po, "")
+    cipher: string := encrypt(plain, sq, key)
+    stream$putl(po, "Encrypted: " || cipher)
+    stream$putl(po, "")
+    stream$putl(po, "Decrypted: " || decrypt(cipher, sq, key))
+    end start_up

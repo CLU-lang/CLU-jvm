@@ -1,0 +1,12 @@
+{
+ "task": "Loops/For with a specified step",
+ "url": "https://rosettacode.org/wiki/Loops/For_with_a_specified_step",
+ "unit": "prog1",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "38615ad75e39954502859085a838c1ac01679fc1",
+ "pclu_flags": [],
+ "exit_status": 0,
+ "seconds": 0.01,
+ "page_output": "none",
+ "oracle32": "same"
+}

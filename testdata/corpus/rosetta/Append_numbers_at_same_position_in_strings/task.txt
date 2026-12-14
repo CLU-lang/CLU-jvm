@@ -1,0 +1,2 @@
+Append numbers at same position in strings
+https://rosettacode.org/wiki/Append_numbers_at_same_position_in_strings

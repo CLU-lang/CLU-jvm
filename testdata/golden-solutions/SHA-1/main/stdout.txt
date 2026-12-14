@@ -1,0 +1,5 @@
+48c98f7e5a6e736d790ab740dfc3f51a61abe2b5  "Rosetta Code"
+da39a3ee5e6b4b0d3255bfef95601890afd80709  ""
+a9993e364706816aba3e25717850c26c9cd0d89d  "abc"
+84983e441c3bd26ebaae4aa1f95129e5e54670f1  "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+291e9a6c66994949b57ba5e650361e98fc36b1ba  "a x 1000"

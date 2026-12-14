@@ -1,0 +1,2 @@
+Catamorphism
+https://rosettacode.org/wiki/Catamorphism

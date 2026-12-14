@@ -1,0 +1,142 @@
+% Rosetta Code: P-Adic numbers, basic
+% https://rosettacode.org/wiki/P-Adic_numbers,_basic
+% A p-adic number is kept to 40 digits as p^v times a residue u modulo
+% p^40 (a bigint). A rational a/b becomes v = the power of p in a/b and
+% u = a' / b' modulo p^40, using the inverse of b' from the extended
+% Euclidean algorithm. Addition brings both to the smaller v. The rational
+% is reconstructed from u with the half-extended Euclidean algorithm
+% (Wang's method), which finds n/d = u (mod p^40) with |n|, |d| below
+% the square root of p^40 / 2. Output in the layout of the Java solution.
+
+big = bigint
+
+precision = 40
+
+padic = record[p: int, v: int, u: big]
+
+modulus = proc (p: int) returns (big)
+    return (big$i2bi(p) ** big$i2bi(precision))
+    end modulus
+
+% x^-1 modulo m, for gcd(x, m) = 1
+inverse = proc (x, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    r0: big := m
+    r1: big := x // m
+    s0: big := zero
+    s1: big := big$i2bi(1)
+    while r1 ~= zero do
+        q: big := r0 / r1
+        r0, r1 := r1, r0 - q * r1
+        s0, s1 := s1, s0 - q * s1
+        end
+    return (s0 // m)
+    end inverse
+
+from_rational = proc (p, a, b: int) returns (padic)
+    v: int := 0
+    while a // p = 0 do
+        a := a / p
+        v := v + 1
+        end
+    while b // p = 0 do
+        b := b / p
+        v := v - 1
+        end
+    m: big := modulus(p)
+    return (padic${p: p, v: v, u: big$i2bi(a) * inverse(big$i2bi(b), m) // m})
+    end from_rational
+
+add = proc (x, y: padic) returns (padic)
+    m: big := modulus(x.p)
+    pb: big := big$i2bi(x.p)
+    if x.v > y.v then x, y := y, x end
+    u: big := (x.u + y.u * pb ** big$i2bi(y.v - x.v)) // m
+    return (padic${p: x.p, v: x.v, u: u})
+    end add
+
+% The 40 digits of u, most significant first, with the point.
+unparse = proc (x: padic) returns (string)
+    pb: big := big$i2bi(x.p)
+    s: string := ""
+    u: big := x.u
+    for i: int in int$from_to(1, precision) do
+        s := int$unparse(big$bi2i(u // pb)) || s
+        u := u / pb
+        end
+    if x.v >= 0 then
+        for i: int in int$from_to(1, x.v) do s := s || "0" end
+        s := s || ".0"
+    else
+        k: int := string$size(s) + x.v
+        s := string$substr(s, 1, k) || "." || string$rest(s, k + 1)
+        while s[string$size(s)] = '0' do s := string$substr(s, 1, string$size(s) - 1) end
+    end
+    return (" ..." || string$rest(s, string$size(s) - precision))
+    end unparse
+
+% n/d with n/d = u (mod p^40), and the power p^v applied.
+to_rational = proc (x: padic) returns (string)
+    zero: big := big$i2bi(0)
+    m: big := modulus(x.p)
+    % the largest bound with 2 bound^2 < m
+    bound: big := big$i2bi(1)
+    while big$i2bi(2) * (bound * big$i2bi(2)) * (bound * big$i2bi(2)) < m do
+        bound := bound * big$i2bi(2)
+        end
+    step: big := bound
+    while step > big$i2bi(1) do
+        step := step / big$i2bi(2)
+        if big$i2bi(2) * (bound + step) * (bound + step) < m then bound := bound + step end
+        end
+    r0: big := m
+    r1: big := x.u
+    s0: big := zero
+    s1: big := big$i2bi(1)
+    while r1 > bound do
+        q: big := r0 / r1
+        r0, r1 := r1, r0 - q * r1
+        s0, s1 := s1, s0 - q * s1
+        end
+    n: big := r1
+    d: big := s1
+    if d < zero then
+        n := -n
+        d := -d
+        end
+    pb: big := big$i2bi(x.p)
+    if x.v > 0 then n := n * pb ** big$i2bi(x.v) end
+    if x.v < 0 then d := d * pb ** big$i2bi(-x.v) end
+    g: big := gcd(n, d)
+    return (big$unparse(n / g) || " / " || big$unparse(d / g))
+    end to_rational
+
+gcd = proc (a, b: big) returns (big)
+    zero: big := big$i2bi(0)
+    if a < zero then a := -a end
+    while b ~= zero do a, b := b, a // b end
+    return (a)
+    end gcd
+
+pad = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := s || " " end
+    return (s)
+    end pad
+
+example = proc (po: stream, p, a1, b1, a2, b2, width: int)
+    stream$putl(po, int$unparse(p) || "-adic numbers:")
+    x: padic := from_rational(p, a1, b1)
+    y: padic := from_rational(p, a2, b2)
+    s: padic := add(x, y)
+    stream$putl(po, pad(int$unparse(a1) || " / " || int$unparse(b1), width) || "=> " || unparse(x))
+    stream$putl(po, pad(int$unparse(a2) || " / " || int$unparse(b2), width) || "=> " || unparse(y))
+    stream$putl(po, pad("sum", width) || "=> " || unparse(s))
+    stream$putl(po, "Rational = " || to_rational(s))
+    end example
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    example(po, 3, -5, 9, 47, 12, 10)
+    stream$putl(po, "")
+    example(po, 7, 5, 8, 353, 30809, 14)
+    end start_up

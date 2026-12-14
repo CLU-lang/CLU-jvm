@@ -1,0 +1,206 @@
+% Rosetta Code: Ukkonen's suffix tree construction
+% https://rosettacode.org/wiki/Ukkonen%E2%80%99s_suffix_tree_construction
+% Ukkonen's algorithm as in the GeeksforGeeks articles of the task: an
+% active point, a global end for all leaves and suffix links. The digits of
+% pi (read from pi_digits.txt, as the Java solution does) get a '$' at the
+% end; the deepest internal nodes give the longest repeated substrings,
+% and the leaves below them their positions. Nodes are kept in integer
+% arrays, an edge by the start and end of its label in the text.
+
+suffix_tree = cluster is build, longest_repeats
+    leaf_end = -1    % end of every leaf: the global end
+    rep = record[text: array[int], start, stop, link, index: array[int],
+                 child: array[int], global_end: int]
+
+    sym = proc (c: char) returns (int)
+        if c = '$' then return (10) end
+        return (char$c2i(c) - char$c2i('0'))
+        end sym
+
+    new_node = proc (t: rep, start, stop: int) returns (int)
+        array[int]$addh(t.start, start)
+        array[int]$addh(t.stop, stop)
+        array[int]$addh(t.link, 0)
+        array[int]$addh(t.index, -1)
+        for k: int in int$from_to(1, 11) do array[int]$addh(t.child, -1) end
+        return (array[int]$high(t.start))
+        end new_node
+
+    child = proc (t: rep, n, c: int) returns (int)
+        return (t.child[11 * n + c])
+        end child
+
+    set_child = proc (t: rep, n, c, m: int)
+        t.child[11 * n + c] := m
+        end set_child
+
+    edge_length = proc (t: rep, n: int) returns (int)
+        e: int := t.stop[n]
+        if e = leaf_end then e := t.global_end end
+        return (e - t.start[n] + 1)
+        end edge_length
+
+    build = proc (s: string) returns (cvt)
+        text: array[int] := array[int]$new()
+        array[int]$set_low(text, 0)
+        for c: char in string$chars(s) do array[int]$addh(text, sym(c)) end
+        t: rep := rep${text: text, start: array[int]$new(), stop: array[int]$new(),
+                       link: array[int]$new(), index: array[int]$new(), child: array[int]$new(),
+                       global_end: -1}
+        array[int]$set_low(t.start, 0)
+        array[int]$set_low(t.stop, 0)
+        array[int]$set_low(t.link, 0)
+        array[int]$set_low(t.index, 0)
+        array[int]$set_low(t.child, 0)
+        root: int := new_node(t, -1, -1)
+        active_node: int := root
+        active_edge: int := -1
+        active_length: int := 0
+        remaining: int := 0
+        n: int := array[int]$size(text)
+        for pos: int in int$from_to(0, n - 1) do
+            t.global_end := pos
+            remaining := remaining + 1
+            last_new: int := -1
+            while remaining > 0 do
+                if active_length = 0 then active_edge := pos end
+                c: int := text[active_edge]
+                next: int := child(t, active_node, c)
+                if next < 0 then
+                    set_child(t, active_node, c, new_node(t, pos, leaf_end))
+                    if last_new >= 0 then
+                        t.link[last_new] := active_node
+                        last_new := -1
+                        end
+                else
+                    len: int := edge_length(t, next)
+                    if active_length >= len then
+                        % walk down
+                        active_edge := active_edge + len
+                        active_length := active_length - len
+                        active_node := next
+                        continue
+                        end
+                    if text[t.start[next] + active_length] = text[pos] then
+                        if last_new >= 0 cand active_node ~= root then
+                            t.link[last_new] := active_node
+                            last_new := -1
+                            end
+                        active_length := active_length + 1
+                        break
+                        end
+                    split: int := new_node(t, t.start[next], t.start[next] + active_length - 1)
+                    set_child(t, active_node, c, split)
+                    set_child(t, split, text[pos], new_node(t, pos, leaf_end))
+                    t.start[next] := t.start[next] + active_length
+                    set_child(t, split, text[t.start[next]], next)
+                    if last_new >= 0 then t.link[last_new] := split end
+                    last_new := split
+                    end
+                remaining := remaining - 1
+                if active_node = root cand active_length > 0 then
+                    active_length := active_length - 1
+                    active_edge := pos - remaining + 1
+                elseif active_node ~= root then
+                    active_node := t.link[active_node]
+                    end
+                end
+            end
+        return (t)
+        end build
+
+    % The longest substrings that occur at least twice, each with the
+    % positions where it starts (from 0).
+    longest_repeats = iter (t: cvt) yields (string, array[int])
+        n: int := array[int]$size(t.text)
+        % depth-first walk with an explicit stack of (node, depth)
+        depth: array[int] := array[int]$fill(0, array[int]$size(t.start), 0)
+        best: int := 0
+        order: array[int] := array[int]$new()
+        stack: array[int] := array[int]$[0]
+        while ~array[int]$empty(stack) do
+            v: int := array[int]$remh(stack)
+            array[int]$addh(order, v)
+            leaf: bool := true
+            for c: int in int$from_to(0, 10) do
+                w: int := child(t, v, c)
+                if w >= 0 then
+                    leaf := false
+                    depth[w] := depth[v] + edge_length(t, w)
+                    array[int]$addh(stack, w)
+                    end
+                end
+            if ~leaf cand v ~= 0 cand depth[v] > best then best := depth[v] end
+            end
+        % the deepest internal nodes, in alphabetical order of their labels
+        for v: int in array[int]$elements(order) do
+            if v = 0 cor depth[v] ~= best cor t.stop[v] = leaf_end then continue end
+            positions: array[int] := array[int]$new()
+            leaves_below(t, v, depth[v], depth, positions)
+            sort(positions)
+            p: int := positions[array[int]$low(positions)]
+            label: array[char] := array[char]$new()
+            for i: int in int$from_to(p, p + best - 1) do
+                array[char]$addh(label, char$i2c(char$c2i('0') + t.text[i]))
+                end
+            yield (string$ac2s(label), positions)
+            end
+        end longest_repeats
+
+    leaves_below = proc (t: rep, v, d: int, depth: array[int], out: array[int])
+        n: int := array[int]$size(t.text)
+        for c: int in int$from_to(0, 10) do
+            w: int := child(t, v, c)
+            if w >= 0 then
+                if t.stop[w] = leaf_end then array[int]$addh(out, n - depth[w])
+                else leaves_below(t, w, depth[w], depth, out)
+                end
+                end
+            end
+        end leaves_below
+
+    sort = proc (a: array[int])
+        for i: int in array[int]$indexes(a) do
+            j: int := i
+            while j > array[int]$low(a) cand a[j - 1] > a[j] do
+                x: int := a[j]
+                a[j] := a[j - 1]
+                a[j - 1] := x
+                j := j - 1
+                end
+            end
+        end sort
+    end suffix_tree
+
+result = struct[label: string, positions: array[int]]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    input: stream := stream$open(file_name$parse("pi_digits.txt"), "read")
+    digits: string := stream$getl(input)
+    stream$close(input)
+    for n: int in sequence[int]$elements(sequence[int]$[1000, 10000, 100000]) do
+        t: suffix_tree := suffix_tree$build(string$substr(digits, 1, n) || "$")
+        found: array[result] := array[result]$new()
+        for label: string, positions: array[int] in suffix_tree$longest_repeats(t) do
+            % alphabetical order
+            array[result]$addh(found, result${label: label, positions: positions})
+            i: int := array[result]$high(found)
+            while i > 1 cand found[i - 1].label > label do
+                found[i] := found[i - 1]
+                i := i - 1
+                end
+            found[i] := result${label: label, positions: positions}
+            end
+        stream$putl(po, "First " || int$unparse(n) || " digits of pi has longest repeated characters:")
+        for r: result in array[result]$elements(found) do
+            line: string := "    '" || r.label || "' starting at index "
+            for k: int in array[int]$indexes(r.positions) do
+                if k > array[int]$low(r.positions) then line := line || " and " end
+                line := line || int$unparse(r.positions[k])
+                end
+            stream$putl(po, line)
+            end
+        stream$putl(po, "")
+        end
+    end start_up

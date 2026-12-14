@@ -1,0 +1,9 @@
+{
+ "task": "Natural sorting",
+ "url": "https://rosettacode.org/wiki/Natural_sorting",
+ "unit": "main",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "256db4d75cd45e5e70a5f08b74754f60900f1296",
+ "exit_status": 0,
+ "seconds": 0.6
+}

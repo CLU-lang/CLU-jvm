@@ -1,0 +1,55 @@
+% Rosetta Code: World Cup group stage
+% https://rosettacode.org/wiki/World_Cup_group_stage
+% Same output as the Java solution: each of the 3^6 outcomes of the six
+% games is a number in base 3 (digit 2: the first team wins, 1: a draw,
+% 0: the second team wins); the points of the four teams are sorted, and
+% for each place the histogram counts how often each number of points
+% (0 to 9) ends in it.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    games: sequence[sequence[int]] := sequence[sequence[int]]$[
+        sequence[int]$[1, 2], sequence[int]$[1, 3], sequence[int]$[1, 4],
+        sequence[int]$[2, 3], sequence[int]$[2, 4], sequence[int]$[3, 4]]
+    histogram: array[array[int]] := array[array[int]]$new()
+    for place: int in int$from_to(1, 4) do
+        array[array[int]]$addh(histogram, array[int]$fill(0, 10, 0))
+        end
+    for outcome: int in int$from_to(0, 728) do
+        points: array[int] := array[int]$fill(1, 4, 0)
+        code: int := outcome
+        for g: sequence[int] in sequence[sequence[int]]$elements(games) do
+            r: int := code // 3
+            code := code / 3
+            if r = 2 then points[g[1]] := points[g[1]] + 3
+            elseif r = 1 then
+                points[g[1]] := points[g[1]] + 1
+                points[g[2]] := points[g[2]] + 1
+            else points[g[2]] := points[g[2]] + 3
+            end
+            end
+        % descending insertion sort
+        for i: int in int$from_to(2, 4) do
+            j: int := i
+            while j > 1 cand points[j - 1] < points[j] do
+                t: int := points[j]
+                points[j] := points[j - 1]
+                points[j - 1] := t
+                j := j - 1
+                end
+            end
+        for place: int in int$from_to(1, 4) do
+            h: array[int] := histogram[place]
+            h[points[place]] := h[points[place]] + 1
+            end
+        end
+    names: sequence[string] := sequence[string]$["First", "Second", "Third", "Fourth"]
+    for place: int in int$from_to(1, 4) do
+        line: string := names[place] || " place: ["
+        for p: int in int$from_to(0, 9) do
+            if p > 0 then line := line || ", " end
+            line := line || int$unparse(histogram[place][p])
+            end
+        stream$putl(po, line || "]")
+        end
+    end start_up

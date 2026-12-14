@@ -1,0 +1,5 @@
+Maximum value achievable is 54500, with:
+    0 panacea, 15 ichor, 11 gold; weight 25.0, volume 0.247
+    3 panacea, 10 ichor, 11 gold; weight 24.9, volume 0.247
+    6 panacea, 5 ichor, 11 gold; weight 24.8, volume 0.247
+    9 panacea, 0 ichor, 11 gold; weight 24.7, volume 0.247

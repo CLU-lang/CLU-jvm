@@ -1,0 +1,6 @@
+{
+ "test": "lib_istream",
+ "source": "oracle64-jon (scripts/make_lib_tests.py)",
+ "note": "istream: the file format, encode and decode of the built-in and library types, bad data",
+ "exit_status": 0
+}

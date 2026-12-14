@@ -1,0 +1,2 @@
+Numbers divisible by their individual digits, but not by the product of their digits
+https://rosettacode.org/wiki/Numbers_divisible_by_their_individual_digits%2C_but_not_by_the_product_of_their_digits

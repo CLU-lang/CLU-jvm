@@ -1,0 +1,54 @@
+% Rosetta Code: Langton's ant
+% https://rosettacode.org/wiki/Langton%27s_ant
+% After the Java solution: a 100 x 100 plane, the ant starts in the middle
+% facing up and walks until it leaves the plane. The plane is shown in
+% text, cut to the cells the ant has blackened ('#').
+
+start_up = proc ()
+    size = 100
+    po: stream := stream$primary_output()
+    plane: array[array[bool]] := array[array[bool]]$predict(0, size)
+    for y: int in int$from_to(0, size - 1) do
+        array[array[bool]]$addh(plane, array[bool]$fill(0, size, false))
+        end
+    array[array[bool]]$set_low(plane, 0)
+    x: int := size / 2
+    y: int := size / 2
+    dx: int := 0
+    dy: int := -1    % up
+    steps: int := 0
+    while x >= 0 cand x < size cand y >= 0 cand y < size do
+        if plane[y][x] then
+            dx, dy := dy, -dx     % black: turn left
+        else
+            dx, dy := -dy, dx     % white: turn right
+            end
+        plane[y][x] := ~plane[y][x]
+        x := x + dx
+        y := y + dy
+        steps := steps + 1
+        end
+    stream$putl(po, "The ant left the plane after " || int$unparse(steps) || " steps.")
+    stream$putl(po, "")
+    top: int := size
+    bottom: int := -1
+    left: int := size
+    right: int := -1
+    for r: int in int$from_to(0, size - 1) do
+        for c: int in int$from_to(0, size - 1) do
+            if plane[r][c] then
+                top := int$min(top, r)
+                bottom := int$max(bottom, r)
+                left := int$min(left, c)
+                right := int$max(right, c)
+                end
+            end
+        end
+    for r: int in int$from_to(top, bottom) do
+        line: array[char] := array[char]$[]
+        for c: int in int$from_to(left, right) do
+            if plane[r][c] then array[char]$addh(line, '#') else array[char]$addh(line, '.') end
+            end
+        stream$putl(po, string$ac2s(line))
+        end
+    end start_up

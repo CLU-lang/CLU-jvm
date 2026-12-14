@@ -1,0 +1,145 @@
+% Rosetta Code: Bioinformatics/Sequence mutation
+% https://rosettacode.org/wiki/Bioinformatics/Sequence_mutation
+% Generates a random DNA sequence of 200 bases and mutates it ten times by
+% swapping, deleting or inserting a base, logging each mutation. The
+% kinds of mutation have weights; a second run favors swaps. The random
+% numbers come from the "minimal standard" generator of Park and Miller
+% with a fixed seed, so the output is the same on every run. Printed as
+% in the Java solution.
+
+random = cluster is create, next_below
+    rep = record[seed: int]
+    a = 16807
+    m = 2147483647
+    q = 127773   % m / a
+    r = 2836     % m // a
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+        end create
+
+    % A number in [0, n); Schrage's method keeps the products in 32 bits.
+    next_below = proc (g: cvt, n: int) returns (int)
+        s: int := a * (g.seed // q) - r * (g.seed / q)
+        if s <= 0 then s := s + m end
+        g.seed := s
+        return (s // n)
+        end next_below
+    end random
+
+bases = "ACGT"
+
+random_base = proc (g: random) returns (char)
+    return (bases[random$next_below(g, 4) + 1])
+    end random_base
+
+pad_left = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := " " || s end
+    return (s)
+    end pad_left
+
+% The counts of A, C, G and T in s.
+counts = proc (s: string) returns (array[int])
+    c: array[int] := array[int]$fill(1, 4, 0)
+    for ch: char in string$chars(s) do
+        for i: int in int$from_to(1, 4) do
+            if ch = bases[i] then c[i] := c[i] + 1 end
+            end
+        end
+    return (c)
+    end counts
+
+show_counts = proc (c: array[int]) returns (string)
+    s: string := "["
+    for i: int in int$from_to(1, 4) do
+        if i > 1 then s := s || ", " end
+        s := s || string$c2s(bases[i]) || " " || pad_left(int$unparse(c[i]), 2)
+        end
+    return (s || "]")
+    end show_counts
+
+% 100 n / total rounded to two decimal places.
+percent = proc (n, total: int) returns (string)
+    hundredths: int := (20000 * n + total) / (2 * total)
+    frac: string := int$unparse(hundredths // 100 + 100)
+    return (int$unparse(hundredths / 100) || "." || string$rest(frac, 2) || "%")
+    end percent
+
+pretty = proc (po: stream, seq: array[char])
+    s: string := string$ac2s(seq)
+    line: int := 0
+    for start: int in int$from_to_by(1, string$size(s), 50) do
+        part: string := string$substr(s, start, 50)
+        stream$putl(po, int$unparse(line) || " " || part ||
+                        string$substr("                                                  ", 1,
+                                      50 - string$size(part)) ||
+                        " " || show_counts(counts(part)))
+        line := line + 1
+        end
+    stream$putl(po, "")
+    c: array[int] := counts(s)
+    total: int := string$size(s)
+    stream$putl(po, "Total of " || int$unparse(total) || " bases")
+    for i: int in int$from_to(1, 4) do
+        stream$putl(po, string$c2s(bases[i]) || " " || pad_left(int$unparse(c[i]), 3) ||
+                        " (" || percent(c[i], total) || ")")
+        end
+    end pretty
+
+% Mutates seq n times; the weights are those of swap, delete and insert.
+mutate = proc (po: stream, g: random, seq: array[char], n: int, weights: sequence[int])
+    sum: int := 0
+    for w: int in sequence[int]$elements(weights) do sum := sum + w end
+    for k: int in int$from_to(1, n) do
+        i: int := random$next_below(g, array[char]$size(seq)) + 1
+        pick: int := random$next_below(g, sum)
+        kind: int := 1
+        while pick >= weights[kind] do
+            pick := pick - weights[kind]
+            kind := kind + 1
+            end
+        line: string := pad_left(int$unparse(k), 2) || ". "
+        if kind = 1 then
+            b: char := random_base(g)
+            line := line || "swap   " || string$c2s(seq[i]) || " at " || int$unparse(i) ||
+                    " for " || string$c2s(b)
+            seq[i] := b
+        elseif kind = 2 then
+            line := line || "delete " || string$c2s(seq[i]) || " at " || int$unparse(i)
+            % shift the rest down and drop the last element
+            for j: int in int$from_to(i, array[char]$high(seq) - 1) do seq[j] := seq[j + 1] end
+            array[char]$remh(seq)
+        else
+            b: char := random_base(g)
+            line := line || "insert " || string$c2s(b) || " at " || int$unparse(i)
+            array[char]$addh(seq, ' ')
+            for j: int in int$from_to_by(array[char]$high(seq), i + 1, -1) do seq[j] := seq[j - 1] end
+            seq[i] := b
+        end
+        stream$putl(po, line)
+        end
+    end mutate
+
+run = proc (po: stream, g: random, weights: sequence[int])
+    seq: array[char] := array[char]$new()
+    for i: int in int$from_to(1, 200) do array[char]$addh(seq, random_base(g)) end
+    stream$putl(po, "Before mutation")
+    pretty(po, seq)
+    stream$putl(po, "")
+    stream$putl(po, "Mutations (weights: swap " || int$unparse(weights[1]) || ", delete " ||
+                    int$unparse(weights[2]) || ", insert " || int$unparse(weights[3]) || ")")
+    mutate(po, g, seq, 10, weights)
+    stream$putl(po, "")
+    stream$putl(po, "After mutation")
+    pretty(po, seq)
+    end run
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: random := random$create(20261214)
+    run(po, g, sequence[int]$[1, 1, 1])
+    stream$putl(po, "")
+    stream$putl(po, "==========")
+    stream$putl(po, "")
+    run(po, g, sequence[int]$[8, 1, 1])
+    end start_up

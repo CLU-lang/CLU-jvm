@@ -1,0 +1,4 @@
+Generated 5000 random points
+Brute force:        (8482, 21260)-(8485, 21260): squared distance 9, distance 3.0000
+Divide and conquer: (8482, 21260)-(8485, 21260): squared distance 9, distance 3.0000
+Both find the same distance.

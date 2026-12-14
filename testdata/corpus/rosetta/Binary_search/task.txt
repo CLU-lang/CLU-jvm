@@ -1,0 +1,2 @@
+Binary search
+https://rosettacode.org/wiki/Binary_search

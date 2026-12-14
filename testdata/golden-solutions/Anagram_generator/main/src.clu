@@ -1,0 +1,112 @@
+% Rosetta Code: Anagram generator
+% https://rosettacode.org/wiki/Anagram_generator
+% Lists all two-word anagrams of a word or phrase from unixdict.txt (read
+% from the current directory). The words are filed in a table under their
+% sorted letters. For each choice of half the letters or fewer, in order,
+% the chosen letters and the rest are looked up; letter sets already tried
+% are skipped, so that no pair appears twice. Output as in the Wren
+% solution.
+
+words = table[string, array[string]]
+seen = table[string, bool]
+
+sort_chars = proc (a: array[char]) returns (string)
+    for i: int in int$from_to(2, array[char]$size(a)) do
+        c: char := a[i]
+        j: int := i
+        while j > 1 cand a[j - 1] > c do
+            a[j] := a[j - 1]
+            j := j - 1
+            end
+        a[j] := c
+        end
+    return (string$ac2s(a))
+    end sort_chars
+
+sorted = proc (s: string) returns (string)
+    return (sort_chars(string$s2ac(s)))
+    end sorted
+
+% The combinations of n of the positions 1..m, in lexicographic order.
+combinations = iter (m, n: int) yields (array[int])
+    c: array[int] := array[int]$new()
+    for x: array[int] in extend(c, 1, m, n) do yield (x) end
+    end combinations
+
+extend = iter (c: array[int], from, m, n: int) yields (array[int])
+    if array[int]$size(c) = n then
+        yield (c)
+        return
+        end
+    for i: int in int$from_to(from, m - (n - array[int]$size(c)) + 1) do
+        array[int]$addh(c, i)
+        for x: array[int] in extend(c, i + 1, m, n) do yield (x) end
+        array[int]$remh(c)
+        end
+    end extend
+
+generate = proc (po: stream, dict: words, text: string)
+    letters: array[char] := array[char]$new()
+    for c: char in string$chars(text) do
+        if c >= 'A' cand c <= 'Z' then c := char$i2c(char$c2i(c) + 32) end
+        if c >= 'a' cand c <= 'z' then array[char]$addh(letters, c) end
+        end
+    m: int := array[char]$size(letters)
+    if m < 2 then return end
+    tried: seen := seen$create(1021, hash, string$equal)
+    for n: int in int$from_to_by(m / 2, 1, -1) do
+        same_length: bool := m = 2 * n
+        for pick: array[int] in combinations(m, n) do
+            chosen: array[char] := array[char]$new()
+            rest: array[char] := array[char]$new()
+            k: int := 1
+            for i: int in int$from_to(1, m) do
+                if k <= n cand pick[k] = i then
+                    array[char]$addh(chosen, letters[i])
+                    k := k + 1
+                else
+                    array[char]$addh(rest, letters[i])
+                end
+                end
+            key1: string := sort_chars(chosen)
+            if seen$exists(tried, key1) then continue end
+            seen$bind(tried, key1, true)
+            first: array[string] := words$lookup(dict, key1)
+                except when not_found: continue end
+            key2: string := sort_chars(rest)
+            if same_length then
+                if seen$exists(tried, key2) then continue end
+                seen$bind(tried, key2, true)
+                end
+            second: array[string] := words$lookup(dict, key2)
+                except when not_found: continue end
+            for w1: string in array[string]$elements(first) do
+                for w2: string in array[string]$elements(second) do
+                    stream$putl(po, "  " || w1 || " " || w2)
+                    end
+                end
+            end
+        end
+    end generate
+
+start_up = proc ()
+    tests = sequence[string]$["Rosettacode", "PureFox", "Petelomax", "Wherrera",
+                              "Thundergnat", "ClintEastwood"]
+    po: stream := stream$primary_output()
+    dict: words := words$create(8191, hash, string$equal)
+    input: stream := stream$open(file_name$parse("unixdict.txt"), "read")
+    while true do
+        w: string := stream$getl(input)
+        if ~string$empty(w) then
+            key: string := sorted(w)
+            array[string]$addh(words$lookup(dict, key), w)
+                except when not_found: words$bind(dict, key, array[string]$[w]) end
+            end
+        end except when end_of_file: end
+    stream$close(input)
+    for i: int in sequence[string]$indexes(tests) do
+        if i > 1 then stream$putl(po, "") end
+        stream$putl(po, tests[i] || ":")
+        generate(po, dict, tests[i])
+        end
+    end start_up

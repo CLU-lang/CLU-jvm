@@ -1,0 +1,6 @@
+{
+ "test": "lib_numbers",
+ "source": "oracle32 (scripts/make_lib_tests.py)",
+ "note": "isqrt, i_hparse, i_hunparse, i_oparse, i_ounparse, time, date_parse, date_sub",
+ "exit_status": 0
+}

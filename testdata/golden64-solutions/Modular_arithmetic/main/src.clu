@@ -1,0 +1,103 @@
+% Rosetta Code: Modular arithmetic
+% https://rosettacode.org/wiki/Modular_arithmetic
+% A cluster of integers modulo m with the operations add, mul and power,
+% so that the operators +, * and ** work on them. The procedure f is
+% parameterized by the type of its argument and only needs + and **: the
+% ring's one is x ** 0. It is applied to modular integers and to int.
+
+modint = cluster is create, add, mul, power, value, modulus, unparse
+
+    rep = struct[v, m: int]
+
+    create = proc (v, m: int) returns (cvt) signals (bad_modulus)
+        if m <= 0 then signal bad_modulus end
+        return (rep${v: v // m, m: m})
+        end create
+
+    % Operands with different moduli are an error of the program.
+    same = proc (a, b: rep) returns (int)
+        if a.m ~= b.m then signal failure("modulus mismatch") end
+        return (a.m)
+        end same
+
+    % add, mul and power signal overflow like the int operations, so that
+    % modint and int fit the same restrictions; a residue below 2^30
+    % cannot overflow.
+    add = proc (a, b: cvt) returns (cvt) signals (overflow)
+        m: int := same(a, b)
+        return (rep${v: (a.v + b.v) // m, m: m})
+        end add
+
+    % The product of two residues below m is formed in halves, so that
+    % no intermediate value exceeds m * 2^16 when m is below 2^15.
+    mul = proc (a, b: cvt) returns (cvt) signals (overflow)
+        m: int := same(a, b)
+        hi: int := b.v / 65536
+        lo: int := b.v // 65536
+        p: int := (a.v * hi) // m
+        for i: int in int$from_to(1, 16) do p := (p * 2) // m end
+        p := (p + a.v * lo) // m
+        return (rep${v: p, m: m})
+        end mul
+
+    power = proc (a: cvt, e: int) returns (cvt) signals (negative_exponent, overflow)
+        if e < 0 then signal negative_exponent end
+        r: modint := up(rep${v: 1 // a.m, m: a.m})
+        b: modint := up(a)
+        while e > 0 do
+            if e // 2 = 1 then r := r * b end
+            b := b * b
+            e := e / 2
+            end
+        return (down(r))
+        end power
+
+    value = proc (a: cvt) returns (int)
+        return (a.v)
+        end value
+
+    modulus = proc (a: cvt) returns (int)
+        return (a.m)
+        end modulus
+
+    unparse = proc (a: cvt) returns (string)
+        return ("ModInt(" || int$unparse(a.v) || ", " || int$unparse(a.m) || ")")
+        end unparse
+
+    end modint
+
+% f(x) = x^100 + x + 1 in any ring with + and **.
+f = proc [t: type] (x: t) returns (t) signals (overflow)
+        where t has add: proctype (t, t) returns (t) signals (overflow),
+                    power: proctype (t, int) returns (t)
+                               signals (negative_exponent, overflow)
+    return (x ** 100 + x + x ** 0) resignal overflow
+    end f
+
+show_mod = proc (po: stream, v, m: int)
+    x: modint := modint$create(v, m)
+    stream$putl(po, "f(" || modint$unparse(x) || ") = " || modint$unparse(f[modint](x)))
+    end show_mod
+
+show_int = proc (po: stream, x: int)
+    stream$puts(po, "f(" || int$unparse(x) || ") = ")
+    stream$putl(po, int$unparse(f[int](x)))
+        except when overflow: stream$putl(po, "overflow") end
+    end show_int
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "f(x) = x^100 + x + 1")
+    stream$putl(po, "")
+    stream$putl(po, "On modular integers:")
+    show_mod(po, 10, 13)
+    show_mod(po, 2, 7)
+    show_mod(po, 3, 1000)
+    show_mod(po, 12345, 32749)
+    stream$putl(po, "")
+    stream$putl(po, "The same function on int:")
+    show_int(po, 0)
+    show_int(po, 1)
+    show_int(po, -1)
+    show_int(po, 10)
+    end start_up

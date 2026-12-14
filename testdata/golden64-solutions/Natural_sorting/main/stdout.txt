@@ -1,0 +1,107 @@
+# Ignoring leading spaces
+Text strings:
+['ignore leading spaces: 2-2',
+ ' ignore leading spaces: 2-1',
+ '  ignore leading spaces: 2+0',
+ '   ignore leading spaces: 2+1']
+Normally sorted:
+['   ignore leading spaces: 2+1',
+ '  ignore leading spaces: 2+0',
+ ' ignore leading spaces: 2-1',
+ 'ignore leading spaces: 2-2']
+Naturally sorted:
+['  ignore leading spaces: 2+0',
+ '   ignore leading spaces: 2+1',
+ ' ignore leading spaces: 2-1',
+ 'ignore leading spaces: 2-2']
+
+# Ignoring multiple adjacent spaces (MAS)
+Text strings:
+['ignore MAS spaces: 2-2',
+ 'ignore MAS  spaces: 2-1',
+ 'ignore MAS   spaces: 2+0',
+ 'ignore MAS    spaces: 2+1']
+Normally sorted:
+['ignore MAS    spaces: 2+1',
+ 'ignore MAS   spaces: 2+0',
+ 'ignore MAS  spaces: 2-1',
+ 'ignore MAS spaces: 2-2']
+Naturally sorted:
+['ignore MAS   spaces: 2+0',
+ 'ignore MAS    spaces: 2+1',
+ 'ignore MAS  spaces: 2-1',
+ 'ignore MAS spaces: 2-2']
+
+# Equivalent whitespace characters
+Text strings:
+['Equiv. spaces: 3-3',
+ 'Equiv.\rspaces: 3-2',
+ 'Equiv.\x0cspaces: 3-1',
+ 'Equiv.\x0bspaces: 3+0',
+ 'Equiv.\nspaces: 3+1',
+ 'Equiv.\tspaces: 3+2']
+Normally sorted:
+['Equiv.\tspaces: 3+2',
+ 'Equiv.\nspaces: 3+1',
+ 'Equiv.\x0bspaces: 3+0',
+ 'Equiv.\x0cspaces: 3-1',
+ 'Equiv.\rspaces: 3-2',
+ 'Equiv. spaces: 3-3']
+Naturally sorted:
+['Equiv.\x0bspaces: 3+0',
+ 'Equiv.\nspaces: 3+1',
+ 'Equiv.\tspaces: 3+2',
+ 'Equiv.\x0cspaces: 3-1',
+ 'Equiv.\rspaces: 3-2',
+ 'Equiv. spaces: 3-3']
+
+# Case independent sort
+Text strings:
+['cASE INDEPENDENT: 3-2',
+ 'caSE INDEPENDENT: 3-1',
+ 'casE INDEPENDENT: 3+0',
+ 'case INDEPENDENT: 3+1']
+Normally sorted:
+['cASE INDEPENDENT: 3-2',
+ 'caSE INDEPENDENT: 3-1',
+ 'casE INDEPENDENT: 3+0',
+ 'case INDEPENDENT: 3+1']
+Naturally sorted:
+['casE INDEPENDENT: 3+0',
+ 'case INDEPENDENT: 3+1',
+ 'caSE INDEPENDENT: 3-1',
+ 'cASE INDEPENDENT: 3-2']
+
+# Numeric fields as numerics
+Text strings:
+['foo100bar99baz0.txt',
+ 'foo100bar10baz0.txt',
+ 'foo1000bar99baz10.txt',
+ 'foo1000bar99baz9.txt']
+Normally sorted:
+['foo1000bar99baz10.txt',
+ 'foo1000bar99baz9.txt',
+ 'foo100bar10baz0.txt',
+ 'foo100bar99baz0.txt']
+Naturally sorted:
+['foo100bar10baz0.txt',
+ 'foo100bar99baz0.txt',
+ 'foo1000bar99baz9.txt',
+ 'foo1000bar99baz10.txt']
+
+# Title sorts
+Text strings:
+['The Wind in the Willows',
+ 'The 40th step more',
+ 'The 39 steps',
+ 'Wanda']
+Normally sorted:
+['The 39 steps',
+ 'The 40th step more',
+ 'The Wind in the Willows',
+ 'Wanda']
+Naturally sorted:
+['The 39 steps',
+ 'The 40th step more',
+ 'Wanda',
+ 'The Wind in the Willows']

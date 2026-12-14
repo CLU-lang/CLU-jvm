@@ -1,0 +1,2 @@
+Two identical strings
+https://rosettacode.org/wiki/Two_identical_strings

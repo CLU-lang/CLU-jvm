@@ -1,0 +1,308 @@
+% istream and the encode and decode operations of the built-in and library
+% types: the file format, round trips, buffer boundaries and bad data.
+
+ai = array[int]
+si = sequence[int]
+ss = sequence[string]
+rec = record[zeta: int, alpha: string, mid: bool]
+st = struct[b: char, a: real]
+on = oneof[none: null, num: int, text: string]
+va = variant[left: ai, right: si]
+pair = record[x, y: int]
+
+b2s = proc (b: bool) returns (string)
+    if b then return("true") else return("false") end
+    end b2s
+
+% The bytes of a file in hex, eight to a group, and its size.
+dump = proc (po: stream, fn: file_name)
+    s: stream := stream$open(fn, "read")
+    digits: string := "0123456789abcdef"
+    line: string := ""
+    n: int := 0
+    while true do
+        c: int := char$c2i(stream$getc(s))
+        line := line || string$c2s(digits[c / 16 + 1]) || string$c2s(digits[c // 16 + 1])
+        n := n + 1
+        if n // 8 = 0 then line := line || " " end
+        if n // 64 = 0
+           then stream$putl(po, "  " || line)
+                line := ""
+           end
+        end except when end_of_file: end
+    if ~string$empty(line) then stream$putl(po, "  " || line) end
+    stream$putl(po, "  " || int$unparse(n) || " bytes")
+    stream$close(s)
+    end dump
+
+% The size of a file and the sum of its bytes.
+summary = proc (fn: file_name) returns (string)
+    s: stream := stream$open(fn, "read")
+    n: int := 0
+    sum: int := 0
+    while true do
+        sum := sum + char$c2i(stream$getc(s))
+        n := n + 1
+        end except when end_of_file: end
+    stream$close(s)
+    return(int$unparse(n) || " bytes, sum " || int$unparse(sum))
+    end summary
+
+% Writes the given bytes to a file.
+raw = proc (fn: file_name, bytes: si)
+    s: stream := stream$open(fn, "write")
+    for b: int in si$elements(bytes) do
+        stream$putc(s, char$i2c(b))
+        end
+    stream$close(s)
+    end raw
+
+show = proc (ps: pstream, label: string)
+    pstream$text(ps, label || ": ")
+    end show
+
+nl = proc (ps: pstream)
+    pstream$pause(ps, "")
+    end nl
+
+decode_test = proc [t: type] (po: stream, ps: pstream, fn: file_name, label: string)
+        where t has decode: proctype (istream) returns (t) signals (end_of_file, not_possible(string)),
+              t has print: proctype (t, pstream)
+    ist: istream := istream$open(fn, "read")
+    begin
+        x: t := t$decode(ist)
+        show(ps, label)
+        t$print(x, ps)
+        nl(ps)
+        end except when not_possible (why: string):
+                        stream$putl(po, label || ": not_possible(\"" || why || "\")")
+                    when end_of_file:
+                        stream$putl(po, label || ": end_of_file")
+                    end
+    istream$close(ist)
+    end decode_test
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    ps: pstream := pstream$create(po, 10, 100)
+    ps.flat := true
+    fn: file_name := file_name$parse("data.bin")
+
+    % one value of each built-in type, and the file they make
+    stream$putl(po, "-- format")
+    ist: istream := istream$open(fn, "write")
+    stream$putl(po, "can_read " || b2s(istream$can_read(ist)) || " can_write " ||
+                    b2s(istream$can_write(ist)) || " is_closed " || b2s(istream$is_closed(ist)))
+    null$encode(nil, ist)
+    bool$encode(true, ist)
+    bool$encode(false, ist)
+    int$encode(0, ist)
+    int$encode(1, ist)
+    int$encode(-1, ist)
+    int$encode(2147483647, ist)
+    int$encode(-2147483647 - 1, ist)
+    char$encode('A', ist)
+    char$encode('\377', ist)
+    real$encode(1.5, ist)
+    real$encode(-2.25, ist)
+    real$encode(0.0, ist)
+    string$encode("", ist)
+    string$encode("1234567", ist)
+    string$encode("12345678", ist)
+    string$encode("123456789", ist)
+    ai$encode(ai$[-5: 7, 8], ist)
+    ai$encode(ai$[], ist)
+    si$encode(si$[3, 4], ist)
+    rec$encode(rec${zeta: 26, alpha: "a", mid: true}, ist)
+    st$encode(st${b: 'x', a: 0.5}, ist)
+    on$encode(on$make_text("t"), ist)
+    va$encode(va$make_right(si$[9]), ist)
+    istream$close(ist)
+    stream$putl(po, "is_closed " || b2s(istream$is_closed(ist)))
+    dump(po, fn)
+
+    stream$putl(po, "-- read back")
+    ist := istream$open(fn, "read")
+    stream$putl(po, "can_read " || b2s(istream$can_read(ist)) || " can_write " ||
+                    b2s(istream$can_write(ist)) || " empty " || b2s(istream$empty(ist)))
+    null$print(null$decode(ist), ps) nl(ps)
+    bool$print(bool$decode(ist), ps) nl(ps)
+    bool$print(bool$decode(ist), ps) nl(ps)
+    for i: int in int$from_to(1, 5) do
+        int$print(int$decode(ist), ps) nl(ps)
+        end
+    char$print(char$decode(ist), ps) nl(ps)
+    char$print(char$decode(ist), ps) nl(ps)
+    for i: int in int$from_to(1, 3) do
+        real$print(real$decode(ist), ps) nl(ps)
+        end
+    for i: int in int$from_to(1, 4) do
+        string$print(string$decode(ist), ps) nl(ps)
+        end
+    ai$print(ai$decode(ist), ps) nl(ps)
+    ai$print(ai$decode(ist), ps) nl(ps)
+    si$print(si$decode(ist), ps) nl(ps)
+    rec$print(rec$decode(ist), ps) nl(ps)
+    st$print(st$decode(ist), ps) nl(ps)
+    on$print(on$decode(ist), ps) nl(ps)
+    va$print(va$decode(ist), ps) nl(ps)
+    stream$putl(po, "empty " || b2s(istream$empty(ist)))
+    int$decode(ist)
+       except when end_of_file: stream$putl(po, "end_of_file") end
+    istream$reset(ist)
+    stream$putl(po, "after reset: empty " || b2s(istream$empty(ist)))
+    null$decode(ist)
+    stream$putl(po, "and then " || b2s(bool$decode(ist)))
+    istream$close(ist)
+
+    % library types
+    stream$putl(po, "-- library types")
+    ist := istream$open(fn, "write")
+    date$encode(date$create(9, 2, 1987, 13, 5, 7), ist)
+    time$encode(time$create(1, 2, 3, 4, 5, 6), ist)
+    file_name$encode(file_name$create("d", "n", "s", ""), ist)
+    file_spec$encode(file_spec$parse("a/b.c"), ist)
+    bigint$encode(bigint$parse("-123456789012345678901234567890"), ist)
+    istream$close(ist)
+    dump(po, fn)
+    ist := istream$open(fn, "read")
+    date$print(date$decode(ist), ps) nl(ps)
+    time$print(time$decode(ist), ps) nl(ps)
+    file_name$print(file_name$decode(ist), ps) nl(ps)
+    file_spec$print(file_spec$decode(ist), ps) nl(ps)
+    stream$putl(po, bigint$unparse(bigint$decode(ist)))
+    istream$close(ist)
+
+    % buffer boundaries: many ints, long strings, nested structures
+    stream$putl(po, "-- buffers")
+    long: string := ""
+    for i: int in int$from_to(1, 2100) do
+        long := string$append(long, char$i2c(i // 256))
+        end
+    pairs: array[pair] := array[pair]$[]
+    for i: int in int$from_to(1, 700) do
+        array[pair]$addh(pairs, pair${x: i, y: -i * 1000})
+        end
+    ist := istream$open(fn, "write")
+    for i: int in int$from_to(1, 300) do
+        int$encode(i * i, ist)
+        end
+    string$encode(long, ist)
+    array[pair]$encode(pairs, ist)
+    string$encode(string$substr(long, 1, 2047), ist)
+    string$encode(string$substr(long, 1, 2049), ist)
+    istream$flush(ist)
+    int$encode(77, ist)
+    istream$close(ist)
+    stream$putl(po, summary(fn))
+    ist := istream$open(fn, "read")
+    ok: bool := true
+    for i: int in int$from_to(1, 300) do
+        if int$decode(ist) ~= i * i then ok := false end
+        end
+    stream$putl(po, "ints " || b2s(ok))
+    stream$putl(po, "long string " || b2s(string$decode(ist) = long))
+    back: array[pair] := array[pair]$decode(ist)
+    ok := array[pair]$size(back) = 700  cand  array[pair]$low(back) = 1
+    for i: int in array[pair]$indexes(back) do
+        if back[i].x ~= i cor back[i].y ~= -i * 1000 then ok := false end
+        end
+    stream$putl(po, "pairs " || b2s(ok))
+    stream$putl(po, "2047 " || b2s(string$decode(ist) = string$substr(long, 1, 2047)))
+    stream$putl(po, "2049 " || b2s(string$decode(ist) = string$substr(long, 1, 2049)))
+    stream$putl(po, "after flush " || int$unparse(int$decode(ist)))
+    stream$putl(po, "empty " || b2s(istream$empty(ist)))
+    istream$close(ist)
+
+    % bad data
+    stream$putl(po, "-- bad data")
+    ist := istream$open(fn, "write")
+    int$encode(300, ist)
+    istream$close(ist)
+    decode_test[char](po, ps, fn, "char 300")
+    decode_test[bool](po, ps, fn, "bool 300")
+    decode_test[null](po, ps, fn, "null 300")
+    decode_test[on](po, ps, fn, "oneof tag 300")
+    decode_test[rec](po, ps, fn, "record of 300 fields")
+    decode_test[int](po, ps, fn, "int 300")
+    ist := istream$open(fn, "write")
+    int$encode(-1, ist)
+    istream$close(ist)
+    decode_test[char](po, ps, fn, "char -1")
+    decode_test[string](po, ps, fn, "string of size -1")
+    decode_test[si](po, ps, fn, "sequence of size -1")
+    decode_test[on](po, ps, fn, "oneof tag -1")
+    decode_test[va](po, ps, fn, "variant tag -1")
+    decode_test[real](po, ps, fn, "real -1")
+    ist := istream$open(fn, "write")
+    int$encode(1, ist)
+    int$encode(-1, ist)
+    istream$close(ist)
+    decode_test[ai](po, ps, fn, "array of size -1")
+    decode_test[st](po, ps, fn, "struct of 1 field")
+    decode_test[on](po, ps, fn, "oneof tag 1, null -1")
+    ist := istream$open(fn, "write")
+    int$encode(3, ist)
+    istream$close(ist)
+    decode_test[on](po, ps, fn, "oneof tag 3")
+    decode_test[va](po, ps, fn, "variant tag 3")
+    decode_test[on](po, ps, fn, "oneof tag 3")
+    decode_test[rec](po, ps, fn, "record of 3 fields, cut off")
+    decode_test[si](po, ps, fn, "sequence of 3, cut off")
+    decode_test[string](po, ps, fn, "string of 3, cut off")
+    raw(fn, si$[0, 0, 0, 0, 1, 0, 0, 0])
+    decode_test[int](po, ps, fn, "word 2**32")
+    decode_test[real](po, ps, fn, "real 2**32")
+    raw(fn, si$[0, 0, 0, 128, 255, 255, 255, 255])
+    decode_test[int](po, ps, fn, "word -2**31")
+    raw(fn, si$[255, 255, 255, 127, 255, 255, 255, 255])
+    decode_test[int](po, ps, fn, "word 2**31 - 1 with the high bits set")
+    raw(fn, si$[1, 0, 0, 0])
+    decode_test[int](po, ps, fn, "half a word")
+    raw(fn, si$[3, 0, 0, 0, 0, 0, 0, 0, 65, 66, 67])
+    decode_test[string](po, ps, fn, "string without padding")
+    raw(fn, si$[3, 0, 0, 0, 0, 0, 0, 0, 65, 66, 67, 1, 2, 3, 4, 5, 9, 0, 0, 0, 0, 0, 0, 0])
+    ist := istream$open(fn, "read")
+    stream$putl(po, "string with dirty padding " || string$decode(ist) || ", then " ||
+                    int$unparse(int$decode(ist)))
+    istream$close(ist)
+    raw(fn, si$[])
+    decode_test[int](po, ps, fn, "empty file")
+
+    % misuse
+    stream$putl(po, "-- misuse")
+    istream$open(fn, "update")
+       except when not_possible (why: string): stream$putl(po, "open update: " || why) end
+    istream$open(file_name$parse("no_such_dir/x"), "read")
+       except when not_possible (*): stream$putl(po, "open missing: not_possible") end
+    ist := istream$open(fn, "read")
+    int$encode(1, ist)
+       except when not_possible (why: string): stream$putl(po, "encode to read: " || why) end
+    istream$flush(ist)
+    istream$set_date(ist)
+       except when not_possible (why: string): stream$putl(po, "set_date: " || why) end
+    istream$close(ist)
+    ist := istream$open(fn, "write")
+    int$decode(ist)
+       except when not_possible (why: string): stream$putl(po, "decode from write: " || why) end
+    istream$empty(ist)
+       except when not_possible (why: string): stream$putl(po, "empty of write: " || why) end
+    istream$abort(ist)
+    stream$putl(po, "aborted: is_closed " || b2s(istream$is_closed(ist)))
+    int$encode(1, ist)
+       except when not_possible (why: string): stream$putl(po, "encode to closed: " || why) end
+    int$decode(ist)
+       except when not_possible (why: string): stream$putl(po, "decode from closed: " || why) end
+    stream$putl(po, "equal " || b2s(ist = ist) || " " || b2s(istream$similar(ist, istream$copy(ist))))
+    istream$close(ist)
+    stream$putl(po, "closed twice")
+    istream$get_date(ist)
+       except when not_possible (why: string): stream$putl(po, "get_date of closed: " || why) end
+    ist := istream$open(fn, "append")
+    int$encode(5, ist)
+    istream$close(ist)
+    ist := istream$open(fn, "append")
+    int$encode(6, ist)
+    istream$close(ist)
+    dump(po, fn)
+    end start_up

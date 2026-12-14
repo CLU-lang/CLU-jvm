@@ -1,0 +1,169 @@
+% Rosetta Code: Four is the number of letters in the ...
+% https://rosettacode.org/wiki/Four_is_the_number_of_letters_in_the_...
+% Same output as the Java solution. The sentence is generated once, up to
+% the ten millionth word; only the letter count of each word is kept, as the
+% sentence refers back to earlier words only through their letter counts.
+
+small = sequence[string]$["zero", "one", "two", "three", "four", "five", "six", "seven",
+                          "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
+                          "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+tens = sequence[string]$["", "ten", "twenty", "thirty", "forty", "fifty", "sixty",
+                         "seventy", "eighty", "ninety"]
+
+% English name of n >= 0, short scale, no "and"; 21 to 99 are hyphenated.
+spell = proc (n: int) returns (string)
+    if n < 20 then return (small[n + 1]) end
+    if n < 100 then
+        s: string := tens[n / 10 + 1]
+        if n // 10 > 0 then s := s || "-" || small[n // 10 + 1] end
+        return (s)
+        end
+    label: string
+    factor: int
+    if n < 1000 then label, factor := "hundred", 100
+    elseif n < 1000000 then label, factor := "thousand", 1000
+    elseif n < 1000000000 then label, factor := "million", 1000000
+    else label, factor := "billion", 1000000000
+    end
+    s: string := spell(n / factor) || " " || label
+    if n // factor > 0 then s := s || " " || spell(n // factor) end
+    return (s)
+    end spell
+
+ordinal_word = proc (w: string) returns (string)
+    if w = "one" then return ("first")
+    elseif w = "two" then return ("second")
+    elseif w = "three" then return ("third")
+    elseif w = "five" then return ("fifth")
+    elseif w = "eight" then return ("eighth")
+    elseif w = "nine" then return ("ninth")
+    elseif w = "twelve" then return ("twelfth")
+    end
+    n: int := string$size(w)
+    if w[n] = 'y' then return (string$substr(w, 1, n - 1) || "ieth") end
+    return (w || "th")
+    end ordinal_word
+
+% English ordinal name of n >= 1: the last word (or the part after its
+% hyphen) becomes an ordinal.
+ordinal = proc (n: int) returns (string)
+    s: string := spell(n)
+    i: int := string$size(s)
+    while i > 0 cand s[i] ~= ' ' cand s[i] ~= '-' do i := i - 1 end
+    return (string$substr(s, 1, i) || ordinal_word(string$rest(s, i + 1)))
+    end ordinal
+
+words_of = iter (s: string) yields (string)
+    start: int := 1
+    for i: int in int$from_to(1, string$size(s) + 1) do
+        if i > string$size(s) cor s[i] = ' ' then
+            yield (string$substr(s, start, i - start))
+            start := i + 1
+            end
+        end
+    end words_of
+
+letters = proc (w: string) returns (int)
+    n: int := 0
+    for c: char in string$chars(w) do
+        if c ~= ',' cand c ~= '-' then n := n + 1 end
+        end
+    return (n)
+    end letters
+
+% 1234567 -> "1,234,567"
+with_commas = proc (n: int) returns (string)
+    s: string := int$unparse(n)
+    out: string := ""
+    k: int := 0
+    for i: int in int$from_to_by(string$size(s), 1, -1) do
+        if k > 0 cand k // 3 = 0 then out := "," || out end
+        out := string$c2s(s[i]) || out
+        k := k + 1
+        end
+    return (out)
+    end with_commas
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+sentence = cluster is create, add, size, count_at, chars
+    rep = record[counts: array[int], chars: int]
+
+    create = proc () returns (cvt)
+        return (rep${counts: array[int]$predict(1, 10000000), chars: 0})
+        end create
+
+    add = proc (s: cvt, w: string)
+        if array[int]$size(s.counts) > 0 then s.chars := s.chars + 1 end
+        array[int]$addh(s.counts, letters(w))
+        s.chars := s.chars + string$size(w)
+        end add
+
+    size = proc (s: cvt) returns (int)
+        return (array[int]$size(s.counts))
+        end size
+
+    count_at = proc (s: cvt, i: int) returns (int)
+        return (s.counts[i])
+        end count_at
+
+    chars = proc (s: cvt) returns (int)
+        return (s.chars)
+        end chars
+    end sentence
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    start: sequence[string] := sequence[string]$["Four", "is", "the", "number", "of", "letters",
+                                                 "in", "the", "first", "word", "of", "this",
+                                                 "sentence,"]
+    checkpoints: sequence[int] := sequence[int]$[201, 1000, 10000, 100000, 1000000, 10000000]
+    s: sentence := sentence$create()
+    next: int := 1
+    position: int := 1
+    first: int := 1
+    while next <= sequence[int]$size(checkpoints) do
+        % the words to add: the start of the sentence, then "X in the Y,"
+        clause: array[string] := array[string]$[]
+        if first <= sequence[string]$size(start) then
+            array[string]$addh(clause, start[first])
+            first := first + 1
+        else
+            position := position + 1
+            for w: string in words_of(spell(sentence$count_at(s, position))) do
+                array[string]$addh(clause, w)
+                end
+            array[string]$addh(clause, "in")
+            array[string]$addh(clause, "the")
+            for w: string in words_of(ordinal(position) || ",") do
+                array[string]$addh(clause, w)
+                end
+            end
+        for w: string in array[string]$elements(clause) do
+            sentence$add(s, w)
+            n: int := sentence$size(s)
+            if n ~= checkpoints[next] then continue end
+            if next = 1 then
+                stream$puts(po, "Display the first 201 numbers in the sequence:\n  1: ")
+                for i: int in int$from_to(1, n) do
+                    stream$puts(po, pad(int$unparse(sentence$count_at(s, i)), 2) || " ")
+                    if i // 25 = 0 then stream$puts(po, "\n" || pad(int$unparse(i + 1), 3) || ": ") end
+                    end
+                stream$putl(po, "\nTotal number of characters in the sentence is "
+                                || int$unparse(sentence$chars(s)))
+            else
+                word: string := w
+                if word[string$size(word)] = ',' then word := string$substr(word, 1, string$size(word) - 1) end
+                stream$putl(po, "Number of letters of the " || ordinal(n) || " word is "
+                                || int$unparse(letters(word)) || ". The word is \"" || word
+                                || "\".  The sentence length is " || with_commas(sentence$chars(s))
+                                || " characters.")
+                end
+            next := next + 1
+            if next > sequence[int]$size(checkpoints) then break end
+            end
+        end
+    end start_up

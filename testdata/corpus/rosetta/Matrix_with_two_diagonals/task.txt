@@ -1,0 +1,2 @@
+Matrix with two diagonals
+https://rosettacode.org/wiki/Matrix_with_two_diagonals

@@ -1,0 +1,23 @@
+Number of 5-trees: 9
+((((()))))
+(((()())))
+((()(())))
+((()()()))
+(()((())))
+(()(()()))
+((())(()))
+(()()(()))
+(()()()())
+
+Number of 1-trees: 1
+Number of 2-trees: 1
+Number of 3-trees: 2
+Number of 4-trees: 4
+Number of 5-trees: 9
+Number of 6-trees: 20
+Number of 7-trees: 48
+Number of 8-trees: 115
+Number of 9-trees: 286
+Number of 10-trees: 719
+Number of 11-trees: 1842
+Number of 12-trees: 4766

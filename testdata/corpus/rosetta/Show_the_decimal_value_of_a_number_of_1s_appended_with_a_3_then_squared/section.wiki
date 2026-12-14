@@ -1,0 +1,32 @@
+
+<syntaxhighlight lang="clu">ones_plus_three = proc (n: int) returns (int)
+    r: int := 0
+    for i: int in int$from_to(1, n) do
+        r := r*10 + 1
+    end
+    return(r*10 + 3)
+end ones_plus_three
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    
+    for i: int in int$from_to(0, 7) do
+        n: int := ones_plus_three(i)
+        nsq: int := n**2
+        
+        stream$putright(po, int$unparse(n), 8)
+        stream$puts(po, "^2 = ")
+        stream$putright(po, int$unparse(nsq), 15)
+        stream$putl(po, "")
+    end
+end start_up</syntaxhighlight>
+{{out}}
+<pre>       3^2 =               9
+      13^2 =             169
+     113^2 =           12769
+    1113^2 =         1238769
+   11113^2 =       123498769
+  111113^2 =     12346098769
+ 1111113^2 =   1234572098769
+11111113^2 = 123456832098769</pre>
+

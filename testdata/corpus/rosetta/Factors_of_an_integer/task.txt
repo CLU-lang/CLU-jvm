@@ -1,0 +1,2 @@
+Factors of an integer
+https://rosettacode.org/wiki/Factors_of_an_integer

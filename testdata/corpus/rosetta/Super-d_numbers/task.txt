@@ -1,0 +1,2 @@
+Super-d numbers
+https://rosettacode.org/wiki/Super-d_numbers

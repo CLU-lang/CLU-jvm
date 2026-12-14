@@ -1,0 +1,157 @@
+% table, maybe, xref and array_replace of useful.lib and misc.lib.
+
+start_up = proc ()
+    st = table[string, int]
+    it = table[int, string]
+    mi = maybe[int]
+    ai = array[int]
+    po: stream := stream$primary_output()
+    words: array[string] := array[string]$["the", "quick", "brown", "fox",
+        "jumps", "over", "lazy", "dog", "a", "an", "and", "zebra", "yak",
+        "xylophone", "wolf", "vole", "umbrella", "tiger", "sheep", "rabbit"]
+    t: st := st$create(7, hash, string$equal)
+    for i: int in array[string]$indexes(words) do
+        st$bind(t, words[i], i)
+        end
+    show(po, "bind", t)
+    st$bind(t, "fox", 99)
+       except when exists: stream$putl(po, "bind fox: exists") end
+    stream$putl(po, "mbind fox " || int$unparse(st$mbind(t, "fox", 77)) ||
+                " mbind cat " || int$unparse(st$mbind(t, "cat", 77)))
+    st$alter(t, "dog", 42)
+    st$alter(t, "emu", 43)
+    stream$putl(po, "lookup dog " || int$unparse(st$lookup(t, "dog")) ||
+                " mlookup owl " || int$unparse(st$mlookup(t, "owl", -1)) ||
+                " exists emu " || b2s(st$exists(t, "emu")) ||
+                " exists owl " || b2s(st$exists(t, "owl")))
+    st$lookup(t, "owl")
+       except when not_found: stream$putl(po, "lookup owl: not_found") end
+    k: string, v: int := st$get_pair(t, "zebra")
+    stream$putl(po, "get_pair " || k || " " || int$unparse(v))
+    stream$putl(po, "remove quick " || int$unparse(st$remove(t, "quick")))
+    st$remove(t, "quick")
+       except when not_found: stream$putl(po, "remove quick: not_found") end
+    st$delete(t, "lazy")
+    st$delete(t, "lazy")
+    show(po, "removed", t)
+    st$cond_flush(t, odd)
+    show(po, "cond_flush odd", t)
+    st$pcond_flush[int](t, greater, 15)
+    show(po, "pcond_flush > 15", t)
+    for w: string in array[string]$elements(words) do
+        st$alter(t, w, string$size(w))
+        end
+    show(po, "alter", t)
+    st$rehash(t, by_size)
+    show(po, "rehash", t)
+    st$alter(t, "giraffe", 7)
+    show(po, "after rehash", t)
+    st$flush(t)
+    show(po, "flush", t)
+    st$create(0, hash, string$equal)
+       except when bad_size: stream$putl(po, "create 0: bad_size") end
+
+    u: it := it$create(10, hash_int, int$equal)
+    for i: int in int$from_to(-12, 25) do
+        it$bind(u, i * i - 3 * i, int$unparse(i))
+           except when exists: end
+        end
+    stream$puts(po, "int table " || int$unparse(it$count(u)) || ":")
+    for kk: int, vv: string in it$elements(u) do
+        stream$puts(po, " " || int$unparse(kk) || "=" || vv)
+        end
+    stream$putl(po, "")
+
+    m1: mi := mi$make(5)
+    m2: mi := mi$none()
+    m3: mi := mi$make(5)
+    stream$putl(po, "maybe exists " || b2s(mi$exists(m1)) || " " ||
+                b2s(mi$exists(m2)) || " equal " || b2s(m1 = m3) || " " ||
+                b2s(m1 = m2) || " " || b2s(m2 = mi$none()) || " similar " ||
+                b2s(mi$similar(m1, m3)) || " value " ||
+                int$unparse(mi$value(mi$copy(m1))))
+    mi$value(m2)
+       except when wrong_tag: stream$putl(po, "maybe value: wrong_tag") end
+
+    x: xref := xref$create()
+    xref$add_ref(x, "beta", "main")
+    xref$add_ref(x, "alpha", "main")
+    xref$add_ref(x, "alpha", "helper")
+    xref$add_refs(x, "gamma", array[string]$["x", "y", "z"])
+    xref$add_ref(x, "beta", "zeta")
+    for a, b: string in xref$elements(x) do
+        stream$putl(po, "xref " || a || " <- " || b)
+        end
+    xref$output(x, "Name", "Used by", po)
+    for kk: string in xref$keys(x) do
+        stream$puts(po, " " || kk)
+        end
+    stream$putl(po, "")
+
+    for b1: int in int$from_to(1, 6) do
+        for w1: int in int$from_to(0, 3) do
+            for w2: int in int$from_to(0, 3) do
+                a1: ai := ai$[1, 2, 3, 4, 5]
+                a2: ai := ai$[10, 20, 30]
+                array_replace[int](a1, b1, w1, a2, 2, w2)
+                   except others (s: string): stream$puts(po, "!" || s) end
+                stream$puts(po, int$unparse(b1) || "," || int$unparse(w1) ||
+                            "," || int$unparse(w2) || ":")
+                for e: int in ai$elements(a1) do
+                    stream$puts(po, " " || int$unparse(e))
+                    end
+                stream$puts(po, " (" || int$unparse(ai$low(a1)) || ") ")
+                end
+            stream$putl(po, "")
+            end
+        end
+    a3: ai := ai$[1, 2, 3, 4, 5, 6]
+    array_replace[int](a3, 2, 2, a3, 4, 3)
+    show_a(po, "self", a3)
+    a4: ai := ai$predict(0, 3)
+    ai$addh(a4, 7)
+    ai$addh(a4, 8)
+    array_replace[int](a4, 0, 1, ai$[1, 2, 3], 1, 3)
+    show_a(po, "low 0", a4)
+    array_replace[int](a4, 7, 1, ai$[1], 1, 1)
+       except when bounds: stream$putl(po, "array_replace: bounds") end
+    array_replace[int](a4, 1, -1, ai$[1], 1, 1)
+       except when negative_size: stream$putl(po, "array_replace: negative_size") end
+    end start_up
+
+show_a = proc (po: stream, name: string, a: array[int])
+    stream$puts(po, name || " (" || int$unparse(array[int]$low(a)) || "):")
+    for e: int in array[int]$elements(a) do
+        stream$puts(po, " " || int$unparse(e))
+        end
+    stream$putl(po, "")
+    end show_a
+
+show = proc (po: stream, what: string, t: table[string, int])
+    stream$puts(po, what || " count " || int$unparse(table[string, int]$count(t)) ||
+                " empty " || b2s(table[string, int]$empty(t)) || " sizes")
+    for n: int in array[int]$elements(table[string, int]$sizes(t)) do
+        stream$puts(po, " " || int$unparse(n))
+        end
+    stream$puts(po, ":")
+    for k: string, v: int in table[string, int]$elements(t) do
+        stream$puts(po, " " || k || "=" || int$unparse(v))
+        end
+    stream$putl(po, "")
+    end show
+
+odd = proc (v: int) returns (bool)
+    return(v // 2 = 1)
+    end odd
+
+greater = proc (v, w: int) returns (bool)
+    return(v > w)
+    end greater
+
+by_size = proc (s: string, n: int) returns (int)
+    return(string$size(s) // n)
+    end by_size
+
+b2s = proc (b: bool) returns (string)
+    if b then return("true") else return("false") end
+    end b2s

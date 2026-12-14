@@ -1,0 +1,62 @@
+% Rosetta Code: Convex hull
+% https://rosettacode.org/wiki/Convex_hull
+% Andrew's monotone chain: the points sorted by x (then y), a lower and an
+% upper chain that only turn left. Same points and output as the Java
+% solution.
+
+point = struct[x, y: int]
+
+cross = proc (o, a, b: point) returns (int)
+    return ((a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x))
+    end cross
+
+less = proc (a, b: point) returns (bool)
+    return (a.x < b.x cor (a.x = b.x cand a.y < b.y))
+    end less
+
+convex_hull = proc (ps: sequence[point]) returns (array[point])
+    p: array[point] := sequence[point]$s2a(ps)
+    for i: int in array[point]$indexes(p) do
+        j: int := i
+        while j > 1 cand less(p[j], p[j - 1]) do
+            t: point := p[j]
+            p[j] := p[j - 1]
+            p[j - 1] := t
+            j := j - 1
+            end
+        end
+    hull: array[point] := array[point]$new()
+    % lower chain, then upper chain
+    for pass: int in int$from_to(1, 2) do
+        start: int := array[point]$size(hull)
+        for k: int in array[point]$indexes(p) do
+            q: point := p[k]
+            if pass = 2 then q := p[array[point]$size(p) + 1 - k] end
+            while array[point]$size(hull) >= start + 2
+                  cand cross(hull[array[point]$high(hull) - 1], array[point]$top(hull), q) <= 0 do
+                array[point]$remh(hull)
+                end
+            array[point]$addh(hull, q)
+            end
+        array[point]$remh(hull)    % the last point starts the other chain
+        end
+    return (hull)
+    end convex_hull
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    ps: sequence[point] := sequence[point]$[
+        point${x: 16, y: 3}, point${x: 12, y: 17}, point${x: 0, y: 6}, point${x: -4, y: -6},
+        point${x: 16, y: 6}, point${x: 16, y: -7}, point${x: 16, y: -3}, point${x: 17, y: -4},
+        point${x: 5, y: 19}, point${x: 19, y: -8}, point${x: 3, y: 16}, point${x: 12, y: 13},
+        point${x: 3, y: -4}, point${x: 17, y: 5}, point${x: -3, y: 15}, point${x: -3, y: -9},
+        point${x: 0, y: 11}, point${x: -9, y: -3}, point${x: -4, y: -2}, point${x: 12, y: 10}]
+    s: string := "Convex Hull: ["
+    first: bool := true
+    for q: point in array[point]$elements(convex_hull(ps)) do
+        if ~first then s := s || ", " end
+        s := s || "(" || int$unparse(q.x) || ", " || int$unparse(q.y) || ")"
+        first := false
+        end
+    stream$putl(po, s || "]")
+    end start_up

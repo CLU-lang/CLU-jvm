@@ -1,0 +1,2 @@
+Digital root/Multiplicative digital root
+https://rosettacode.org/wiki/Digital_root/Multiplicative_digital_root

@@ -1,0 +1,69 @@
+Misspelt word: accomodate:
+0.0182 accommodate
+0.1044 accordant
+0.1136 accolade
+0.1219 acclimate
+0.1327 accompanist
+0.1333 accord
+
+Misspelt word: definately:
+0.0800 define
+0.0850 definite
+0.0886 defiant
+0.1200 definitive
+0.1219 designate
+0.1267 deflate
+
+Misspelt word: goverment:
+0.0667 govern
+0.1167 governor
+0.1175 governess
+0.1330 governance
+0.1361 coverlet
+0.1367 sovereignty
+
+Misspelt word: occured:
+0.0250 occurred
+0.0571 occur
+0.0952 occurrent
+0.1056 occlude
+0.1217 concurred
+0.1429 cure
+
+Misspelt word: publically:
+0.0800 public
+0.1327 publication
+0.1400 pull
+0.1492 pullback
+
+Misspelt word: recieve:
+0.0333 receive
+0.0667 relieve
+0.0762 reeve
+0.0852 receptive
+0.0852 recessive
+0.0905 recife
+
+Misspelt word: seperate:
+0.0708 desperate
+0.0917 separate
+0.1042 temperate
+0.1167 selenate
+0.1167 sept
+0.1167 sewerage
+
+Misspelt word: untill:
+0.0333 until
+0.1111 till
+0.1333 huntsville
+0.1357 instill
+0.1422 unital
+
+Misspelt word: wich:
+0.0533 winch
+0.0533 witch
+0.0600 which
+0.0857 wichita
+0.1111 switch
+0.1111 twitch
+

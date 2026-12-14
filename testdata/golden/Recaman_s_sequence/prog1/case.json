@@ -1,0 +1,12 @@
+{
+ "task": "Recaman's sequence",
+ "url": "https://rosettacode.org/wiki/Recaman%27s_sequence",
+ "unit": "prog1",
+ "oracle": "oracle32",
+ "oracle_commit": "8aafef9e55fee5d8f3a04fab25e8cda60e3b32fb",
+ "pclu_flags": [],
+ "exit_status": 0,
+ "seconds": 36.39,
+ "page_output": "exact",
+ "oracle64_jon": "same"
+}

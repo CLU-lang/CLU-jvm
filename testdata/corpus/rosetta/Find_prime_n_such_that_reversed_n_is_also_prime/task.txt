@@ -1,0 +1,2 @@
+Find prime n such that reversed n is also prime
+https://rosettacode.org/wiki/Find_prime_n_such_that_reversed_n_is_also_prime

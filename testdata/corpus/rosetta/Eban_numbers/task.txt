@@ -1,0 +1,2 @@
+Eban numbers
+https://rosettacode.org/wiki/Eban_numbers

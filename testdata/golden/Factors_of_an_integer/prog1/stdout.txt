@@ -1,0 +1,6 @@
+Factors of 3135: 1 3 1045 5 627 11 285 15 209 19 165 33 95 55 57 3135
+Factors of 45: 1 3 15 5 9 45
+Factors of 64: 1 2 32 4 16 8 64
+Factors of 53: 1 53
+Factors of 45: 1 3 15 5 9 45
+Factors of 81: 1 3 27 9 81

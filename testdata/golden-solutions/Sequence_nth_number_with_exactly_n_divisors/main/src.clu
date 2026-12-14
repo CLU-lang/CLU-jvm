@@ -1,0 +1,115 @@
+% Rosetta Code: Sequence: nth number with exactly n divisors
+% https://rosettacode.org/wiki/Sequence:_nth_number_with_exactly_n_divisors
+% Same output as the Java solution, found without testing every number:
+% for prime n the term is p^(n-1), p the nth prime (a bigint); otherwise the
+% numbers below a bound with exactly n divisors are built from their prime
+% factorizations (a number p1^e1 ... pk^ek has (e1+1)...(ek+1) divisors),
+% and the bound is doubled until there are at least n of them.
+
+primes_below = proc (limit: int) returns (array[int])
+    composite: array[bool] := array[bool]$fill(2, limit - 1, false)
+    ps: array[int] := array[int]$[]
+    for p: int in int$from_to(2, limit) do
+        if ~composite[p] then
+            array[int]$addh(ps, p)
+            if p <= limit / p then
+                for m: int in int$from_to_by(p * p, limit, p) do composite[m] := true end
+                end
+            end
+        end
+    return (ps)
+    end primes_below
+
+is_prime = proc (n: int) returns (bool)
+    if n < 2 then return (false) end
+    d: int := 2
+    while d * d <= n do
+        if n // d = 0 then return (false) end
+        d := d + 1
+        end
+    return (true)
+    end is_prime
+
+% The smallest total exponent of a number with exactly n divisors: the sum
+% of (f - 1) over the prime factors f of n, with multiplicity.
+min_exponents = proc (n: int) returns (int)
+    s: int := 0
+    f: int := 2
+    while n > 1 do
+        while n // f = 0 do
+            s := s + f - 1
+            n := n / f
+            end
+        f := f + 1
+        end
+    return (s)
+    end min_exponents
+
+% Does product * p^e stay within bound?
+fits = proc (product, p, e, bound: int) returns (bool)
+    for i: int in int$from_to(1, e) do
+        if product > bound / p then return (false) end
+        product := product * p
+        end
+    return (true)
+    end fits
+
+% Add to out every number product * x <= bound where x has exactly n
+% divisors and only primes from primes[from..].
+collect = proc (primes: array[int], from, n, product, bound: int, out: array[int])
+    if n = 1 then
+        array[int]$addh(out, product)
+        return
+        end
+    k: int := min_exponents(n)
+    for i: int in int$from_to(from, array[int]$high(primes)) do
+        p: int := primes[i]
+        if ~fits(product, p, k, bound) then break end
+        x: int := product
+        e: int := 0
+        while true do
+            if x > bound / p then break end
+            x := x * p
+            e := e + 1
+            if n // (e + 1) = 0 then collect(primes, i + 1, n / (e + 1), x, bound, out) end
+            end
+        end
+    end collect
+
+sort = proc (a: array[int])
+    for i: int in array[int]$indexes(a) do
+        j: int := i
+        while j > array[int]$low(a) cand a[j - 1] > a[j] do
+            t: int := a[j]
+            a[j] := a[j - 1]
+            a[j - 1] := t
+            j := j - 1
+            end
+        end
+    end sort
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    primes: array[int] := primes_below(100000)
+    for n: int in int$from_to(1, 45) do
+        term: string
+        if n = 1 then
+            term := "1"
+        elseif is_prime(n) then
+            term := bigint$unparse(bigint$i2bi(primes[n]) ** bigint$i2bi(n - 1))
+        else
+            bound: int := 16
+            while true do
+                found: array[int] := array[int]$[]
+                collect(primes, 1, n, 1, bound, found)
+                if array[int]$size(found) >= n then
+                    sort(found)
+                    term := int$unparse(found[n])
+                    break
+                    end
+                bound := bound * 2
+                end
+            end
+        stream$putl(po, "A073916(" || int$unparse(n) || ") = " || term)
+        end
+    end start_up

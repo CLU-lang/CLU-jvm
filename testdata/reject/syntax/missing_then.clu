@@ -1,0 +1,7 @@
+% if needs then (appendix I).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    if 1 < 2   % error
+        stream$putl(po, "yes")
+        end
+    end start_up

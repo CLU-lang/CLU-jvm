@@ -1,0 +1,2 @@
+Magnanimous numbers
+https://rosettacode.org/wiki/Magnanimous_numbers

@@ -1,0 +1,53 @@
+% Rosetta Code: Duffinian numbers
+% https://rosettacode.org/wiki/Duffinian_numbers
+% Same output as the Java solution. The divisor sums come from a sieve that
+% adds every d to all its multiples.
+
+gcd = proc (a, b: int) returns (int)
+    while b ~= 0 do a, b := b, a // b end
+    return (a)
+    end gcd
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+start_up = proc ()
+    limit = 20000
+    po: stream := stream$primary_output()
+    sigma: array[int] := array[int]$fill(1, limit, 0)
+    for d: int in int$from_to(1, limit) do
+        for m: int in int$from_to_by(d, limit, d) do sigma[m] := sigma[m] + d end
+        end
+    duffinian: array[bool] := array[bool]$fill(1, limit, false)
+    for k: int in int$from_to(2, limit) do
+        % composite: some divisor other than 1 and k
+        duffinian[k] := sigma[k] > k + 1 cand gcd(k, sigma[k]) = 1
+        end
+
+    stream$putl(po, "The first 50 Duffinian numbers:")
+    count: int := 0
+    k: int := 1
+    while count < 50 do
+        k := k + 1
+        if duffinian[k] then
+            count := count + 1
+            stream$puts(po, pad(int$unparse(k), 4))
+            if count // 25 = 0 then stream$putl(po, "") end
+            end
+        end
+    stream$putl(po, "")
+    stream$putl(po, "The first 16 Duffinian triplets:")
+    count := 0
+    k := 1
+    while count < 16 do
+        k := k + 1
+        if duffinian[k] cand duffinian[k + 1] cand duffinian[k + 2] then
+            count := count + 1
+            stream$puts(po, pad("(" || int$unparse(k) || ", " || int$unparse(k + 1) || ", "
+                                || int$unparse(k + 2) || ")", 22))
+            if count // 4 = 0 then stream$putl(po, "") end
+            end
+        end
+    end start_up

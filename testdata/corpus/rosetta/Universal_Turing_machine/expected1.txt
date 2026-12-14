@@ -1,0 +1,3 @@
+Simple incrementer: 1111
+Three-state busy beaver: 111111
+Five-state probable busy beaver: 10100100100100100100100100100100... (length: 12289)

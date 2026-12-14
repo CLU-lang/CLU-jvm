@@ -1,0 +1,17 @@
+constructor: failure array bounds overflow
+constructor fits: low 9223372036854775807 high 9223372036854775807 size 1
+create least: low -9223372036854775808 high 9223372036854775807 size 0
+fill: failure array bounds overflow
+fill fits: low 9223372036854775806 high 9223372036854775807 size 2
+fill 6000000000000000000: low 6000000000000000000 high 6000000000000000000 size 1
+addh: failure array bounds overflow
+after addh: low 9223372036854775807 high 9223372036854775807 size 1
+addl: failure array bounds overflow
+after addl: low -9223372036854775808 high -9223372036854775808 size 1
+set_low: failure array bounds overflow
+after set_low: low 1 high 3 size 3
+25000000000000000000.5: bad_format
+99999999999999999999x: bad_format
+9223372036854775808: overflow
+-9223372036854775808: -9223372036854775808
+12a: bad_format

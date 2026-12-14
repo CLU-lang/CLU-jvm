@@ -1,0 +1,2 @@
+Amicable pairs
+https://rosettacode.org/wiki/Amicable_pairs

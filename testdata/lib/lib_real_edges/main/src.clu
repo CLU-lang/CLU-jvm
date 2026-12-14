@@ -1,0 +1,24 @@
+% real$mantissa, real$exponent, e_form, f_form and g_form of 0.0, -0.0,
+% infinities and NaN, and real$parse of strings without a number
+% (docs/pclu-notes.md, Reals).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    big: real := 1.0e30
+    zero: real := 0.0
+    vals: sequence[real] := sequence[real]$[zero, -zero, big * big, -(big * big),
+                                            (big * big) - (big * big), 2.5, -0.0025]
+    for r: real in sequence[real]$elements(vals) do
+        stream$puts(po, real$unparse(real$mantissa(r)) || " ")
+        stream$putl(po, int$unparse(real$exponent(r)))
+           except when undefined: stream$putl(po, "undefined") end
+        end
+    for r: real in sequence[real]$elements(vals) do
+        stream$putl(po, real$unparse(r) || " [" || e_form(r, 2, 3) || "] [" || f_form(r, 2, 3)
+                        || "] [" || g_form(r, 2, 3) || "]")
+           except others (s: string): stream$putl(po, "signal " || s) end
+        end
+    for s: string in sequence[string]$elements(sequence[string]$["", "   ", "abc", "1.5", " 2", "3abc", "-4e2"]) do
+        stream$putl(po, "[" || s || "] " || real$unparse(real$parse(s)))
+           except when bad_format: stream$putl(po, "[" || s || "] bad_format") end
+        end
+    end start_up

@@ -1,0 +1,118 @@
+% Rosetta Code: Set puzzle
+% https://rosettacode.org/wiki/Set_puzzle
+% Deals 9 (12) cards from a shuffled deck until they contain exactly 4 (6)
+% sets, and shows the cards and the sets. A card is a number from 0 to 80
+% whose base 3 digits are its color, number, symbol and shading; three
+% cards form a set if every digit sums to a multiple of 3. The deck is
+% shuffled with the "minimal standard" generator of Park and Miller and a
+% fixed seed, so the output is the same on every run. After the Java
+% solution.
+
+random = cluster is create, next_below
+    rep = record[seed: int]
+    a = 16807
+    m = 2147483647
+    q = 127773   % m / a
+    r = 2836     % m // a
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+        end create
+
+    % A number in [0, n); Schrage's method keeps the products in 32 bits.
+    next_below = proc (g: cvt, n: int) returns (int)
+        s: int := a * (g.seed // q) - r * (g.seed / q)
+        if s <= 0 then s := s + m end
+        g.seed := s
+        return (s // n)
+        end next_below
+    end random
+
+% Feature f (1 = color, 2 = number, 3 = symbol, 4 = shading) of a card.
+feature = proc (card, f: int) returns (int)
+    return (card / 3 ** (4 - f) // 3)
+    end feature
+
+card_name = proc (card: int) returns (string)
+    colors = sequence[string]$["green", "purple", "red"]
+    numbers = sequence[string]$["one", "two", "three"]
+    symbols = sequence[string]$["oval", "diamond", "squiggle"]
+    shadings = sequence[string]$["open", "striped", "solid"]
+    return (colors[feature(card, 1) + 1] || ", " || numbers[feature(card, 2) + 1] || ", " ||
+            symbols[feature(card, 3) + 1] || ", " || shadings[feature(card, 4) + 1])
+    end card_name
+
+is_set = proc (a, b, c: int) returns (bool)
+    for f: int in int$from_to(1, 4) do
+        if (feature(a, f) + feature(b, f) + feature(c, f)) // 3 ~= 0 then return (false) end
+        end
+    return (true)
+    end is_set
+
+% All sets among the cards, in order.
+sets_in = iter (cards: array[int]) yields (int, int, int)
+    n: int := array[int]$size(cards)
+    for i: int in int$from_to(1, n - 2) do
+        for j: int in int$from_to(i + 1, n - 1) do
+            for k: int in int$from_to(j + 1, n) do
+                if is_set(cards[i], cards[j], cards[k]) then
+                    yield (cards[i], cards[j], cards[k])
+                    end
+                end
+            end
+        end
+    end sets_in
+
+shuffle = proc (deck: array[int], g: random)
+    for i: int in int$from_to_by(array[int]$high(deck), array[int]$low(deck) + 1, -1) do
+        j: int := array[int]$low(deck) + random$next_below(g, i - array[int]$low(deck) + 1)
+        t: int := deck[i]
+        deck[i] := deck[j]
+        deck[j] := t
+        end
+    end shuffle
+
+deal = proc (po: stream, g: random, n, target: int)
+    deck: array[int] := array[int]$new()
+    for c: int in int$from_to(0, 80) do array[int]$addh(deck, c) end
+    deals: int := 0
+    cards: array[int]
+    while true do
+        shuffle(deck, g)
+        deals := deals + 1
+        cards := array[int]$new()
+        for i: int in int$from_to(1, n) do array[int]$addh(cards, deck[i]) end
+        found: int := 0
+        for a, b, c: int in sets_in(cards) do found := found + 1 end
+        if found = target then break end
+        end
+    % in order of color and number, as in the Java solution
+    for i: int in int$from_to(2, n) do
+        x: int := cards[i]
+        j: int := i
+        while j > 1 cand cards[j - 1] / 9 > x / 9 do
+            cards[j] := cards[j - 1]
+            j := j - 1
+            end
+        cards[j] := x
+        end
+    stream$putl(po, "DEALT " || int$unparse(n) || " CARDS (deal " || int$unparse(deals) || "):")
+    stream$putl(po, "")
+    for c: int in array[int]$elements(cards) do stream$putl(po, card_name(c)) end
+    stream$putl(po, "")
+    stream$putl(po, "CONTAINING " || int$unparse(target) || " SETS:")
+    for a, b, c: int in sets_in(cards) do
+        stream$putl(po, "")
+        stream$putl(po, card_name(a))
+        stream$putl(po, card_name(b))
+        stream$putl(po, card_name(c))
+        end
+    stream$putl(po, "")
+    end deal
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: random := random$create(20261214)
+    deal(po, g, 9, 4)
+    deal(po, g, 12, 6)
+    end start_up

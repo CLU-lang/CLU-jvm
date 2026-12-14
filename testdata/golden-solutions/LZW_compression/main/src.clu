@@ -1,0 +1,75 @@
+% Rosetta Code: LZW compression
+% https://rosettacode.org/wiki/LZW_compression
+% Compression and decompression as in the Java solution. The dictionary
+% starts with the 256 single characters; a new entry is a known string plus
+% one character, kept as (code of the prefix, character), and looked up
+% with a table of the children of each code.
+
+lzw = cluster is compress, decompress
+    rep = null
+
+    compress = proc (s: string) returns (array[int])
+        % child[code] holds (character, code) pairs of the entries that extend code
+        children: array[array[int]] := array[array[int]]$new()
+        array[array[int]]$set_low(children, 0)
+        for i: int in int$from_to(0, 255) do array[array[int]]$addh(children, array[int]$new()) end
+        out: array[int] := array[int]$new()
+        if string$empty(s) then return (out) end
+        w: int := char$c2i(s[1])
+        for k: int in int$from_to(2, string$size(s)) do
+            c: int := char$c2i(s[k])
+            next: int := -1
+            ch: array[int] := children[w]
+            for i: int in int$from_to_by(1, array[int]$size(ch), 2) do
+                if ch[i] = c then next := ch[i + 1] break end
+                end
+            if next >= 0 then
+                w := next
+            else
+                array[int]$addh(out, w)
+                code: int := array[array[int]]$size(children)
+                array[int]$addh(ch, c)
+                array[int]$addh(ch, code)
+                array[array[int]]$addh(children, array[int]$new())
+                w := c
+                end
+            end
+        array[int]$addh(out, w)
+        return (out)
+        end compress
+
+    decompress = proc (codes: array[int]) returns (string)
+        dict: array[string] := array[string]$new()
+        array[string]$set_low(dict, 0)
+        for i: int in int$from_to(0, 255) do array[string]$addh(dict, string$c2s(char$i2c(i))) end
+        if array[int]$empty(codes) then return ("") end
+        w: string := dict[codes[1]]
+        out: string := w
+        for k: int in int$from_to(2, array[int]$size(codes)) do
+            code: int := codes[k]
+            entry: string
+            if code < array[string]$size(dict) then entry := dict[code]
+            else entry := w || string$c2s(w[1])    % the code being defined
+            end
+            out := out || entry
+            array[string]$addh(dict, w || string$c2s(entry[1]))
+            w := entry
+            end
+        return (out)
+        end decompress
+    end lzw
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for s: string in sequence[string]$elements(sequence[string]$["TOBEORNOTTOBEORTOBEORNOT",
+            "TOBEORNOT", "abababababababab"]) do
+        codes: array[int] := lzw$compress(s)
+        line: string := "["
+        for i: int in array[int]$indexes(codes) do
+            if i > 1 then line := line || ", " end
+            line := line || int$unparse(codes[i])
+            end
+        stream$putl(po, line || "]")
+        stream$putl(po, lzw$decompress(codes))
+        end
+    end start_up

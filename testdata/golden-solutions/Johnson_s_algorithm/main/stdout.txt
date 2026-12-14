@@ -1,0 +1,8 @@
+All-pairs shortest paths:
+[0, -5, -1, 0]
+['INF', 0, 4, 5]
+['INF', 'INF', 0, 1]
+['INF', 'INF', 'INF', 0]
+
+With a negative cycle (2 -> 3 -> 2):
+The graph has a negative cycle.

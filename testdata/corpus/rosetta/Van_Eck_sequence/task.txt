@@ -1,0 +1,2 @@
+Van Eck sequence
+https://rosettacode.org/wiki/Van_Eck_sequence

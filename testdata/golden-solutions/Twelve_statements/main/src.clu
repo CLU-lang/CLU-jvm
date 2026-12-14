@@ -1,0 +1,69 @@
+% Rosetta Code: Twelve statements
+% https://rosettacode.org/wiki/Twelve_statements
+% Brute force over the 4096 truth assignments, as in the Java solution: an
+% assignment is a solution if each statement's truth agrees with what it
+% says. For the extra credit, the near misses: assignments that only one
+% statement contradicts.
+
+% How many of the statements ks are true in s.
+count = proc (s: array[bool], ks: sequence[int]) returns (int)
+    n: int := 0
+    for i: int in sequence[int]$elements(ks) do
+        if s[i] then n := n + 1 end
+        end
+    return (n)
+    end count
+
+% What statement k (1..12) says about the assignment s (s[k] is its truth).
+claims = proc (s: array[bool], k: int) returns (bool)
+    if k = 1 then return (true)
+    elseif k = 2 then return (count(s, sequence[int]$[7, 8, 9, 10, 11, 12]) = 3)
+    elseif k = 3 then return (count(s, sequence[int]$[2, 4, 6, 8, 10, 12]) = 2)
+    elseif k = 4 then return (~s[5] cor (s[6] cand s[7]))
+    elseif k = 5 then return (~s[2] cand ~s[3] cand ~s[4])
+    elseif k = 6 then return (count(s, sequence[int]$[1, 3, 5, 7, 9, 11]) = 4)
+    elseif k = 7 then return (s[2] ~= s[3])
+    elseif k = 8 then return (~s[7] cor (s[5] cand s[6]))
+    elseif k = 9 then return (count(s, sequence[int]$[1, 2, 3, 4, 5, 6]) = 3)
+    elseif k = 10 then return (s[11] cand s[12])
+    elseif k = 11 then return (count(s, sequence[int]$[7, 8, 9]) = 1)
+    else return (count(s, sequence[int]$[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) = 4)
+    end
+    end claims
+
+trues = proc (s: array[bool]) returns (string)
+    r: string := ""
+    for k: int in int$from_to(1, 12) do
+        if s[k] then r := r || int$unparse(k) || " " end
+        end
+    return (r)
+    end trues
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    solutions: int := 0
+    misses: array[string] := array[string]$new()
+    for bits: int in int$from_to(0, 4095) do
+        s: array[bool] := array[bool]$fill(1, 12, false)
+        for k: int in int$from_to(1, 12) do s[k] := (bits / 2 ** (k - 1)) // 2 = 1 end
+        wrong: int := 0
+        which: int := 0
+        for k: int in int$from_to(1, 12) do
+            if claims(s, k) ~= s[k] then
+                wrong := wrong + 1
+                which := k
+                end
+            end
+        if wrong = 0 then
+            stream$putl(po, trues(s))
+            solutions := solutions + 1
+        elseif wrong = 1 then
+            array[string]$addh(misses, "true: " || trues(s) || " (contradicted by " || int$unparse(which) || ")")
+            end
+        end
+    stream$putl(po, "")
+    stream$putl(po, int$unparse(solutions) || " Solutions found.")
+    stream$putl(po, "")
+    stream$putl(po, "Near misses (" || int$unparse(array[string]$size(misses)) || "):")
+    for m: string in array[string]$elements(misses) do stream$putl(po, "    " || m) end
+    end start_up

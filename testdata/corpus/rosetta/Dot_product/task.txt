@@ -1,0 +1,2 @@
+Dot product
+https://rosettacode.org/wiki/Dot_product

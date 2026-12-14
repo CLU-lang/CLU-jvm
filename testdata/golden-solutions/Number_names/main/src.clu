@@ -1,0 +1,74 @@
+% Rosetta Code: Number names
+% https://rosettacode.org/wiki/Number_names
+% Spells out an integer in (American) English: the number is split into
+% groups of three digits, each group is named with its scale word
+% (thousand, million, ...), and groups that are zero are left out. The
+% numbers are bigints, so the limits of a 64-bit long, as in the Java
+% solution whose examples and output this follows, are no limit here.
+
+big = bigint
+
+small = sequence[string]$["one", "two", "three", "four", "five", "six", "seven", "eight",
+                          "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
+                          "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+tens = sequence[string]$["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty",
+                         "ninety"]
+scales = sequence[string]$["thousand", "million", "billion", "trillion", "quadrillion",
+                           "quintillion", "sextillion", "septillion", "octillion",
+                           "nonillion", "decillion"]
+
+% 1 <= n <= 999
+group_name = proc (n: int) returns (string)
+    words: array[string] := array[string]$new()
+    if n >= 100 then
+        array[string]$addh(words, small[n / 100] || " hundred")
+        n := n // 100
+        end
+    if n >= 20 then
+        w: string := tens[n / 10 - 1]
+        if n // 10 > 0 then w := w || "-" || small[n // 10] end
+        array[string]$addh(words, w)
+    elseif n > 0 then
+        array[string]$addh(words, small[n])
+    end
+    s: string := ""
+    for i: int in array[string]$indexes(words) do
+        if i > 1 then s := s || " " end
+        s := s || words[i]
+        end
+    return (s)
+    end group_name
+
+number_name = proc (n: big) returns (string) signals (too_large)
+    zero: big := big$i2bi(0)
+    if n = zero then return ("zero") end
+    negative: bool := n < zero
+    if negative then n := -n end
+    thousand: big := big$i2bi(1000)
+    groups: array[int] := array[int]$new()          % least significant first
+    while n > zero do
+        array[int]$addh(groups, big$bi2i(n // thousand))
+        n := n / thousand
+        end
+    if array[int]$size(groups) > sequence[string]$size(scales) + 1 then signal too_large end
+    s: string := ""
+    for i: int in int$from_to_by(array[int]$size(groups), 1, -1) do
+        g: int := groups[i]
+        if g > 0 then
+            if ~string$empty(s) then s := s || " " end
+            s := s || group_name(g)
+            if i > 1 then s := s || " " || scales[i - 1] end
+            end
+        end
+    if negative then s := "negative " || s end
+    return (s)
+    end number_name
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for x: string in sequence[string]$elements(sequence[string]$["0", "10", "30", "47", "100",
+            "999", "1000", "9999", "123456", "900000001", "1234567890", "-987654321",
+            "9223372036854775807", "-9223372036854775808"]) do
+        stream$putl(po, number_name(big$parse(x)))
+        end
+    end start_up

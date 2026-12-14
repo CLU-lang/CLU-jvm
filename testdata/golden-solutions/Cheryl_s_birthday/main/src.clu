@@ -1,0 +1,77 @@
+% Rosetta Code: Cheryl's birthday
+% https://rosettacode.org/wiki/Cheryl%27s_birthday
+% Each statement of the puzzle filters the candidate dates:
+% 1. Albert (who knows the month) knows Bernard (who knows the day) does
+%    not know: the month has no date with a day that occurs only once.
+% 2. Bernard now knows: among the remaining dates his day occurs once.
+% 3. Albert now knows too: among those his month occurs once.
+% Output as in the Java solution.
+
+date = struct[month: string, day: int]
+dates = array[date]
+
+day_count = proc (ds: dates, d: int) returns (int)
+    n: int := 0
+    for x: date in dates$elements(ds) do
+        if x.day = d then n := n + 1 end
+        end
+    return (n)
+    end day_count
+
+month_count = proc (ds: dates, m: string) returns (int)
+    n: int := 0
+    for x: date in dates$elements(ds) do
+        if x.month = m then n := n + 1 end
+        end
+    return (n)
+    end month_count
+
+report = proc (po: stream, ds: dates)
+    stream$putl(po, "There are " || int$unparse(dates$size(ds)) || " candidates remaining.")
+    end report
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    ds: dates := dates$[date${month: "May", day: 15}, date${month: "May", day: 16},
+                        date${month: "May", day: 19}, date${month: "June", day: 17},
+                        date${month: "June", day: 18}, date${month: "July", day: 14},
+                        date${month: "July", day: 16}, date${month: "August", day: 14},
+                        date${month: "August", day: 15}, date${month: "August", day: 17}]
+    report(po, ds)
+    % 1: drop the months that contain a unique day
+    bad: array[string] := array[string]$new()
+    for x: date in dates$elements(ds) do
+        if day_count(ds, x.day) = 1 then array[string]$addh(bad, x.month) end
+        end
+    r: dates := dates$new()
+    for x: date in dates$elements(ds) do
+        keep: bool := true
+        for m: string in array[string]$elements(bad) do
+            if m = x.month then keep := false end
+            end
+        if keep then dates$addh(r, x) end
+        end
+    ds := r
+    report(po, ds)
+    % 2: keep the dates whose day is now unique
+    r := dates$new()
+    for x: date in dates$elements(ds) do
+        if day_count(ds, x.day) = 1 then dates$addh(r, x) end
+        end
+    ds := r
+    report(po, ds)
+    % 3: keep the dates whose month is now unique
+    r := dates$new()
+    for x: date in dates$elements(ds) do
+        if month_count(ds, x.month) = 1 then dates$addh(r, x) end
+        end
+    ds := r
+    report(po, ds)
+    for x: date in dates$elements(ds) do
+        m: array[char] := string$s2ac(x.month)
+        for i: int in array[char]$indexes(m) do
+            if m[i] >= 'a' then m[i] := char$i2c(char$c2i(m[i]) - 32) end
+            end
+        stream$putl(po, "Cheryl's birthday is " || string$ac2s(m) || " " || int$unparse(x.day))
+        end
+    end start_up

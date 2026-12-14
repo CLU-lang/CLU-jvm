@@ -1,0 +1,2 @@
+Anagrams
+https://rosettacode.org/wiki/Anagrams

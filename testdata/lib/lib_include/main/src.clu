@@ -1,0 +1,16 @@
+% # include: equates from files next to the program. Without a suffix the
+% name gets ".equ", a written-out suffix is kept; equates of included files may refer to each other and to
+% equates of the program.
+# include "consts"
+# include "limits.equ"
+
+base = 10
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, greeting || " " || int$unparse(twice) || " " || int$unparse(top))
+    a: ai := ai$fill(1, width, base)
+    stream$putl(po, int$unparse(ai$size(a)) || " " || int$unparse(a[width]))
+    p: pair := pair${name: "x", value: top * base}
+    stream$putl(po, p.name || "=" || int$unparse(p.value))
+    end start_up

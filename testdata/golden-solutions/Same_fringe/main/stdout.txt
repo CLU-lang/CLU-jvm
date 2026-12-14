@@ -1,0 +1,5 @@
+Leaves for set 1: 10 20 30 40 50 
+Leaves for set 2: 10 20 30 40 50 
+Leaves for set 3: 10 20 30 40 56 
+areLeavesSame(1, 2)? true
+areLeavesSame(2, 3)? false

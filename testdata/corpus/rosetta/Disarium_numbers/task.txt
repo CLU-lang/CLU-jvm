@@ -1,0 +1,2 @@
+Disarium numbers
+https://rosettacode.org/wiki/Disarium_numbers

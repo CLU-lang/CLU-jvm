@@ -1,0 +1,11 @@
+% In one module a name cannot stand for a routine and, later, for a local variable (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(f(1)))
+    f: int := 2   % error
+    stream$putl(po, int$unparse(f))
+    end start_up
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f

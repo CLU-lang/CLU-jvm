@@ -1,0 +1,11 @@
+% An exit cannot be passed on by a resignal statement (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    check()
+    end start_up
+
+check = proc () signals (done)
+    begin
+        exit done   % error
+        end resignal done
+    end check

@@ -1,0 +1,2 @@
+Empty program
+https://rosettacode.org/wiki/Empty_program

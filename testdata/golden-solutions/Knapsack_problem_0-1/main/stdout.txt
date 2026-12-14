@@ -1,0 +1,17 @@
+Maximal weight           = 400 dag
+Total weight of solution = 396 dag
+Total value              = 1030
+
+You can carry the following items in the knapsack:
+map                     9   dag   (value = 150)
+compass                 13  dag   (value = 35)
+water                   153 dag   (value = 200)
+sandwich                50  dag   (value = 160)
+glucose                 15  dag   (value = 60)
+banana                  27  dag   (value = 60)
+suntan cream            11  dag   (value = 70)
+waterproof trousers     42  dag   (value = 70)
+waterproof overclothes  43  dag   (value = 75)
+note-case               22  dag   (value = 80)
+sunglasses              7   dag   (value = 20)
+socks                   4   dag   (value = 50)

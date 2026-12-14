@@ -1,0 +1,6 @@
+{
+ "test": "int_power",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), Appendix II.3",
+ "note": "power, including overflow and negative_exponent",
+ "exit_status": 0
+}

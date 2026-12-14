@@ -1,0 +1,6 @@
+{
+ "test": "lib_math",
+ "source": "oracle32 (scripts/make_lib_tests.py)",
+ "note": "sqrt, exp, sin, cos, tan and log, shown exactly",
+ "exit_status": 0
+}

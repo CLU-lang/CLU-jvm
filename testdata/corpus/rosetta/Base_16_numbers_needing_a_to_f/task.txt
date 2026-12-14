@@ -1,0 +1,2 @@
+Base 16 numbers needing a to f
+https://rosettacode.org/wiki/Base_16_numbers_needing_a_to_f

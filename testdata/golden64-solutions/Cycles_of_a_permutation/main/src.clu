@@ -1,0 +1,238 @@
+% Rosetta Code: Cycles of a permutation
+% https://rosettacode.org/wiki/Cycles_of_a_permutation
+% Alf and Betty's permutations of the fifteen letters on their shelf: in
+% one-line notation (the old position of each letter; fixed points at the
+% end left off) and in cycle notation (1-cycles left off, each cycle
+% starting with its least position). Converts between them, inverts and
+% combines permutations, applies them to strings, and gives signatures
+% and orders. Output as in the Java solution.
+
+line = array[int]
+cycles = array[array[int]]
+
+count = 15
+
+index_of = proc (a: line, x: int) returns (int)
+    for i: int in line$indexes(a) do
+        if a[i] = x then return (i) end
+        end
+    return (0)
+    end index_of
+
+% The permutation that turns source into destination, in one line form.
+one_line = proc (source, destination: string) returns (line)
+    r: line := line$new()
+    for c: char in string$chars(destination) do line$addh(r, string$indexc(c, source)) end
+    while ~line$empty(r) cand line$top(r) = line$size(r) do line$remh(r) end
+    return (r)
+    end one_line
+
+to_cycles = proc (a: line) returns (cycles)
+    cs: cycles := cycles$new()
+    used: array[bool] := array[bool]$fill(1, count, false)
+    nused: int := 0
+    number: int := 1
+    while nused < line$size(a) do
+        if ~used[number] then
+            idx: int := index_of(a, number)
+            if idx > 0 then
+                c: line := line$[number]
+                while number ~= idx do
+                    line$addh(c, idx)
+                    idx := index_of(a, idx)
+                    end
+                if line$size(c) > 1 then cycles$addh(cs, c) end
+                for x: int in line$elements(c) do
+                    if ~used[x] then
+                        used[x] := true
+                        nused := nused + 1
+                        end
+                    end
+                end
+            end
+        number := number + 1
+        end
+    return (cs)
+    end to_cycles
+
+cycles_inverse = proc (cs: cycles) returns (cycles)
+    r: cycles := cycles$new()
+    for c: line in cycles$elements(cs) do
+        % move the first to the end, then reverse
+        d: line := line$new()
+        for i: int in int$from_to(2, line$size(c)) do line$addh(d, c[i]) end
+        line$addh(d, c[1])
+        e: line := line$new()
+        for i: int in int$from_to_by(line$size(d), 1, -1) do line$addh(e, d[i]) end
+        cycles$addh(r, e)
+        end
+    return (r)
+    end cycles_inverse
+
+one_line_inverse = proc (a: line) returns (line)
+    r: line := line$new()
+    for n: int in int$from_to(1, line$size(a)) do line$addh(r, index_of(a, n)) end
+    return (r)
+    end one_line_inverse
+
+% Where the cycles take n.
+next = proc (n: int, cs: cycles) returns (int)
+    for c: line in cycles$elements(cs) do
+        i: int := index_of(c, n)
+        if i > 0 then return (c[i // line$size(c) + 1]) end
+        end
+    return (n)
+    end next
+
+combined = proc (one, two: cycles) returns (cycles)
+    cs: cycles := cycles$new()
+    used: array[bool] := array[bool]$fill(1, count, false)
+    nused: int := 0
+    number: int := 1
+    while nused < count do
+        if ~used[number] then
+            x: int := next(next(number, one), two)
+            c: line := line$[number]
+            while number ~= x do
+                line$addh(c, x)
+                x := next(next(x, one), two)
+                end
+            if line$size(c) > 1 then cycles$addh(cs, c) end
+            for y: int in line$elements(c) do
+                used[y] := true
+                nused := nused + 1
+                end
+            end
+        number := number + 1
+        end
+    return (cs)
+    end combined
+
+permute_line = proc (text: string, a: line) returns (string)
+    s: string := ""
+    for i: int in line$elements(a) do s := s || string$c2s(text[i]) end
+    return (s || string$rest(text, line$size(a) + 1))
+    end permute_line
+
+permute_cycles = proc (text: string, cs: cycles) returns (string)
+    p: array[char] := string$s2ac(text)
+    for c: line in cycles$elements(cs) do
+        for n: int in line$elements(c) do p[next(n, cs)] := text[n] end
+        end
+    return (string$ac2s(p))
+    end permute_cycles
+
+signature = proc (a: line) returns (string)
+    even: int := 0
+    for c: line in cycles$elements(to_cycles(a)) do
+        if line$size(c) // 2 = 0 then even := even + 1 end
+        end
+    if even // 2 = 0 then return ("+1") end
+    return ("-1")
+    end signature
+
+order = proc (a: line) returns (int)
+    r: int := 1
+    for c: line in cycles$elements(to_cycles(a)) do
+        x: int := r
+        y: int := line$size(c)
+        while y ~= 0 do x, y := y, x // y end
+        r := r * (line$size(c) / x)
+        end
+    return (r)
+    end order
+
+show_line = proc (a: line) returns (string)
+    s: string := "["
+    for i: int in line$indexes(a) do
+        if i > 1 then s := s || ", " end
+        s := s || int$unparse(a[i])
+        end
+    return (s || "]")
+    end show_line
+
+show_cycles = proc (cs: cycles) returns (string)
+    s: string := "["
+    for i: int in cycles$indexes(cs) do
+        if i > 1 then s := s || ", " end
+        s := s || show_line(cs[i])
+        end
+    return (s || "]")
+    end show_cycles
+
+label = proc (day: string) returns (string)
+    s: string := day || ": "
+    while string$size(s) < 11 do s := " " || s end
+    return (s)
+    end label
+
+start_up = proc ()
+    names = sequence[string]$["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY",
+                              "SATURDAY", "SUNDAY"]
+    letters = sequence[string]$["HANDYCOILSERUPT", "SPOILUNDERYACHT", "DRAINSTYLEPOUCH",
+                                "DITCHSYRUPALONE", "SOAPYTHIRDUNCLE", "SHINEPARTYCLOUD",
+                                "RADIOLUNCHTYPES"]
+    po: stream := stream$primary_output()
+    wed: string := letters[3]
+    thu: string := letters[4]
+    fri: string := letters[5]
+    stream$putl(po, "On Thursdays Alf and Betty should rearrange their letters using these cycles:")
+    wed_thu: line := one_line(wed, thu)
+    c_wed_thu: cycles := to_cycles(wed_thu)
+    stream$putl(po, show_cycles(c_wed_thu))
+    stream$putl(po, "So that " || wed || " becomes " || thu)
+    stream$putl(po, "")
+    stream$putl(po, "Or they could use the one line notation:")
+    stream$putl(po, show_line(wed_thu))
+    stream$putl(po, "")
+    stream$putl(po, "To revert to the Wednesday arrangement they should use these cycles:")
+    stream$putl(po, show_cycles(cycles_inverse(c_wed_thu)))
+    stream$putl(po, "")
+    stream$putl(po, "Or with the one line notation:")
+    thu_wed: line := one_line_inverse(wed_thu)
+    stream$putl(po, show_line(thu_wed))
+    stream$putl(po, "So that " || thu || " becomes " || permute_line(thu, thu_wed))
+    stream$putl(po, "")
+    stream$putl(po, "Starting with the Sunday arrangement and applying each of the daily")
+    stream$putl(po, "arrangements consecutively, the arrangements will be:")
+    stream$putl(po, "")
+    stream$putl(po, "      " || letters[7])
+    stream$putl(po, "")
+    for d: int in int$from_to(1, 7) do
+        prev: string := letters[(d + 5) // 7 + 1]
+        stream$putl(po, label(names[d]) || permute_line(prev, one_line(prev, letters[d])))
+        if d = 6 then stream$putl(po, "") end
+        end
+    stream$putl(po, "")
+    stream$putl(po, "To go from Wednesday to Friday in a single step they should use these cycles:")
+    c_thu_fri: cycles := to_cycles(one_line(thu, fri))
+    c_wed_fri: cycles := combined(c_wed_thu, c_thu_fri)
+    stream$putl(po, show_cycles(c_wed_fri))
+    stream$putl(po, "So that " || wed || " becomes " || permute_cycles(wed, c_wed_fri))
+    stream$putl(po, "")
+    stream$putl(po, "These are the signatures of the permutations:")
+    stream$putl(po, "")
+    for d: int in int$from_to(1, 7) do
+        stream$putl(po, label(names[d]) || signature(one_line(letters[(d + 5) // 7 + 1], letters[d])))
+        end
+    stream$putl(po, "")
+    stream$putl(po, "These are the orders of the permutations:")
+    stream$putl(po, "")
+    for d: int in int$from_to(1, 7) do
+        stream$putl(po, label(names[d]) ||
+                        int$unparse(order(one_line(letters[(d + 5) // 7 + 1], letters[d]))))
+        end
+    stream$putl(po, "")
+    stream$putl(po, "Applying the Friday cycle to a string 10 times:")
+    word: string := "STOREDAILYPUNCH"
+    stream$putl(po, "")
+    stream$putl(po, " 0 " || word)
+    stream$putl(po, "")
+    for i: int in int$from_to(1, 10) do
+        word := permute_cycles(word, c_thu_fri)
+        s: string := int$unparse(i)
+        if i < 10 then s := " " || s end
+        stream$putl(po, s || " " || word)
+        if i = 9 then stream$putl(po, "") end
+        end
+    end start_up

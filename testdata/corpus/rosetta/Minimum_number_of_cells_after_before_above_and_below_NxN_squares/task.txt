@@ -1,0 +1,2 @@
+Minimum number of cells after, before, above and below NxN squares
+https://rosettacode.org/wiki/Minimum_number_of_cells_after%2C_before%2C_above_and_below_NxN_squares

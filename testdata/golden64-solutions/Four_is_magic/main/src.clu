@@ -1,0 +1,78 @@
+% Rosetta Code: Four is magic
+% https://rosettacode.org/wiki/Four_is_magic
+% Same numbers and output as the Java solution. Numbers are taken as
+% decimal strings, so the 19-digit ones need no 64-bit integers; tens and
+% units are separated by a space, as in the Java solution.
+
+small = sequence[string]$["zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
+                          "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+                          "sixteen", "seventeen", "eighteen", "nineteen"]
+tens = sequence[string]$["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+                         "eighty", "ninety"]
+scale = sequence[string]$["", "thousand", "million", "billion", "trillion", "quadrillion",
+                          "quintillion"]
+
+group = proc (n: int) returns (string)
+    s: string := ""
+    if n >= 100 then
+        s := small[n / 100 + 1] || " hundred"
+        n := n // 100
+        if n > 0 then s := s || " " end
+        end
+    if n >= 20 then
+        s := s || tens[n / 10 + 1]
+        if n // 10 > 0 then s := s || " " || small[n // 10 + 1] end
+    elseif n > 0 then
+        s := s || small[n + 1]
+        end
+    return (s)
+    end group
+
+% The name of the number with decimal digits d (an optional leading -).
+spell = proc (d: string) returns (string)
+    if d[1] = '-' then return ("negative " || spell(string$rest(d, 2))) end
+    while string$size(d) > 1 cand d[1] = '0' do d := string$rest(d, 2) end
+    if d = "0" then return ("zero") end
+    words: string := ""
+    k: int := 0
+    i: int := string$size(d)
+    while i >= 1 do
+        lo: int := int$max(1, i - 2)
+        g: int := int$parse(string$substr(d, lo, i - lo + 1))
+        if g > 0 then
+            part: string := group(g)
+            if k > 0 then part := part || " " || scale[k + 1] end
+            if string$empty(words) then words := part else words := part || " " || words end
+            end
+        k := k + 1
+        i := lo - 1
+        end
+    return (words)
+    end spell
+
+capitalize = proc (s: string) returns (string)
+    c: char := s[1]
+    if c >= 'a' cand c <= 'z' then c := char$i2c(char$c2i(c) - 32) end
+    return (string$c2s(c) || string$rest(s, 2))
+    end capitalize
+
+magic = proc (d: string) returns (string)
+    w: string := spell(d)
+    s: string := ""
+    while w ~= "four" do
+        next: string := spell(int$unparse(string$size(w)))
+        s := s || w || " is " || next || ", "
+        w := next
+        end
+    return (capitalize(s || "four is magic."))
+    end magic
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for d: string in sequence[string]$elements(sequence[string]$["6", "60", "89", "300", "670",
+            "2000", "2467", "20000", "24500", "200000", "230000", "246571", "2300000", "2465712",
+            "20000000", "24657123", "230000000", "245000000", "-246570000", "123456789712345",
+            "8777777777777777777", "9223372036854775807"]) do
+        stream$putl(po, d || " = " || magic(d))
+        end
+    end start_up

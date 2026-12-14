@@ -1,0 +1,22 @@
+Subprogram (1) examples:
+    monomial [1, 0, 0] --> bernstein [1, 1, 1]
+    monomial [1, 2, 3] --> bernstein [1, 2, 6]
+Subprogram (2) examples:
+    p(1/4) = 1 ( mono: 1 )
+    p(15/2) = 1 ( mono: 1 )
+    q(1/4) = 27/16 ( mono: 27/16 )
+    q(15/2) = 739/4 ( mono: 739/4 )
+Subprogram (3) examples:
+    monomial [1, 0, 0, 0] --> bernstein [1, 1, 1, 1]
+    monomial [1, 2, 3, 0] --> bernstein [1, 5/3, 10/3, 6]
+    monomial [1, 2, 3, 4] --> bernstein [1, 5/3, 10/3, 10]
+Subprogram (4) examples:
+    p(1/4) = 1 ( mono: 1 )
+    p(15/2) = 1 ( mono: 1 )
+    q(1/4) = 27/16 ( mono: 27/16 )
+    q(15/2) = 739/4 ( mono: 739/4 )
+    r(1/4) = 7/4 ( mono: 7/4 )
+    r(15/2) = 7489/4 ( mono: 7489/4 )
+Subprogram (5) examples:
+    bernstein [1, 1, 1] --> bernstein [1, 1, 1, 1]
+    bernstein [1, 2, 6] --> bernstein [1, 5/3, 10/3, 6]

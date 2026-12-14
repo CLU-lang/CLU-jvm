@@ -1,0 +1,124 @@
+% Rosetta Code: Bioinformatics/Global alignment
+% https://rosettacode.org/wiki/Bioinformatics/Global_alignment
+% The shortest common superstring: duplicates and sequences contained in
+% another are dropped, the overlap of every ordered pair is computed, and
+% a dynamic program over subsets finds, for each set of sequences and
+% each last one, the shortest (and among those the alphabetically first)
+% string that contains them all. Ties between orders thus always give the
+% same answer. The counts include any letter other than A, C, G and T.
+
+strings = array[string]
+
+contains = proc (s, t: string) returns (bool)
+    n: int := string$size(t)
+    for i: int in int$from_to(1, string$size(s) - n + 1) do
+        if string$substr(s, i, n) = t then return (true) end
+        end
+    return (false)
+    end contains
+
+% The longest suffix of a that is a prefix of b (shorter than b).
+overlap = proc (a, b: string) returns (int)
+    for k: int in int$from_to_by(int$min(string$size(a), string$size(b) - 1), 1, -1) do
+        if string$rest(a, string$size(a) - k + 1) = string$substr(b, 1, k) then return (k) end
+        end
+    return (0)
+    end overlap
+
+superstring = proc (input: sequence[string]) returns (string)
+    % drop duplicates and contained sequences
+    seqs: strings := strings$new()
+    for i: int in sequence[string]$indexes(input) do
+        keep: bool := true
+        for j: int in sequence[string]$indexes(input) do
+            if i ~= j cand ((input[i] = input[j] cand j < i) cor
+                            (input[i] ~= input[j] cand contains(input[j], input[i]))) then
+                keep := false
+                break
+                end
+            end
+        if keep then strings$addh(seqs, input[i]) end
+        end
+    n: int := strings$size(seqs)
+    ov: array[array[int]] := array[array[int]]$new()
+    for i: int in int$from_to(1, n) do
+        row: array[int] := array[int]$new()
+        for j: int in int$from_to(1, n) do array[int]$addh(row, overlap(seqs[i], seqs[j])) end
+        array[array[int]]$addh(ov, row)
+        end
+    % best[mask][last]: the best string for the set mask ending with last
+    full: int := 2 ** n - 1
+    best: array[strings] := array[strings]$new()
+    for mask: int in int$from_to(0, full) do
+        array[strings]$addh(best, strings$fill(1, n, ""))
+        end
+    array[strings]$set_low(best, 0)
+    for i: int in int$from_to(1, n) do best[2 ** (i - 1)][i] := seqs[i] end
+    for mask: int in int$from_to(1, full) do
+        for last: int in int$from_to(1, n) do
+            cur: string := best[mask][last]
+            if string$empty(cur) then continue end
+            for nxt: int in int$from_to(1, n) do
+                bit: int := 2 ** (nxt - 1)
+                if mask / bit // 2 = 0 then
+                    cand_s: string := cur || string$rest(seqs[nxt], ov[last][nxt] + 1)
+                    old: string := best[mask + bit][nxt]
+                    if string$empty(old) cor string$size(cand_s) < string$size(old) cor
+                       (string$size(cand_s) = string$size(old) cand cand_s < old) then
+                        best[mask + bit][nxt] := cand_s
+                        end
+                    end
+                end
+            end
+        end
+    result: string := ""
+    for last: int in int$from_to(1, n) do
+        s: string := best[full][last]
+        if string$empty(result) cor string$size(s) < string$size(result) cor
+           (string$size(s) = string$size(result) cand s < result) then
+            result := s
+            end
+        end
+    return (result)
+    end superstring
+
+show = proc (po: stream, input: sequence[string])
+    s: string := superstring(input)
+    stream$putl(po, "Shortest common superstring of " || int$unparse(sequence[string]$size(input)) ||
+                    " sequences:")
+    for i: int in int$from_to_by(1, string$size(s), 60) do
+        stream$putl(po, "  " || string$substr(s, i, 60))
+        end
+    counts: array[int] := array[int]$fill(1, 5, 0)
+    for c: char in string$chars(s) do
+        k: int := string$indexc(c, "ACGT")
+        if k = 0 then k := 5 end
+        counts[k] := counts[k] + 1
+        end
+    line: string := "  Bases: A: " || int$unparse(counts[1]) || ", C: " || int$unparse(counts[2]) ||
+                    ", G: " || int$unparse(counts[3]) || ", T: " || int$unparse(counts[4])
+    if counts[5] > 0 then line := line || ", other: " || int$unparse(counts[5]) end
+    stream$putl(po, line || ", total: " || int$unparse(string$size(s)))
+    stream$putl(po, "")
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    show(po, sequence[string]$["TA", "AAG", "TA", "GAA", "TA"])
+    show(po, sequence[string]$["CATTAGGG", "ATTAG", "GGG", "TA"])
+    show(po, sequence[string]$["AAGAUGGA", "GGAGCGCAUC", "AUCGCAAUAAGGA"])
+    show(po, sequence[string]$[
+        "ATGAAATGGATGTTCTGAGTTGGTCAGTCCCAATGTGCGGGGTTTCTTTTAGTACGTCGGGAGTGGTATTAT",
+        "GGTCGATTCTGAGGACAAAGGTCAAGATGGAGCGCATCGAACGCAATAAGGATCATTTGATGGGACGTTTCGTCGACAAAGT",
+        "CTATGTTCTTATGAAATGGATGTTCTGAGTTGGTCAGTCCCAATGTGCGGGGTTTCTTTTAGTACGTCGGGAGTGGTATTATA",
+        "TGCTTTCCAATTATGTAAGCGTTCCGAGACGGGGTGGTCGATTCTGAGGACAAAGGTCAAGATGGAGCGCATC",
+        "AACGCAATAAGGATCATTTGATGGGACGTTTCGTCGACAAAGTCTTGTTTCGAGAGTAACGGCTACCGTCTT",
+        "GCGCATCGAACGCAATAAGGATCATTTGATGGGACGTTTCGTCGACAAAGTCTTGTTTCGAGAGTAACGGCTACCGTC",
+        "CGTTTCGTCGACAAAGTCTTGTTTCGAGAGTAACGGCTACCGTCTTCGATTCTGCTTATAACACTATGTTCT",
+        "TGCTTTCCAATTATGTAAGCGTTCCGAGACGGGGTGGTCGATTCTGAGGACAAAGGTCAAGATGGAGCGCATC",
+        "CGTAAAAAATTACAACGTCCTTTGGCTATCTCTTAAACTCCTGCTAAATGCTCGTGC",
+        "GATGGAGCGCATCGAACGCAATAAGGATCATTTGATGGGACGTTTCGTCGACAAAGTCTTGTTTCGAGAGTAACGGCTACCGTCTTCGATT",
+        "TTTCCAATTATGTAAGCGTTCCGAGACGGGGTGGTCGATTCTGAGGACAAAGGTCAAGATGGAGCGCATC",
+        "CTATGTTCTTATGAAATGGATGTTCTGAGTTGGTCAGTCCCAATGTGCGGGGTTTCTTTTAGTACGTCGGGAGTGGTATTATA",
+        "TCTCTTAAACTCCTGCTAAATGCTCGTGCTTTCCAATTATGTAAGCGTTCCGAGACGGGGTGGTCGATTCTGAGGACAAAGGTCAAGA"])
+    end start_up

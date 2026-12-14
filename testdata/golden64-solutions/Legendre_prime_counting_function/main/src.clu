@@ -1,0 +1,52 @@
+% Rosetta Code: Legendre prime counting function
+% https://rosettacode.org/wiki/Legendre_prime_counting_function
+% pi(n) = phi(n, a) + a - 1 with a = pi(sqrt n), where phi(x, a) counts the
+% numbers up to x not divisible by the first a primes. As the task's
+% comments suggest, the recursion stops at x <= p(a), where phi is 1, so
+% no memoization is needed; phi(x, 1) is x minus the even numbers. Only
+% the primes up to sqrt(10^9) are sieved. Output as in the Java solution.
+
+isqrt = proc (n: int) returns (int)
+    if n < 2 then return (n) end
+    x: int := n
+    y: int := (x + 1) / 2
+    while y < x do
+        x := y
+        y := (x + n / x) / 2
+        end
+    return (x)
+    end isqrt
+
+primes_upto = proc (n: int) returns (array[int])
+    composite: array[bool] := array[bool]$fill(0, n + 1, false)
+    ps: array[int] := array[int]$new()
+    for i: int in int$from_to(2, n) do
+        if ~composite[i] then
+            array[int]$addh(ps, i)
+            for j: int in int$from_to_by(i * i, n, i) do composite[j] := true end
+            end
+        end
+    return (ps)
+    end primes_upto
+
+phi = proc (x, a: int, ps: array[int]) returns (int)
+    if a = 0 then return (x) end
+    if a = 1 then return (x - x / 2) end
+    pa: int := ps[a]
+    if x <= pa then return (1) end
+    return (phi(x, a - 1, ps) - phi(x / pa, a - 1, ps))
+    end phi
+
+prime_count = proc (n: int, ps: array[int]) returns (int)
+    if n < 2 then return (0) end
+    a: int := prime_count(isqrt(n), ps)
+    return (phi(n, a, ps) + a - 1)
+    end prime_count
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    ps: array[int] := primes_upto(isqrt(1000000000))
+    for i: int in int$from_to(0, 9) do
+        stream$putl(po, "10^" || int$unparse(i) || "  " || int$unparse(prime_count(10 ** i, ps)))
+        end
+    end start_up

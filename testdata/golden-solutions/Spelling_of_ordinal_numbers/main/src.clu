@@ -1,0 +1,112 @@
+% Rosetta Code: Spelling of ordinal numbers
+% https://rosettacode.org/wiki/Spelling_of_ordinal_numbers
+% Numbers are taken as decimal strings and spelled in groups of three
+% digits, so any length works (8007006005004003 needs more than 32 bits).
+% Forms like 00123.0 and 1.23e2 are accepted too (the optional part).
+
+small = sequence[string]$["", "one", "two", "three", "four", "five", "six", "seven", "eight",
+                          "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+                          "sixteen", "seventeen", "eighteen", "nineteen"]
+tens = sequence[string]$["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+                         "eighty", "ninety"]
+scale = sequence[string]$["", "thousand", "million", "billion", "trillion", "quadrillion",
+                          "quintillion", "sextillion", "septillion", "octillion", "nonillion",
+                          "decillion"]
+
+% 1 <= n <= 999
+group = proc (n: int) returns (string)
+    s: string := ""
+    if n >= 100 then
+        s := small[n / 100 + 1] || " hundred"
+        n := n // 100
+        if n > 0 then s := s || " " end
+        end
+    if n >= 20 then
+        s := s || tens[n / 10 + 1]
+        if n // 10 > 0 then s := s || "-" || small[n // 10 + 1] end
+    elseif n > 0 then
+        s := s || small[n + 1]
+        end
+    return (s)
+    end group
+
+% The English name of the number with the decimal digits d (no sign).
+cardinal = proc (d: string) returns (string) signals (too_large)
+    while string$size(d) > 1 cand d[1] = '0' do d := string$rest(d, 2) end
+    if d = "0" then return ("zero") end
+    words: string := ""
+    k: int := 0    % the scale of the group
+    i: int := string$size(d)
+    while i >= 1 do
+        lo: int := int$max(1, i - 2)
+        g: int := int$parse(string$substr(d, lo, i - lo + 1))
+        if g > 0 then
+            if k + 1 > sequence[string]$size(scale) then signal too_large end
+            part: string := group(g)
+            if k > 0 then part := part || " " || scale[k + 1] end
+            if string$empty(words) then words := part else words := part || " " || words end
+            end
+        k := k + 1
+        i := lo - 1
+        end
+    return (words)
+    end cardinal
+
+ordinal = proc (d: string) returns (string) signals (too_large)
+    s: string := cardinal(d) resignal too_large
+    i: int := string$size(s)
+    while i > 0 cand s[i] ~= ' ' cand s[i] ~= '-' do i := i - 1 end
+    w: string := string$rest(s, i + 1)
+    head: string := string$substr(s, 1, i)
+    if w = "one" then w := "first"
+    elseif w = "two" then w := "second"
+    elseif w = "three" then w := "third"
+    elseif w = "five" then w := "fifth"
+    elseif w = "eight" then w := "eighth"
+    elseif w = "nine" then w := "ninth"
+    elseif w = "twelve" then w := "twelfth"
+    elseif w[string$size(w)] = 'y' then w := string$substr(w, 1, string$size(w) - 1) || "ieth"
+    else w := w || "th"
+    end
+    return (head || w)
+    end ordinal
+
+% "1.23e2" -> "123"; signals if the number is not a non-negative integer.
+integer_digits = proc (s: string) returns (string) signals (not_integer)
+    e: int := 0
+    k: int := string$indexc('e', s)
+    if k = 0 then k := string$indexc('E', s) end
+    if k > 0 then
+        e := int$parse(string$rest(s, k + 1)) except others: signal not_integer end
+        s := string$substr(s, 1, k - 1)
+        end
+    dot: int := string$indexc('.', s)
+    digits: string := s
+    if dot > 0 then
+        digits := string$substr(s, 1, dot - 1) || string$rest(s, dot + 1)
+        e := e - (string$size(s) - dot)
+        end
+    if string$empty(digits) then signal not_integer end
+    for c: char in string$chars(digits) do
+        if c < '0' cor c > '9' then signal not_integer end
+        end
+    while e > 0 do
+        digits := digits || "0"
+        e := e - 1
+        end
+    while e < 0 do
+        if digits[string$size(digits)] ~= '0' then signal not_integer end
+        digits := string$substr(digits, 1, string$size(digits) - 1)
+        e := e + 1
+        end
+    if string$empty(digits) then digits := "0" end
+    return (digits)
+    end integer_digits
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for s: string in sequence[string]$elements(sequence[string]$["1", "2", "3", "4", "5", "11",
+            "65", "100", "101", "272", "23456", "8007006005004003", "123", "00123.0", "1.23e2"]) do
+        stream$putl(po, s || " = " || ordinal(integer_digits(s)))
+        end
+    end start_up

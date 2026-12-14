@@ -1,0 +1,53 @@
+% Rosetta Code: Holidays related to Easter
+% https://rosettacode.org/wiki/Holidays_related_to_Easter
+% Same output as the Java solution: Easter by the anonymous Gregorian
+% algorithm (Meeus/Jones/Butcher) for every year, and the other feasts at
+% fixed distances after it; they all fall between March and June.
+
+months = sequence[string]$["Mar", "Apr", "May", "Jun", "Jul"]
+lengths = sequence[int]$[31, 30, 31, 30, 31]
+
+pad = proc (n: int, width: int) returns (string)
+    s: string := int$unparse(n)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+holidays = proc (year: int) returns (string)
+    a: int := year // 19
+    b: int := year / 100
+    c: int := year // 100
+    d: int := b / 4
+    e: int := b // 4
+    f: int := (b + 8) / 25
+    g: int := (b - f + 1) / 3
+    h: int := (19 * a + b - d - g + 15) // 30
+    i: int := c / 4
+    k: int := c // 4
+    l: int := (32 + 2 * e + 2 * i - h - k) // 7
+    m: int := (a + 11 * h + 22 * l) / 451
+    n: int := h + l - 7 * m + 114
+    month: int := n / 31 - 2     % 1 is March
+    day: int := n // 31 + 1
+    s: string := pad(year, 4) || " "
+    names: sequence[string] := sequence[string]$["Easter", "Ascension", "Pentecost", "Trinity", "Corpus"]
+    offsets: sequence[int] := sequence[int]$[0, 39, 10, 7, 4]
+    for j: int in sequence[string]$indexes(names) do
+        day := day + offsets[j]
+        while day > lengths[month] do
+            day := day - lengths[month]
+            month := month + 1
+            end
+        s := s || names[j] || ": " || pad(day, 2) || " " || months[month] || "  "
+        end
+    return (s)
+    end holidays
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "Christian holidays, related to Easter, for each centennial from 400 to 2100 CE:")
+    for y: int in int$from_to_by(400, 2100, 100) do stream$putl(po, holidays(y)) end
+    stream$putl(po, "")
+    stream$putl(po, "Christian holidays, related to Easter, for years from 2010 to 2020 CE:")
+    for y: int in int$from_to(2010, 2020) do stream$putl(po, holidays(y)) end
+    end start_up

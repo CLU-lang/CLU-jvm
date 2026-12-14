@@ -1,0 +1,10 @@
+% An iterator returns no values (manual 11.7).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for i: int in upto(3) do stream$putl(po, int$unparse(i)) end
+    end start_up
+
+upto = iter (n: int) yields (int)
+    for i: int in int$from_to(1, n) do yield(i) end
+    return(0)   % error
+    end upto

@@ -1,0 +1,142 @@
+% Rosetta Code: Compiler/virtual machine interpreter
+% https://rosettacode.org/wiki/Compiler/virtual_machine_interpreter
+% Reads the virtual assembly listing of the code generator from standard
+% input (header, string pool, instructions with their addresses) and runs
+% it on a stack of words. Jumps go to the address given in the listing;
+% division and remainder truncate toward zero, as in C. The test program
+% is the prime listing from the task page.
+
+instr = struct[op: string, arg: int]
+
+trim = proc (s: string) returns (string)
+    i: int := 1
+    j: int := string$size(s)
+    while i <= j cand s[i] = ' ' do i := i + 1 end
+    while j >= i cand (s[j] = ' ' cor s[j] = '\r') do j := j - 1 end
+    return (string$substr(s, i, j - i + 1))
+    end trim
+
+words = proc (s: string) returns (array[string])
+    ws: array[string] := array[string]$new()
+    w: string := ""
+    for c: char in string$chars(s || " ") do
+        if c = ' ' cor c = '[' cor c = ']' cor c = '(' cor c = ')' then
+            if ~string$empty(w) then array[string]$addh(ws, w) end
+            w := ""
+        else
+            w := w || string$c2s(c)
+        end
+        end
+    return (ws)
+    end words
+
+% A string constant of the listing, without quotes, escapes replaced.
+unquote = proc (s: string) returns (string)
+    s := trim(s)
+    out: array[char] := array[char]$new()
+    i: int := 2
+    while i < string$size(s) do
+        c: char := s[i]
+        if c = '\\' cand i + 1 < string$size(s) then
+            i := i + 1
+            if s[i] = 'n' then c := '\n' else c := s[i] end
+            end
+        array[char]$addh(out, c)
+        i := i + 1
+        end
+    return (string$ac2s(out))
+    end unquote
+
+% C's / and % for ints.
+cdiv = proc (a, b: int) returns (int)
+    q: int := int$abs(a) / int$abs(b)
+    if (a < 0) ~= (b < 0) then q := -q end
+    return (q)
+    end cdiv
+
+truth = proc (b: bool) returns (int)
+    if b then return (1) end
+    return (0)
+    end truth
+
+run = proc (pi, po: stream) signals (bad_listing(string))
+    header: array[string] := words(stream$getl(pi))
+    data: array[int] := array[int]$fill(0, int$parse(header[2]), 0)
+    pool: array[string] := array[string]$new()
+    for i: int in int$from_to(1, int$parse(header[4])) do
+        array[string]$addh(pool, unquote(stream$getl(pi)))
+        end
+    code: array[instr] := array[instr]$new()       % indexed by address
+    array[instr]$set_low(code, 0)
+    while true do
+        w: array[string] := words(stream$getl(pi))
+        if array[string]$empty(w) then continue end
+        addr: int := int$parse(w[1])
+        arg: int := 0
+        if array[string]$size(w) > 2 then arg := int$parse(array[string]$top(w)) end
+        while array[instr]$size(code) <= addr do
+            array[instr]$addh(code, instr${op: "", arg: 0})
+            end
+        code[addr] := instr${op: w[2], arg: arg}
+        end except when end_of_file: end
+    stack: array[int] := array[int]$new()
+    pc: int := 0
+    while true do
+        ins: instr := code[pc]
+            except when bounds: signal bad_listing("no instruction at " || int$unparse(pc)) end
+        op: string := ins.op
+        pc := pc + 1
+        if op = "push" then
+            array[int]$addh(stack, ins.arg)
+            pc := pc + 4
+        elseif op = "fetch" then
+            array[int]$addh(stack, data[ins.arg])
+            pc := pc + 4
+        elseif op = "store" then
+            data[ins.arg] := array[int]$remh(stack)
+            pc := pc + 4
+        elseif op = "jmp" then
+            pc := ins.arg
+        elseif op = "jz" then
+            if array[int]$remh(stack) = 0 then pc := ins.arg else pc := pc + 4 end
+        elseif op = "neg" then
+            array[int]$addh(stack, -array[int]$remh(stack))
+        elseif op = "not" then
+            array[int]$addh(stack, truth(array[int]$remh(stack) = 0))
+        elseif op = "prtc" then
+            stream$putc(po, char$i2c(array[int]$remh(stack)))
+        elseif op = "prti" then
+            stream$puts(po, int$unparse(array[int]$remh(stack)))
+        elseif op = "prts" then
+            stream$puts(po, pool[array[int]$remh(stack) + 1])
+        elseif op = "halt" then
+            return
+        else
+            b: int := array[int]$remh(stack)
+            a: int := array[int]$remh(stack)
+            r: int
+            if op = "add" then r := a + b
+            elseif op = "sub" then r := a - b
+            elseif op = "mul" then r := a * b
+            elseif op = "div" then r := cdiv(a, b)
+            elseif op = "mod" then r := a - b * cdiv(a, b)
+            elseif op = "lt" then r := truth(a < b)
+            elseif op = "gt" then r := truth(a > b)
+            elseif op = "le" then r := truth(a <= b)
+            elseif op = "ge" then r := truth(a >= b)
+            elseif op = "eq" then r := truth(a = b)
+            elseif op = "ne" then r := truth(a ~= b)
+            elseif op = "and" then r := truth(a ~= 0 cand b ~= 0)
+            elseif op = "or" then r := truth(a ~= 0 cor b ~= 0)
+            else signal bad_listing("unknown instruction " || op)
+            end
+            array[int]$addh(stack, r)
+        end
+        end
+    end run
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    run(stream$primary_input(), po)
+        except when bad_listing (why: string): stream$putl(po, "error: " || why) end
+    end start_up

@@ -1,0 +1,2 @@
+Primorial numbers
+https://rosettacode.org/wiki/Primorial_numbers

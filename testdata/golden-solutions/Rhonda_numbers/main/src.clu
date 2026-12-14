@@ -1,0 +1,85 @@
+% Rosetta Code: Rhonda numbers
+% https://rosettacode.org/wiki/Rhonda_numbers
+% n is a Rhonda number to base b if the product of its digits in base b
+% is b times the sum of its prime factors. Shows the first 15 for every
+% non-prime base from 2 to 36, in base 10 and in their own base. The
+% factors are only summed when the digit product is a multiple of b.
+% Output as in the Java solution.
+
+digit_product = proc (n, base: int) returns (int)
+    p: int := 1
+    while n > 0 do
+        p := p * (n // base)
+        n := n / base
+        end
+    return (p)
+    end digit_product
+
+prime_factor_sum = proc (n: int) returns (int)
+    s: int := 0
+    while n // 2 = 0 do
+        s := s + 2
+        n := n / 2
+        end
+    p: int := 3
+    while p * p <= n do
+        while n // p = 0 do
+            s := s + p
+            n := n / p
+            end
+        p := p + 2
+        end
+    if n > 1 then s := s + n end
+    return (s)
+    end prime_factor_sum
+
+is_prime = proc (n: int) returns (bool)
+    if n < 2 then return (false) end
+    d: int := 2
+    while d * d <= n do
+        if n // d = 0 then return (false) end
+        d := d + 1
+        end
+    return (true)
+    end is_prime
+
+is_rhonda = proc (n, base: int) returns (bool)
+    p: int := digit_product(n, base)
+    return (p > 0 cand p // base = 0 cand p = base * prime_factor_sum(n))
+    end is_rhonda
+
+in_base = proc (n, base: int) returns (string)
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    s: string := ""
+    while true do
+        s := string$c2s(digits[n // base + 1]) || s
+        n := n / base
+        if n = 0 then return (s) end
+        end
+    end in_base
+
+start_up = proc ()
+    limit = 15
+    po: stream := stream$primary_output()
+    for base: int in int$from_to(2, 36) do
+        if ~is_prime(base) then
+            found: array[int] := array[int]$new()
+            n: int := 0
+            while array[int]$size(found) < limit do
+                n := n + 1
+                if is_rhonda(n, base) then array[int]$addh(found, n) end
+                end
+            stream$putl(po, "First " || int$unparse(limit) || " Rhonda numbers to base " ||
+                            int$unparse(base) || ":")
+            stream$puts(po, "In base 10:")
+            for x: int in array[int]$elements(found) do
+                stream$puts(po, " " || int$unparse(x))
+                end
+            stream$puts(po, "\nIn base " || int$unparse(base) || ":")
+            for x: int in array[int]$elements(found) do
+                stream$puts(po, " " || in_base(x, base))
+                end
+            stream$putl(po, "\n")
+            end
+        end
+    end start_up

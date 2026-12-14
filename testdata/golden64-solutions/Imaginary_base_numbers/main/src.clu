@@ -1,0 +1,102 @@
+% Rosetta Code: Imaginary base numbers
+% https://rosettacode.org/wiki/Imaginary_base_numbers
+% Quater-imaginary numbers (base 2i, digits 0..3) for Gaussian integers.
+% As (2i)^2 = -4, the digits at even places write the real part in base
+% -4 and the digits at odd places write half the imaginary part in base
+% -4. An odd imaginary part needs the digit 2 at the first place after the
+% point, which is worth -i. Converting back sums the digits times powers
+% of 2i. Shows 1..16 and -1..-16, real and imaginary, both ways.
+
+gauss = struct[re, im: int]        % re + im i
+
+% The base -4 digits of n, least significant first.
+nega4 = proc (n: int) returns (array[int])
+    ds: array[int] := array[int]$new()
+    while n ~= 0 do
+        r: int := n // 4
+        array[int]$addh(ds, r)
+        n := (n - r) / -4
+        end
+    return (ds)
+    end nega4
+
+to_quater = proc (z: gauss) returns (string)
+    frac: string := ""
+    im: int := z.im
+    if im // 2 = 1 then
+        frac := ".2"
+        im := im + 1           % the digit 2 after the point adds -i
+        end
+    re: array[int] := nega4(z.re)
+    ih: array[int] := nega4(im / 2)
+    n: int := int$max(array[int]$size(re), array[int]$size(ih))
+    s: string := ""
+    for k: int in int$from_to(1, n) do
+        r: int := 0
+        i: int := 0
+        if k <= array[int]$size(re) then r := re[k] end
+        if k <= array[int]$size(ih) then i := ih[k] end
+        s := int$unparse(i) || int$unparse(r) || s
+        end
+    % no leading zeros
+    while string$size(s) > 1 cand s[1] = '0' do s := string$rest(s, 2) end
+    if string$empty(s) then s := "0" end
+    if ~string$empty(frac) cand s = "0" then return ("0.2") end
+    if ~string$empty(frac) then return (s || frac) end
+    return (s)
+    end to_quater
+
+% Back to a Gaussian integer: the sum of d (2i)^k.
+from_quater = proc (s: string) returns (gauss)
+    point: int := string$indexc('.', s)
+    whole: string := s
+    re: int := 0
+    im: int := 0
+    if point > 0 then
+        whole := string$substr(s, 1, point - 1)
+        d: int := char$c2i(s[point + 1]) - char$c2i('0')
+        im := im - d / 2                % d (2i)^-1 = -d i / 2
+        end
+    pr: int := 1                        % (2i)^k = pr + pi i
+    pi: int := 0
+    for k: int in int$from_to_by(string$size(whole), 1, -1) do
+        d: int := char$c2i(whole[k]) - char$c2i('0')
+        re := re + d * pr
+        im := im + d * pi
+        pr, pi := -2 * pi, 2 * pr
+        end
+    return (gauss${re: re, im: im})
+    end from_quater
+
+show = proc (z: gauss) returns (string)
+    if z.im = 0 then return (int$unparse(z.re)) end
+    if z.re = 0 then return (int$unparse(z.im) || "i") end
+    if z.im > 0 then return (int$unparse(z.re) || "+" || int$unparse(z.im) || "i") end
+    return (int$unparse(z.re) || int$unparse(z.im) || "i")
+    end show
+
+pad = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := " " || s end
+    return (s)
+    end pad
+
+column = proc (z: gauss) returns (string)
+    q: string := to_quater(z)
+    return (pad(show(z), 4) || " -> " || pad(q, 8) || " -> " || pad(show(from_quater(q)), 4))
+    end column
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for k: int in int$from_to(1, 16) do
+        stream$putl(po, column(gauss${re: k, im: 0}) || "     " || column(gauss${re: -k, im: 0}))
+        end
+    stream$putl(po, "")
+    for k: int in int$from_to(1, 16) do
+        stream$putl(po, column(gauss${re: 0, im: k}) || "     " || column(gauss${re: 0, im: -k}))
+        end
+    stream$putl(po, "")
+    for z: gauss in sequence[gauss]$elements(sequence[gauss]$[gauss${re: 7, im: 5},
+            gauss${re: -3, im: 4}, gauss${re: 11, im: -9}, gauss${re: 0, im: 0}]) do
+        stream$putl(po, column(z))
+        end
+    end start_up

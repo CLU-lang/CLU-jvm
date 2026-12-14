@@ -1,0 +1,2 @@
+ Random:       0 out of   50000, 0.00%
+Optimal:   15541 out of   50000, 31.08%

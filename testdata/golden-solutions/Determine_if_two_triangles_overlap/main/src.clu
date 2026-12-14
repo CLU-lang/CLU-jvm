@@ -1,0 +1,92 @@
+% Rosetta Code: Determine if two triangles overlap
+% https://rosettacode.org/wiki/Determine_if_two_triangles_overlap
+% After the Java (Kotlin) solution: two triangles do not overlap if, for
+% some edge of one of them, all corners of the other lie on its outer
+% side. Corners on an edge count as touching or not, as chosen. A
+% clockwise triangle is turned round first when that is allowed.
+
+point = struct[x, y: real]
+triangle = record[p1, p2, p3: point]
+
+det2d = proc (p1, p2, p3: point) returns (real)
+    return (p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y))
+    end det2d
+
+% Make t anticlockwise; signals if it is not and that is not allowed.
+wind = proc (t: triangle, allow_reversed: bool) returns (bool) signals (wrong_winding)
+    if det2d(t.p1, t.p2, t.p3) >= 0.0 then return (false) end
+    if ~allow_reversed then signal wrong_winding end
+    p: point := t.p3
+    t.p3 := t.p2
+    t.p2 := p
+    return (true)
+    end wind
+
+outside = proc (a, b, c: point, on_boundary: bool) returns (bool)
+    if on_boundary then return (det2d(a, b, c) < 0.0) end
+    return (det2d(a, b, c) <= 0.0)
+    end outside
+
+separated = proc (s, t: triangle, on_boundary: bool) returns (bool)
+    sp: sequence[point] := sequence[point]$[s.p1, s.p2, s.p3]
+    tp: sequence[point] := sequence[point]$[t.p1, t.p2, t.p3]
+    for i: int in int$from_to(1, 3) do
+        j: int := i // 3 + 1
+        if outside(sp[i], sp[j], tp[1], on_boundary) cand outside(sp[i], sp[j], tp[2], on_boundary)
+             cand outside(sp[i], sp[j], tp[3], on_boundary) then return (true) end
+        end
+    return (false)
+    end separated
+
+overlap = proc (s, t: triangle, on_boundary: bool) returns (bool)
+    return (~separated(s, t, on_boundary) cand ~separated(t, s, on_boundary))
+    end overlap
+
+% 2.0 -> "2.0", 2.5 -> "2.5", -10.0 -> "-10.0"
+show_real = proc (x: real) returns (string)
+    n: int := real$r2i(x)
+    if real$i2r(n) = x then return (int$unparse(n) || ".0") end
+    return (f_form(x, 1, 1))
+    end show_real
+
+show_triangle = proc (t: triangle) returns (string)
+    s: string := "Triangle: "
+    ps: sequence[point] := sequence[point]$[t.p1, t.p2, t.p3]
+    for i: int in int$from_to(1, 3) do
+        if i > 1 then s := s || ", " end
+        s := s || "(" || show_real(ps[i].x) || ", " || show_real(ps[i].y) || ")"
+        end
+    return (s)
+    end show_triangle
+
+tri = proc (x1, y1, x2, y2, x3, y3: real) returns (triangle)
+    return (triangle${p1: point${x: x1, y: y1}, p2: point${x: x2, y: y2}, p3: point${x: x3, y: y3}})
+    end tri
+
+test = proc (po: stream, s, t: triangle, on_boundary: bool, note: string)
+    stream$putl(po, show_triangle(s) || " and")
+    stream$putl(po, show_triangle(t))
+    if ~string$empty(note) then stream$putl(po, note) end
+    reversed: bool := wind(s, true)
+    reversed := wind(t, true) cor reversed
+    if overlap(s, t, on_boundary) then
+        if reversed then stream$putl(po, "overlap (reversed)") else stream$putl(po, "overlap") end
+    else
+        stream$putl(po, "do not overlap")
+        end
+    stream$putl(po, "")
+    end test
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    test(po, tri(0.0, 0.0, 5.0, 0.0, 0.0, 5.0), tri(0.0, 0.0, 5.0, 0.0, 0.0, 6.0), true, "")
+    test(po, tri(0.0, 0.0, 0.0, 5.0, 5.0, 0.0), tri(0.0, 0.0, 0.0, 5.0, 5.0, 0.0), true, "")
+    test(po, tri(0.0, 0.0, 5.0, 0.0, 0.0, 5.0), tri(-10.0, 0.0, -5.0, 0.0, -1.0, 6.0), true, "")
+    test(po, tri(0.0, 0.0, 5.0, 0.0, 2.5, 5.0), tri(0.0, 4.0, 2.5, -1.0, 5.0, 4.0), true, "")
+    test(po, tri(0.0, 0.0, 1.0, 1.0, 0.0, 2.0), tri(2.0, 1.0, 3.0, 0.0, 3.0, 2.0), true, "")
+    test(po, tri(0.0, 0.0, 1.0, 1.0, 0.0, 2.0), tri(2.0, 1.0, 3.0, -2.0, 3.0, 4.0), true, "")
+    test(po, tri(0.0, 0.0, 1.0, 0.0, 0.0, 1.0), tri(1.0, 0.0, 2.0, 0.0, 1.0, 1.0), true,
+         "which have only a single corner in contact, if boundary points collide")
+    test(po, tri(0.0, 0.0, 1.0, 0.0, 0.0, 1.0), tri(1.0, 0.0, 2.0, 0.0, 1.0, 1.0), false,
+         "which have only a single corner in contact, if boundary points do not collide")
+    end start_up

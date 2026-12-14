@@ -1,0 +1,6 @@
+{
+ "test": "int_iter",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), Appendix II.3",
+ "note": "from_to and from_to_by (inline and called) at the ends of the range; step 0",
+ "exit_status": 0
+}

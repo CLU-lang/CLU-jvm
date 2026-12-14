@@ -1,0 +1,2 @@
+Integer sequence
+https://rosettacode.org/wiki/Integer_sequence

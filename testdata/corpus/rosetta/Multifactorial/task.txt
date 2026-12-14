@@ -1,0 +1,2 @@
+Multifactorial
+https://rosettacode.org/wiki/Multifactorial

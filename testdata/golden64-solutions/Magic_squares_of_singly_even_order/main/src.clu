@@ -1,0 +1,84 @@
+% Rosetta Code: Magic squares of singly even order
+% https://rosettacode.org/wiki/Magic_squares_of_singly_even_order
+% Same output as the Java solution, the same construction: four odd magic
+% squares (Siamese method) in the quadrants, offset by 0, 2, 3 and 1 times
+% the size of a quadrant, then some columns swapped between the upper and
+% lower halves.
+
+matrix = array[array[int]]
+
+new_matrix = proc (n: int) returns (matrix)
+    m: matrix := matrix$new()
+    matrix$set_low(m, 0)
+    for i: int in int$from_to(1, n) do matrix$addh(m, array[int]$fill(0, n, 0)) end
+    return (m)
+    end new_matrix
+
+odd_square = proc (n: int) returns (matrix)
+    m: matrix := new_matrix(n)
+    r: int := 0
+    c: int := n / 2
+    for value: int in int$from_to(1, n * n) do
+        m[r][c] := value
+        if r = 0 then
+            if c = n - 1 then r := r + 1
+            else
+                r := n - 1
+                c := c + 1
+                end
+        elseif c = n - 1 then
+            r := r - 1
+            c := 0
+        elseif m[r - 1][c + 1] = 0 then
+            r := r - 1
+            c := c + 1
+        else
+            r := r + 1
+            end
+        end
+    return (m)
+    end odd_square
+
+singly_even_square = proc (n: int) returns (matrix) signals (bad_size)
+    if n < 6 cor (n - 2) // 4 ~= 0 then signal bad_size end
+    half: int := n / 2
+    quadrant_size: int := n * n / 4
+    sub: matrix := odd_square(half)
+    factors: sequence[int] := sequence[int]$[0, 2, 3, 1]
+    m: matrix := new_matrix(n)
+    for r: int in int$from_to(0, n - 1) do
+        for c: int in int$from_to(0, n - 1) do
+            q: int := (r / half) * 2 + c / half
+            m[r][c] := sub[r // half][c // half] + factors[q + 1] * quadrant_size
+            end
+        end
+    left: int := half / 2
+    right: int := left - 1
+    for r: int in int$from_to(0, half - 1) do
+        for c: int in int$from_to(0, n - 1) do
+            if c < left cor c >= n - right cor (c = left cand r = left) then
+                if c = 0 cand r = left then continue end
+                t: int := m[r][c]
+                m[r][c] := m[r + half][c]
+                m[r + half][c] := t
+                end
+            end
+        end
+    return (m)
+    end singly_even_square
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    n: int := 6
+    for row: array[int] in matrix$elements(singly_even_square(n)) do
+        for x: int in array[int]$elements(row) do stream$puts(po, pad(int$unparse(x), 2) || " ") end
+        stream$putl(po, "")
+        end
+    stream$putl(po, "")
+    stream$puts(po, "Magic constant: " || int$unparse((n * n + 1) * n / 2) || " ")
+    end start_up

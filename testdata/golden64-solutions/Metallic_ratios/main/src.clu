@@ -1,0 +1,81 @@
+% Rosetta Code: Metallic ratios
+% https://rosettacode.org/wiki/Metallic_ratios
+% The ratio of successive terms of x(n) = b x(n-1) + x(n-2), starting
+% 1, 1, approaches the metallic ratio b. The ratios are rounded half up to
+% a number of significant digits with bigints, until two in a row agree.
+% Follows the Java solution and its output.
+
+big = bigint
+
+% The first n terms of the sequence for b, starting x0, x1.
+lucas = proc (x0, x1, b, n: int) returns (string)
+    a: big := big$i2bi(x0)
+    c: big := big$i2bi(x1)
+    bb: big := big$i2bi(b)
+    s: string := "[" || big$unparse(a) || ", " || big$unparse(c)
+    for i: int in int$from_to(3, n) do
+        a, c := c, bb * c + a
+        s := s || ", " || big$unparse(c)
+        end
+    return (s || "]")
+    end lucas
+
+% x / y with a one-digit integer part, rounded half up to the given number
+% of significant digits: the digits as a bigint, and whether it is exact.
+divide = proc (x, y: big, digits: int) returns (big, bool)
+    scale: big := big$i2bi(10) ** big$i2bi(digits - 1)
+    exact: bool := x * scale // y = big$i2bi(0)
+    two: big := big$i2bi(2)
+    return ((two * x * scale + y) / (two * y), exact)
+    end divide
+
+% A quotient as decimal: digits - 1 decimal places, or no trailing zeros
+% when the division was exact.
+show = proc (q: big, exact: bool, digits: int) returns (string)
+    s: string := big$unparse(q)
+    s := string$substr(s, 1, 1) || "." || string$rest(s, 2)
+    if exact then
+        while string$size(s) > 1 cand (s[string$size(s)] = '0') do
+            s := string$substr(s, 1, string$size(s) - 1)
+            end
+        if s[string$size(s)] = '.' then s := string$substr(s, 1, string$size(s) - 1) end
+        end
+    return (s)
+    end show
+
+% The first ratio that is equal to the one before at the given precision,
+% and the number of iterations.
+ratio = proc (x0, x1, b, digits: int) returns (string, int)
+    a: big := big$i2bi(x0)
+    c: big := big$i2bi(x1)
+    bb: big := big$i2bi(b)
+    prior: big, prior_exact: bool := divide(c, a, digits)
+    n: int := 0
+    while true do
+        n := n + 1
+        x: big := bb * c + a
+        cur: big, exact: bool := divide(x, c, digits)
+        if cur = prior then return (show(prior, prior_exact, digits), n) end
+        a, c := c, x
+        prior, prior_exact := cur, exact
+        end
+    end ratio
+
+start_up = proc ()
+    names = sequence[string]$["Platinum", "Golden", "Silver", "Bronze", "Copper",
+                              "Nickel", "Aluminum", "Iron", "Tin", "Lead"]
+    po: stream := stream$primary_output()
+    for b: int in int$from_to(0, 9) do
+        stream$putl(po, "Lucas sequence for " || names[b + 1] || " ratio, where b = " ||
+                        int$unparse(b) || ":")
+        stream$putl(po, "First 15 elements: " || lucas(1, 1, b, 15))
+        v: string, n: int := ratio(1, 1, b, 33)
+        stream$putl(po, "Value to 32 decimal places after " || int$unparse(n) ||
+                        " iterations : " || v)
+        stream$putl(po, "")
+        end
+    stream$putl(po, "Golden ratio, where b = 1:")
+    v: string, n: int := ratio(1, 1, 1, 257)
+    stream$putl(po, "Value to 256 decimal places after " || int$unparse(n) ||
+                    " iterations : " || v)
+    end start_up

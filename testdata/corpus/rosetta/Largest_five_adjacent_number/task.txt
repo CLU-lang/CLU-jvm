@@ -1,0 +1,2 @@
+Largest five adjacent number
+https://rosettacode.org/wiki/Largest_five_adjacent_number

@@ -1,0 +1,14 @@
+% Explicit invocations, element selection and expressions with variables are computed when the program runs.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: int := int$add(2147483647, 1)
+       except when overflow: x := 0 end
+    c: char := "abc"[1]
+    y: int := 2147483647
+    z: int := y + 1
+       except when overflow: z := 0 end
+    s: string := "abc" || "def"
+    b: bool := ("a" < "b") & ~(1 = 2)
+    r: real := -(1.0e30)
+    stream$putl(po, s || int$unparse(x + z) || string$c2s(c))
+    end start_up

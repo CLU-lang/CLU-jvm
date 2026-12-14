@@ -1,0 +1,142 @@
+% Rosetta Code: Inverted index
+% https://rosettacode.org/wiki/Inverted_index
+% Builds a full inverted index of some text files: for each word, the
+% files and positions places it occurs (words are runs of letters, case is
+% ignored). Each line of standard input is a query: the files containing
+% all its words, or, for a query in double quotes, the files containing
+% the words as a phrase, which the positions make easy to find.
+
+posting = struct[file, pos: int]
+entry = record[word: string, places: array[posting]]
+
+% The words of a line, in lower case.
+words_of = proc (line: string) returns (array[string])
+    ws: array[string] := array[string]$new()
+    w: string := ""
+    for c: char in string$chars(line || " ") do
+        if c >= 'A' cand c <= 'Z' then c := char$i2c(char$c2i(c) + 32) end
+        if c >= 'a' cand c <= 'z' then
+            w := w || string$c2s(c)
+        elseif ~string$empty(w) then
+            array[string]$addh(ws, w)
+            w := ""
+        end
+        end
+    return (ws)
+    end words_of
+
+index = cluster is create, add, lookup, entries
+    rep = array[entry]                   % sorted by word
+
+    create = proc () returns (cvt)
+        return (rep$new())
+        end create
+
+    % The position of w in the index, or places it belongs.
+    find = proc (ix: rep, w: string) returns (int, bool)
+        lo: int := 1
+        hi: int := rep$size(ix)
+        while lo <= hi do
+            mid: int := (lo + hi) / 2
+            if ix[mid].word = w then return (mid, true)
+            elseif ix[mid].word < w then lo := mid + 1
+            else hi := mid - 1
+            end
+            end
+        return (lo, false)
+        end find
+
+    add = proc (ix: cvt, w: string, p: posting)
+        i: int, found: bool := find(ix, w)
+        if ~found then
+            rep$addh(ix, entry${word: w, places: array[posting]$new()})
+            for j: int in int$from_to_by(rep$high(ix), i + 1, -1) do ix[j] := ix[j - 1] end
+            ix[i] := entry${word: w, places: array[posting]$new()}
+            end
+        array[posting]$addh(ix[i].places, p)
+        end add
+
+    lookup = proc (ix: cvt, w: string) returns (array[posting])
+        i: int, found: bool := find(ix, w)
+        if found then return (ix[i].places) end
+        return (array[posting]$new())
+        end lookup
+
+    entries = iter (ix: cvt) yields (entry)
+        for e: entry in rep$elements(ix) do yield (e) end
+        end entries
+    end index
+
+occurs = proc (ps: array[posting], file, pos: int) returns (bool)
+    for p: posting in array[posting]$elements(ps) do
+        if p.file = file cand (pos < 0 cor p.pos = pos) then return (true) end
+        end
+    return (false)
+    end occurs
+
+start_up = proc ()
+    files = sequence[string]$["T0.txt", "T1.txt", "T2.txt", "T3.txt"]
+    po: stream := stream$primary_output()
+    ix: index := index$create()
+    for f: int in sequence[string]$indexes(files) do
+        input: stream := stream$open(file_name$parse(files[f]), "read")
+        pos: int := 0
+        while true do
+            for w: string in array[string]$elements(words_of(stream$getl(input))) do
+                pos := pos + 1
+                index$add(ix, w, posting${file: f, pos: pos})
+                end
+            end except when end_of_file: end
+        stream$close(input)
+        end
+    stream$putl(po, "Inverted index (file:word number):")
+    for e: entry in index$entries(ix) do
+        line: string := "  " || e.word || ":"
+        for p: posting in array[posting]$elements(e.places) do
+            line := line || " " || files[p.file] || ":" || int$unparse(p.pos)
+            end
+        stream$putl(po, line)
+        end
+    stream$putl(po, "")
+    pi: stream := stream$primary_input()
+    while true do
+        query: string := stream$getl(pi)
+        phrase: bool := string$size(query) > 1 cand query[1] = '"'
+        terms: array[string] := words_of(query)
+        found: array[string] := array[string]$new()
+        for f: int in sequence[string]$indexes(files) do
+            ok: bool := false
+            if phrase then
+                % a start position of the first word followed by the others
+                for p: posting in array[posting]$elements(index$lookup(ix, terms[1])) do
+                    if p.file = f then
+                        ok := true
+                        for k: int in int$from_to(2, array[string]$size(terms)) do
+                            if ~occurs(index$lookup(ix, terms[k]), f, p.pos + k - 1) then
+                                ok := false
+                                break
+                                end
+                            end
+                        if ok then break end
+                        end
+                    end
+            else
+                ok := true
+                for t: string in array[string]$elements(terms) do
+                    if ~occurs(index$lookup(ix, t), f, -1) then
+                        ok := false
+                        break
+                        end
+                    end
+            end
+            if ok then array[string]$addh(found, files[f]) end
+            end
+        result: string := ""
+        for i: int in array[string]$indexes(found) do
+            if i > 1 then result := result || ", " end
+            result := result || found[i]
+            end
+        if string$empty(result) then result := "(none)" end
+        stream$putl(po, "Search for " || query || ": " || result)
+        end except when end_of_file: end
+    end start_up

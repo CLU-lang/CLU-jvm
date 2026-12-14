@@ -1,0 +1,50 @@
+
+<syntaxhighlight lang="clu">forbidden_numbers = iter () yields (int)
+    n: int := 1
+    while true do
+        m: int := n
+        while m>1 cand m//4 = 0 do
+            m := m/4
+        end
+        if m//8 = 7 then yield(n) end
+        n := n+1
+    end
+end forbidden_numbers
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+
+    count: int := 0
+    lim: int := 500
+
+    for n: int in forbidden_numbers() do
+        if count < 50 then
+            stream$putright(po, int$unparse(n), 5)
+            if count//10 = 9 then stream$putl(po, "") end
+        end
+        if n >= lim then
+            stream$puts(po, "Forbidden numbers <= ")
+            stream$putright(po, int$unparse(lim), 10)
+            stream$puts(po, ": ")
+            stream$putright(po, int$unparse(count), 10)
+            stream$putl(po, "")
+            if lim > 50000000 then break end
+            lim := lim * 10
+        end
+        count := count + 1
+    end
+end start_up</syntaxhighlight>
+{{out}}
+<pre>    7   15   23   28   31   39   47   55   60   63
+   71   79   87   92   95  103  111  112  119  124
+  127  135  143  151  156  159  167  175  183  188
+  191  199  207  215  220  223  231  239  240  247
+  252  255  263  271  279  284  287  295  303  311
+Forbidden numbers <=        500:         82
+Forbidden numbers <=       5000:        831
+Forbidden numbers <=      50000:       8330
+Forbidden numbers <=     500000:      83331
+Forbidden numbers <=    5000000:     833329
+Forbidden numbers <=   50000000:    8333330
+Forbidden numbers <=  500000000:   83333328</pre>
+

@@ -1,0 +1,10 @@
+House        Color        Nationality  Drink        Smoke        Pet
+1            Yellow       Norwegian    Water        Dunhill      Cat
+2            Blue         Dane         Tea          Blend        Horse
+3            Red          English      Milk         Pall Mall    Bird
+4            Green        German       Coffee       Prince       Zebra
+5            White        Swede        Beer         Blue Master  Dog
+
+The German owns the zebra.
+
+Number of solutions: 1

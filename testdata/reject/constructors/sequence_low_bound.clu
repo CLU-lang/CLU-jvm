@@ -1,0 +1,6 @@
+% A sequence constructor has no low bound (manual 10.6).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    s: sequence[int] := sequence[int]$[1: 2, 3]   % error
+    stream$putl(po, int$unparse(sequence[int]$size(s)))
+    end start_up

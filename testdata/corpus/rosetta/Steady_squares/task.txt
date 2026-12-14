@@ -1,0 +1,2 @@
+Steady squares
+https://rosettacode.org/wiki/Steady_squares

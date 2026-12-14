@@ -1,0 +1,8 @@
+x=77444 y=-12 z=0
+x=-12 y=0 z=77444
+
+x=11.30 y=-9.70 z=11.17
+x=-9.70 y=11.17 z=11.30
+
+x='lions, tigers and' y='bears, oh my!' z='(from the "Wizard of Oz")'
+x='(from the "Wizard of Oz")' y='lions, tigers and' z='lions, tigers and'

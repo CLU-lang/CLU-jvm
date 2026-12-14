@@ -1,0 +1,199 @@
+% Rosetta Code: Strassen's algorithm
+% https://rosettacode.org/wiki/Strassen%27s_algorithm
+% Strassen's multiplication as a procedure parameterized by the element
+% type, which only needs add, sub and mul: it splits the matrices into
+% quarters and forms the product from seven products of quarters instead
+% of eight, recursively down to size 2. Here it runs on exact rational
+% numbers, so that c * d gives the identity exactly. Output as in the
+% Java solution.
+
+rat = cluster is make, add, sub, mul, equal, unparse
+    rep = struct[n, d: int]
+
+    gcd = proc (a, b: int) returns (int)
+        a := int$abs(a)
+        b := int$abs(b)
+        while b ~= 0 do a, b := b, a // b end
+        return (a)
+        end gcd
+
+    make = proc (n, d: int) returns (cvt)
+        if d < 0 then n, d := -n, -d end
+        g: int := gcd(n, d)
+        if g = 0 then g := 1 end
+        return (rep${n: n / g, d: d / g})
+        end make
+
+    add = proc (a, b: cvt) returns (rat)
+        return (make(a.n * b.d + b.n * a.d, a.d * b.d))
+        end add
+
+    sub = proc (a, b: cvt) returns (rat)
+        return (make(a.n * b.d - b.n * a.d, a.d * b.d))
+        end sub
+
+    mul = proc (a, b: cvt) returns (rat)
+        return (make(a.n * b.n, a.d * b.d))
+        end mul
+
+    equal = proc (a, b: cvt) returns (bool)
+        return (a.n = b.n cand a.d = b.d)
+        end equal
+
+    % As a decimal with the given number of places (-1: like Java's
+    % Double.toString for whole numbers); only whole numbers occur here.
+    unparse = proc (a: cvt, places: int) returns (string)
+        if a.d ~= 1 then return (int$unparse(a.n) || "/" || int$unparse(a.d)) end
+        s: string := int$unparse(a.n)
+        if places < 0 then return (s || ".0") end
+        if places = 0 then return (s) end
+        return (s || "." || string$substr("000000000", 1, places))
+        end unparse
+    end rat
+
+matrix = array[array[rat]]
+
+ordinary = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
+        where t has add, mul: proctype (t, t) returns (t)
+    n: int := array[array[t]]$size(a)
+    m: int := array[t]$size(b[1])
+    c: array[array[t]] := array[array[t]]$new()
+    for i: int in int$from_to(1, n) do
+        row: array[t] := array[t]$new()
+        for j: int in int$from_to(1, m) do
+            s: t := a[i][1] * b[1][j]
+            for k: int in int$from_to(2, array[t]$size(a[i])) do s := s + a[i][k] * b[k][j] end
+            array[t]$addh(row, s)
+            end
+        array[array[t]]$addh(c, row)
+        end
+    return (c)
+    end ordinary
+
+% The h x h block of a starting after row r and column c.
+block = proc [t: type] (a: array[array[t]], r, c, h: int) returns (array[array[t]])
+    q: array[array[t]] := array[array[t]]$new()
+    for i: int in int$from_to(1, h) do
+        row: array[t] := array[t]$new()
+        for j: int in int$from_to(1, h) do array[t]$addh(row, a[r + i][c + j]) end
+        array[array[t]]$addh(q, row)
+        end
+    return (q)
+    end block
+
+plus = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
+        where t has add: proctype (t, t) returns (t)
+    c: array[array[t]] := array[array[t]]$new()
+    for i: int in array[array[t]]$indexes(a) do
+        row: array[t] := array[t]$new()
+        for j: int in array[t]$indexes(a[i]) do array[t]$addh(row, a[i][j] + b[i][j]) end
+        array[array[t]]$addh(c, row)
+        end
+    return (c)
+    end plus
+
+minus = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
+        where t has sub: proctype (t, t) returns (t)
+    c: array[array[t]] := array[array[t]]$new()
+    for i: int in array[array[t]]$indexes(a) do
+        row: array[t] := array[t]$new()
+        for j: int in array[t]$indexes(a[i]) do array[t]$addh(row, a[i][j] - b[i][j]) end
+        array[array[t]]$addh(c, row)
+        end
+    return (c)
+    end minus
+
+% The product of two n x n matrices, n a power of 2.
+strassen = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
+        where t has add, sub, mul: proctype (t, t) returns (t)
+    mt = array[array[t]]
+    n: int := mt$size(a)
+    if n <= 2 then return (ordinary[t](a, b)) end
+    h: int := n / 2
+    a11: mt := block[t](a, 0, 0, h)
+    a12: mt := block[t](a, 0, h, h)
+    a21: mt := block[t](a, h, 0, h)
+    a22: mt := block[t](a, h, h, h)
+    b11: mt := block[t](b, 0, 0, h)
+    b12: mt := block[t](b, 0, h, h)
+    b21: mt := block[t](b, h, 0, h)
+    b22: mt := block[t](b, h, h, h)
+    m1: mt := strassen[t](plus[t](a11, a22), plus[t](b11, b22))
+    m2: mt := strassen[t](plus[t](a21, a22), b11)
+    m3: mt := strassen[t](a11, minus[t](b12, b22))
+    m4: mt := strassen[t](a22, minus[t](b21, b11))
+    m5: mt := strassen[t](plus[t](a11, a12), b22)
+    m6: mt := strassen[t](minus[t](a21, a11), plus[t](b11, b12))
+    m7: mt := strassen[t](minus[t](a12, a22), plus[t](b21, b22))
+    c11: mt := plus[t](minus[t](plus[t](m1, m4), m5), m7)
+    c12: mt := plus[t](m3, m5)
+    c21: mt := plus[t](m2, m4)
+    c22: mt := plus[t](plus[t](minus[t](m1, m2), m3), m6)
+    c: mt := mt$new()
+    for i: int in int$from_to(1, h) do
+        row: array[t] := array[t]$copy1(c11[i])
+        for x: t in array[t]$elements(c12[i]) do array[t]$addh(row, x) end
+        mt$addh(c, row)
+        end
+    for i: int in int$from_to(1, h) do
+        row: array[t] := array[t]$copy1(c21[i])
+        for x: t in array[t]$elements(c22[i]) do array[t]$addh(row, x) end
+        mt$addh(c, row)
+        end
+    return (c)
+    end strassen
+
+% A matrix from rows of numerators over a common denominator.
+from_ints = proc (rows: sequence[sequence[int]], d: int) returns (matrix)
+    m: matrix := matrix$new()
+    for r: sequence[int] in sequence[sequence[int]]$elements(rows) do
+        row: array[rat] := array[rat]$new()
+        for x: int in sequence[int]$elements(r) do array[rat]$addh(row, rat$make(x, d)) end
+        matrix$addh(m, row)
+        end
+    return (m)
+    end from_ints
+
+show = proc (m: matrix, places: int) returns (string)
+    s: string := ""
+    for i: int in matrix$indexes(m) do
+        s := s || "["
+        for j: int in array[rat]$indexes(m[i]) do
+            if j > 1 then s := s || ", " end
+            s := s || rat$unparse(m[i][j], places)
+            end
+        s := s || "]\n"
+        end
+    return (s)
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: matrix := from_ints(sequence[sequence[int]]$[sequence[int]$[1, 2], sequence[int]$[3, 4]], 1)
+    b: matrix := from_ints(sequence[sequence[int]]$[sequence[int]$[5, 6], sequence[int]$[7, 8]], 1)
+    c: matrix := from_ints(sequence[sequence[int]]$[sequence[int]$[1, 1, 1, 1],
+                                                    sequence[int]$[2, 4, 8, 16],
+                                                    sequence[int]$[3, 9, 27, 81],
+                                                    sequence[int]$[4, 16, 64, 256]], 1)
+    d: matrix := from_ints(sequence[sequence[int]]$[sequence[int]$[96, -72, 32, -6],
+                                                    sequence[int]$[-104, 114, -56, 11],
+                                                    sequence[int]$[36, -48, 28, -6],
+                                                    sequence[int]$[-4, 6, -4, 1]], 24)
+    e: matrix := from_ints(sequence[sequence[int]]$[sequence[int]$[1, 2, 3, 4],
+                                                    sequence[int]$[5, 6, 7, 8],
+                                                    sequence[int]$[9, 10, 11, 12],
+                                                    sequence[int]$[13, 14, 15, 16]], 1)
+    f: matrix := from_ints(sequence[sequence[int]]$[sequence[int]$[1, 0, 0, 0],
+                                                    sequence[int]$[0, 1, 0, 0],
+                                                    sequence[int]$[0, 0, 1, 0],
+                                                    sequence[int]$[0, 0, 0, 1]], 1)
+    stream$putl(po, "Using 'normal' matrix multiplication:")
+    stream$putl(po, "  a * b = " || show(ordinary[rat](a, b), -1))
+    stream$putl(po, "  c * d = " || show(ordinary[rat](c, d), 6))
+    stream$putl(po, "  e * f = " || show(ordinary[rat](e, f), -1))
+    stream$putl(po, "")
+    stream$putl(po, "Using 'Strassen' matrix multiplication:")
+    stream$putl(po, "  a * b = " || show(strassen[rat](a, b), -1))
+    stream$putl(po, "  c * d = " || show(strassen[rat](c, d), 6))
+    stream$putl(po, "  e * f = " || show(strassen[rat](e, f), -1))
+    end start_up

@@ -1,0 +1,108 @@
+% Rosetta Code: Zumkeller numbers
+% https://rosettacode.org/wiki/Zumkeller_numbers
+% n is a Zumkeller number if its divisors split into two sets of equal
+% sum. The general test searches for a set with half the divisor sum,
+% largest divisors first, after the shortcuts of the Java solution:
+% n = 6 or 12 (mod 18) always is one, an odd divisor sum never is, and an
+% odd n is one exactly when its abundance is positive and even. For the
+% odd numbers up to 1.4 million the divisor sums come from a sieve.
+% Output as in the Java solution.
+
+divisors = proc (n: int) returns (array[int])
+    small: array[int] := array[int]$new()
+    large: array[int] := array[int]$new()
+    i: int := 1
+    while i * i <= n do
+        if n // i = 0 then
+            array[int]$addh(small, i)
+            if i * i ~= n then array[int]$addl(large, n / i) end
+            end
+        i := i + 1
+        end
+    for d: int in array[int]$elements(large) do array[int]$addh(small, d) end
+    array[int]$set_low(small, 1)
+    return (small)
+    end divisors
+
+% Can the divisors d[1..j] be added to the two buckets (with room left
+% room1 and room2) so that both are filled?
+fill = proc (d: array[int], j, room1, room2: int) returns (bool)
+    if j = 0 then return (true) end
+    x: int := d[j]
+    if x <= room1 cand fill(d, j - 1, room1 - x, room2) then return (true) end
+    % trying the second bucket while it is as empty as the first is useless
+    if room1 ~= room2 cand x <= room2 cand fill(d, j - 1, room1, room2 - x) then
+        return (true)
+        end
+    return (false)
+    end fill
+
+% Whether n is a Zumkeller number, given the sum of its divisors.
+zumkeller_sum = proc (n, sum: int) returns (bool)
+    if n // 18 = 6 cor n // 18 = 12 then return (true) end
+    if sum // 2 = 1 then return (false) end
+    if n // 2 = 1 then return (sum > 2 * n) end
+    half: int := sum / 2
+    if n > half then return (false) end
+    d: array[int] := divisors(n)
+    return (fill(d, array[int]$size(d), half, half))
+    end zumkeller_sum
+
+is_zumkeller = proc (n: int) returns (bool)
+    sum: int := 0
+    for d: int in array[int]$elements(divisors(n)) do sum := sum + d end
+    return (zumkeller_sum(n, sum))
+    end is_zumkeller
+
+pad = proc (n, width: int) returns (string)
+    s: string := int$unparse(n)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+start_up = proc ()
+    limit = 1400000
+    po: stream := stream$primary_output()
+    stream$putl(po, "First 220 Zumkeller numbers:")
+    count: int := 0
+    n: int := 0
+    while count < 220 do
+        n := n + 1
+        if is_zumkeller(n) then
+            count := count + 1
+            stream$puts(po, pad(n, 3) || "  ")
+            if count // 20 = 0 then stream$putl(po, "") end
+            end
+        end
+    stream$putl(po, "")
+    stream$putl(po, "First 40 odd Zumkeller numbers:")
+    count := 0
+    n := -1
+    while count < 40 do
+        n := n + 2
+        if is_zumkeller(n) then
+            count := count + 1
+            stream$puts(po, pad(n, 6))
+            if count // 10 = 0 then stream$putl(po, "") end
+            end
+        end
+    stream$putl(po, "")
+    stream$putl(po, "First 40 odd Zumkeller numbers that do not end in a 5:")
+    % sum[(m + 1) / 2] is the sum of the divisors of the odd number m
+    sum: array[int] := array[int]$fill(1, limit / 2, 0)
+    for d: int in int$from_to_by(1, limit - 1, 2) do
+        for m: int in int$from_to_by(d, limit - 1, 2 * d) do
+            sum[(m + 1) / 2] := sum[(m + 1) / 2] + d
+            end
+        end
+    count := 0
+    n := -1
+    while count < 40 do
+        n := n + 2
+        if n // 5 ~= 0 cand zumkeller_sum(n, sum[(n + 1) / 2]) then
+            count := count + 1
+            stream$puts(po, pad(n, 8))
+            if count // 10 = 0 then stream$putl(po, "") end
+            end
+        end
+    end start_up

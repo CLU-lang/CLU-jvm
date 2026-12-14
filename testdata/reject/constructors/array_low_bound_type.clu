@@ -1,0 +1,6 @@
+% The low bound of an array constructor is an int (manual 10.6).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: array[int] := array[int]$["one": 2, 3]   % error
+    stream$putl(po, int$unparse(array[int]$size(a)))
+    end start_up

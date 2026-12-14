@@ -1,0 +1,19 @@
+Inverted index (file:word number):
+  a: T2.txt:3 T3.txt:5 T3.txt:8 T3.txt:12
+  and: T3.txt:10
+  are: T3.txt:3
+  banana: T2.txt:4 T3.txt:6
+  bananas: T3.txt:1
+  fruit: T3.txt:9 T3.txt:13
+  is: T0.txt:2 T0.txt:5 T1.txt:2 T2.txt:2 T3.txt:7 T3.txt:15
+  it: T0.txt:1 T0.txt:4 T1.txt:3 T2.txt:1 T3.txt:14
+  they: T3.txt:4
+  what: T0.txt:3 T1.txt:1 T3.txt:2 T3.txt:11
+
+Search for what is it: T0.txt, T1.txt, T3.txt
+Search for banana: T2.txt, T3.txt
+Search for is: T0.txt, T1.txt, T2.txt, T3.txt
+Search for fruit banana: T3.txt
+Search for "what is it": T1.txt
+Search for "it is": T0.txt, T2.txt, T3.txt
+Search for apple: (none)

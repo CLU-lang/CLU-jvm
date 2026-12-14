@@ -1,0 +1,4 @@
+case	expected	marked lines	oracle line	oracle message
+equates/constant_overflow.clu	reject	2	2	invocation of 'int$add' evaluates to 'overflow' exception
+equates/literal_too_large.clu	reject	4	4	Integer value overflowed: 9223372036854775808
+folding/add_overflow.clu	reject	4	4	invocation of 'int$add' evaluates to 'overflow' exception

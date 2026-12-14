@@ -1,0 +1,67 @@
+On Thursdays Alf and Betty should rearrange their letters using these cycles:
+[[2, 8, 7, 3, 11, 10, 15, 5, 14, 4], [9, 12, 13]]
+So that DRAINSTYLEPOUCH becomes DITCHSYRUPALONE
+
+Or they could use the one line notation:
+[1, 4, 7, 14, 15, 6, 8, 2, 13, 11, 3, 9, 12, 5, 10]
+
+To revert to the Wednesday arrangement they should use these cycles:
+[[2, 4, 14, 5, 15, 10, 11, 3, 7, 8], [9, 13, 12]]
+
+Or with the one line notation:
+[1, 8, 11, 2, 14, 6, 3, 7, 12, 15, 10, 13, 9, 4, 5]
+So that DITCHSYRUPALONE becomes DRAINSTYLEPOUCH
+
+Starting with the Sunday arrangement and applying each of the daily
+arrangements consecutively, the arrangements will be:
+
+      RADIOLUNCHTYPES
+
+   MONDAY: HANDYCOILSERUPT
+  TUESDAY: SPOILUNDERYACHT
+WEDNESDAY: DRAINSTYLEPOUCH
+ THURSDAY: DITCHSYRUPALONE
+   FRIDAY: SOAPYTHIRDUNCLE
+ SATURDAY: SHINEPARTYCLOUD
+
+   SUNDAY: RADIOLUNCHTYPES
+
+To go from Wednesday to Friday in a single step they should use these cycles:
+[[1, 10, 15, 7, 6], [2, 9, 14, 13, 11, 4, 8, 5, 12]]
+So that DRAINSTYLEPOUCH becomes SOAPYTHIRDUNCLE
+
+These are the signatures of the permutations:
+
+   MONDAY: -1
+  TUESDAY: -1
+WEDNESDAY: +1
+ THURSDAY: -1
+   FRIDAY: -1
+ SATURDAY: +1
+   SUNDAY: +1
+
+These are the orders of the permutations:
+
+   MONDAY: 18
+  TUESDAY: 30
+WEDNESDAY: 12
+ THURSDAY: 30
+   FRIDAY: 10
+ SATURDAY: 33
+   SUNDAY: 40
+
+Applying the Friday cycle to a string 10 times:
+
+ 0 STOREDAILYPUNCH
+
+ 1 DNPYAOETISLCRUH
+ 2 ORLSEPANTDIUYCH
+ 3 PYIDALERNOTCSUH
+ 4 LSTOEIAYRPNUDCH
+ 5 IDNPATESYLRCOUH
+ 6 TORLENADSIYUPCH
+ 7 NPYIAREODTSCLUH
+ 8 RLSTEYAPONDUICH
+ 9 YIDNASELPROCTUH
+
+10 STOREDAILYPUNCH

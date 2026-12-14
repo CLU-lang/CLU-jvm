@@ -1,0 +1,82 @@
+% Rosetta Code: Deming's funnel
+% https://rosettacode.org/wiki/Deming%27s_funnel
+% The 50 displacements of the task, as in the Java solution. They are
+% exact in thousandths, so the funnel positions, the means and the
+% variances are computed exactly with integers (the sums of squares need a
+% bigint with 32-bit integers); only the final square root is a real.
+
+funnel = proc (d: sequence[int], rule: int) returns (array[int])
+    z: int := 0
+    out: array[int] := array[int]$new()
+    for dz: int in sequence[int]$elements(d) do
+        array[int]$addh(out, z + dz)
+        if rule = 1 then z := 0
+        elseif rule = 2 then z := -dz
+        elseif rule = 3 then z := -(z + dz)
+        else z := z + dz
+        end
+        end
+    return (out)
+    end funnel
+
+% n / 10000 with four decimals
+fixed = proc (n: int) returns (string)
+    sign: string := ""
+    if n < 0 then
+        sign := "-"
+        n := -n
+        end
+    frac: string := int$unparse(n // 10000)
+    while string$size(frac) < 4 do frac := "0" || frac end
+    return (sign || int$unparse(n / 10000) || "." || frac)
+    end fixed
+
+% n / d rounded half away from zero (d > 0)
+round_div = proc (n, d: int) returns (int)
+    if n >= 0 then return ((2 * n + d) / (2 * d)) end
+    return (-((2 * (-n) + d) / (2 * d)))
+    end round_div
+
+% Mean and standard deviation, in units of 0.0001, of values in thousandths.
+stats = proc (xs: array[int]) returns (int, int)
+    n: int := array[int]$size(xs)
+    s: int := 0
+    sq: bigint := bigint$i2bi(0)
+    for x: int in array[int]$elements(xs) do
+        s := s + x
+        sq := sq + bigint$i2bi(x) * bigint$i2bi(x)
+        end
+    mean: int := round_div(10 * s, n)
+    % variance in thousandths squared: (n * sum x^2 - s^2) / n^2
+    v: bigint := (bigint$i2bi(n) * sq - bigint$i2bi(s) * bigint$i2bi(s)) / bigint$i2bi(n * n)
+    sd: int := real$r2i(10.0 * sqrt(real$i2r(bigint$bi2i(v))) + 0.5)
+    return (mean, sd)
+    end stats
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    dxs: sequence[int] := sequence[int]$[
+        -533, 270, 859, -43, -205, -127, -71, 275, 1251, -231, -401, 269, 491, 951, 1150, 1,
+        -382, 161, 915, 2080, -2337, 34, -126, 14, 709, 129, -1093, -483, -1193, 20, -51, 47,
+        -95, 695, 340, -182, 287, 213, -423, -21, -134, 1798, 21, -1099, -361, 1636, -1134, 1315,
+        201, 34, 97, -170, 54, -553, -24, -181, -700, -361, -789, 279, -174, -9, -323, -658,
+        348, -528, 881, 21, -853, 157, 648, 1774, -1043, 51, 21, 247, -310, 171, 0, 106,
+        24, -386, 962, 765, -125, -289, 521, 17, 281, -749, -149, -2436, -909, 394, -113, -598,
+        443, -521, -799, 87]
+    dys: sequence[int] := sequence[int]$[
+        136, 717, 459, -225, 1392, 385, 121, -395, 490, -682, -65, 242, -288, 658, 459, 0,
+        426, 205, -765, -2188, -742, -10, 89, 208, 585, 633, -444, -351, -1087, 199, 701, 96,
+        -25, -868, 1051, 157, 216, 162, 249, -7, 9, 508, -790, 723, 881, -508, 393, -226,
+        710, 38, -217, 831, 480, 407, 447, -295, 1126, 380, 549, -445, -46, 428, -74, 217,
+        -822, 491, 1347, -141, 1230, -44, 79, 219, 698, 275, 56, 31, 421, 64, 721, 104,
+        -729, 650, -1103, 154, -1720, 51, -385, 477, 1537, -901, 939, -411, 341, -411, 106, 224,
+        -947, -1424, -542, -1032]
+    for rule: int in int$from_to(1, 4) do
+        mx, sx: int := stats(funnel(dxs, rule))
+        my, sy: int := stats(funnel(dys, rule))
+        stream$putl(po, "Rule " || int$unparse(rule) || ":")
+        stream$putl(po, "Mean x, y:    " || fixed(mx) || ", " || fixed(my))
+        stream$putl(po, "Std dev x, y: " || fixed(sx) || ", " || fixed(sy))
+        stream$putl(po, "")
+        end
+    end start_up

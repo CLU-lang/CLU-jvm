@@ -1,0 +1,6 @@
+{
+ "test": "lib_streams",
+ "source": "oracle64-jon (scripts/make_lib_tests.py)",
+ "note": "stream scripts, image input and output, buffering and eof flags, terminal operations, abort, _open_streams, _close_all",
+ "exit_status": 0
+}

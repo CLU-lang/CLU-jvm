@@ -1,0 +1,2 @@
+Digital root
+https://rosettacode.org/wiki/Digital_root

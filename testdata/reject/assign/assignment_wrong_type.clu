@@ -1,0 +1,7 @@
+% The assigned value must have the type of the variable (manual 9.2).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: int := 1
+    x := true   % error
+    stream$putl(po, int$unparse(x))
+    end start_up

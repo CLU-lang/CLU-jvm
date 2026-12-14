@@ -1,0 +1,8 @@
+boy -> bay -> may -> man
+girl -> gill -> gall -> gale -> gaze -> laze -> lazy -> lady
+john -> cohn -> conn -> cone -> cane -> jane
+Cannot turn `child` into `adult`
+cat -> cot -> dot -> dog
+lead -> load -> goad -> gold
+white -> whine -> chine -> chink -> clink -> blink -> blank -> black
+bubble -> babble -> gabble -> garble -> gargle -> gaggle -> waggle -> wangle -> tangle -> tingle -> tinkle -> tickle

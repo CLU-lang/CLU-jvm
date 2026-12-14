@@ -1,0 +1,2 @@
+Find prime numbers of the form n*n*n+2
+https://rosettacode.org/wiki/Find_prime_numbers_of_the_form_n%2An%2An%2B2

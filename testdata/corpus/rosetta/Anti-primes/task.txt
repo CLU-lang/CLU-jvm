@@ -1,0 +1,2 @@
+Anti-primes
+https://rosettacode.org/wiki/Anti-primes

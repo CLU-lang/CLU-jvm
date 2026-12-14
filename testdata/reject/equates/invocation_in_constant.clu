@@ -1,0 +1,11 @@
+% An equate is a constant: only operations of the built-in types can be invoked (manual 8.3).
+k = f(3)   % error
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "ok")
+    end start_up

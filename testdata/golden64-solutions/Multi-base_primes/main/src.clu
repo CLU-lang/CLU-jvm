@@ -1,0 +1,75 @@
+% Rosetta Code: Multi-base primes
+% https://rosettacode.org/wiki/Multi-base_primes
+% For strings of up to four characters (digits 0-9 and a-z), finds those
+% that are prime numbers when read in the most bases from 2 to 36. Rather
+% than reading every string in every base, each prime below 36^4 is
+% written in every base where it has 1 to 4 digits, and its string is
+% counted; the primes come from one sieve. Output as in the Java solution,
+% which also does five characters.
+
+digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+start_up = proc ()
+    max_len = 4
+    po: stream := stream$primary_output()
+    limit: int := 36 ** max_len
+    composite: array[bool] := array[bool]$fill(0, limit, false)
+    composite[0] := true
+    composite[1] := true
+    for i: int in int$from_to(2, limit - 1) do
+        if i * i >= limit then break end
+        if ~composite[i] then
+            for j: int in int$from_to_by(i * i, limit - 1, i) do composite[j] := true end
+            end
+        end
+    for len: int in int$from_to(1, max_len) do
+        % count[key]: the number of bases in which the string with this key
+        % (its digits read in base 36) is a prime
+        count: array[int] := array[int]$fill(0, 36 ** len, 0)
+        for b: int in int$from_to(2, 36) do
+            lo: int := 0
+            if len > 1 then lo := b ** (len - 1) end
+            for p: int in int$from_to(lo, b ** len - 1) do
+                if ~composite[p] then
+                    key: int := 0
+                    scale: int := 1
+                    n: int := p
+                    for k: int in int$from_to(1, len) do
+                        key := key + n // b * scale
+                        scale := scale * 36
+                        n := n / b
+                        end
+                    count[key] := count[key] + 1
+                    end
+                end
+            end
+        best: int := 0
+        for c: int in array[int]$elements(count) do best := int$max(best, c) end
+        stream$putl(po, int$unparse(len) || "-character strings which are prime in the most bases: " ||
+                        int$unparse(best))
+        for key: int in array[int]$indexes(count) do
+            if count[key] = best then
+                % the string, and the bases in which it is a prime
+                s: string := ""
+                top: int := 0
+                n: int := key
+                for k: int in int$from_to(1, len) do
+                    s := string$c2s(digits[n // 36 + 1]) || s
+                    top := int$max(top, n // 36)
+                    n := n / 36
+                    end
+                bases: string := ""
+                for b: int in int$from_to(top + 1, 36) do
+                    v: int := 0
+                    for c: char in string$chars(s) do v := v * b + string$indexc(c, digits) - 1 end
+                    if ~composite[v] then
+                        if ~string$empty(bases) then bases := bases || ", " end
+                        bases := bases || int$unparse(b)
+                        end
+                    end
+                stream$putl(po, s || " -> [" || bases || "]")
+                end
+            end
+        stream$putl(po, "")
+        end
+    end start_up

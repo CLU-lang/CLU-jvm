@@ -1,0 +1,75 @@
+package org.clu.interp;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.clu.LanguageOptions;
+import org.clu.diag.Diagnostic;
+import org.clu.parse.ParseResult;
+import org.clu.parse.Parser;
+import org.clu.sema.Analysis;
+import org.clu.sema.Sema;
+import org.clu.source.SourceText;
+
+/** Runs a CLU program in this JVM and captures what it writes. */
+final class ProgramRunner {
+
+    /**
+     * @param status the exit status, or -1 if the program has errors
+     * @param out    standard output
+     * @param err    standard error, or the error messages of the compiler
+     */
+    record Result(int status, byte[] out, byte[] err) {
+
+        String outText() {
+            return new String(out, java.nio.charset.StandardCharsets.ISO_8859_1);
+        }
+
+        String errText() {
+            return new String(err, java.nio.charset.StandardCharsets.ISO_8859_1);
+        }
+    }
+
+    private ProgramRunner() {
+    }
+
+    static Result run(Path file, Path directory, byte[] stdin, List<String> arguments) throws IOException {
+        return run(file, LanguageOptions.DEFAULT, directory, stdin, arguments);
+    }
+
+    static Result run(Path file, LanguageOptions options, Path directory, byte[] stdin, List<String> arguments)
+            throws IOException {
+        return run(SourceText.read(file), directory, options, stdin, arguments);
+    }
+
+    static Result run(String program) {
+        return run(new SourceText("test", program), Path.of("."), LanguageOptions.DEFAULT, new byte[0], List.of());
+    }
+
+    static Result run(SourceText source, Path directory, LanguageOptions options, byte[] stdin,
+            List<String> arguments) {
+        ParseResult parse = Parser.parse(source, options);
+        Analysis analysis = Sema.analyze(parse, options, org.clu.source.SourceResolver.FILES);
+        if (analysis.hasErrors() || !Interpreter.hasStartUp(analysis)) {
+            StringBuilder messages = new StringBuilder();
+            for (Diagnostic d : parse.diagnostics()) {
+                messages.append(d.format(source)).append('\n');
+            }
+            for (Diagnostic d : analysis.diagnostics()) {
+                messages.append(d.format(source)).append('\n');
+            }
+            if (messages.isEmpty()) {
+                messages.append("no procedure start_up\n");
+            }
+            return new Result(-1, new byte[0], messages.toString().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        World world = new World(new ByteArrayInputStream(stdin), out, err, directory, arguments);
+        int status = new Interpreter(analysis, world, options).run();
+        return new Result(status, out.toByteArray(), err.toByteArray());
+    }
+}

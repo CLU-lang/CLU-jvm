@@ -1,0 +1,117 @@
+% Rosetta Code: Functional coverage tree
+% https://rosettacode.org/wiki/Functional_coverage_tree
+% Reads the table of the task from standard input (four spaces of
+% indentation per level, "|" between the columns), computes the coverage of
+% every node as the weighted mean of its children, and, for the extra
+% credit, how much the overall coverage would grow if a node were fully
+% covered.
+
+node = record[name: string, depth, parent, weight: int, coverage, power: real, leaf: bool]
+
+trim = proc (s: string) returns (string)
+    i: int := 1
+    j: int := string$size(s)
+    while i <= j cand s[i] = ' ' do i := i + 1 end
+    while j >= i cand s[j] = ' ' do j := j - 1 end
+    return (string$substr(s, i, j - i + 1))
+    end trim
+
+% The fields of a line between the "|" separators.
+fields = proc (line: string) returns (array[string])
+    out: array[string] := array[string]$[]
+    start: int := 1
+    for i: int in int$from_to(1, string$size(line)) do
+        if line[i] = '|' then
+            array[string]$addh(out, string$substr(line, start, i - start))
+            start := i + 1
+            end
+        end
+    array[string]$addh(out, string$rest(line, start))
+    return (out)
+    end fields
+
+read_tree = proc (input: stream) returns (array[node])
+    nodes: array[node] := array[node]$[]
+    stream$getl(input)    % the header
+    stack: array[int] := array[int]$[]    % the last node at each depth
+    while true do
+        line: string := stream$getl(input)
+           except when end_of_file: break end
+        f: array[string] := fields(line)
+        indent: int := 0
+        while f[1][indent + 1] = ' ' do indent := indent + 1 end
+        depth: int := indent / 4
+        w: string := trim(f[2])
+        c: string := trim(f[3])
+        n: node := node${name: trim(f[1]), depth: depth, parent: 0, weight: 1,
+                         coverage: 0.0, power: 0.0, leaf: true}
+        if ~string$empty(w) then n.weight := int$parse(w) end
+        if ~string$empty(c) then n.coverage := real$parse(c) end
+        while array[int]$size(stack) > depth do array[int]$remh(stack) end
+        if depth > 0 then
+            n.parent := array[int]$top(stack)
+            nodes[n.parent].leaf := false
+            end
+        array[node]$addh(nodes, n)
+        array[int]$addh(stack, array[node]$high(nodes))
+        end
+    return (nodes)
+    end read_tree
+
+% Children come after their parents, so a backward pass computes the
+% weighted means bottom up.
+compute_coverage = proc (nodes: array[node])
+    n: int := array[node]$size(nodes)
+    sum: array[real] := array[real]$fill(1, n, 0.0)
+    weights: array[int] := array[int]$fill(1, n, 0)
+    for i: int in int$from_to_by(n, 1, -1) do
+        x: node := nodes[i]
+        if ~x.leaf then x.coverage := sum[i] / real$i2r(weights[i]) end
+        if x.parent > 0 then
+            sum[x.parent] := sum[x.parent] + real$i2r(x.weight) * x.coverage
+            weights[x.parent] := weights[x.parent] + x.weight
+            end
+        end
+    end compute_coverage
+
+% The power of a node: its share of the top-level coverage.
+compute_power = proc (nodes: array[node])
+    n: int := array[node]$size(nodes)
+    weights: array[int] := array[int]$fill(1, n, 0)
+    for x: node in array[node]$elements(nodes) do
+        if x.parent > 0 then weights[x.parent] := weights[x.parent] + x.weight end
+        end
+    for x: node in array[node]$elements(nodes) do
+        if x.parent = 0 then x.power := 1.0
+        else x.power := nodes[x.parent].power * real$i2r(x.weight) / real$i2r(weights[x.parent])
+        end
+        end
+    end compute_power
+
+pad_right = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := s || " " end
+    return (s)
+    end pad_right
+
+pad_left = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad_left
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    nodes: array[node] := read_tree(stream$primary_input())
+    compute_coverage(nodes)
+    compute_power(nodes)
+    stream$putl(po, "OVERALL COVERAGE = " || f_form(nodes[1].coverage, 1, 6))
+    stream$putl(po, "")
+    stream$putl(po, "NAME HIERARCHY                  | WEIGHT | COVERAGE | DELTA    |")
+    stream$putl(po, "--------------------------------|--------|----------|----------|")
+    for x: node in array[node]$elements(nodes) do
+        name: string := ""
+        for k: int in int$from_to(1, x.depth) do name := name || "    " end
+        delta: real := x.power * (1.0 - x.coverage)
+        stream$putl(po, pad_right(name || x.name, 32) || "|" || pad_left(int$unparse(x.weight), 5)
+                        || "   | " || f_form(x.coverage, 1, 6) || " | " || f_form(delta, 1, 6) || " |")
+        end
+    end start_up

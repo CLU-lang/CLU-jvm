@@ -1,0 +1,7 @@
+% In one module a name cannot stand for a type and, later, for a local variable (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    s: stream := po
+    stream$putl(s, "x")
+    stream: int := 3   % error
+    end start_up

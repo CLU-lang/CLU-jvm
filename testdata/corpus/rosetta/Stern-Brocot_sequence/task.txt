@@ -1,0 +1,2 @@
+Stern-Brocot sequence
+https://rosettacode.org/wiki/Stern-Brocot_sequence

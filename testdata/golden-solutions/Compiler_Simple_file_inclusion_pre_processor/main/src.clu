@@ -1,0 +1,61 @@
+% Rosetta Code: Compiler/Simple file inclusion pre processor
+% https://rosettacode.org/wiki/Compiler/Simple_file_inclusion_pre_processor
+% A pre-processor for the file inclusion of PCLU, the portable CLU
+% compiler: a line that is # include "file" (blanks allowed after the #)
+% is replaced by the lines of the file. Included files may include others,
+% up to a depth of 16; a file that would include itself, directly or not,
+% is reported instead, as is a file that cannot be opened. Expands
+% main.clu and then cycle.clu from the current directory.
+
+% The file name if line is an include directive, else signals no.
+directive = proc (line: string) returns (string) signals (no)
+    i: int := 1
+    n: int := string$size(line)
+    while i <= n cand (line[i] = ' ' cor line[i] = '\t') do i := i + 1 end
+    if i > n then signal no end
+    if line[i] ~= '#' then signal no end
+    i := i + 1
+    while i <= n cand (line[i] = ' ' cor line[i] = '\t') do i := i + 1 end
+    if string$substr(line, i, 7) ~= "include" then signal no end
+    i := i + 7
+    while i <= n cand (line[i] = ' ' cor line[i] = '\t') do i := i + 1 end
+    if i > n cor line[i] ~= '"' then signal no end
+    j: int := i + 1
+    while j <= n cand line[j] ~= '"' do j := j + 1 end
+    if j > n then signal no end
+    return (string$substr(line, i + 1, j - i - 1))
+    end directive
+
+expand = proc (po: stream, name: string, open_files: array[string])
+        signals (error(string))
+    for f: string in array[string]$elements(open_files) do
+        if f = name then signal error("\"" || name || "\" includes itself") end
+        end
+    if array[string]$size(open_files) >= 16 then signal error("includes nested too deeply") end
+    input: stream := stream$open(file_name$parse(name), "read")
+        except when not_possible (why: string): signal error("cannot open \"" || name || "\"") end
+    array[string]$addh(open_files, name)
+    while true do
+        line: string := stream$getl(input)
+        begin
+            inner: string := directive(line)
+            expand(po, inner, open_files)
+            end except when no: stream$putl(po, line)
+                       when error (why: string):
+                           stream$close(input)
+                           array[string]$remh(open_files)
+                           signal error(why)
+                   end
+        end except when end_of_file: end
+    stream$close(input)
+    array[string]$remh(open_files)
+    end expand
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for f: string in sequence[string]$elements(sequence[string]$["main.clu", "cycle.clu", "none.clu"]) do
+        stream$putl(po, "---- " || f)
+        expand(po, f, array[string]$new())
+            except when error (why: string): stream$putl(po, "error: " || why) end
+        end
+    end start_up

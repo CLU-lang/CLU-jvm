@@ -1,0 +1,132 @@
+% Rosetta Code: Multiplicative order
+% https://rosettacode.org/wiki/Multiplicative_order
+% The order of a modulo m is the lcm of its orders modulo the prime powers
+% p^k of m. Modulo p^k the order divides phi = p^(k-1) (p - 1); starting
+% from phi, each prime factor q is divided out as long as a^(t/q) is
+% still 1. Everything is done with bigints, but trial division switches
+% to int as soon as the rest fits. Runs the examples of the Java solution
+% (with prime moduli) and some composite moduli.
+
+big = bigint
+
+factor = record[p: big, k: int]
+
+zero = proc () returns (big)
+    return (big$i2bi(0))
+    end zero
+
+one = proc () returns (big)
+    return (big$i2bi(1))
+    end one
+
+% The prime factorization of n > 0, by trial division.
+factorize = proc (n: big) returns (array[factor])
+    fs: array[factor] := array[factor]$new()
+    d: int := 2
+    while n > one() do
+        small: int := big$bi2i(n)
+            except when overflow:
+                dd: big := big$i2bi(d)
+                if dd * dd > n then
+                    array[factor]$addh(fs, factor${p: n, k: 1})
+                    break
+                    end
+                k: int := 0
+                while n // dd = zero() do
+                    n := n / dd
+                    k := k + 1
+                    end
+                if k > 0 then array[factor]$addh(fs, factor${p: dd, k: k}) end
+                d := d + 1
+                continue
+                end
+        % the rest fits in an int
+        while small > 1 do
+            if d > small / d then
+                array[factor]$addh(fs, factor${p: big$i2bi(small), k: 1})
+                break
+                end
+            k: int := 0
+            while small // d = 0 do
+                small := small / d
+                k := k + 1
+                end
+            if k > 0 then array[factor]$addh(fs, factor${p: big$i2bi(d), k: k}) end
+            d := d + 1
+            end
+        break
+        end
+    return (fs)
+    end factorize
+
+power_mod = proc (b, e, m: big) returns (big)
+    two: big := big$i2bi(2)
+    r: big := one() // m
+    b := b // m
+    while e > zero() do
+        if e // two ~= zero() then r := r * b // m end
+        b := b * b // m
+        e := e / two
+        end
+    return (r)
+    end power_mod
+
+gcd = proc (a, b: big) returns (big)
+    while b ~= zero() do a, b := b, a // b end
+    return (a)
+    end gcd
+
+% The order of a modulo p^k.
+order_prime_power = proc (a: big, p: big, k: int) returns (big)
+    pk: big := p ** big$i2bi(k)
+    t: big := pk / p * (p - one())
+    qs: array[factor] := factorize(p - one())
+    if k > 1 then array[factor]$addh(qs, factor${p: p, k: k - 1}) end
+    for f: factor in array[factor]$elements(qs) do
+        for i: int in int$from_to(1, f.k) do
+            if power_mod(a, t / f.p, pk) ~= one() then break end
+            t := t / f.p
+            end
+        end
+    return (t)
+    end order_prime_power
+
+order = proc (a, m: big) returns (big) signals (undefined)
+    if gcd(a // m, m) ~= one() then signal undefined end
+    r: big := one()
+    for f: factor in array[factor]$elements(factorize(m)) do
+        t: big := order_prime_power(a, f.p, f.k)
+        r := r / gcd(r, t) * t
+        end
+    return (r)
+    end order
+
+show = proc (n: big) returns (string)
+    s: string := big$unparse(n)
+    if string$size(s) > 30 then return ("[big]") end
+    return (s)
+    end show
+
+test = proc (po: stream, a, m: big)
+    stream$puts(po, "ord(" || show(a) || ") mod " || show(m) || " = ")
+    stream$putl(po, big$unparse(order(a, m)))
+        except when undefined: stream$putl(po, "undefined (not coprime)") end
+    end test
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    ten: big := big$i2bi(10)
+    test(po, big$i2bi(37), big$i2bi(3343))
+    test(po, ten ** big$i2bi(100) + one(), big$i2bi(7919))
+    test(po, ten ** big$i2bi(1000) + one(), big$i2bi(15485863))
+    test(po, ten ** big$i2bi(10000) - one(), big$parse("22801763489"))
+    test(po, big$i2bi(1511678068), big$parse("7379191741"))
+    test(po, big$parse("3047753288"), big$parse("2257683301"))
+    stream$putl(po, "")
+    stream$putl(po, "Composite moduli:")
+    test(po, big$i2bi(37), big$i2bi(1000))
+    test(po, big$i2bi(2), big$i2bi(59049))
+    test(po, big$i2bi(10), big$i2bi(4459))
+    test(po, big$i2bi(3), big$parse("1000000000000"))
+    test(po, big$i2bi(6), big$i2bi(9))
+    end start_up

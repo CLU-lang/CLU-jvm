@@ -1,0 +1,86 @@
+% Rosetta Code: Colorful numbers
+% https://rosettacode.org/wiki/Colorful_numbers
+% A number is colorful if the products of all its runs of consecutive
+% digits are distinct. Besides 0 and 1, the digits of a colorful number
+% are distinct and at least 2 (a 0 or 1 would repeat a product), so the
+% count and the largest one come from trying every arrangement of up to
+% eight of the digits 2..9, each tested with the same routine. Output as
+% in the Java solution.
+
+is_colorful = proc (n: int) returns (bool)
+    if n < 10 then return (n >= 0) end
+    digits: array[int] := array[int]$new()
+    while n > 0 do
+        array[int]$addl(digits, n // 10)
+        n := n / 10
+        end
+    seen: array[int] := array[int]$new()
+    for i: int in array[int]$indexes(digits) do
+        p: int := 1
+        for j: int in int$from_to(i, array[int]$high(digits)) do
+            p := p * digits[j]
+            for q: int in array[int]$elements(seen) do
+                if q = p then return (false) end
+                end
+            array[int]$addh(seen, p)
+            end
+        end
+    return (true)
+    end is_colorful
+
+state = record[count: array[int], largest: int]
+
+% Extends n (of k digits) by each unused digit from 2 to 9.
+extend = proc (s: state, n, k: int, used: array[bool])
+    for d: int in int$from_to(2, 9) do
+        if ~used[d] then
+            m: int := n * 10 + d
+            if is_colorful(m) then
+                if k > 0 then s.count[k + 1] := s.count[k + 1] + 1 end   % 0..9 are counted
+                if m > s.largest then s.largest := m end
+                used[d] := true
+                if k + 1 < 8 then extend(s, m, k + 1, used) end
+                used[d] := false
+                end
+            end
+        end
+    end extend
+
+commas = proc (n: int) returns (string)
+    s: string := int$unparse(n)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+        end
+    return (s || r)
+    end commas
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "Colorful numbers less than 100:")
+    count: int := 0
+    for n: int in int$from_to(0, 99) do
+        if is_colorful(n) then
+            count := count + 1
+            s: string := int$unparse(n)
+            if n < 10 then s := " " || s end
+            if count // 10 = 0 then stream$putl(po, s) else stream$puts(po, s || " ") end
+            end
+        end
+    s: state := state${count: array[int]$fill(1, 8, 0), largest: 0}
+    s.count[1] := 10                       % 0 .. 9
+    extend(s, 0, 0, array[bool]$fill(2, 8, false))
+    stream$putl(po, "")
+    stream$putl(po, "")
+    stream$putl(po, "Largest colorful number: " || commas(s.largest))
+    stream$putl(po, "")
+    stream$putl(po, "Count of colorful numbers by number of digits:")
+    total: int := 0
+    for d: int in int$from_to(1, 8) do
+        stream$putl(po, int$unparse(d) || "   " || commas(s.count[d]))
+        total := total + s.count[d]
+        end
+    stream$putl(po, "")
+    stream$putl(po, "Total: " || commas(total))
+    end start_up

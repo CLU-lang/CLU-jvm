@@ -1,0 +1,6 @@
+{
+ "test": "lib_real_edges",
+ "source": "oracle32 (scripts/make_lib_tests.py)",
+ "note": "real$mantissa, real$exponent, e_form, f_form and g_form of 0.0, -0.0, infinities and NaN; real$parse without a number",
+ "exit_status": 0
+}

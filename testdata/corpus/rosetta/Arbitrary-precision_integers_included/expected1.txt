@@ -1,0 +1,3 @@
+First 20 digits: 62060698786608744707
+Last  20 digits: 92256259918212890625
+Amount of digits: 183231

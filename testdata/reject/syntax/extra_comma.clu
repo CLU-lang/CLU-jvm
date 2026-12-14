@@ -1,0 +1,9 @@
+% An expression list has no trailing comma (appendix I).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(f(1, )))   % error
+    end start_up
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f

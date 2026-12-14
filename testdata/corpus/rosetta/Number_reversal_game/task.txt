@@ -1,0 +1,2 @@
+Number reversal game
+https://rosettacode.org/wiki/Number_reversal_game

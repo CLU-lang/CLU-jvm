@@ -1,0 +1,85 @@
+% Rosetta Code: Brazilian numbers
+% https://rosettacode.org/wiki/Brazilian_numbers
+% n is Brazilian if it is written with one repeated digit in some base b
+% with 1 < b < n - 1. With two digits that is n = d (b + 1) with d < b,
+% so it is enough to look for a divisor d of n with d < n/d - 1; with three
+% or more digits, b^2 < n, so only small bases need to be tried. Output as
+% in the Java solution.
+
+% Is n written with one repeated digit in base b?
+same_digits = proc (n, b: int) returns (bool)
+    d: int := n // b
+    while n > 0 do
+        if n // b ~= d then return (false) end
+        n := n / b
+        end
+    return (true)
+    end same_digits
+
+is_brazilian = proc (n: int) returns (bool)
+    if n < 7 then return (false) end
+    if n // 2 = 0 then return (true) end          % 2 (n/2 - 1) + 2
+    d: int := 2
+    while d * (d + 1) < n do                     % two digits d d in base n/d - 1
+        if n // d = 0 then return (true) end
+        d := d + 1
+        end
+    b: int := 2
+    while b * b < n do                           % three or more digits
+        if same_digits(n, b) then return (true) end
+        b := b + 1
+        end
+    return (false)
+    end is_brazilian
+
+is_prime = proc (n: int) returns (bool)
+    if n < 2 then return (false) end
+    d: int := 2
+    while d * d <= n do
+        if n // d = 0 then return (false) end
+        d := d + 1
+        end
+    return (true)
+    end is_prime
+
+first20 = proc (po: stream, title: string, start, step: int)
+    stream$putl(po, title)
+    line: string := ""
+    count: int := 0
+    n: int := start
+    while count < 20 do
+        if is_brazilian(n) then
+            line := line || int$unparse(n) || " "
+            count := count + 1
+            end
+        n := n + step
+        end
+    stream$putl(po, line)
+    stream$putl(po, "")
+    end first20
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    first20(po, "First 20 Brazilian numbers:", 1, 1)
+    count: int := 0
+    n: int := 0
+    while count < 100000 do
+        n := n + 1
+        if is_brazilian(n) then count := count + 1 end
+        end
+    stream$putl(po, "The 100000th Brazilian number is: " || int$unparse(n))
+    stream$putl(po, "")
+    first20(po, "First 20 odd Brazilian numbers:", 1, 2)
+    stream$putl(po, "First 20 prime Brazilian numbers:")
+    line: string := ""
+    count := 0
+    n := 1
+    while count < 20 do
+        n := n + 1
+        if is_prime(n) cand is_brazilian(n) then
+            line := line || int$unparse(n) || " "
+            count := count + 1
+            end
+        end
+    stream$putl(po, line)
+    end start_up

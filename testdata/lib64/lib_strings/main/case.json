@@ -1,0 +1,6 @@
+{
+ "test": "lib_strings",
+ "source": "oracle64-jon (scripts/make_lib_tests.py)",
+ "note": "string_ops, strim, scase, split_line, parse_line, string_lindexs, unify_spacing, hash",
+ "exit_status": 0
+}

@@ -1,0 +1,8 @@
+"rotor": exact palindrome
+"racecar": exact palindrome
+"RACEcar": inexact palindrome
+"level": exact palindrome
+"rosetta": not a palindrome
+"A man, a plan, a canal: Panama": inexact palindrome
+"Egad, a base tone denotes a bad age": inexact palindrome
+"This is not a palindrome": not a palindrome

@@ -1,0 +1,2 @@
+Least common multiple
+https://rosettacode.org/wiki/Least_common_multiple

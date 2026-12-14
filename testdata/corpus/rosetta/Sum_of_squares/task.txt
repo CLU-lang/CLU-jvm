@@ -1,0 +1,2 @@
+Sum of squares
+https://rosettacode.org/wiki/Sum_of_squares

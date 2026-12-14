@@ -1,0 +1,7 @@
+% An exit must be handled by a when arm, not by others (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    begin
+        exit done   % error
+        end except others: end
+    end start_up

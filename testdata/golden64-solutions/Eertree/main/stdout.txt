@@ -1,0 +1,3 @@
+eertree: [ee, e, r, t, rtr, ertre, eertree]
+abracadabra: [a, b, c, aca, d, ada, r]
+mississippi: [pp, ippi, ss, issi, i, sis, ssiss, ississi, m, p, s]

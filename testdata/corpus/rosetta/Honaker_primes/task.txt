@@ -1,0 +1,2 @@
+Honaker primes
+https://rosettacode.org/wiki/Honaker_primes

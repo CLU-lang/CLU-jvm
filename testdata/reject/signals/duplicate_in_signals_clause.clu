@@ -1,0 +1,9 @@
+% A signals clause cannot name an exception twice (manual 13.1).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    check(1)
+    end start_up
+
+check = proc (n: int) signals (bad, bad)   % error
+    if n < 0 then signal bad end
+    end check

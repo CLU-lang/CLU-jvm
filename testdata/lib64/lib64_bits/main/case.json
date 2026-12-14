@@ -1,0 +1,6 @@
+{
+ "test": "lib64_bits",
+ "source": "oracle64-jon (scripts/make_lib_tests.py)",
+ "note": "the bit operations and hash_int on values beyond 32 bits",
+ "exit_status": 0
+}

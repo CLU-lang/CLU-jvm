@@ -1,0 +1,2 @@
+Sum of the digits of n is substring of n
+https://rosettacode.org/wiki/Sum_of_the_digits_of_n_is_substring_of_n

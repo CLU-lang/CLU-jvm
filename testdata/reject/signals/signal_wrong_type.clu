@@ -1,0 +1,9 @@
+% The values of a signal must have the declared types (manual 12.1).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    check(1)
+    end start_up
+
+check = proc (n: int) signals (bad(int))
+    if n < 0 then signal bad("negative") end   % error
+    end check

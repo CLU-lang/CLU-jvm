@@ -1,0 +1,236 @@
+% A mutable mapping from objects of one arbitrary type to another.
+%
+% This is a rewrite of the file lib/clu/table.clu of the Portable CLU compiler
+% (Copyright Massachusetts Institute of Technology 1980, 1989; see NOTICE.txt).
+% The original keeps its chains of buckets in untyped objects (_obj, _vec,
+% _cvt). Here each chain is an array, ordered from the oldest pair to the
+% newest; the original chain runs from the newest pair to the oldest. The
+% operations visit the pairs in the same order as the original, so elements
+% yields them in the same order. The original also caches the last key it
+% looked up; that only saves calls of the hashing procedure and is left out.
+
+table = cluster [key, val: type] is create, flush, cond_flush, pcond_flush,
+                    bind, mbind, alter, lookup, mlookup,
+                    get_pair, exists, remove, delete,
+                    rehash, elements, count, empty, sizes
+
+htype   = proctype (key, int) returns (int)
+ctype   = proctype (key, key) returns (bool)
+ptype   = proctype (val) returns (bool)
+
+bucket  = record[key: key, val: val]
+chain   = array[bucket]
+buckets = array[chain]
+
+rep = record[size:    int,
+         hasher:  htype,
+         comper:  ctype,
+         buckets: buckets]
+
+create = proc (size: int, hasher: htype, comper: ctype) returns (cvt)
+                            signals (bad_size)
+    if size < 1
+       then signal bad_size end
+    bucks: buckets := buckets$predict(1, size)
+    for i: int in int$from_to(1, size) do
+        buckets$addh(bucks, chain$new())
+        end
+    return(rep${size:    size,
+            hasher:  hasher,
+            comper:  comper,
+            buckets: bucks})
+    end create
+
+flush = proc (t: cvt)
+    for c: chain in buckets$elements(t.buckets) do
+        chain$trim(c, 1, 0)
+        end
+    end flush
+
+% Remove the pairs whose value satisfies pred.
+
+cond_flush = proc (t: cvt, pred: ptype)
+    for c: chain in buckets$elements(t.buckets) do
+        keep: chain := chain$new()
+        for j: int in int$from_to_by(chain$high(c), 1, -1) do
+            if ~pred(c[j].val)
+               then chain$addl(keep, c[j]) end
+            end
+        replace(c, keep)
+        end
+    end cond_flush
+
+pcond_flush = proc [u: type] (t: cvt, pred: pptype, thing: u)
+    pptype = proctype (val, u) returns (bool)
+    for c: chain in buckets$elements(t.buckets) do
+        keep: chain := chain$new()
+        for j: int in int$from_to_by(chain$high(c), 1, -1) do
+            if ~pred(c[j].val, thing)
+               then chain$addl(keep, c[j]) end
+            end
+        replace(c, keep)
+        end
+    end pcond_flush
+
+% Make c hold the elements of keep, with low bound 1.
+
+replace = proc (c, keep: chain)
+    chain$trim(c, 1, 0)
+    for b: bucket in chain$elements(keep) do
+        chain$addh(c, b)
+        end
+    end replace
+
+% The chain for k, and the index of the pair with key k in it (0 if none).
+
+find = proc (t: rep, k: key) returns (chain, int)
+    c: chain := t.buckets[t.hasher(k, t.size) + 1]
+    comper: ctype := t.comper
+    for j: int in int$from_to_by(chain$high(c), 1, -1) do
+        if comper(k, c[j].key)
+           then return(c, j) end
+        end
+    return(c, 0)
+    end find
+
+bind = proc (t: cvt, k: key, v: val) signals (exists)
+    c: chain, j: int := find(t, k)
+    if j > 0
+       then signal exists end
+    chain$addh(c, bucket${key: k, val: v})
+    end bind
+
+mbind = proc (t: cvt, k: key, v: val) returns (val)
+    c: chain, j: int := find(t, k)
+    if j > 0
+       then return(c[j].val) end
+    chain$addh(c, bucket${key: k, val: v})
+    return(v)
+    end mbind
+
+alter = proc (t: cvt, k: key, v: val)
+    c: chain, j: int := find(t, k)
+    if j > 0
+       then c[j].val := v
+       else chain$addh(c, bucket${key: k, val: v})
+       end
+    end alter
+
+lookup = proc (t: cvt, k: key) returns (val) signals (not_found)
+    c: chain, j: int := find(t, k)
+    if j = 0
+       then signal not_found end
+    return(c[j].val)
+    end lookup
+
+mlookup = proc (t: cvt, k: key, defv: val) returns (val)
+    c: chain, j: int := find(t, k)
+    if j = 0
+       then return(defv) end
+    return(c[j].val)
+    end mlookup
+
+get_pair = proc (t: cvt, k: key) returns (key, val) signals (not_found)
+    c: chain, j: int := find(t, k)
+    if j = 0
+       then signal not_found end
+    return(c[j].key, c[j].val)
+    end get_pair
+
+exists = proc (t: cvt, k: key) returns (bool)
+    c: chain, j: int := find(t, k)
+    return(j > 0)
+    end exists
+
+remove = proc (t: cvt, k: key) returns (val) signals (not_found)
+    c: chain, j: int := find(t, k)
+    if j = 0
+       then signal not_found end
+    v: val := c[j].val
+    cut(c, j)
+    return(v)
+    end remove
+
+delete = proc (t: cvt, k: key)
+    c: chain, j: int := find(t, k)
+    if j > 0
+       then cut(c, j) end
+    end delete
+
+% Remove element j of c.
+
+cut = proc (c: chain, j: int)
+    for i: int in int$from_to(j, chain$high(c) - 1) do
+        c[i] := c[i + 1]
+        end
+    chain$remh(c)
+    end cut
+
+% The original links all chains into one, the chain of the last bucket first,
+% and then moves the pairs, from the front of that chain, to the front of the
+% chains of their new buckets.
+
+rehash = proc (t: cvt, hasher: htype)
+    t.hasher := hasher
+    bucks: buckets := t.buckets
+    size: int := t.size
+    all: chain := chain$new()
+    for i: int in int$from_to_by(size, 1, -1) do
+        c: chain := bucks[i]
+        for j: int in int$from_to_by(chain$high(c), 1, -1) do
+            chain$addh(all, c[j])
+            end
+        chain$trim(c, 1, 0)
+        end
+    for b: bucket in chain$elements(all) do
+        chain$addh(bucks[hasher(b.key, size) + 1], b)
+        end
+    end rehash
+
+elements = iter (t: cvt) yields (key, val)
+    for c: chain in buckets$elements(t.buckets) do
+        for j: int in int$from_to_by(chain$high(c), 1, -1) do
+            b: bucket := c[j]
+            yield(b.key, b.val)
+            end
+        end
+    end elements
+
+count = proc (t: cvt) returns (int)
+    cnt: int := 0
+    for c: chain in buckets$elements(t.buckets) do
+        cnt := cnt + chain$size(c)
+        end
+    return(cnt)
+    end count
+
+% Test if table is empty
+
+empty = proc (t: cvt) returns (bool)
+    for c: chain in buckets$elements(t.buckets) do
+        if ~chain$empty(c)
+           then return(false) end
+        end
+    return(true)
+    end empty
+
+% Return an array of integers with element i being the number of buckets with i
+% (key, val) pairs
+
+sizes = proc (t: cvt) returns (ai)
+    ai = array[int]
+    z: ai := ai$create(0)
+    for c: chain in buckets$elements(t.buckets) do
+        cnt: int := chain$size(c)
+        z[cnt] := z[cnt] + 1
+            except when bounds:
+                 while ai$size(z) < cnt do
+                     ai$addh(z, 0)
+                     end
+                 ai$addh(z, 1)
+               end
+        end
+    return(z)
+    end sizes
+
+end table

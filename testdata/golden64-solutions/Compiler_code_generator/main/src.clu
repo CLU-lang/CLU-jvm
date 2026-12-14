@@ -1,0 +1,219 @@
+% Rosetta Code: Compiler/code generator
+% https://rosettacode.org/wiki/Compiler/code_generator
+% Reads the flattened abstract syntax tree of the syntax analyzer from
+% standard input and lists the virtual machine code for it. Instructions
+% take one byte, and five with their 32-bit operand; jump operands are
+% relative to the address of the operand. Follows the Python solution.
+
+ast = cluster is read, is_empty, kind, value, left, right
+
+    leaf = struct[kind, value: string]
+    node = struct[kind: string, left, right: ast]
+    rep = oneof[empty: null, leaf: leaf, node: node]
+
+    % One node per line: ";" is an empty tree, a line with a value is a
+    % leaf (Identifier, Integer, String), any other line is followed by
+    % its two subtrees.
+    read = proc (pi: stream) returns (cvt) signals (bad_format(string))
+        line: string := stream$getl(pi)
+            except when end_of_file: signal bad_format("unexpected end of input") end
+        kd, val: string := split(line)
+        if kd = ";" then return (rep$make_empty(nil)) end
+        if ~string$empty(val) then
+            return (rep$make_leaf(leaf${kind: kd, value: val}))
+            end
+        l: ast := read(pi) resignal bad_format
+        r: ast := read(pi) resignal bad_format
+        return (rep$make_node(node${kind: kd, left: l, right: r}))
+        end read
+
+    % The first word, and the rest of the line without the blanks around it.
+    split = proc (line: string) returns (string, string)
+        n: int := string$size(line)
+        i: int := 1
+        while i <= n cand ~blank(line[i]) do i := i + 1 end
+        first: string := string$substr(line, 1, i - 1)
+        while i <= n cand blank(line[i]) do i := i + 1 end
+        j: int := n
+        while j >= i cand blank(line[j]) do j := j - 1 end
+        return (first, string$substr(line, i, j - i + 1))
+        end split
+
+    blank = proc (c: char) returns (bool)
+        return (c = ' ' cor c = '\t' cor c = '\r')
+        end blank
+
+    is_empty = proc (t: cvt) returns (bool)
+        return (rep$is_empty(t))
+        end is_empty
+
+    kind = proc (t: cvt) returns (string)
+        tagcase t
+            tag empty: return (";")
+            tag leaf (l: leaf): return (l.kind)
+            tag node (x: node): return (x.kind)
+            end
+        end kind
+
+    value = proc (t: cvt) returns (string) signals (wrong_tag)
+        return (rep$value_leaf(t).value) except when wrong_tag: signal wrong_tag end
+        end value
+
+    left = proc (t: cvt) returns (ast) signals (wrong_tag)
+        return (rep$value_node(t).left) except when wrong_tag: signal wrong_tag end
+        end left
+
+    right = proc (t: cvt) returns (ast) signals (wrong_tag)
+        return (rep$value_node(t).right) except when wrong_tag: signal wrong_tag end
+        end right
+
+    end ast
+
+% One instruction: its mnemonic, its operand if it has one, its address.
+instr = record[op: string, arg: int, addr: int, wide: bool]
+
+gen = cluster is create, generate, list
+
+    rep = record[code: array[instr], size: int,
+                 vars: array[string], strings: array[string]]
+
+    create = proc () returns (cvt)
+        return (rep${code: array[instr]$new(), size: 0,
+                     vars: array[string]$new(), strings: array[string]$new()})
+        end create
+
+    emit = proc (g: rep, op: string) returns (int)
+        array[instr]$addh(g.code, instr${op: op, arg: 0, addr: g.size, wide: false})
+        g.size := g.size + 1
+        return (array[instr]$high(g.code))
+        end emit
+
+    emit_word = proc (g: rep, op: string, arg: int) returns (int)
+        array[instr]$addh(g.code, instr${op: op, arg: arg, addr: g.size, wide: true})
+        g.size := g.size + 5
+        return (array[instr]$high(g.code))
+        end emit_word
+
+    % Point the jump at index j to the current end of the code.
+    patch = proc (g: rep, j: int)
+        ins: instr := g.code[j]
+        ins.arg := g.size - (ins.addr + 1)
+        end patch
+
+    index = proc (a: array[string], s: string) returns (int)
+        for i: int in array[string]$indexes(a) do
+            if a[i] = s then return (i - 1) end
+            end
+        array[string]$addh(a, s)
+        return (array[string]$size(a) - 1)
+        end index
+
+    binary = proc (kind: string) returns (string) signals (not_found)
+        names = sequence[string]$["Multiply", "Divide", "Mod", "Add", "Subtract",
+                                  "Less", "LessEqual", "Greater", "GreaterEqual",
+                                  "Equal", "NotEqual", "And", "Or"]
+        ops = sequence[string]$["mul", "div", "mod", "add", "sub", "lt", "le",
+                                "gt", "ge", "eq", "ne", "and", "or"]
+        for i: int in sequence[string]$indexes(names) do
+            if names[i] = kind then return (ops[i]) end
+            end
+        signal not_found
+        end binary
+
+    generate = proc (g: cvt, t: ast) signals (bad_node(string))
+        if ast$is_empty(t) then return end
+        k: string := ast$kind(t)
+        if k = "Identifier" then
+            emit_word(g, "fetch", index(g.vars, ast$value(t)))
+        elseif k = "Integer" then
+            emit_word(g, "push", int$parse(ast$value(t)))
+        elseif k = "String" then
+            emit_word(g, "push", index(g.strings, ast$value(t)))
+        elseif k = "Assign" then
+            n: int := index(g.vars, ast$value(ast$left(t)))
+            generate(up(g), ast$right(t))
+            emit_word(g, "store", n)
+        elseif k = "If" then
+            generate(up(g), ast$left(t))
+            p1: int := emit_word(g, "jz", 0)
+            branches: ast := ast$right(t)
+            generate(up(g), ast$left(branches))
+            if ast$is_empty(ast$right(branches)) then
+                patch(g, p1)
+            else
+                p2: int := emit_word(g, "jmp", 0)
+                patch(g, p1)
+                generate(up(g), ast$right(branches))
+                patch(g, p2)
+            end
+        elseif k = "While" then
+            top: int := g.size
+            generate(up(g), ast$left(t))
+            p: int := emit_word(g, "jz", 0)
+            generate(up(g), ast$right(t))
+            emit_word(g, "jmp", top - (g.size + 1))
+            patch(g, p)
+        elseif k = "Sequence" then
+            generate(up(g), ast$left(t))
+            generate(up(g), ast$right(t))
+        elseif k = "Prtc" then
+            generate(up(g), ast$left(t))
+            emit(g, "prtc")
+        elseif k = "Prti" then
+            generate(up(g), ast$left(t))
+            emit(g, "prti")
+        elseif k = "Prts" then
+            generate(up(g), ast$left(t))
+            emit(g, "prts")
+        elseif k = "Negate" then
+            generate(up(g), ast$left(t))
+            emit(g, "neg")
+        elseif k = "Not" then
+            generate(up(g), ast$left(t))
+            emit(g, "not")
+        else
+            op: string := binary(k)
+                except when not_found: signal bad_node(k) end
+            generate(up(g), ast$left(t))
+            generate(up(g), ast$right(t))
+            emit(g, op)
+        end resignal bad_node
+            except when wrong_tag: signal bad_node(k) end
+        end generate
+
+    pad = proc (s: string, n: int) returns (string)
+        while string$size(s) < n do s := " " || s end
+        return (s)
+        end pad
+
+    list = proc (g: cvt, po: stream)
+        emit(g, "halt")
+        stream$putl(po, "Datasize: " || int$unparse(array[string]$size(g.vars)) ||
+                        " Strings: " || int$unparse(array[string]$size(g.strings)))
+        for s: string in array[string]$elements(g.strings) do
+            stream$putl(po, s)
+            end
+        for ins: instr in array[instr]$elements(g.code) do
+            line: string := pad(int$unparse(ins.addr), 4) || " " || ins.op
+            arg: string := int$unparse(ins.arg)
+            if ins.op = "fetch" cor ins.op = "store" then
+                line := line || " [" || arg || "]"
+            elseif ins.op = "push" then
+                line := line || "  " || arg
+            elseif ins.op = "jmp" cor ins.op = "jz" then
+                line := line || string$substr("      ", 1, 7 - string$size(ins.op))
+                        || "(" || arg || ") " || int$unparse(ins.addr + 1 + ins.arg)
+            end
+            stream$putl(po, line)
+            end
+        end list
+
+    end gen
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    t: ast := ast$read(stream$primary_input())
+    g: gen := gen$create()
+    gen$generate(g, t)
+    gen$list(g, po)
+    end start_up

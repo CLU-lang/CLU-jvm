@@ -1,0 +1,15 @@
+Message:   Rosetta Code
+As number: 25512506514985639724585018469
+Encrypted: 916709442744356653386978770799029131264344
+Decrypted: 25512506514985639724585018469
+As text:   Rosetta Code
+
+Message:   Hello World!
+As number: 22405534230753928650781647905
+Encrypted: 2682098703284448332380076022755390644631503
+Decrypted: 22405534230753928650781647905
+As text:   Hello World!
+
+Message:   This message is too long for the key
+           is too long for the key (blocks are not supported)
+

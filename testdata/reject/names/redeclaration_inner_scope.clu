@@ -1,0 +1,9 @@
+% A name cannot be redeclared in an inner scope of the same routine (manual 8.1).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    n: int := 1
+    begin
+        n: int := 2   % error
+        stream$putl(po, int$unparse(n))
+        end
+    end start_up

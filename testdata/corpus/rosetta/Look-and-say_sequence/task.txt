@@ -1,0 +1,2 @@
+Look-and-say sequence
+https://rosettacode.org/wiki/Look-and-say_sequence

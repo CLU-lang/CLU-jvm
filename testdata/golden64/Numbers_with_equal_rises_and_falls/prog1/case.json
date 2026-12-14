@@ -1,0 +1,12 @@
+{
+ "task": "Numbers with equal rises and falls",
+ "url": "https://rosettacode.org/wiki/Numbers_with_equal_rises_and_falls",
+ "unit": "prog1",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "38615ad75e39954502859085a838c1ac01679fc1",
+ "pclu_flags": [],
+ "exit_status": 0,
+ "seconds": 2.88,
+ "page_output": "exact",
+ "oracle32": "same"
+}

@@ -1,0 +1,2 @@
+Self-describing numbers
+https://rosettacode.org/wiki/Self-describing_numbers

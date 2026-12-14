@@ -1,0 +1,251 @@
+% Rosetta Code: Schieber-Vishkin algorithm
+% https://rosettacode.org/wiki/Schieber-Vishkin_algorithm
+% Answers "most frequent value in a range" queries on a sorted array, as
+% the Java solution does: the runs of equal values become a Cartesian tree
+% of their lengths, and the longest run inside a range is found with the
+% nearest common ancestor of two nodes. The Schieber-Vishkin labels (pi,
+% beta, alfa, tau, lam; after Knuth) answer each ancestor query in
+% constant time with bit operations. The test case of the Java solution is
+% printed the same way; then random queries are checked against a direct
+% count.
+
+labels = record[pi, beta, alfa, tau, lam: array[int]]
+
+zeros = proc (n: int) returns (array[int])
+    return (array[int]$fill(0, n + 1, 0))
+    end zeros
+
+% x >> h, x << h, x & y and x | y
+shr = proc (x, h: int) returns (int)
+    return (i_shift(x, -h))
+    end shr
+
+shl = proc (x, h: int) returns (int)
+    return (i_shift(x, h))
+    end shl
+
+band = proc (x, y: int) returns (int)
+    return (i_and(x, y))
+    end band
+
+bor = proc (x, y: int) returns (int)
+    return (i_or(x, y))
+    end bor
+
+% The labels of the Cartesian tree of a[1..n] (a[0] is a sentinel above
+% all values): a node's parent is larger, ties go to the right.
+process = proc (n: int, a: array[int]) returns (labels)
+    child: array[int] := zeros(n)
+    sib: array[int] := zeros(n)
+    parent: array[int] := zeros(n)
+    lb: labels := labels${pi: zeros(n), beta: zeros(n), alfa: zeros(n),
+                          tau: zeros(n), lam: zeros(n)}
+    % the triply linked tree
+    t: int := 0
+    for v: int in int$from_to_by(n, 1, -1) do
+        u: int := 0
+        while a[v] > a[t] cor (a[v] = a[t] cand v > t) do
+            u := t
+            t := parent[t]
+            end
+        if u ~= 0 then
+            sib[v] := sib[u]
+            sib[u] := 0
+            parent[u] := v
+            child[v] := u
+        else
+            sib[v] := child[t]
+        end
+        child[t] := v
+        parent[v] := t
+        t := v
+        end
+    % first traversal: pi in preorder, beta, tau and lam
+    p: int := child[0]
+    k: int := 0
+    lb.lam[0] := -1
+    while p ~= 0 do
+        % s3: beta in the easy case
+        while true do
+            k := k + 1
+            lb.pi[p] := k
+            lb.tau[k] := 0
+            lb.lam[k] := 1 + lb.lam[k / 2]
+            if child[p] = 0 then break end
+            p := child[p]
+            end
+        lb.beta[p] := k
+        % s4: tau, bottom-up, and beta in the hard case
+        while true do
+            lb.tau[lb.beta[p]] := parent[p]
+            if sib[p] ~= 0 then
+                p := sib[p]
+                break
+                end
+            p := parent[p]
+            if p = 0 then break end
+            h: int := lb.lam[band(k, -lb.pi[p])]
+            lb.beta[p] := shl(bor(shr(k, h), 1), h)
+            end
+        end
+    % second traversal: alfa, top-down
+    lb.lam[0] := lb.lam[k]
+    if child[0] ~= 0 then set_alfa(child, sib, parent, lb, child[0]) end
+    return (lb)
+    end process
+
+set_alfa = proc (child, sib, parent: array[int], lb: labels, v: int)
+    while v ~= 0 do
+        b: int := lb.beta[v]
+        lb.alfa[v] := bor(lb.alfa[parent[v]], band(b, -b))
+        if child[v] ~= 0 then set_alfa(child, sib, parent, lb, child[v]) end
+        v := sib[v]
+        end
+    end set_alfa
+
+% The nearest common ancestor of x and y.
+nca = proc (lb: labels, x, y: int) returns (int)
+    bx: int := lb.beta[x]
+    by: int := lb.beta[y]
+    h: int
+    if bx <= by then h := lb.lam[band(by, -bx)] else h := lb.lam[band(bx, -by)] end
+    k: int := band(band(lb.alfa[x], lb.alfa[y]), -shl(1, h))
+    h := lb.lam[band(k, -k)]
+    j: int := shl(bor(shr(bx, h), 1), h)
+    if j ~= bx then
+        l: int := lb.lam[band(lb.alfa[x], shl(1, h) - 1)]
+        x := lb.tau[shl(bor(shr(bx, l), 1), l)]
+        end
+    if j ~= by then
+        l: int := lb.lam[band(lb.alfa[y], shl(1, h) - 1)]
+        y := lb.tau[shl(bor(shr(by, l), 1), l)]
+        end
+    if lb.pi[x] <= lb.pi[y] then return (x) else return (y) end
+    end nca
+
+% The length of the longest run of equal values in values[i..j], for each
+% query (i, j); values is sorted.
+frequent = proc (values: array[int], queries: array[array[int]]) returns (array[int])
+    n: int := array[int]$size(values)
+    a: array[int] := zeros(n + 1)      % run lengths
+    r: array[int] := zeros(n + 1)      % run starts
+    b: array[int] := zeros(n + 1)      % the run of each index
+    a[0] := 1073741823
+    runs: int := 1
+    count: int := 0
+    for i: int in int$from_to(1, n) do
+        if i > 1 cand values[i] ~= values[i - 1] then
+            a[runs] := count
+            r[runs] := i
+            runs := runs + 1
+            count := 0
+            end
+        b[i] := runs
+        count := count + 1
+        end
+    a[runs] := count
+    r[runs] := n + 1
+    lb: labels := process(runs, a)
+    results: array[int] := array[int]$new()
+    for q: array[int] in array[array[int]]$elements(queries) do
+        i: int := q[1]
+        j: int := q[2]
+        x: int := b[i]
+        y: int := b[j]
+        z: int
+        if x = y then
+            z := j - i + 1
+        else
+            z := 0
+            if x + 1 ~= y then z := a[nca(lb, x + 1, y - 1)] end
+            z := int$max(z, int$max(r[x] - i, a[y] - r[y] + j + 1))
+        end
+        array[int]$addh(results, z)
+        end
+    return (results)
+    end frequent
+
+random = cluster is create, next_below
+    rep = record[seed: int]
+    a = 16807
+    m = 2147483647
+    q = 127773   % m / a
+    r = 2836     % m // a
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+        end create
+
+    next_below = proc (g: cvt, n: int) returns (int)
+        s: int := a * (g.seed // q) - r * (g.seed / q)
+        if s <= 0 then s := s + m end
+        g.seed := s
+        return (s // n)
+        end next_below
+    end random
+
+% The longest run in values[i..j], counted directly.
+direct = proc (values: array[int], i, j: int) returns (int)
+    best: int := 0
+    run: int := 0
+    for k: int in int$from_to(i, j) do
+        if k > i cand values[k] = values[k - 1] then run := run + 1 else run := 1 end
+        best := int$max(best, run)
+        end
+    return (best)
+    end direct
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    values: array[int] := array[int]$[-1, -1, 1, 1, 1, 1, 3, 10, 10, 10]
+    queries: array[array[int]] := array[array[int]]$[array[int]$[2, 3], array[int]$[1, 10],
+                                                      array[int]$[5, 10]]
+    expected: array[int] := array[int]$[1, 4, 3]
+    stream$putl(po, "Test Case 1:")
+    stream$putl(po, "Size: " || int$unparse(array[int]$size(values)) || ", Queries: " ||
+                    int$unparse(array[array[int]]$size(queries)))
+    stream$puts(po, "Values: ")
+    for v: int in array[int]$elements(values) do stream$puts(po, int$unparse(v) || " ") end
+    stream$putl(po, "")
+    results: array[int] := frequent(values, queries)
+    stream$putl(po, "Queries and Results:")
+    for k: int in array[array[int]]$indexes(queries) do
+        stream$putl(po, "Query: " || int$unparse(queries[k][1]) || " " || int$unparse(queries[k][2]))
+        stream$putl(po, "Result: " || int$unparse(results[k]) || " (Expected: " ||
+                        int$unparse(expected[k]) || ")")
+        if results[k] ~= expected[k] then
+            stream$putl(po, "  WARNING: Result doesn't match expected output")
+            end
+        end
+    stream$putl(po, "")
+
+    g: random := random$create(20261214)
+    tests: int := 0
+    wrong: int := 0
+    for round: int in int$from_to(1, 20) do
+        n: int := 50 + random$next_below(g, 250)
+        values := array[int]$new()
+        v: int := 0
+        for i: int in int$from_to(1, n) do
+            if random$next_below(g, 4) = 0 then v := v + 1 + random$next_below(g, 3) end
+            array[int]$addh(values, v)
+            end
+        queries := array[array[int]]$new()
+        for k: int in int$from_to(1, 100) do
+            i: int := 1 + random$next_below(g, n)
+            j: int := 1 + random$next_below(g, n)
+            if i > j then i, j := j, i end
+            array[array[int]]$addh(queries, array[int]$[i, j])
+            end
+        results := frequent(values, queries)
+        for k: int in array[array[int]]$indexes(queries) do
+            tests := tests + 1
+            if results[k] ~= direct(values, queries[k][1], queries[k][2]) then
+                wrong := wrong + 1
+                end
+            end
+        end
+    stream$putl(po, "Random tests: " || int$unparse(tests) || " queries on 20 sorted arrays of " ||
+                    "50 to 300 values, " || int$unparse(wrong) ||
+                    " differ from a direct count")
+    end start_up

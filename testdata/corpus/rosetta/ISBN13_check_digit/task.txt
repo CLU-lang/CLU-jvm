@@ -1,0 +1,2 @@
+ISBN13 check digit
+https://rosettacode.org/wiki/ISBN13_check_digit

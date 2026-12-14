@@ -1,0 +1,2 @@
+I before E except after C
+https://rosettacode.org/wiki/I_before_E_except_after_C

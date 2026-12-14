@@ -1,0 +1,22 @@
+% A cluster with an internal routine and an initialized own variable (manual 13.3, 13.5).
+counter = cluster is create, next
+    rep = record[n: int]
+    own made: int := 0
+    create = proc () returns (cvt)
+        made := made + 1
+        return(rep${n: start()})
+        end create
+    next = proc (c: cvt) returns (int)
+        c.n := c.n + 1
+        return(c.n)
+        end next
+    start = proc () returns (int)
+        return(made * 10)
+        end start
+    end counter
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    c: counter := counter$create()
+    stream$putl(po, int$unparse(counter$next(c)))
+    end start_up

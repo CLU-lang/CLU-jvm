@@ -1,0 +1,25 @@
+Traverse List:
+Element number 0 - Element value = 'Add First'
+Element number 1 - Element value = 'Add Last 1'
+Element number 2 - Element value = 'Add Last 2'
+Element number 3 - Element value = 'Add Last 1'
+
+Traverse List:
+Element number 0 - Element value = 'Add First'
+Element number 1 - Element value = 'Add Last 2'
+Element number 2 - Element value = 'Add Last 1'
+
+Traverse List:
+Element number 0 - Element value = 'Add First 2'
+Element number 1 - Element value = 'Add First'
+Element number 2 - Element value = 'Add Middle'
+Element number 3 - Element value = 'Add Last 2'
+Element number 4 - Element value = 'Add Last 1'
+
+Backwards:
+'Add Last 1'
+'Add Last 2'
+'Add Middle'
+'Add First'
+'Add First 2'
+Size: 5

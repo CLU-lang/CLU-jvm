@@ -1,0 +1,9 @@
+{
+ "task": "Narcissistic decimal number",
+ "url": "https://rosettacode.org/wiki/Narcissistic_decimal_number",
+ "unit": "main",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "098664fbb39edeb38e069aeab69b79785c3f1b18",
+ "exit_status": 0,
+ "seconds": 0.44
+}

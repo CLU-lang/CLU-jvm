@@ -1,0 +1,50 @@
+% Rosetta Code: Fermat pseudoprimes
+% https://rosettacode.org/wiki/Fermat_pseudoprimes
+% Same output as the Java solution, counting up to 50,000 (a stretch goal).
+% The products in the modular exponentiation would exceed 31 bits, so
+% mulmod splits one factor into two parts of at most 8 and 16 bits.
+
+limit = 50000
+
+% a * b mod m for 0 <= a, b < m <= 2^16 or so, without overflow in 32 bits.
+mulmod = proc (a, b, m: int) returns (int)
+    high: int := (a * (b / 256)) // m
+    return ((high * 256 + a * (b // 256)) // m)
+    end mulmod
+
+powmod = proc (b, e, m: int) returns (int)
+    r: int := 1 // m
+    b := b // m
+    while e > 0 do
+        if e // 2 = 1 then r := mulmod(r, b, m) end
+        b := mulmod(b, b, m)
+        e := e / 2
+        end
+    return (r)
+    end powmod
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    composite: array[bool] := array[bool]$fill(1, limit, false)
+    composite[1] := false
+    for p: int in int$from_to(2, limit) do
+        if p * p > limit then break end
+        if ~composite[p] then
+            for m: int in int$from_to_by(p * p, limit, p) do composite[m] := true end
+            end
+        end
+    for a: int in int$from_to(1, 20) do
+        count: int := 0
+        first: string := ""
+        for x: int in int$from_to(4, limit) do
+            if composite[x] cand powmod(a, x - 1, x) = 1 then
+                count := count + 1
+                if count <= 20 then first := first || " " || int$unparse(x) end
+                end
+            end
+        stream$putl(po, "Base " || int$unparse(a) || ":")
+        stream$putl(po, "    The number of Fermat pseudoprimes up to " || int$unparse(limit) || ": "
+                        || int$unparse(count))
+        stream$putl(po, "    The first 20:" || first)
+        end
+    end start_up

@@ -1,0 +1,55 @@
+% Rosetta Code: Stirling numbers of the second kind
+% https://rosettacode.org/wiki/Stirling_numbers_of_the_second_kind
+% Same output as the Java solution. The recurrence
+%     S2(n, k) = k * S2(n - 1, k) + S2(n - 1, k - 1)
+% fills a triangle of bigints; the table up to n = 12 and the largest value
+% for n = 100 come from it.
+
+triangle = proc (size: int) returns (array[array[bigint]])
+    t: array[array[bigint]] := array[array[bigint]]$predict(0, size + 1)
+    array[array[bigint]]$set_low(t, 0)
+    zero: bigint := bigint$i2bi(0)
+    for n: int in int$from_to(0, size) do
+        row: array[bigint] := array[bigint]$fill(0, n + 1, zero)
+        row[n] := bigint$i2bi(1)
+        for k: int in int$from_to(1, n - 1) do
+            row[k] := bigint$i2bi(k) * t[n - 1][k] + t[n - 1][k - 1]
+            end
+        array[array[bigint]]$addh(t, row)
+        end
+    return (t)
+    end triangle
+
+pad_left = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad_left
+
+pad_right = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := s || " " end
+    return (s)
+    end pad_right
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    t: array[array[bigint]] := triangle(100)
+    stream$putl(po, "Stirling numbers of the second kind:")
+    line: string := "n/k"
+    for k: int in int$from_to(0, 12) do line := line || pad_left(int$unparse(k), 10) end
+    stream$putl(po, line)
+    for n: int in int$from_to(0, 12) do
+        line := pad_right(int$unparse(n), 3)
+        for k: int in int$from_to(0, n) do
+            line := line || pad_left(bigint$unparse(t[n][k]), 10)
+            end
+        stream$putl(po, line)
+        end
+    best: int := 0
+    for k: int in int$from_to(1, 100) do
+        if t[100][k] > t[100][best] then best := k end
+        end
+    s: string := bigint$unparse(t[100][best])
+    stream$putl(po, "The maximum value of S2(100, k) = ")
+    stream$putl(po, s)
+    stream$putl(po, "(" || int$unparse(string$size(s)) || " digits, k = " || int$unparse(best) || ")")
+    end start_up

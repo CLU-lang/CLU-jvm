@@ -1,0 +1,24 @@
+
+<syntaxhighlight lang="clu">% Wilson primality test
+wilson = proc (n: int) returns (bool)
+    if n<2 then return (false) end 
+    fac_mod: int := 1
+    for i: int in int$from_to(2, n-1) do
+        fac_mod := fac_mod * i // n 
+    end 
+    return (fac_mod + 1 = n)
+end wilson 
+
+% Print primes up to 100 using Wilson's theorem
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for i: int in int$from_to(1, 100) do
+        if wilson(i) then   
+            stream$puts(po, int$unparse(i) || " ")
+        end
+    end
+    stream$putl(po, "")
+end start_up </syntaxhighlight>
+{{out}}
+<pre>2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 61 67 71 73 79 83 89 97</pre>
+

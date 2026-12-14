@@ -1,0 +1,177 @@
+% Rosetta Code: S-expressions
+% https://rosettacode.org/wiki/S-expressions
+% A reader and a writer. The reader builds a tree of lists, symbols,
+% strings, integers and reals; the writer produces the compact form, and a
+% pretty printer (the extra credit) puts each list that does not fit on a
+% line on lines of its own, indented.
+
+sexpr = cluster is read, write, pretty, describe
+    rep = oneof[list: array[sexpr], symbol: string, str: string, int_: int, real_: real]
+
+    read = proc (s: string) returns (cvt) signals (bad_format(string))
+        i: int := 1
+        e: sexpr
+        e, i := read_from(s, skip(s, i)) resignal bad_format
+        if skip(s, i) <= string$size(s) then signal bad_format("text after the expression") end
+        return (down(e))
+        end read
+
+    skip = proc (s: string, i: int) returns (int)
+        while i <= string$size(s) cand (s[i] = ' ' cor s[i] = '\n' cor s[i] = '\t' cor s[i] = '\r') do
+            i := i + 1
+            end
+        return (i)
+        end skip
+
+    % The expression at s[i] and the index after it.
+    read_from = proc (s: string, i: int) returns (sexpr, int) signals (bad_format(string))
+        if i > string$size(s) then signal bad_format("unexpected end") end
+        c: char := s[i]
+        if c = '(' then
+            items: array[sexpr] := array[sexpr]$new()
+            i := skip(s, i + 1)
+            while true do
+                if i > string$size(s) then signal bad_format("missing )") end
+                if s[i] = ')' then break end
+                e: sexpr
+                e, i := read_from(s, i) resignal bad_format
+                array[sexpr]$addh(items, e)
+                i := skip(s, i)
+                end
+            return (up(rep$make_list(items)), i + 1)
+        elseif c = ')' then
+            signal bad_format("unexpected )")
+        elseif c = '"' then
+            j: int := i + 1
+            while j <= string$size(s) cand s[j] ~= '"' do j := j + 1 end
+            if j > string$size(s) then signal bad_format("missing \"") end
+            return (up(rep$make_str(string$substr(s, i + 1, j - i - 1))), j + 1)
+            end
+        j: int := i
+        while j <= string$size(s) cand s[j] ~= '(' cand s[j] ~= ')' cand s[j] ~= ' '
+              cand s[j] ~= '\n' cand s[j] ~= '\t' cand s[j] ~= '"' do
+            j := j + 1
+            end
+        return (atom(string$substr(s, i, j - i)), j)
+        end read_from
+
+    % A number if the text is one, else a symbol.
+    atom = proc (t: string) returns (sexpr)
+        digits: bool := false
+        dot: bool := false
+        for k: int in int$from_to(1, string$size(t)) do
+            c: char := t[k]
+            if c >= '0' cand c <= '9' then digits := true
+            elseif c = '.' cand ~dot then dot := true
+            elseif ~(k = 1 cand (c = '-' cor c = '+')) then return (up(rep$make_symbol(t)))
+            end
+            end
+        if ~digits then return (up(rep$make_symbol(t))) end
+        if dot then return (up(rep$make_real_(real$parse(t)))) end
+        return (up(rep$make_int_(int$parse(t))))
+           except when overflow: return (up(rep$make_symbol(t))) end
+        end atom
+
+    % The shortest decimal form that reads back as the same real.
+    show_real = proc (r: real) returns (string)
+        for d: int in int$from_to(1, 7) do
+            s: string := f_form(r, 1, d)
+            if real$parse(s) = r then return (s) end
+            end
+        return (real$unparse(r))
+        end show_real
+
+    needs_quotes = proc (s: string) returns (bool)
+        if string$empty(s) then return (true) end
+        for c: char in string$chars(s) do
+            if c = ' ' cor c = '(' cor c = ')' cor c = '\n' cor c = '\t' then return (true) end
+            end
+        return (false)
+        end needs_quotes
+
+    write = proc (e: cvt) returns (string)
+        tagcase e
+            tag list (items: array[sexpr]):
+                s: string := "("
+                for k: int in array[sexpr]$indexes(items) do
+                    if k > 1 then s := s || " " end
+                    s := s || write(items[k])
+                    end
+                return (s || ")")
+            tag symbol (s: string): return (s)
+            tag str (s: string):
+                if needs_quotes(s) cor atom_is_number(s) then return ("\"" || s || "\"") end
+                return (s)
+            tag int_ (n: int): return (int$unparse(n))
+            tag real_ (r: real): return (show_real(r))
+            end
+        end write
+
+    % A string that reads back as a number must stay quoted.
+    atom_is_number = proc (s: string) returns (bool)
+        tagcase down(atom(s))
+            tag int_, real_: return (true)
+            others: return (false)
+            end
+        end atom_is_number
+
+    % Lines of at most width characters where possible, nested lists indented.
+    pretty = proc (e: cvt, indent, width: int) returns (string)
+        flat: string := write(up(e))
+        if indent + string$size(flat) <= width then return (blanks(indent) || flat) end
+        tagcase e
+            tag list (items: array[sexpr]):
+                s: string := blanks(indent) || "("
+                for k: int in array[sexpr]$indexes(items) do
+                    s := s || "\n" || pretty(items[k], indent + 2, width)
+                    end
+                return (s || ")")
+            others: return (blanks(indent) || flat)
+            end
+        end pretty
+
+    blanks = proc (n: int) returns (string)
+        s: string := ""
+        for k: int in int$from_to(1, n) do s := s || " " end
+        return (s)
+        end blanks
+
+    % The data structure, with the kind of each atom.
+    describe = proc (e: cvt) returns (string)
+        tagcase e
+            tag list (items: array[sexpr]):
+                s: string := "["
+                for k: int in array[sexpr]$indexes(items) do
+                    if k > 1 then s := s || ", " end
+                    s := s || describe(items[k])
+                    end
+                return (s || "]")
+            tag symbol (s: string): return ("symbol:" || s)
+            tag str (s: string): return ("string:\"" || s || "\"")
+            tag int_ (n: int): return ("int:" || int$unparse(n))
+            tag real_ (r: real): return ("real:" || show_real(r))
+            end
+        end describe
+    end sexpr
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    input: string := "((data \"quoted data\" 123 4.5)\n (data (!@# (4.5) \"(more\" \"data)\")))"
+    stream$putl(po, "Input:")
+    stream$putl(po, input)
+    e: sexpr := sexpr$read(input)
+    stream$putl(po, "")
+    stream$putl(po, "Data structure:")
+    stream$putl(po, sexpr$describe(e))
+    stream$putl(po, "")
+    stream$putl(po, "Written back:")
+    stream$putl(po, sexpr$write(e))
+    stream$putl(po, "")
+    stream$putl(po, "Pretty printed (width 30):")
+    stream$putl(po, sexpr$pretty(e, 0, 30))
+    stream$putl(po, "")
+    for bad: string in sequence[string]$elements(sequence[string]$["(a (b c)", "(a b))", "\"open"]) do
+        stream$putl(po, bad || " -> " || sexpr$write(sexpr$read(bad)))
+           except when bad_format (why: string): stream$putl(po, bad || " -> error: " || why) end
+        end
+    end start_up

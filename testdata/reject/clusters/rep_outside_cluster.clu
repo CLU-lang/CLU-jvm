@@ -1,0 +1,5 @@
+% rep can only be used inside a cluster (manual 13.3).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: rep := 3   % error
+    end start_up

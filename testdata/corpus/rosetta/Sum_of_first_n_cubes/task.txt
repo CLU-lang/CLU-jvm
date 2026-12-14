@@ -1,0 +1,2 @@
+Sum of first n cubes
+https://rosettacode.org/wiki/Sum_of_first_n_cubes

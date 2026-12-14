@@ -1,0 +1,127 @@
+% Rosetta Code: Zebra puzzle
+% https://rosettacode.org/wiki/Zebra_puzzle
+% Each attribute (color, nationality, drink, smoke, pet) is a permutation
+% that gives the house of each of its five values. The permutations are
+% chosen one attribute after the other, and each clue is checked as soon
+% as all its attributes are chosen. The search runs to the end, which
+% shows that the solution is unique.
+
+% All permutations of 1..n, as arrays p with p[value] = house.
+permutations = iter (n: int) yields (array[int])
+    p: array[int] := array[int]$fill(1, n, 0)
+    used: array[bool] := array[bool]$fill(1, n, false)
+    for x: array[int] in place(p, used, 1) do yield (x) end
+    end permutations
+
+place = iter (p: array[int], used: array[bool], i: int) yields (array[int])
+    if i > array[int]$size(p) then
+        yield (p)
+        return
+        end
+    for h: int in array[bool]$indexes(used) do
+        if ~used[h] then
+            used[h] := true
+            p[i] := h
+            for x: array[int] in place(p, used, i + 1) do yield (x) end
+            used[h] := false
+            end
+        end
+    end place
+
+next_to = proc (a, b: int) returns (bool)
+    return (int$abs(a - b) = 1)
+    end next_to
+
+start_up = proc ()
+    % the values of each attribute, in order
+    red = 1
+    green = 2
+    white = 3
+    yellow = 4
+    blue = 5
+    english = 1
+    swede = 2
+    dane = 3
+    norwegian = 4
+    german = 5
+    tea = 1
+    coffee = 2
+    milk = 3
+    beer = 4
+    water = 5
+    pall_mall = 1
+    dunhill = 2
+    blend = 3
+    blue_master = 4
+    prince = 5
+    dog = 1
+    bird = 2
+    cat = 3
+    horse = 4
+    zebra = 5
+    colors = sequence[string]$["Red", "Green", "White", "Yellow", "Blue"]
+    nations = sequence[string]$["English", "Swede", "Dane", "Norwegian", "German"]
+    drinks = sequence[string]$["Tea", "Coffee", "Milk", "Beer", "Water"]
+    smokes = sequence[string]$["Pall Mall", "Dunhill", "Blend", "Blue Master", "Prince"]
+    pets = sequence[string]$["Dog", "Bird", "Cat", "Horse", "Zebra"]
+    po: stream := stream$primary_output()
+    solutions: int := 0
+    for col: array[int] in permutations(5) do
+        if col[green] + 1 ~= col[white] then continue end
+        for nat: array[int] in permutations(5) do
+            if nat[english] ~= col[red] cor nat[norwegian] ~= 1 cor
+               ~next_to(nat[norwegian], col[blue]) then continue end
+            for dr: array[int] in permutations(5) do
+                if nat[dane] ~= dr[tea] cor dr[coffee] ~= col[green] cor dr[milk] ~= 3 then
+                    continue
+                    end
+                for sm: array[int] in permutations(5) do
+                    if col[yellow] ~= sm[dunhill] cor sm[blue_master] ~= dr[beer] cor
+                       nat[german] ~= sm[prince] cor ~next_to(dr[water], sm[blend]) then
+                        continue
+                        end
+                    for pet: array[int] in permutations(5) do
+                        if nat[swede] ~= pet[dog] cor sm[pall_mall] ~= pet[bird] cor
+                           ~next_to(sm[blend], pet[cat]) cor ~next_to(pet[horse], sm[dunhill]) then
+                            continue
+                            end
+                        solutions := solutions + 1
+                        show(po, col, nat, dr, sm, pet, colors, nations, drinks, smokes, pets)
+                        for n: int in int$from_to(1, 5) do
+                            if nat[n] = pet[zebra] then
+                                stream$putl(po, "The " || nations[n] || " owns the zebra.")
+                                end
+                            end
+                        stream$putl(po, "")
+                        end
+                    end
+                end
+            end
+        end
+    stream$putl(po, "Number of solutions: " || int$unparse(solutions))
+    end start_up
+
+column = proc (s: string) returns (string)
+    while string$size(s) < 13 do s := s || " " end
+    return (s)
+    end column
+
+% The name of the value that is in house h.
+at = proc (p: array[int], names: sequence[string], h: int) returns (string)
+    for v: int in array[int]$indexes(p) do
+        if p[v] = h then return (names[v]) end
+        end
+    return ("?")
+    end at
+
+show = proc (po: stream, col, nat, dr, sm, pet: array[int],
+             colors, nations, drinks, smokes, pets: sequence[string])
+    stream$putl(po, column("House") || column("Color") || column("Nationality") ||
+                    column("Drink") || column("Smoke") || "Pet")
+    for h: int in int$from_to(1, 5) do
+        stream$putl(po, column(int$unparse(h)) || column(at(col, colors, h)) ||
+                        column(at(nat, nations, h)) || column(at(dr, drinks, h)) ||
+                        column(at(sm, smokes, h)) || at(pet, pets, h))
+        end
+    stream$putl(po, "")
+    end show

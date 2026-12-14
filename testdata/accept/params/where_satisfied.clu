@@ -1,0 +1,12 @@
+% Instantiations whose types have the required operations (manual 13.4).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(biggest[int](1, 2)))
+    stream$putl(po, biggest[string]("a", "b"))
+    end start_up
+
+biggest = proc [t: type] (a, b: t) returns (t)
+            where t has lt: proctype (t, t) returns (bool)
+    if a < b then return(b) end
+    return(a)
+    end biggest

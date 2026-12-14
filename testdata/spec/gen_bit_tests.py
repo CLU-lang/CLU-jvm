@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Generate the conformance tests of the bit operations and hash routines.
+
+The library useful.lib has bit operations on integers (i_and, i_shift, i_get,
+...) and the hash routines hash and hash_int. Their specifications say little
+more than "low order bit is numbered 0", and the implementation in PCLU did not
+work as its own comments describe. The semantics used here is the one in the
+section "Bit operations" of docs/pclu-notes.md; the expected output is computed
+from it with exact (unbounded) integer arithmetic, not taken from any
+implementation. W is the width of an int (32, or 64 with --bits 64); bits are
+numbered 0 (least significant) to W-1 (the sign bit), in two's complement.
+
+  i_and, i_or, i_xor, i_not   bitwise operations
+  i_shift(i, n)               n >= 0: i * 2^n, overflow if out of range;
+                              n < 0: floor(i / 2^-n)
+  i_rotate(i, n)              the W bits of i rotated left by n mod W
+  i_get(i, s, c)              bits s-c+1 .. s of i, shifted down, zero-padded
+  i_set(i, s, c, v)           i with bits s-c+1 .. s replaced by the low c
+                              bits of v (illegal_size if c <= 0, bounds if
+                              s is not in 0 .. W-1 or c > s+1)
+  i_get1(i, b), i_set1(i, b, x)   bit b of i (bounds if b is not in 0 .. W-1)
+  i_first1(i), i_last1(i)     number of the highest / lowest 1 bit (W-1 for a
+                              negative i in i_first1); none if i = 0
+  hash(s, n)                  |sum| mod |n| (0 if n = 0), where sum adds up the
+                              characters of s as signed bytes in pairs, the
+                              first one of each pair shifted left by 16 bits,
+                              in 32-bit two's complement arithmetic
+  hash_int(i, n)              (i taken as an unsigned W-bit number) mod |n|
+                              (0 if n = 0)
+
+Each test is a directory <name>/main/ with src.clu, stdout.txt, stderr.txt and
+case.json, the layout scripts/check_impl.py expects.
+
+Usage: gen_bit_tests.py [--bits 32|64] [outdir]
+  (default outdir: tests/spec for 32 bits, tests/spec64 for 64 bits)
+"""
+import json
+import os
+import sys
+
+W = 32
+SOURCE = "docs/pclu-notes.md, section Bit operations"
+CASES_PER_PROC = 100
+
+
+def int_min():
+    return -2 ** (W - 1)
+
+
+def int_max():
+    return 2 ** (W - 1) - 1
+
+
+def signed(u):
+    u %= 2 ** W
+    return u - 2 ** W if u >= 2 ** (W - 1) else u
+
+
+def lit(v):
+    """A CLU expression for v that does not need a literal outside the range."""
+    return f"(-{int_max()} - 1)" if v == int_min() else str(v)
+
+
+# The specification
+
+def i_shift(i, n):
+    if n >= 0:
+        if i == 0:
+            return 0
+        if n >= W:
+            return "overflow"
+        r = i * 2 ** n
+        return r if int_min() <= r <= int_max() else "overflow"
+    return i >> -n                        # floor division by 2^-n
+
+
+def i_rotate(i, n):
+    k = n % W
+    u = i % 2 ** W
+    return signed((u << k) | (u >> (W - k)))
+
+
+def field(s, c):
+    if c <= 0:
+        return "illegal_size"
+    if s < 0 or s >= W or c > s + 1:
+        return "bounds"
+    return None
+
+
+def i_get(i, s, c):
+    err = field(s, c)
+    if err:
+        return err
+    return signed((i % 2 ** W) >> (s - c + 1) & (2 ** c - 1))
+
+
+def i_set(i, s, c, v):
+    err = field(s, c)
+    if err:
+        return err
+    low = s - c + 1
+    mask = (2 ** c - 1) << low
+    return signed((i & ~mask) | ((v << low) & mask))
+
+
+def i_get1(i, b):
+    if b < 0 or b >= W:
+        return "bounds"
+    return "true" if (i >> b) & 1 else "false"
+
+
+def i_set1(i, b, x):
+    if b < 0 or b >= W:
+        return "bounds"
+    return signed(i | (1 << b) if x else i & ~(1 << b))
+
+
+def i_first1(i):
+    if i == 0:
+        return "none"
+    return W - 1 if i < 0 else i.bit_length() - 1
+
+
+def i_last1(i):
+    if i == 0:
+        return "none"
+    return (i & -i).bit_length() - 1
+
+
+def hash_(s, n):
+    total = 0
+    for j in range(0, len(s), 2):
+        c1 = s[j] - 256 if s[j] >= 128 else s[j]
+        total += c1 << 16
+        if j + 1 < len(s):
+            total += s[j + 1] - 256 if s[j + 1] >= 128 else s[j + 1]
+    total = (total + 2 ** 31) % 2 ** 32 - 2 ** 31     # 32-bit two's complement
+    return 0 if n == 0 else abs(total) % abs(n)
+
+
+def hash_int(i, n):
+    return 0 if n == 0 else (i % 2 ** W) % abs(n)
+
+
+# Generation
+
+def write_case(outdir, name, src, out, note):
+    d = os.path.join(outdir, name, "main")
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, "src.clu"), "w").write(src)
+    open(os.path.join(d, "stdout.txt"), "w").write(out)
+    open(os.path.join(d, "stderr.txt"), "w").write("")
+    json.dump({"test": name, "source": SOURCE, "note": note, "exit_status": 0},
+              open(os.path.join(d, "case.json"), "w"), indent=1)
+    open(os.path.join(d, "case.json"), "a").write("\n")
+
+
+PRELUDE = '''% Generated by gen_bit_tests.py from the specification in docs/pclu-notes.md;
+% do not edit.
+
+bstr = proc (b: bool) returns (string)
+    if b then return("true") else return("false") end
+end bstr
+'''
+
+
+class Program:
+    """Collects one statement and one expected output line per case."""
+
+    def __init__(self):
+        self.stmts = []
+        self.out = []
+        self.setup = {}                   # name -> CLU statements that build a string
+
+    def case(self, label, call, result, signals, kind="int"):
+        show = f"bstr({call})" if kind == "bool" else f"int$unparse({call})"
+        stmt = f'    stream$putl(po, "{label} -> " || {show})'
+        if signals:
+            arms = "\n".join(f'              when {s}: stream$putl(po, "{label} -> {s}")' for s in signals)
+            stmt += "\n       except" + arms[len("              ") - 1:] + "\n              end"
+        self.stmts.append(stmt)
+        self.out.append(f"{label} -> {result}")
+
+    def source(self):
+        procs, calls = [], []
+        for k in range(0, len(self.stmts), CASES_PER_PROC):
+            name = f"part{k // CASES_PER_PROC + 1}"
+            body = "\n".join(self.stmts[k:k + CASES_PER_PROC])
+            procs.append(f"{name} = proc (po: stream)\n{self.setup_code()}{body}\nend {name}\n")
+            calls.append(f"    {name}(po)")
+        main = "start_up = proc ()\n    po: stream := stream$primary_output()\n" + "\n".join(calls) + "\nend start_up\n"
+        return PRELUDE + "\n" + "\n".join(procs) + "\n" + main
+
+    def setup_code(self):
+        return "".join(self.setup.values())
+
+    def expected(self):
+        return "\n".join(self.out) + "\n"
+
+
+def show(v):
+    return str(v)
+
+
+def bit_values():
+    lo, hi = int_min(), int_max()
+    half = 2 ** (W // 2)
+    pattern = int("01" * (W // 2), 2)     # 0101...01
+    return [0, 1, -1, 2, -2, 5, -5, 255, -256, 4095, half, -half, pattern, -pattern,
+            hi, hi - 1, lo, lo + 1]
+
+
+def shift_counts():
+    lo, hi = int_min(), int_max()
+    return sorted({lo, -W - 1, -W, -W + 1, -33, -32, -31, -5, -1, 0, 1, 2, 5,
+                   W // 2 - 1, W // 2, 30, 31, 32, 33, W - 2, W - 1, W, W + 1, hi})
+
+
+def bit_numbers():
+    return sorted({int_min(), -1, 0, 1, 4, 7, W // 2 - 1, 31, 32, W - 2, W - 1, W, int_max()})
+
+
+def int_bits():
+    p = Program()
+    vals = bit_values()
+    for a in vals:
+        for b in vals:
+            p.case(f"i_and {a} {b}", f"i_and({lit(a)}, {lit(b)})", signed(a & b), ["overflow"])
+            p.case(f"i_or {a} {b}", f"i_or({lit(a)}, {lit(b)})", signed(a | b), ["overflow"])
+            p.case(f"i_xor {a} {b}", f"i_xor({lit(a)}, {lit(b)})", signed(a ^ b), ["overflow"])
+    for a in vals:
+        p.case(f"i_not {a}", f"i_not({lit(a)})", signed(~a), ["overflow"])
+    for a in vals:
+        for n in shift_counts():
+            p.case(f"i_shift {a} {n}", f"i_shift({lit(a)}, {lit(n)})", i_shift(a, n), ["overflow"])
+            p.case(f"i_rotate {a} {n}", f"i_rotate({lit(a)}, {lit(n)})", i_rotate(a, n), ["overflow"])
+    starts = sorted({-1, 0, 3, 7, W // 2, W - 2, W - 1, W})
+    counts = sorted({-1, 0, 1, 4, 8, W // 2, W - 1, W, W + 1})
+    for a in [0, -1, 4095, int("01" * (W // 2), 2), int_min(), int_max()]:
+        for s in starts:
+            for c in counts:
+                p.case(f"i_get {a} {s} {c}", f"i_get({lit(a)}, {s}, {c})", i_get(a, s, c),
+                       ["bounds", "illegal_size", "overflow"])
+    for a in [0, -1, int("01" * (W // 2), 2)]:
+        for s in starts:
+            for c in counts:
+                for v in [0, -1, 5, 1000]:
+                    p.case(f"i_set {a} {s} {c} {v}", f"i_set({lit(a)}, {s}, {c}, {v})", i_set(a, s, c, v),
+                           ["bounds", "illegal_size", "overflow"])
+    for a in vals:
+        for b in bit_numbers():
+            p.case(f"i_get1 {a} {b}", f"i_get1({lit(a)}, {lit(b)})", i_get1(a, b), ["bounds"], "bool")
+            for x in (True, False):
+                p.case(f"i_set1 {a} {b} {str(x).lower()}", f"i_set1({lit(a)}, {lit(b)}, {str(x).lower()})",
+                       i_set1(a, b, x), ["bounds", "overflow"])
+    for a in vals + [3, 6, 2 ** (W - 2), -2 ** (W - 2)]:
+        p.case(f"i_first1 {a}", f"i_first1({lit(a)})", i_first1(a), ["none"])
+        p.case(f"i_last1 {a}", f"i_last1({lit(a)})", i_last1(a), ["none"])
+    return p.source(), p.expected()
+
+
+HASH_STRINGS = {
+    "empty": b"",
+    "a": b"a",
+    "ab": b"ab",
+    "abc": b"abc",
+    "hello": b"hello",
+    "hello_world": b"hello, world",
+    "high": bytes([200, 1, 255, 128, 127]),
+    "nul": bytes([0, 65, 0]),
+    # 256 pairs (128, 0): the sum is -2^31, the most negative 32-bit value
+    "intmin": bytes([128, 0]) * 256,
+    "long": bytes(range(1, 256)),
+}
+
+
+def string_setup(name, data):
+    lines = [f"    {name}: string := \"\""]
+    if data == bytes([128, 0]) * 256:
+        lines.append(f"    for k: int in int$from_to(1, 256) do\n"
+                     f"        {name} := string$append(string$append({name}, char$i2c(128)), char$i2c(0))\n"
+                     f"        end")
+    else:
+        for c in data:
+            lines.append(f"    {name} := string$append({name}, char$i2c({c}))")
+    return "\n".join(lines) + "\n"
+
+
+def hashes():
+    p = Program()
+    sizes = sorted({0, 1, 2, 7, 10, 97, 1000, -1, -10, 65536, int_max(), int_min()})
+    for name, data in HASH_STRINGS.items():
+        p.setup[name] = string_setup(name, data)
+        for n in sizes:
+            p.case(f"hash {name} {n}", f"hash({name}, {lit(n)})", hash_(data, n), [])
+    for a in bit_values() + [-7, -20, 123456789]:
+        for n in sizes:
+            p.case(f"hash_int {a} {n}", f"hash_int({lit(a)}, {lit(n)})", hash_int(a, n), [])
+    return p.source(), p.expected()
+
+
+def main():
+    global W
+    args = sys.argv[1:]
+    if args[:1] == ["--bits"]:
+        if args[1:2] not in (["32"], ["64"]):
+            sys.exit("--bits must be 32 or 64")
+        W = int(args[1])
+        args = args[2:]
+    here = os.path.dirname(os.path.abspath(__file__))
+    outdir = args[0] if args else (here if W == 32 else os.path.join(os.path.dirname(here), "spec64"))
+    write_case(outdir, "int_bits", *int_bits(),
+               "i_and, i_or, i_xor, i_not, i_shift, i_rotate, i_get, i_set, i_get1, i_set1, i_first1, "
+               "i_last1 on boundary values")
+    write_case(outdir, "hash", *hashes(), "hash and hash_int, including negative and zero sizes")
+
+
+if __name__ == "__main__":
+    main()

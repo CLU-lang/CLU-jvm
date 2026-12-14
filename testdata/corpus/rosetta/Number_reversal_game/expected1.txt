@@ -1,0 +1,13 @@
+792184365: reverse how many? 2
+972184365: reverse how many? 9
+563481279: reverse how many? 5
+843651279: reverse how many? 8
+721563489: reverse how many? 7
+436512789: reverse how many? 3
+634512789: reverse how many? 6
+215436789: reverse how many? 3
+512436789: reverse how many? 5
+342156789: reverse how many? 2
+432156789: reverse how many? 4
+123456789
+Score = 11

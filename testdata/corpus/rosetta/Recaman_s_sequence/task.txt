@@ -1,0 +1,2 @@
+Recaman's sequence
+https://rosettacode.org/wiki/Recaman%27s_sequence

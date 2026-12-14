@@ -1,0 +1,2 @@
+Digit fifth powers
+https://rosettacode.org/wiki/Digit_fifth_powers

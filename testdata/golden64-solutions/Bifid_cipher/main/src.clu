@@ -1,0 +1,85 @@
+% Rosetta Code: Bifid cipher
+% https://rosettacode.org/wiki/Bifid_cipher
+% Each letter of the message is looked up in an n x n Polybius square;
+% the row numbers of all letters, followed by all column numbers, are
+% read in pairs, and each pair gives a letter of the cipher text.
+% Decryption splits the coordinates of the cipher text into those two
+% halves again. In a 5 x 5 square J is written as I. Output as in the
+% Java solution.
+
+bifid = record[n: int, square: string]
+
+% Row and column (from 0) of c.
+locate = proc (b: bifid, c: char) returns (int, int)
+    if b.n = 5 cand c = 'J' then c := 'I' end
+    i: int := string$indexc(c, b.square) - 1
+    return (i / b.n, i // b.n)
+    end locate
+
+encrypt = proc (b: bifid, text: string) returns (string)
+    coords: array[int] := array[int]$new()
+    cols: array[int] := array[int]$new()
+    for c: char in string$chars(text) do
+        r, k: int := locate(b, c)
+        array[int]$addh(coords, r)
+        array[int]$addh(cols, k)
+        end
+    for k: int in array[int]$elements(cols) do array[int]$addh(coords, k) end
+    out: array[char] := array[char]$new()
+    for i: int in int$from_to_by(1, array[int]$size(coords), 2) do
+        array[char]$addh(out, b.square[coords[i] * b.n + coords[i + 1] + 1])
+        end
+    return (string$ac2s(out))
+    end encrypt
+
+decrypt = proc (b: bifid, text: string) returns (string)
+    coords: array[int] := array[int]$new()
+    for c: char in string$chars(text) do
+        r, k: int := locate(b, c)
+        array[int]$addh(coords, r)
+        array[int]$addh(coords, k)
+        end
+    m: int := string$size(text)
+    out: array[char] := array[char]$new()
+    for i: int in int$from_to(1, m) do
+        array[char]$addh(out, b.square[coords[i] * b.n + coords[m + i] + 1])
+        end
+    return (string$ac2s(out))
+    end decrypt
+
+show = proc (po: stream, b: bifid, message: string)
+    stream$putl(po, "Using Polybius square:")
+    for r: int in int$from_to(0, b.n - 1) do
+        line: string := "["
+        for c: int in int$from_to(1, b.n) do
+            if c > 1 then line := line || ", " end
+            line := line || string$c2s(b.square[r * b.n + c])
+            end
+        stream$putl(po, line || "]")
+        end
+    e: string := encrypt(b, message)
+    stream$putl(po, "Message:   " || message)
+    stream$putl(po, "Encrypted: " || e)
+    stream$putl(po, "Decrypted: " || decrypt(b, e))
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    b1: bifid := bifid${n: 5, square: "ABCDEFGHIKLMNOPQRSTUVWXYZ"}
+    b2: bifid := bifid${n: 5, square: "BGWKZQPNDSIOAXEFCLUMTHYVR"}
+    b3: bifid := bifid${n: 6, square: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}
+    show(po, b1, "ATTACKATDAWN")
+    stream$putl(po, "")
+    show(po, b2, "FLEEATONCE")
+    stream$putl(po, "")
+    show(po, b2, "ATTACKATDAWN")
+    stream$putl(po, "")
+    show(po, b1, "FLEEATONCE")
+    stream$putl(po, "")
+    message: string := ""
+    for c: char in string$chars("The invasion will start on the first of January") do
+        if c >= 'a' cand c <= 'z' then c := char$i2c(char$c2i(c) - 32) end
+        if c ~= ' ' then message := message || string$c2s(c) end
+        end
+    show(po, b3, message)
+    end start_up

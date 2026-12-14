@@ -1,0 +1,2 @@
+Cycle detection
+https://rosettacode.org/wiki/Cycle_detection

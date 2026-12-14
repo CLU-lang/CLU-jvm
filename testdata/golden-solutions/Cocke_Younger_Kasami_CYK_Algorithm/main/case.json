@@ -1,0 +1,9 @@
+{
+ "task": "Cocke\u2013Younger\u2013Kasami (CYK) Algorithm",
+ "url": "https://rosettacode.org/wiki/Cocke%E2%80%93Younger%E2%80%93Kasami_%28CYK%29_Algorithm",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
+ "exit_status": 0,
+ "seconds": 0.73
+}

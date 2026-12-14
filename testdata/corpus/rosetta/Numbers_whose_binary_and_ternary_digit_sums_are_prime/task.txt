@@ -1,0 +1,2 @@
+Numbers whose binary and ternary digit sums are prime
+https://rosettacode.org/wiki/Numbers_whose_binary_and_ternary_digit_sums_are_prime

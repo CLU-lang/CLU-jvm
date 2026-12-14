@@ -1,0 +1,5 @@
+% The test of a while statement must be a bool (manual 11.5).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    while "yes" do break end   % error
+    end start_up

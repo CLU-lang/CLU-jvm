@@ -1,0 +1,2 @@
+Pangram checker
+https://rosettacode.org/wiki/Pangram_checker

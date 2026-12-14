@@ -1,0 +1,6 @@
+{
+ "test": "int_bits",
+ "source": "docs/pclu-notes.md, section Bit operations",
+ "note": "i_and, i_or, i_xor, i_not, i_shift, i_rotate, i_get, i_set, i_get1, i_set1, i_first1, i_last1 on boundary values",
+ "exit_status": 0
+}

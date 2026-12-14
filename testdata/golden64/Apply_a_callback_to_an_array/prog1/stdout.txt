@@ -1,0 +1,13 @@
+Ints: 
+array[1] = 2
+array[2] = 3
+array[3] = 5
+array[4] = 7
+array[5] = 11
+
+Strings: 
+array[1] = enemy
+array[2] = lasagna
+array[3] = robust
+array[4] = below
+array[5] = wax

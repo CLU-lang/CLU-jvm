@@ -1,0 +1,9 @@
+% A signal needs the values of its exception (manual 12.1).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    check(1)
+    end start_up
+
+check = proc (n: int) signals (bad(int))
+    if n < 0 then signal bad end   % error
+    end check

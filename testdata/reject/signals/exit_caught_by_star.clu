@@ -1,0 +1,7 @@
+% An exit cannot be handled by a when arm with (*) (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    begin
+        exit done   % error
+        end except when done (*): end
+    end start_up

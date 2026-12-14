@@ -1,0 +1,2 @@
+Special divisors
+https://rosettacode.org/wiki/Special_divisors

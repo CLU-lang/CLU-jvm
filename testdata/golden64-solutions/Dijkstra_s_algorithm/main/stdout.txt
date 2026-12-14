@@ -1,0 +1,9 @@
+Shortest path tree from a (edge and distance):
+  a -> b  7
+  a -> c  9
+  c -> d  20
+  d -> e  26
+  c -> f  11
+
+a -> c(9) -> d(20) -> e(26)
+a -> c(9) -> f(11)

@@ -1,0 +1,2 @@
+Quine
+https://rosettacode.org/wiki/Quine

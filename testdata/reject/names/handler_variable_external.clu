@@ -1,0 +1,16 @@
+% A variable of a when arm cannot have the name of a routine used earlier in the module (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(f(1)))
+    stream$putl(po, int$unparse(g(1)))
+       except when bad (f: int): end   % error
+    end start_up
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f
+
+g = proc (n: int) returns (int) signals (bad(int))
+    if n < 0 then signal bad(n) end
+    return(n)
+    end g

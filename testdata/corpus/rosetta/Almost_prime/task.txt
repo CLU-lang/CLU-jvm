@@ -1,0 +1,2 @@
+Almost prime
+https://rosettacode.org/wiki/Almost_prime

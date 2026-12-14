@@ -1,0 +1,52 @@
+% Rosetta Code: Knapsack problem/Unbounded
+% https://rosettacode.org/wiki/Knapsack_problem/Unbounded
+% Weights are counted in tenths and volumes in thousandths, so the search
+% over all numbers of each item works with integers only. All best
+% combinations are shown.
+
+item = struct[name: string, value, weight, volume: int]
+
+start_up = proc ()
+    max_weight = 250     % 25.0
+    max_volume = 250     % 0.250
+    po: stream := stream$primary_output()
+    items: sequence[item] := sequence[item]$[
+        item${name: "panacea", value: 3000, weight: 3, volume: 25},
+        item${name: "ichor", value: 1800, weight: 2, volume: 15},
+        item${name: "gold", value: 2500, weight: 20, volume: 2}]
+    best: int := -1
+    found: array[sequence[int]] := array[sequence[int]]$[]
+    a: item := items[1]
+    b: item := items[2]
+    c: item := items[3]
+    for na: int in int$from_to(0, int$min(max_weight / a.weight, max_volume / a.volume)) do
+        for nb: int in int$from_to(0, int$min((max_weight - na * a.weight) / b.weight,
+                                              (max_volume - na * a.volume) / b.volume)) do
+            w: int := na * a.weight + nb * b.weight
+            v: int := na * a.volume + nb * b.volume
+            nc: int := int$min((max_weight - w) / c.weight, (max_volume - v) / c.volume)
+            value: int := na * a.value + nb * b.value + nc * c.value
+            if value > best then
+                best := value
+                found := array[sequence[int]]$[]
+                end
+            if value = best then
+                array[sequence[int]]$addh(found, sequence[int]$[na, nb, nc])
+                end
+            end
+        end
+    stream$putl(po, "Maximum value achievable is " || int$unparse(best) || ", with:")
+    for n: sequence[int] in array[sequence[int]]$elements(found) do
+        w: int := 0
+        v: int := 0
+        line: string := "   "
+        for i: int in int$from_to(1, 3) do
+            line := line || " " || int$unparse(n[i]) || " " || items[i].name
+            if i < 3 then line := line || "," end
+            w := w + n[i] * items[i].weight
+            v := v + n[i] * items[i].volume
+            end
+        stream$putl(po, line || "; weight " || f_form(real$i2r(w) / 10.0, 2, 1)
+                        || ", volume " || f_form(real$i2r(v) / 1000.0, 1, 3))
+        end
+    end start_up

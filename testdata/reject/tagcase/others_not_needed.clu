@@ -1,0 +1,10 @@
+% An others arm is not allowed if every tag has an arm (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    v: oneof[num: int, word: string] := oneof[num: int, word: string]$make_num(1)
+    tagcase v
+       tag num (n: int): stream$putl(po, int$unparse(n))
+       tag word (s: string): stream$putl(po, s)
+       others: stream$putl(po, "other")   % error
+       end
+    end start_up

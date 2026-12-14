@@ -1,0 +1,104 @@
+% Rosetta Code: Factorial primes
+% https://rosettacode.org/wiki/Factorial_primes
+% Tests n! - 1 and n! + 1 for n = 1, 2, ... with bigints: first by trial
+% division by the primes below 1000 (no prime up to n divides them), then
+% by the Miller-Rabin test with the first 12 primes as bases, which proves
+% primality below 3.3 * 10^24 and makes it very probable beyond. Shows the
+% first 10 factorial primes and the next 9 (up to 77!; the interpreted
+% bigints make larger ones slow); numbers of more than 40 digits are
+% abbreviated as the task asks.
+
+big = bigint
+
+small_primes = proc (n: int) returns (array[int])
+    ps: array[int] := array[int]$new()
+    for i: int in int$from_to(2, n) do
+        prime: bool := true
+        for p: int in array[int]$elements(ps) do
+            if p * p > i then break end
+            if i // p = 0 then
+                prime := false
+                break
+                end
+            end
+        if prime then array[int]$addh(ps, i) end
+        end
+    return (ps)
+    end small_primes
+
+% b^e mod m
+power_mod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := b // m
+    while e > zero do
+        if e // two ~= zero then r := r * b // m end
+        b := b * b // m
+        e := e / two
+        end
+    return (r)
+    end power_mod
+
+is_prime = proc (n: big, ps: array[int]) returns (bool)
+    zero: big := big$i2bi(0)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    if n < two then return (false) end
+    for p: int in array[int]$elements(ps) do
+        bp: big := big$i2bi(p)
+        if n = bp then return (true) end
+        if n // bp = zero then return (false) end
+        end
+    % n - 1 = d 2^s with d odd
+    d: big := n - one
+    s: int := 0
+    while d // two = zero do
+        d := d / two
+        s := s + 1
+        end
+    for i: int in int$from_to(1, 12) do
+        x: big := power_mod(big$i2bi(ps[i]), d, n)
+        if x = one cor x = n - one then continue end
+        witness: bool := true
+        for k: int in int$from_to(1, s - 1) do
+            x := x * x // n
+            if x = n - one then
+                witness := false
+                break
+                end
+            end
+        if witness then return (false) end
+        end
+    return (true)
+    end is_prime
+
+abbreviate = proc (n: big) returns (string)
+    s: string := big$unparse(n)
+    if string$size(s) <= 40 then return (s) end
+    return (string$substr(s, 1, 20) || ".." || string$rest(s, string$size(s) - 19) ||
+            " (" || int$unparse(string$size(s)) || " digits)")
+    end abbreviate
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    ps: array[int] := small_primes(1000)
+    f: big := big$i2bi(1)
+    count: int := 0
+    n: int := 0
+    while count < 19 do
+        n := n + 1
+        f := f * big$i2bi(n)
+        for sign: int in sequence[int]$elements(sequence[int]$[-1, 1]) do
+            c: big := f + big$i2bi(sign)
+            if is_prime(c, ps) then
+                count := count + 1
+                s: string := " + 1 = "
+                if sign < 0 then s := " - 1 = " end
+                num: string := int$unparse(count)
+                if count < 10 then num := " " || num end
+                stream$putl(po, num || ": " || int$unparse(n) || "!" || s || abbreviate(c))
+                end
+            end
+        end
+    end start_up

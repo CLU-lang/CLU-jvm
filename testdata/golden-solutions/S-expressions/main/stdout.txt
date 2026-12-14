@@ -1,0 +1,24 @@
+Input:
+((data "quoted data" 123 4.5)
+ (data (!@# (4.5) "(more" "data)")))
+
+Data structure:
+[[symbol:data, string:"quoted data", int:123, real:4.5], [symbol:data, [symbol:!@#, [real:4.5], string:"(more", string:"data)"]]]
+
+Written back:
+((data "quoted data" 123 4.5) (data (!@# (4.5) "(more" "data)")))
+
+Pretty printed (width 30):
+(
+  (data "quoted data" 123 4.5)
+  (
+    data
+    (
+      !@#
+      (4.5)
+      "(more"
+      "data)")))
+
+(a (b c) -> error: missing )
+(a b)) -> error: text after the expression
+"open -> error: missing "

@@ -1,0 +1,40 @@
+% Replace the w1 elements of a1 starting at index b1 by the w2 elements of a2
+% starting at index b2. The low bound of a1 does not change; w1 and w2 are cut
+% to the elements that exist.
+%
+% This is a rewrite of the file lib/clu/array_replace.clu of the Portable CLU
+% compiler (Copyright Massachusetts Institute of Technology 1980, 1989; see
+% NOTICE.txt), which works on the internal representation of arrays.
+
+array_replace = proc [t: type] (a1: at, b1, w1: int, a2: at, b2, w2: int)
+                        signals (bounds, negative_size)
+    at = array[t]
+    f1: int := b1 - at$low(a1)
+    r1: int := at$size(a1) - f1
+    f2: int := b2 - at$low(a2)
+    r2: int := at$size(a2) - f2
+    if f1 < 0  cor  r1 < 0  cor  f2 < 0  cor  r2 < 0
+       then signal bounds end
+    if w1 < 0  cor  w2 < 0
+       then signal negative_size end
+    if r1 < w1
+       then w1 := r1 end
+    if r2 < w2
+       then w2 := r2 end
+    % copy what is kept and what is inserted before a1 changes (a2 may be a1)
+    middle: at := at$new()
+    for i: int in int$from_to(b2, b2 + w2 - 1) do
+        at$addh(middle, a2[i])
+        end
+    tail: at := at$new()
+    for i: int in int$from_to(b1 + w1, at$high(a1)) do
+        at$addh(tail, a1[i])
+        end
+    at$trim(a1, at$low(a1), f1)
+    for x: t in at$elements(middle) do
+        at$addh(a1, x)
+        end
+    for x: t in at$elements(tail) do
+        at$addh(a1, x)
+        end
+    end array_replace

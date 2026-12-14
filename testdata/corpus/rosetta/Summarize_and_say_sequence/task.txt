@@ -1,0 +1,2 @@
+Summarize and say sequence
+https://rosettacode.org/wiki/Summarize_and_say_sequence

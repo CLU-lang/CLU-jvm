@@ -1,0 +1,12 @@
+{
+ "task": "Prime numbers which contain 123",
+ "url": "https://rosettacode.org/wiki/Prime_numbers_which_contain_123",
+ "unit": "prog1",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "38615ad75e39954502859085a838c1ac01679fc1",
+ "pclu_flags": [],
+ "exit_status": 0,
+ "seconds": 0.04,
+ "page_output": "exact",
+ "oracle32": "same"
+}

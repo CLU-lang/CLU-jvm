@@ -1,0 +1,2 @@
+De Bruijn sequences
+https://rosettacode.org/wiki/De_Bruijn_sequences

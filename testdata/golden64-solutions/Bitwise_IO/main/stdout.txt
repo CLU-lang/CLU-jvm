@@ -1,0 +1,14 @@
+The 13 bits 0101011101010 give the bytes 57 50
+
+"STRING": 6 bytes
+  packed in 6 bytes: A7 52 94 99 D1 C0
+  unpacked: "STRING"
+"Rosetta Code is a programming chrestomathy site.": 48 bytes
+  packed in 42 bytes: A5 BF 9E 5E 9D 30 A0 87 BF 26 54 1A 79 A0 C2 83 87 2D F9 F9 61 DB B7 4E EC E8 31 E8 E5 97 9F 4D FB 70 F4 D1 E5 07 3D 3D 32 AE
+  unpacked: "Rosetta Code is a programming chrestomathy site."
+"abcdefgh": 8 bytes
+  packed in 7 bytes: C3 8B 1E 4C B9 B3 E8
+  unpacked: "abcdefgh"
+
+The 9-bit words 256 65 66 257 300 511 0 1 as bytes: 80 10 48 50 19 67 FC 00 01
+and read back: 256 65 66 257 300 511 0 1

@@ -1,0 +1,44 @@
+
+<syntaxhighlight lang="clu">nth = proc (n: int) returns (string)
+    num: string := int$unparse(n)
+    sfx: array[string] := array[string]$[0: "th", "st", "nd", "rd"]
+
+    if n / 10 // 10 = 1 cor n // 10 > 3 then
+        return(num || sfx[0])
+    else
+        return(num || sfx[n // 10])
+    end
+end nth
+
+do_range = proc (from, to: int)
+    po: stream := stream$primary_output()
+    col: int := 0
+    
+    for i: int in int$from_to(from,to) do
+        stream$putleft(po, nth(i), 7)
+        col := col + 1
+        if col = 10 then
+            stream$putc(po, '\n')
+            col := 0
+        end
+    end
+    stream$putl(po, "\n")
+end do_range 
+
+start_up = proc ()
+    do_range(0,25)
+    do_range(250,265)
+    do_range(1000,1025)
+end start_up</syntaxhighlight>
+{{out}}
+<pre>0th    1st    2nd    3rd    4th    5th    6th    7th    8th    9th
+10th   11th   12th   13th   14th   15th   16th   17th   18th   19th
+20th   21st   22nd   23rd   24th   25th
+
+250th  251st  252nd  253rd  254th  255th  256th  257th  258th  259th
+260th  261st  262nd  263rd  264th  265th
+
+1000th 1001st 1002nd 1003rd 1004th 1005th 1006th 1007th 1008th 1009th
+1010th 1011th 1012th 1013th 1014th 1015th 1016th 1017th 1018th 1019th
+1020th 1021st 1022nd 1023rd 1024th 1025th</pre>
+

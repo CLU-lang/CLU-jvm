@@ -1,0 +1,12 @@
+Test Case 1:
+Size: 10, Queries: 3
+Values: -1 -1 1 1 1 1 3 10 10 10 
+Queries and Results:
+Query: 2 3
+Result: 1 (Expected: 1)
+Query: 1 10
+Result: 4 (Expected: 4)
+Query: 5 10
+Result: 3 (Expected: 3)
+
+Random tests: 2000 queries on 20 sorted arrays of 50 to 300 values, 0 differ from a direct count

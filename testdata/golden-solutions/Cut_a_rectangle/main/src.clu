@@ -1,0 +1,75 @@
+% Rosetta Code: Cut a rectangle
+% https://rosettacode.org/wiki/Cut_a_rectangle
+% Counts the ways to cut an h x w rectangle into two pieces of the same
+% shape. A cut is symmetric about the center, so only its half from the
+% center to the border is searched: a walk along the grid lines that marks
+% each point together with its mirror point. Follows the C solution, for
+% the rectangles of up to 80 squares (10 x 9 and 10 x 10 take minutes).
+
+state = record[grid: array[int], h, w, last: int, next: sequence[int], count: int]
+
+dy = sequence[int]$[0, -1, 0, 1]
+dx = sequence[int]$[-1, 0, 1, 0]
+
+walk = proc (s: state, y, x: int)
+    if y = 0 cor y = s.h cor x = 0 cor x = s.w then
+        s.count := s.count + 2
+        return
+        end
+    t: int := y * (s.w + 1) + x
+    g: array[int] := s.grid
+    g[t] := g[t] + 1
+    g[s.last - t] := g[s.last - t] + 1
+    for i: int in int$from_to(1, 4) do
+        if g[t + s.next[i]] = 0 then walk(s, y + dy[i], x + dx[i]) end
+        end
+    g[t] := g[t] - 1
+    g[s.last - t] := g[s.last - t] - 1
+    end walk
+
+% The number of cuts; with first false, the count of the transposed
+% rectangle is added to s.count (the cuts that start vertically).
+solve = proc (s: state, hh, ww: int, first: bool) returns (int)
+    h: int := hh
+    w: int := ww
+    if h // 2 = 1 then h, w := w, h end
+    if h // 2 = 1 then return (0) end
+    if w = 1 then return (1) end
+    if w = 2 then return (h) end
+    if h = 2 then return (w) end
+    s.h := h
+    s.w := w
+    cy: int := h / 2
+    cx: int := w / 2
+    s.last := (h + 1) * (w + 1) - 1
+    s.grid := array[int]$fill(0, s.last + 1, 0)
+    s.next := sequence[int]$[-1, -w - 1, 1, w + 1]
+    if first then s.count := 0 end
+    for x: int in int$from_to(cx + 1, w - 1) do
+        t: int := cy * (w + 1) + x
+        s.grid[t] := 1
+        s.grid[s.last - t] := 1
+        walk(s, cy - 1, x)
+        end
+    s.count := s.count + 1
+    if h = w then
+        s.count := s.count * 2
+    elseif w // 2 = 0 cand first then
+        s.count := solve(s, w, h, false)
+    end
+    return (s.count)
+    end solve
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    s: state := state${grid: array[int]$new(), h: 0, w: 0, last: 0,
+                       next: sequence[int]$new(), count: 0}
+    for y: int in int$from_to(1, 10) do
+        for x: int in int$from_to(1, y) do
+            if (x // 2 = 0 cor y // 2 = 0) cand x * y <= 80 then
+                stream$putl(po, int$unparse(y) || " x " || int$unparse(x) || ": " ||
+                                int$unparse(solve(s, y, x, true)))
+                end
+            end
+        end
+    end start_up

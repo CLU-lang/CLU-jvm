@@ -1,0 +1,108 @@
+% Rosetta Code: Solve a Hidato puzzle
+% https://rosettacode.org/wiki/Solve_a_Hidato_puzzle
+% Same output as the Java solution, the same backtracking: the numbers are
+% placed from 1 upwards on a king's path; a given number must be met at its
+% step, and a blank square cannot take a number that is given elsewhere.
+% The grid has a border of holes (-1), so no neighbour is out of range.
+
+hidato = cluster is parse, solve, show
+    rep = record[board: array[array[int]], given: array[int], start_r, start_c: int]
+
+    parse = proc (rows: sequence[string]) returns (cvt)
+        cols: int := 0
+        cells: array[array[string]] := array[array[string]]$new()
+        for r: string in sequence[string]$elements(rows) do
+            fields: array[string] := array[string]$new()
+            start: int := 1
+            for i: int in int$from_to(1, string$size(r) + 1) do
+                if i > string$size(r) cor r[i] = ' ' then
+                    array[string]$addh(fields, string$substr(r, start, i - start))
+                    start := i + 1
+                    end
+                end
+            cols := int$max(cols, array[string]$size(fields))
+            array[array[string]]$addh(cells, fields)
+            end
+        board: array[array[int]] := array[array[int]]$new()
+        array[array[int]]$set_low(board, 0)
+        for r: int in int$from_to(0, array[array[string]]$size(cells) + 1) do
+            array[array[int]]$addh(board, array[int]$fill(0, cols + 2, -1))
+            end
+        h: rep := rep${board: board, given: array[int]$new(), start_r: 0, start_c: 0}
+        for r: int in array[array[string]]$indexes(cells) do
+            for c: int in array[string]$indexes(cells[r]) do
+                s: string := cells[r][c]
+                if s = "_" then board[r][c] := 0
+                elseif s ~= "." then
+                    v: int := int$parse(s)
+                    board[r][c] := v
+                    array[int]$addh(h.given, v)
+                    if v = 1 then
+                        h.start_r := r
+                        h.start_c := c
+                        end
+                    end
+                end
+            end
+        % the given numbers in increasing order
+        g: array[int] := h.given
+        for i: int in array[int]$indexes(g) do
+            j: int := i
+            while j > 1 cand g[j - 1] > g[j] do
+                t: int := g[j]
+                g[j] := g[j - 1]
+                g[j - 1] := t
+                j := j - 1
+                end
+            end
+        return (h)
+        end parse
+
+    solve = proc (h: cvt) returns (bool)
+        return (step(h, h.start_r, h.start_c, 1, 1))
+        end solve
+
+    % Put n on (r, c); next is the index of the next given number to meet.
+    step = proc (h: rep, r, c, n, next: int) returns (bool)
+        if n > array[int]$top(h.given) then return (true) end
+        back: int := h.board[r][c]
+        if back ~= 0 cand back ~= n then return (false) end
+        if back = 0 cand h.given[next] = n then return (false) end
+        if back = n then next := next + 1 end
+        h.board[r][c] := n
+        for dr: int in int$from_to(-1, 1) do
+            for dc: int in int$from_to(-1, 1) do
+                if (dr ~= 0 cor dc ~= 0) cand step(h, r + dr, c + dc, n + 1, next) then
+                    return (true)
+                    end
+                end
+            end
+        h.board[r][c] := back
+        return (false)
+        end step
+
+    show = proc (h: cvt, po: stream)
+        for row: array[int] in array[array[int]]$elements(h.board) do
+            for v: int in array[int]$elements(row) do
+                if v = -1 then stream$puts(po, " . ")
+                elseif v = 0 then stream$puts(po, "__ ")
+                elseif v < 10 then stream$puts(po, " " || int$unparse(v) || " ")
+                else stream$puts(po, int$unparse(v) || " ")
+                end
+                end
+            stream$putl(po, "")
+            end
+        end show
+    end hidato
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    h: hidato := hidato$parse(sequence[string]$["_ 33 35 _ _ . . .", "_ _ 24 22 _ . . .",
+        "_ _ _ 21 _ _ . .", "_ 26 _ 13 40 11 . .", "27 _ _ _ 9 _ 1 .", ". . _ _ 18 _ _ .",
+        ". . . . _ 7 _ _", ". . . . . . 5 _"])
+    hidato$show(h, po)
+    stream$putl(po, "")
+    stream$putl(po, "Found:")
+    hidato$solve(h)
+    hidato$show(h, po)
+    end start_up

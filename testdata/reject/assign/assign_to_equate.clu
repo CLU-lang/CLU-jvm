@@ -1,0 +1,8 @@
+% An equated name is a constant and cannot be assigned (manual 8.3).
+limit = 10
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    limit := 3   % error
+    stream$putl(po, int$unparse(limit))
+    end start_up

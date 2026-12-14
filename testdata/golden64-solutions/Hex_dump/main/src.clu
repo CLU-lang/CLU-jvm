@@ -1,0 +1,92 @@
+% Rosetta Code: Hex dump
+% https://rosettacode.org/wiki/Hex_dump
+% Writes the UTF-16 example of the task to a file, reads it back byte by
+% byte, and shows it in the canonical hexdump format and in the binary
+% format of xxd -b, as the Java solution does.
+
+hex2 = proc (b: int) returns (string)
+    digits: string := "0123456789abcdef"
+    return (string$c2s(digits[b / 16 + 1]) || string$c2s(digits[b // 16 + 1]))
+    end hex2
+
+hex8 = proc (n: int) returns (string)
+    return (hex2(n / 16777216 // 256) || hex2(n / 65536 // 256) || hex2(n / 256 // 256) || hex2(n // 256))
+    end hex8
+
+bin8 = proc (b: int) returns (string)
+    s: string := ""
+    for k: int in int$from_to_by(7, 0, -1) do s := s || int$unparse((b / 2 ** k) // 2) end
+    return (s)
+    end bin8
+
+printable = proc (b: int) returns (char)
+    if b >= 32 cand b < 127 then return (char$i2c(b)) end
+    return ('.')
+    end printable
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := s || " " end
+    return (s)
+    end pad
+
+% The bytes of the example text: a byte order mark, then UTF-16LE; the
+% smiley needs a surrogate pair.
+example = proc () returns (array[int])
+    b: array[int] := array[int]$[255, 254]
+    for c: char in string$chars("Rosetta Code is a programming chrestomathy site ") do
+        array[int]$addh(b, char$c2i(c))
+        array[int]$addh(b, 0)
+        end
+    for x: int in sequence[int]$elements(sequence[int]$[61, 216, 0, 222, 46, 0]) do
+        array[int]$addh(b, x)
+        end
+    return (b)
+    end example
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    name: file_name := file_name$parse("example_utf16.txt")
+    out: stream := stream$open(name, "write")
+    for x: int in array[int]$elements(example()) do stream$putc(out, char$i2c(x)) end
+    stream$close(out)
+    data: array[int] := array[int]$new()
+    array[int]$set_low(data, 0)
+    input: stream := stream$open(name, "read")
+    while true do
+        array[int]$addh(data, char$c2i(stream$getc(input)))
+           except when end_of_file: break end
+        end
+    stream$close(input)
+    n: int := array[int]$size(data)
+
+    stream$putl(po, "Hex dump of the entire file:")
+    for row: int in int$from_to_by(0, n - 1, 16) do
+        line: string := hex8(row) || "  "
+        text: string := ""
+        for i: int in int$from_to(row, row + 15) do
+            if i < n then
+                line := line || hex2(data[i]) || " "
+                text := text || string$c2s(printable(data[i]))
+            else
+                line := line || "   "
+                end
+            if i = row + 7 then line := line || " " end
+            end
+        stream$putl(po, line || " |" || text || "|")
+        end
+    stream$putl(po, hex8(n))
+    stream$putl(po, "")
+    stream$putl(po, "xxd dump of the entire file:")
+    for row: int in int$from_to_by(0, n - 1, 6) do
+        line: string := hex8(row) || "  "
+        text: string := ""
+        for i: int in int$from_to(row, row + 5) do
+            if i < n then
+                line := line || bin8(data[i]) || " "
+                text := text || string$c2s(printable(data[i]))
+                end
+            end
+        stream$putl(po, pad(line, 65) || "|" || text || "|")
+        end
+    stream$putl(po, hex8(n))
+    end start_up

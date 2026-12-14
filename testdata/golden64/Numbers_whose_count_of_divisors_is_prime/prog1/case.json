@@ -1,0 +1,12 @@
+{
+ "task": "Numbers whose count of divisors is prime",
+ "url": "https://rosettacode.org/wiki/Numbers_whose_count_of_divisors_is_prime",
+ "unit": "prog1",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "38615ad75e39954502859085a838c1ac01679fc1",
+ "pclu_flags": [],
+ "exit_status": 0,
+ "seconds": 0.01,
+ "page_output": "exact",
+ "oracle32": "same"
+}

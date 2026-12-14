@@ -1,0 +1,187 @@
+% Rosetta Code: Arithmetic evaluation
+% https://rosettacode.org/wiki/Arithmetic_evaluation
+% A recursive descent parser builds an abstract syntax tree (expression =
+% term {(+|-) term}, term = factor {(*|/) factor}, factor = number |
+% (expression) | -factor), which is then printed fully bracketed and
+% evaluated with exact rational numbers. A minus directly before a number
+% is part of the number, as in the Java solution, whose output this
+% follows.
+
+rat = cluster is make, add, sub, mul, div, minus, unparse
+    rep = struct[n, d: int]
+
+    gcd = proc (a, b: int) returns (int)
+        a := int$abs(a)
+        b := int$abs(b)
+        while b ~= 0 do a, b := b, a // b end
+        return (a)
+        end gcd
+
+    make = proc (n, d: int) returns (cvt) signals (zero_divide)
+        if d = 0 then signal zero_divide end
+        if d < 0 then n, d := -n, -d end
+        g: int := gcd(n, d)
+        return (rep${n: n / g, d: d / g})
+        end make
+
+    add = proc (a, b: cvt) returns (rat)
+        return (make(a.n * b.d + b.n * a.d, a.d * b.d))
+        end add
+
+    sub = proc (a, b: cvt) returns (rat)
+        return (make(a.n * b.d - b.n * a.d, a.d * b.d))
+        end sub
+
+    mul = proc (a, b: cvt) returns (rat)
+        return (make(a.n * b.n, a.d * b.d))
+        end mul
+
+    div = proc (a, b: cvt) returns (rat) signals (zero_divide)
+        return (make(a.n * b.d, a.d * b.n)) resignal zero_divide
+        end div
+
+    minus = proc (a: cvt) returns (cvt)
+        return (rep${n: -a.n, d: a.d})
+        end minus
+
+    unparse = proc (a: cvt) returns (string)
+        if a.d = 1 then return (int$unparse(a.n)) end
+        return (int$unparse(a.n) || "/" || int$unparse(a.d))
+        end unparse
+    end rat
+
+ast = cluster is number, binary, negate, eval, unparse
+    node = struct[op: char, left, right: ast]
+    rep = oneof[num: rat, bin: node, neg: ast]
+
+    number = proc (r: rat) returns (cvt)
+        return (rep$make_num(r))
+        end number
+
+    binary = proc (op: char, l, r: ast) returns (cvt)
+        return (rep$make_bin(node${op: op, left: l, right: r}))
+        end binary
+
+    negate = proc (a: ast) returns (cvt)
+        return (rep$make_neg(a))
+        end negate
+
+    eval = proc (a: cvt) returns (rat) signals (zero_divide)
+        tagcase a
+            tag num (r: rat): return (r)
+            tag neg (x: ast): return (-eval(x))
+            tag bin (n: node):
+                l: rat := eval(n.left)
+                r: rat := eval(n.right)
+                if n.op = '+' then return (l + r)
+                elseif n.op = '-' then return (l - r)
+                elseif n.op = '*' then return (l * r)
+                else return (l / r)
+                end
+            end resignal zero_divide
+        end eval
+
+    unparse = proc (a: cvt) returns (string)
+        tagcase a
+            tag num (r: rat): return (rat$unparse(r))
+            tag neg (x: ast): return ("-" || unparse(x))
+            tag bin (n: node):
+                return ("(" || unparse(n.left) || " " || string$c2s(n.op) || " " ||
+                        unparse(n.right) || ")")
+            end
+        end unparse
+    end ast
+
+% The parser: the text without blanks, and the position.
+input = record[s: string, pos: int]
+
+peek = proc (inp: input) returns (char)
+    if inp.pos > string$size(inp.s) then return (char$i2c(0)) end
+    return (inp.s[inp.pos])
+    end peek
+
+expression = proc (inp: input) returns (ast) signals (bad_syntax)
+    begin
+        e: ast := term(inp)
+        while peek(inp) = '+' cor peek(inp) = '-' do
+            op: char := peek(inp)
+            inp.pos := inp.pos + 1
+            e := ast$binary(op, e, term(inp))
+            end
+        return (e)
+        end resignal bad_syntax
+    end expression
+
+term = proc (inp: input) returns (ast) signals (bad_syntax)
+    begin
+        e: ast := factor(inp)
+        while peek(inp) = '*' cor peek(inp) = '/' do
+            op: char := peek(inp)
+            inp.pos := inp.pos + 1
+            e := ast$binary(op, e, factor(inp))
+            end
+        return (e)
+        end resignal bad_syntax
+    end term
+
+is_digit = proc (c: char) returns (bool)
+    return (c >= '0' cand c <= '9')
+    end is_digit
+
+factor = proc (inp: input) returns (ast) signals (bad_syntax)
+    begin
+        c: char := peek(inp)
+        if c = '(' then
+            inp.pos := inp.pos + 1
+            e: ast := expression(inp)
+            if peek(inp) ~= ')' then signal bad_syntax end
+            inp.pos := inp.pos + 1
+            return (e)
+            end
+        neg: bool := false
+        if c = '-' then
+            inp.pos := inp.pos + 1
+            c := peek(inp)
+            if ~is_digit(c) cand c ~= '.' then return (ast$negate(factor(inp))) end
+            neg := true
+            end
+        if ~is_digit(c) cand c ~= '.' then signal bad_syntax end
+        n: int := 0
+        d: int := 1
+        point: bool := false
+        while is_digit(peek(inp)) cor (peek(inp) = '.' cand ~point) do
+            if peek(inp) = '.' then
+                point := true
+            else
+                n := n * 10 + char$c2i(peek(inp)) - char$c2i('0')
+                if point then d := d * 10 end
+            end
+            inp.pos := inp.pos + 1
+            end
+        if neg then n := -n end
+        return (ast$number(rat$make(n, d)))
+        end resignal bad_syntax
+    end factor
+
+parse = proc (s: string) returns (ast) signals (bad_syntax)
+    begin
+        t: string := ""
+        for c: char in string$chars(s) do
+            if c ~= ' ' then t := t || string$c2s(c) end
+            end
+        inp: input := input${s: t, pos: 1}
+        e: ast := expression(inp)
+        if inp.pos <= string$size(t) then signal bad_syntax end
+        return (e)
+        end resignal bad_syntax
+    end parse
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for s: string in sequence[string]$elements(sequence[string]$["2+3", "2+3/4", "2*3-4",
+            "2*(3+4)+5/6", "2 * (3 + (4 * 5 + (6 * 7) * 8) - 9) * 10", "2*-3--4+-.25"]) do
+        e: ast := parse(s)
+        stream$putl(po, "Input: \"" || s || "\", AST: \"" || ast$unparse(e) || "\", value=" ||
+                        rat$unparse(ast$eval(e)))
+        end
+    end start_up

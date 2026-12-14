@@ -1,0 +1,123 @@
+% Operations of stream beyond plain text input and output: scripts, image
+% input and output, buffering and eof flags, terminal operations on streams
+% that are not terminals, abort, _open_streams.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    so: stream := stream$create_output()
+    so2: stream := stream$create_output()
+    si: stream := stream$create_input("line one\nline two\nthree")
+    stream$add_script(po, so)
+    stream$putl(po, "scripted to so")
+    stream$puts(po, "partial ")
+    stream$putc(po, 'c')
+    stream$putl(po, "")
+    stream$putright(po, "r", 4)
+    stream$putleft(po, "l", 4)
+    stream$putzero(po, "-12", 6)
+    stream$putspace(po, 2)
+    stream$putl(po, "|")
+    stream$puts_image(po, "image\n")
+    stream$putc_image(po, '!')
+    stream$putl(po, "")
+    stream$add_script(so, so2)
+    stream$putl(po, "two levels")
+    stream$add_script(so2, po)
+       except when script_failed: stream$putl(po, "cycle: script_failed") end
+    stream$add_script(po, si)
+       except when script_failed: stream$putl(po, "input: script_failed") end
+    n: int := 0
+    for s: stream in stream$scripts(po) do
+        n := n + 1
+        end
+    stream$putl(po, "scripts " || int$unparse(n))
+    stream$rem_script(po, so)
+    stream$putl(po, "not scripted")
+    stream$add_script(si, so)
+    stream$putl(po, "getl [" || stream$getl(si) || "]")
+    stream$putl(po, "getc [" || string$c2s(stream$getc_image(si)) || "]")
+    stream$putl(po, "gets_image [" || stream$gets_image(si, "\n") || "]")
+    stream$putl(po, "getbuf [" || stream$getbuf(si, "e") || "]")
+    stream$putl(po, "pending " || b2s(stream$pending(si)))
+    stream$putl(po, "getl [" || stream$getl(si) || "]")
+    stream$putl(po, "pending " || b2s(stream$pending(si)))
+    stream$unscript(si)
+    stream$putl(po, "so: [" || stream$get_contents(so) || "]")
+    stream$putl(po, "so2: [" || stream$get_contents(so2) || "]")
+
+    for st: stream in array[stream]$elements(array[stream]$[po, si, so]) do
+        stream$putl(po, "terminal " || b2s(stream$is_terminal(st)) ||
+                    " prompt [" || stream$get_prompt(st) || "] rescan [" ||
+                    stream$get_rescan(st) || "] in_buf " ||
+                    b2s(stream$get_input_buffered(st)) || " out_buf " ||
+                    b2s(stream$get_output_buffered(st)) || " eof " ||
+                    b2s(stream$get_eof_flag(st)) || " display " ||
+                    disp(st) || " line_length " || ll(st) ||
+                    " page_length " || pl(st))
+        stream$set_prompt(st, "> ")
+        try_flags(po, st)
+        end
+    stream$set_output_buffered(po, false)
+    stream$putl(po, "unbuffered " || b2s(stream$get_output_buffered(po)))
+    stream$set_output_buffered(po, true)
+    stream$set_lineno(po, 7)
+    stream$set_date(po, now())
+       except when not_possible (s: string): stream$putl(po, "set_date: " || s) end
+    stream$get_date(so)
+       except when not_possible (s: string): stream$putl(po, "get_date: " || s) end
+    stream$modify_display(po, "vt100")
+       except when not_possible (s: string): stream$putl(po, "modify_display: " || s) end
+
+    f: stream := stream$open(file_name$parse("abort_test.txt"), "write")
+    stream$putl(f, "lost")
+    stream$abort(f)
+    stream$putl(po, "aborted closed " || b2s(stream$is_closed(f)))
+    stream$putl(f, "more")
+       except when not_possible (s: string): stream$putl(po, "after abort: " || s) end
+    g: stream := stream$open(file_name$parse("close_test.txt"), "write")
+    stream$puts(g, "kept")
+    k: int := 0
+    for s: stream in stream$_open_streams() do
+        if s = g then k := k + 1 end
+        end
+    stream$putl(po, "open g " || int$unparse(k))
+    stream$_close_all()
+    stream$putl(po, "g closed " || b2s(stream$is_closed(g)))
+    h: stream := stream$open(file_name$parse("close_test.txt"), "read")
+    stream$putl(po, "read back [" || stream$getl(h) || "]")
+    end start_up
+
+try_flags = proc (po, st: stream)
+    stream$set_rescan(st, "x")
+       except when not_possible (s: string): stream$putl(po, "  set_rescan: " || s) end
+    stream$set_input_buffered(st, false)
+       except when not_possible (s: string): stream$putl(po, "  set_input_buffered false: " || s) end
+    stream$set_input_buffered(st, true)
+       except when not_possible (s: string): stream$putl(po, "  set_input_buffered true: " || s) end
+    stream$set_output_buffered(st, true)
+       except when not_possible (s: string): stream$putl(po, "  set_output_buffered: " || s) end
+    stream$set_eof_flag(st, true)
+       except when not_possible (s: string): stream$putl(po, "  set_eof_flag true: " || s) end
+    stream$set_eof_flag(st, false)
+       except when not_possible (s: string): stream$putl(po, "  set_eof_flag false: " || s) end
+    stream$putl(po, "  prompt now [" || stream$get_prompt(st) || "]")
+    end try_flags
+
+disp = proc (st: stream) returns (string)
+    return(b2s(stream$display(st, "")))
+       except when not_possible (s: string): return("!" || s) end
+    end disp
+
+ll = proc (st: stream) returns (string)
+    return(int$unparse(stream$get_line_length(st)))
+       except when no_limit: return("!no_limit") end
+    end ll
+
+pl = proc (st: stream) returns (string)
+    return(int$unparse(stream$get_page_length(st)))
+       except when no_limit: return("!no_limit") end
+    end pl
+
+b2s = proc (b: bool) returns (string)
+    if b then return("true") else return("false") end
+    end b2s

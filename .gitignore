@@ -1,0 +1,9 @@
+/scripts/
+/target/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.vscode/
+__pycache__/

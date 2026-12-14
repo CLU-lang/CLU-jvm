@@ -1,0 +1,8 @@
+% A small program that uses two equate files.
+# include "limits.equ"
+
+start_up = proc ()
+    # include "names.equ"
+    po: stream := stream$primary_output()
+    stream$putl(po, greeting || ", the limit is " || int$unparse(limit))
+    end start_up

@@ -1,0 +1,56 @@
+% Rosetta Code: Pseudo-random numbers/Combined recursive generator MRG32k3a
+% https://rosettacode.org/wiki/Pseudo-random_numbers/Combined_recursive_generator_MRG32k3a
+% The pseudocode of the task. The state values are close to 2^32 and the
+% products reach about 2^53, so the generator works with bigints; mod is
+% bigint's mod, which is never negative, as the pseudocode requires.
+% next_float is not needed as a real: floor(next_float() * 5) is computed
+% exactly as (5 * next_int()) / d.
+
+mrg32k3a = cluster is seed, next_int, next_bucket
+    rep = record[x1, x2: array[bigint]]
+
+    bi = proc (n: int) returns (bigint)
+        return (bigint$i2bi(n))
+        end bi
+
+    m1 = proc () returns (bigint)
+        return (bi(2) ** bi(32) - bi(209))
+        end m1
+
+    m2 = proc () returns (bigint)
+        return (bi(2) ** bi(32) - bi(22853))
+        end m2
+
+    seed = proc (s: int) returns (cvt)
+        return (rep${x1: array[bigint]$[bi(s), bi(0), bi(0)], x2: array[bigint]$[bi(s), bi(0), bi(0)]})
+        end seed
+
+    next_int = proc (g: cvt) returns (bigint)
+        x1i: bigint := (bi(1403580) * g.x1[2] - bi(810728) * g.x1[3]) // m1()
+        x2i: bigint := (bi(527612) * g.x2[1] - bi(1370589) * g.x2[3]) // m2()
+        g.x1 := array[bigint]$[x1i, g.x1[1], g.x1[2]]
+        g.x2 := array[bigint]$[x2i, g.x2[1], g.x2[2]]
+        return ((x1i - x2i) // m1() + bi(1))
+        end next_int
+
+    % floor(next_float() * n), next_float being next_int() / (m1 + 1)
+    next_bucket = proc (g: cvt, n: int) returns (int)
+        return (bigint$bi2i((bi(n) * next_int(up(g))) / (m1() + bi(1))))
+        end next_bucket
+    end mrg32k3a
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: mrg32k3a := mrg32k3a$seed(1234567)
+    for i: int in int$from_to(1, 5) do stream$putl(po, bigint$unparse(mrg32k3a$next_int(g))) end
+    stream$putl(po, "")
+    g := mrg32k3a$seed(987654321)
+    counts: array[int] := array[int]$fill(0, 5, 0)
+    for i: int in int$from_to(1, 100000) do
+        k: int := mrg32k3a$next_bucket(g, 5)
+        counts[k] := counts[k] + 1
+        end
+    for k: int in int$from_to(0, 4) do
+        stream$putl(po, int$unparse(k) || ": " || int$unparse(counts[k]))
+        end
+    end start_up

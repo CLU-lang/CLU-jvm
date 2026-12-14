@@ -1,0 +1,10 @@
+% A multiple assignment needs as many values as variables (manual 9.2).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a, b: int := three()   % error
+    stream$putl(po, int$unparse(a + b))
+    end start_up
+
+three = proc () returns (int, int, int)
+    return(1, 2, 3)
+    end three

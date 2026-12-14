@@ -1,0 +1,22 @@
+% Constants of the built-in types, sequences, structs and oneofs (manual 8.3).
+point = struct[x, y: int]
+ab = oneof[a: int, b: bool]
+origin = point${x: 0, y: 0}
+moved = point$replace_x(origin, 3)
+digits = sequence[int]$[1, 2, 3] || sequence[int]$[4]
+third = digits[3]
+name = "abc" || string$c2s('d')
+size = string$size(name)
+letter = char$i2c(65)
+big = 2 ** 30 - 1 + 2 ** 30
+half = 1.0 / 2.0
+whole = real$r2i(2.5)
+parsed = int$parse("-17")
+both = true cand (size > 3)
+flag = ab$value_a(ab$make_a(5)) = 5
+add = int$add
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, name || int$unparse(moved.x + third + size + big + whole + parsed) || string$c2s(letter))
+    end start_up

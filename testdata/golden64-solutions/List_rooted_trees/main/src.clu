@@ -1,0 +1,57 @@
+% Rosetta Code: List rooted trees
+% https://rosettacode.org/wiki/List_rooted_trees
+% The n-bag nestings are the rooted trees with n nodes, built from smaller
+% ones as in the C solution: a tree of n nodes is a bag around a list of
+% subtrees of n - 1 nodes in all, chosen in a canonical order (by size,
+% and by position in the list of trees of that size, never increasing),
+% so that every tree is made exactly once. Lists the 9 trees of 5 bags,
+% then the counts up to 12 bags (OEIS A000081).
+
+trees = record[list: array[string], offset: array[int]]
+
+% Adds the trees made from t (subtrees so far) and further subtrees of at
+% most sl nodes, starting at list position pos, rem nodes still to place.
+assemble = proc (g: trees, t: string, sl, pos, rem: int)
+    if rem = 0 then
+        array[string]$addh(g.list, "(" || t || ")")
+        return
+        end
+    if sl > rem then
+        sl := rem
+        pos := g.offset[sl]
+    elseif pos >= g.offset[sl + 1] then
+        sl := sl - 1
+        if sl = 0 then return end
+        pos := g.offset[sl]
+    end
+    assemble(g, g.list[pos] || t, sl, pos, rem - sl)
+    assemble(g, t, sl, pos + 1, rem)
+    end assemble
+
+% The trees of n nodes are list[offset[n] .. offset[n + 1] - 1].
+make = proc (g: trees, n: int)
+    if g.offset[n + 1] > 0 then return end
+    make(g, n - 1)
+    assemble(g, "", n - 1, g.offset[n - 1], n - 1)
+    g.offset[n + 1] := array[string]$size(g.list)
+    end make
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: trees := trees${list: array[string]$["()"], offset: array[int]$fill(0, 20, 0)}
+    array[string]$set_low(g.list, 0)
+    g.offset[1] := 0
+    g.offset[2] := 1
+    make(g, 12)
+    n: int := 5
+    stream$putl(po, "Number of " || int$unparse(n) || "-trees: " ||
+                    int$unparse(g.offset[n + 1] - g.offset[n]))
+    for i: int in int$from_to(g.offset[n], g.offset[n + 1] - 1) do
+        stream$putl(po, g.list[i])
+        end
+    stream$putl(po, "")
+    for k: int in int$from_to(1, 12) do
+        stream$putl(po, "Number of " || int$unparse(k) || "-trees: " ||
+                        int$unparse(g.offset[k + 1] - g.offset[k]))
+        end
+    end start_up

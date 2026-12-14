@@ -1,0 +1,2 @@
+Bell numbers
+https://rosettacode.org/wiki/Bell_numbers

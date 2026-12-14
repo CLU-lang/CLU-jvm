@@ -1,0 +1,104 @@
+% Rosetta Code: Faces from a mesh
+% https://rosettacode.org/wiki/Faces_from_a_mesh
+% Two perimeters describe the same face if one is a rotation of the other
+% or of its reverse. A face in edge format becomes a perimeter by starting
+% at the first vertex of the first edge and following the remaining edges
+% from vertex to vertex; it is invalid if the walk gets stuck or does not
+% end at the first edge's other vertex. Output as in the Java solution.
+
+edge = struct[a, b: int]
+perimeter = sequence[int]
+edges = sequence[edge]
+
+show_perimeter = proc (p: perimeter) returns (string)
+    s: string := "["
+    for i: int in perimeter$indexes(p) do
+        if i > 1 then s := s || ", " end
+        s := s || int$unparse(p[i])
+        end
+    return (s || "]")
+    end show_perimeter
+
+show_edges = proc (es: edges) returns (string)
+    s: string := "["
+    for i: int in edges$indexes(es) do
+        if i > 1 then s := s || ", " end
+        s := s || "(" || int$unparse(es[i].a) || ", " || int$unparse(es[i].b) || ")"
+        end
+    return (s || "]")
+    end show_edges
+
+% Is q, read from position k on (forwards or backwards, around), equal to p?
+matches = proc (p, q: perimeter, k: int, step: int) returns (bool)
+    n: int := perimeter$size(q)
+    for i: int in perimeter$indexes(p) do
+        if p[i] ~= q[(k - 1 + step * (i - 1)) // n + 1] then return (false) end
+        end
+    return (true)
+    end matches
+
+same_face = proc (p, q: perimeter) returns (bool)
+    if perimeter$size(p) ~= perimeter$size(q) cor perimeter$empty(p) then return (false) end
+    for k: int in perimeter$indexes(q) do
+        if q[k] = p[1] then return (matches(p, q, k, 1) cor matches(p, q, k, -1)) end
+        end
+    return (false)
+    end same_face
+
+to_perimeter = proc (es: edges) returns (perimeter) signals (invalid)
+    if edges$empty(es) then signal invalid end
+    left: array[edge] := array[edge]$new()
+    for i: int in int$from_to(2, edges$size(es)) do array[edge]$addh(left, es[i]) end
+    v: int := es[1].a
+    result: perimeter := perimeter$[v]
+    while ~array[edge]$empty(left) do
+        found: int := 0
+        for i: int in array[edge]$indexes(left) do
+            if left[i].a = v cor left[i].b = v then
+                found := i
+                break
+                end
+            end
+        if found = 0 then signal invalid end
+        e: edge := left[found]
+        if e.a = v then v := e.b else v := e.a end
+        result := perimeter$addh(result, v)
+        for i: int in int$from_to(found, array[edge]$high(left) - 1) do left[i] := left[i + 1] end
+        array[edge]$remh(left)
+        end
+    if v ~= es[1].b then signal invalid end
+    return (result)
+    end to_perimeter
+
+e = proc (a, b: int) returns (edge)
+    return (edge${a: a, b: b})
+    end e
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    q: perimeter := perimeter$[8, 1, 3]
+    r: perimeter := perimeter$[1, 3, 8]
+    u: perimeter := perimeter$[18, 8, 14, 10, 12, 17, 19]
+    v: perimeter := perimeter$[8, 14, 10, 12, 17, 19, 18]
+    stream$putl(po, "PerimeterFormat equality checks:")
+    stream$putl(po, show_perimeter(q) || " == " || show_perimeter(r) || ": " ||
+                    bool_text(same_face(q, r)))
+    stream$putl(po, show_perimeter(u) || " == " || show_perimeter(v) || ": " ||
+                    bool_text(same_face(u, v)))
+    stream$putl(po, "")
+    stream$putl(po, "EdgeFormat to PerimeterFormat conversions:")
+    faces: sequence[edges] := sequence[edges]$[
+        edges$[e(1, 11), e(7, 11), e(1, 7)],
+        edges$[e(11, 23), e(1, 17), e(17, 23), e(1, 11)],
+        edges$[e(8, 14), e(17, 19), e(10, 12), e(10, 14), e(12, 17), e(8, 18), e(18, 19)],
+        edges$[e(1, 3), e(9, 11), e(3, 11), e(1, 11)]]
+    for f: edges in sequence[edges]$elements(faces) do
+        stream$putl(po, show_edges(f) || " => " || show_perimeter(to_perimeter(f)))
+            except when invalid: stream$putl(po, show_edges(f) || " has invalid edge format") end
+        end
+    end start_up
+
+bool_text = proc (b: bool) returns (string)
+    if b then return ("true") end
+    return ("false")
+    end bool_text

@@ -1,0 +1,98 @@
+0 1 -1 7 -42 123456789 2147483647 -2147483647 -2147483648
+true false nil
+'\^@' '\^A' '\^B' '\^C' '\^D' '\^E' '\^F' '\^G' '\b' '\t' '\n' '\v' '\p' '\r' '\^N' '\^O'
+'\^P' '\^Q' '\^R' '\^S' '\^T' '\^U' '\^V' '\^W' '\^X' '\^Y' '\^Z' '\^[' '\^\' '\^]' '\^^' '\^_'
+' ' '!' '"' '#' '$' '%' '&' '\'' '(' ')' '*' '+' ',' '-' '.' '/'
+'0' '1' '2' '3' '4' '5' '6' '7' '8' '9' ':' ';' '<' '=' '>' '?'
+'@' 'A' 'B' 'C' 'D' 'E' 'F' 'G' 'H' 'I' 'J' 'K' 'L' 'M' 'N' 'O'
+'P' 'Q' 'R' 'S' 'T' 'U' 'V' 'W' 'X' 'Y' 'Z' '[' '\\' ']' '^' '_'
+'`' 'a' 'b' 'c' 'd' 'e' 'f' 'g' 'h' 'i' 'j' 'k' 'l' 'm' 'n' 'o'
+'p' 'q' 'r' 's' 't' 'u' 'v' 'w' 'x' 'y' 'z' '{' '|' '}' '~' '\^?'
+'\!@' '\!A' '\!B' '\!C' '\!D' '\!E' '\!F' '\!G' '\!H' '\!I' '\!J' '\!K' '\!L' '\!M' '\!N' '\!O'
+'\!P' '\!Q' '\!R' '\!S' '\!T' '\!U' '\!V' '\!W' '\!X' '\!Y' '\!Z' '\![' '\!\' '\!]' '\!^' '\!_'
+'\& ' '\&!' '\&"' '\&#' '\&$' '\&%' '\&&' '\&'' '\&(' '\&)' '\&*' '\&+' '\&,' '\&-' '\&.' '\&/'
+'\&0' '\&1' '\&2' '\&3' '\&4' '\&5' '\&6' '\&7' '\&8' '\&9' '\&:' '\&;' '\&<' '\&=' '\&>' '\&?'
+'\&@' '\&A' '\&B' '\&C' '\&D' '\&E' '\&F' '\&G' '\&H' '\&I' '\&J' '\&K' '\&L' '\&M' '\&N' '\&O'
+'\&P' '\&Q' '\&R' '\&S' '\&T' '\&U' '\&V' '\&W' '\&X' '\&Y' '\&Z' '\&[' '\&\' '\&]' '\&^' '\&_'
+'\&`' '\&a' '\&b' '\&c' '\&d' '\&e' '\&f' '\&g' '\&h' '\&i' '\&j' '\&k' '\&l' '\&m' '\&n' '\&o'
+'\&p' '\&q' '\&r' '\&s' '\&t' '\&u' '\&v' '\&w' '\&x' '\&y' '\&z' '\&{' '\&|' '\&}' '\&~' '\!?'
+""
+"plain text"
+"quote \" backslash \\ tab \t newline \n"
+"\^@\^A\^B\^C\^D\^E\^F\^G\b\t\n\v\p\r\^N\^O\^P\^Q\^R\^S\^T\^U\^V\^W\^X\^Y\^Z\^[\^\\^]\^^\^_ !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\^?\!@\!A\!B\!C\!D\!E\!F\!G\!H\!I\!J\!K\!L\!M\!N\!O\!P\!Q\!R\!S\!T\!U\!V\!W\!X\!Y\!Z\![\!\\!]\!^\!_\& \&!\&"\&#\&$\&%\&&\&'\&(\&)\&*\&+\&,\&-\&.\&/\&0\&1\&2\&3\&4\&5\&6\&7\&8\&9\&:\&;\&<\&=\&>\&?\&@\&A\&B\&C\&D\&E\&F\&G\&H\&I\&J\&K\&L\&M\&N\&O\&P\&Q\&R\&S\&T\&U\&V\&W\&X\&Y\&Z\&[\&\\&]\&^\&_\&`\&a\&b\&c\&d\&e\&f\&g\&h\&i\&j\&k\&l\&m\&n\&o\&p\&q\&r\&s\&t\&u\&v\&w\&x\&y\&z\&{\&|\&}\&~\!?"
+"\^@\^A\^B\^C\^D\^E\^F\^G\b\t\n\v\p\r\^N\^O\^P\^Q\^R\^S\^T\^U\^V\^W\^X\^Y\^Z\^[\^\\^]\^^\^_ !\"#$%&'()*+,-./0123456789:;<=>?@ABC..."
+" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abc"
+" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abc..."
+0.000000e+00 1.500000e+00 -2.250000e+00 1.000000e+10 3.000000e-05 3.333333e-01 
+empty: [1: ]
+low 0: [0: 5, 6]
+three: [1: 1, 2, 3]
+neg low: [-3: 9]
+four: [1..4: 1, 2, 3, 4]
+three: [1: 1, 2, 3]
+ten: [5..14: 1, 2, 3, 4, ...]
+empty: [7: ]
+nested: [1: [1: 1, 2], [1: ], [1: 3]]
+depth 5: [1: [1: [1: [1: [1: ...]]]]]
+variant at depth 5: [1: [1: [1: [1: <...>]]]]
+oneof at depth 5: [1: [1: [1: [1: <...>]]]]
+struct at depth 5: [1: [1: [1: [1: {...}]]]]
+sequence at depth 5: [1: [1: [1: [1: [...]]]]]
+depth 5: [1: [1: [1: [1: [1: 1]]]]]
+seq: [4, 5, 6]
+empty seq: []
+long seq: [1, 2, 3, 4, ...]
+record: {alpha: "a", mid: true, zeta: 26}
+struct: {a: 2.500000e+00, b: 'x'}
+oneof: <num: 5>
+oneof: <none: nil>
+oneof: <text: "t">
+variant: <left: [1: 1, 2]>
+variant: <right: [3]>
+array of records: [1: {alpha: "a", mid: true, zeta: 26}, {alpha: "b\nc", mid: false, zeta: 1}]
+array of records: [1: {alpha: "a", mid: true, zeta: 26}, {alpha: "b\nc", mid: false, zeta: 1}]
+wide record: {a: 1, b: 2, c: 3, d: 4, ...}
+lines: [1: [1: 1,
+               2],
+           [1: 3,
+               4]]
+record: [1: {alpha: "a",
+             mid: true,
+             zeta: 26},
+            {alpha: "b\nc",
+             mid: false,
+             zeta: 1}]
+depth=0 hpos=0 indent=0 max_depth=2 max_width=3 flat=false wrap=false
+abc(
+start=true depth=1 hpos=4 indent=4
+;
+ x[{...}],
+ ,
+ ...)
+true true true false false true true true false false true depth=0
+L      R  toolong|
+hpos after newline=0
+putleft negative_field_width
+putright negative_field_width
+putspace negative_field_width
+line_length no_limit
+page_length no_limit
+equal true false
+primary 4 4 false same=true
+[1..5: 1,
+       2,
+       3,
+       4,
+       ...]
+file: [1: [1: 1,
+file:         2],
+file:     [1: 3]]
+read stream: illegal_stream
+file_name: d/n.s.o
+file_name: /x
+file_spec: a/b.c
+date: 9 February 1987 13:05:07
+time: 1:02:03:04.005006
+stream: stream[W /dev/p]
+pstream: pstream[20d 100w i s /dev/p]
+pstream: pstream[4d 4w f s /dev/p]

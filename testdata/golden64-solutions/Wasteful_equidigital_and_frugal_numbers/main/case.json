@@ -1,0 +1,9 @@
+{
+ "task": "Wasteful, equidigital and frugal numbers",
+ "url": "https://rosettacode.org/wiki/Wasteful%2C_equidigital_and_frugal_numbers",
+ "unit": "main",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "098664fbb39edeb38e069aeab69b79785c3f1b18",
+ "exit_status": 0,
+ "seconds": 0.9
+}

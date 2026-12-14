@@ -1,0 +1,2 @@
+RPG attributes generator
+https://rosettacode.org/wiki/RPG_attributes_generator

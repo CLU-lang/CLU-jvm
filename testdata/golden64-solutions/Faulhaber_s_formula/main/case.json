@@ -1,0 +1,9 @@
+{
+ "task": "Faulhaber's formula",
+ "url": "https://rosettacode.org/wiki/Faulhaber%27s_formula",
+ "unit": "main",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "098664fbb39edeb38e069aeab69b79785c3f1b18",
+ "exit_status": 0,
+ "seconds": 0.43
+}

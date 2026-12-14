@@ -1,0 +1,122 @@
+% Rosetta Code: Bron-Kerbosch algorithm
+% https://rosettacode.org/wiki/Bron%E2%80%93Kerbosch_algorithm
+% The algorithm with pivoting, as in the task's pseudocode: the pivot is the
+% vertex of P and X with the most neighbours, and only cliques of more than
+% two vertices are reported, sorted, as in the Java solution. Vertex sets
+% are sorted arrays of names.
+
+set = array[string]
+
+contains = proc (s: set, v: string) returns (bool)
+    for x: string in set$elements(s) do
+        if x = v then return (true) end
+        end
+    return (false)
+    end contains
+
+% s with v in its place (s stays sorted)
+with = proc (s: set, v: string) returns (set)
+    r: set := set$new()
+    added: bool := false
+    for x: string in set$elements(s) do
+        if ~added cand v < x then
+            set$addh(r, v)
+            added := true
+            end
+        set$addh(r, x)
+        end
+    if ~added then set$addh(r, v) end
+    return (r)
+    end with
+
+without = proc (s: set, v: string) returns (set)
+    r: set := set$new()
+    for x: string in set$elements(s) do
+        if x ~= v then set$addh(r, x) end
+        end
+    return (r)
+    end without
+
+intersect = proc (s, t: set) returns (set)
+    r: set := set$new()
+    for x: string in set$elements(s) do
+        if contains(t, x) then set$addh(r, x) end
+        end
+    return (r)
+    end intersect
+
+graph = record[names: set, neighbours: array[set]]
+
+neighbours = proc (g: graph, v: string) returns (set)
+    for i: int in set$indexes(g.names) do
+        if g.names[i] = v then return (g.neighbours[i]) end
+        end
+    return (set$new())
+    end neighbours
+
+bron_kerbosch = proc (g: graph, r, p, x: set, cliques: array[set])
+    if set$empty(p) cand set$empty(x) then
+        if set$size(r) > 2 then array[set]$addh(cliques, r) end
+        return
+        end
+    pivot: string := ""
+    best: int := -1
+    for v: string in set$elements(p) do
+        if set$size(neighbours(g, v)) > best then pivot, best := v, set$size(neighbours(g, v)) end
+        end
+    for v: string in set$elements(x) do
+        if set$size(neighbours(g, v)) > best then pivot, best := v, set$size(neighbours(g, v)) end
+        end
+    for v: string in set$elements(p) do
+        if contains(neighbours(g, pivot), v) then continue end
+        bron_kerbosch(g, with(r, v), intersect(p, neighbours(g, v)), intersect(x, neighbours(g, v)),
+                      cliques)
+        p := without(p, v)
+        x := with(x, v)
+        end
+    end bron_kerbosch
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    edges: sequence[string] := sequence[string]$["a", "b", "b", "a", "a", "c", "c", "a", "b", "c",
+                                                 "c", "b", "d", "e", "e", "d", "d", "f", "f", "d",
+                                                 "e", "f", "f", "e"]
+    g: graph := graph${names: set$new(), neighbours: array[set]$new()}
+    for i: int in int$from_to_by(1, sequence[string]$size(edges), 2) do
+        if ~contains(g.names, edges[i]) then g.names := with(g.names, edges[i]) end
+        end
+    for n: string in set$elements(g.names) do
+        ns: set := set$new()
+        for i: int in int$from_to_by(1, sequence[string]$size(edges), 2) do
+            if edges[i] = n then ns := with(ns, edges[i + 1]) end
+            end
+        array[set]$addh(g.neighbours, ns)
+        end
+    cliques: array[set] := array[set]$new()
+    bron_kerbosch(g, set$new(), g.names, set$new(), cliques)
+    % the cliques in lexicographic order
+    for i: int in array[set]$indexes(cliques) do
+        j: int := i
+        while j > 1 cand show(cliques[j]) < show(cliques[j - 1]) do
+            c: set := cliques[j]
+            cliques[j] := cliques[j - 1]
+            cliques[j - 1] := c
+            j := j - 1
+            end
+        end
+    line: string := "["
+    for i: int in array[set]$indexes(cliques) do
+        if i > 1 then line := line || ", " end
+        line := line || show(cliques[i])
+        end
+    stream$putl(po, line || "]")
+    end start_up
+
+show = proc (s: set) returns (string)
+    r: string := "["
+    for i: int in set$indexes(s) do
+        if i > 1 then r := r || ", " end
+        r := r || s[i]
+        end
+    return (r || "]")
+    end show

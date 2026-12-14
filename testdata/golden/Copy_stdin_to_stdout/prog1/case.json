@@ -1,0 +1,12 @@
+{
+ "task": "Copy stdin to stdout",
+ "url": "https://rosettacode.org/wiki/Copy_stdin_to_stdout",
+ "unit": "prog1",
+ "oracle": "oracle32",
+ "oracle_commit": "8aafef9e55fee5d8f3a04fab25e8cda60e3b32fb",
+ "pclu_flags": [],
+ "exit_status": 0,
+ "seconds": 0.01,
+ "page_output": "none",
+ "oracle64_jon": "same"
+}

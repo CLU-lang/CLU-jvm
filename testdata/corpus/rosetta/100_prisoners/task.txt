@@ -1,0 +1,2 @@
+100 prisoners
+https://rosettacode.org/wiki/100_prisoners

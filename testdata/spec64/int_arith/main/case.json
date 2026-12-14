@@ -1,0 +1,6 @@
+{
+ "test": "int_arith",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), Appendix II.3",
+ "note": "add, sub (inline and called), mul, div, mod, minus, abs on boundary values",
+ "exit_status": 0
+}

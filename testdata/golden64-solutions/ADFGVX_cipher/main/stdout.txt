@@ -1,0 +1,17 @@
+The 6 x 6 Polybius square:
+ | A D F G V X
+--------------
+A| C H B 9 A T
+D| 6 S F P U M
+F| I Y 8 0 R K
+G| N 1 3 V X G
+V| Z D W 4 O J
+X| 5 L 2 7 Q E
+
+The key is PANTHEISM
+
+Plaintext: ATTACKAT1200AM
+
+Encrypted: VFF XAG AVF AXA ADD AXF AAXX VGV XAG
+
+Decrypted: ATTACKAT1200AM

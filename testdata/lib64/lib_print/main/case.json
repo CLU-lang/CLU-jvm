@@ -1,0 +1,6 @@
+{
+ "test": "lib_print",
+ "source": "oracle64-jon (scripts/make_lib_tests.py)",
+ "note": "pstream and the print operations of the built-in and library types",
+ "exit_status": 0
+}

@@ -1,0 +1,45 @@
+% Array bounds must stay ints (reference manual II.7): operations that would make High
+% (or Low) of a non-empty array leave the range signal failure and change nothing.
+% Also int$parse: bad_format before overflow (docs/pclu-notes.md, Arrays and Integers).
+start_up = proc ()
+    ai = array[int]
+    po: stream := stream$primary_output()
+    big: int := int$parse("2147483647")
+    least: int := -big - 1
+    show(po, "constructor", ai$[big: 1, 2])
+       except when failure (s: string): stream$putl(po, "constructor" || ": failure " || s) end
+    show(po, "constructor fits", ai$[big: 1])
+       except when failure (s: string): stream$putl(po, "constructor fits" || ": failure " || s) end
+    show(po, "create least", ai$create(least))
+       except when failure (s: string): stream$putl(po, "create least" || ": failure " || s) end
+    show(po, "fill", ai$fill(big, 2, 0))
+       except when failure (s: string): stream$putl(po, "fill" || ": failure " || s) end
+    show(po, "fill fits", ai$fill(big - 1, 2, 0))
+       except when failure (s: string): stream$putl(po, "fill fits" || ": failure " || s) end
+    show(po, "fill 1500000000", ai$fill(1500000000, 1, 7))
+       except when failure (s: string): stream$putl(po, "fill 1500000000" || ": failure " || s) end
+    a: ai := ai$[big: 1]
+    ai$addh(a, 2)
+       except when failure (s: string): stream$putl(po, "addh: failure " || s) end
+    show(po, "after addh", a)
+       except when failure (s: string): stream$putl(po, "after addh" || ": failure " || s) end
+    b: ai := ai$[least: 1]
+    ai$addl(b, 0)
+       except when failure (s: string): stream$putl(po, "addl: failure " || s) end
+    show(po, "after addl", b)
+       except when failure (s: string): stream$putl(po, "after addl" || ": failure " || s) end
+    c: ai := ai$[1, 2, 3]
+    ai$set_low(c, big - 1)
+       except when failure (s: string): stream$putl(po, "set_low: failure " || s) end
+    show(po, "after set_low", c)
+       except when failure (s: string): stream$putl(po, "after set_low" || ": failure " || s) end
+    for s: string in sequence[string]$elements(sequence[string]$["2500000000.5", "99999999999x", "2147483648", "-2147483648", "12a"]) do
+        stream$putl(po, s || ": " || int$unparse(int$parse(s)))
+           except others (e: string): stream$putl(po, s || ": " || e) end
+        end
+    end start_up
+
+show = proc (po: stream, what: string, a: array[int])
+    stream$putl(po, what || ": low " || int$unparse(array[int]$low(a)) || " high "
+                    || int$unparse(array[int]$high(a)) || " size " || int$unparse(array[int]$size(a)))
+    end show

@@ -1,0 +1,167 @@
+% Rosetta Code: Compiler/lexical analyzer
+% https://rosettacode.org/wiki/Compiler/lexical_analyzer
+% Reads the program from standard input and writes one token per line:
+% line, column, token name and, for identifiers, integers (character
+% literals included) and strings, the value; the format is that of the C
+% reference solution. An error stops the scan with a message.
+
+lexer = cluster is create, next
+    rep = record[text: string, pos, line, col: int]
+
+    create = proc (text: string) returns (cvt)
+        return (rep${text: text, pos: 1, line: 1, col: 1})
+        end create
+
+    peek = proc (l: rep, k: int) returns (char)
+        if l.pos + k > string$size(l.text) then return ('\000') end
+        return (l.text[l.pos + k])
+        end peek
+
+    advance = proc (l: rep) returns (char)
+        c: char := l.text[l.pos]
+        l.pos := l.pos + 1
+        if c = '\n' then
+            l.line := l.line + 1
+            l.col := 1
+        else
+            l.col := l.col + 1
+            end
+        return (c)
+        end advance
+
+    at_end = proc (l: rep) returns (bool)
+        return (l.pos > string$size(l.text))
+        end at_end
+
+    is_alpha = proc (c: char) returns (bool)
+        return ((c >= 'a' cand c <= 'z') cor (c >= 'A' cand c <= 'Z') cor c = '_')
+        end is_alpha
+
+    is_digit = proc (c: char) returns (bool)
+        return (c >= '0' cand c <= '9')
+        end is_digit
+
+    % Skip white space and comments.
+    skip = proc (l: rep) signals (error(string))
+        while ~at_end(l) do
+            c: char := peek(l, 0)
+            if c = ' ' cor c = '\t' cor c = '\n' cor c = '\r' then
+                advance(l)
+            elseif c = '/' cand peek(l, 1) = '*' then
+                advance(l)
+                advance(l)
+                while true do
+                    if at_end(l) then signal error("EOF in comment") end
+                    if peek(l, 0) = '*' cand peek(l, 1) = '/' then
+                        advance(l)
+                        advance(l)
+                        break
+                        end
+                    advance(l)
+                    end
+            else
+                return
+                end
+            end
+        end skip
+
+    % An escape sequence after a backslash: \n or \\.
+    escape = proc (l: rep) returns (char) signals (error(string))
+        c: char := advance(l)
+        if c = 'n' then return ('\n') end
+        if c = '\\' then return ('\\') end
+        signal error("Unknown escape sequence \\" || string$c2s(c))
+        end escape
+
+    % The next token: line, column, name and value ("" if none).
+    next = proc (l: cvt) returns (int, int, string, string) signals (error(string))
+        skip(l) resignal error
+        line: int := l.line
+        col: int := l.col
+        if at_end(l) then return (line, col, "End_of_input", "") end
+        c: char := advance(l)
+        if is_alpha(c) then
+            s: string := string$c2s(c)
+            while is_alpha(peek(l, 0)) cor is_digit(peek(l, 0)) do s := s || string$c2s(advance(l)) end
+            if s = "if" then return (line, col, "Keyword_if", "")
+            elseif s = "else" then return (line, col, "Keyword_else", "")
+            elseif s = "while" then return (line, col, "Keyword_while", "")
+            elseif s = "print" then return (line, col, "Keyword_print", "")
+            elseif s = "putc" then return (line, col, "Keyword_putc", "")
+            end
+            return (line, col, "Identifier", s)
+        elseif is_digit(c) then
+            s: string := string$c2s(c)
+            while is_digit(peek(l, 0)) do s := s || string$c2s(advance(l)) end
+            if is_alpha(peek(l, 0)) then signal error("Invalid number: " || s || string$c2s(peek(l, 0))) end
+            return (line, col, "Integer", s)
+        elseif c = '\'' then
+            if peek(l, 0) = '\'' then signal error("Empty character constant") end
+            v: char := advance(l)
+            if v = '\\' then v := escape(l) resignal error end
+            if advance(l) ~= '\'' then signal error("Multi-character constant") end
+            return (line, col, "Integer", int$unparse(char$c2i(v)))
+        elseif c = '"' then
+            s: string := "\""
+            while true do
+                if at_end(l) then signal error("EOF while scanning string literal") end
+                d: char := advance(l)
+                if d = '\n' then signal error("EOL while scanning string literal") end
+                s := s || string$c2s(d)
+                if d = '"' then break end
+                end
+            return (line, col, "String", s)
+            end
+        two: string := string$c2s(c) || string$c2s(peek(l, 0))
+        names: sequence[string] := sequence[string]$["<=", "Op_lessequal", ">=", "Op_greaterequal",
+            "==", "Op_equal", "!=", "Op_notequal", "&&", "Op_and", "||", "Op_or"]
+        for i: int in int$from_to_by(1, sequence[string]$size(names), 2) do
+            if names[i] = two then
+                advance(l)
+                return (line, col, names[i + 1], "")
+                end
+            end
+        singles: string := "*/%+-<>=!(){};,"
+        single_names: sequence[string] := sequence[string]$["Op_multiply", "Op_divide", "Op_mod",
+            "Op_add", "Op_subtract", "Op_less", "Op_greater", "Op_assign", "Op_not", "LeftParen",
+            "RightParen", "LeftBrace", "RightBrace", "Semicolon", "Comma"]
+        k: int := string$indexc(c, singles)
+        if k > 0 then return (line, col, single_names[k], "") end
+        signal error("Unrecognized character '" || string$c2s(c) || "'")
+        end next
+    end lexer
+
+pad_left = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad_left
+
+pad_right = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := s || " " end
+    return (s)
+    end pad_right
+
+start_up = proc ()
+    input: stream := stream$primary_input()
+    po: stream := stream$primary_output()
+    text: string := ""
+    while true do
+        text := text || stream$getl(input) || "\n"
+           except when end_of_file: break end
+        end
+    l: lexer := lexer$create(text)
+    while true do
+        line, col: int, name, value: string := lexer$next(l)
+           except when error (why: string):
+               stream$putl(po, "Error: " || why)
+               return
+           end
+        out: string := pad_left(int$unparse(line), 5) || "  " || pad_left(int$unparse(col), 5) || " "
+        if name = "Integer" then out := out || pad_right(name, 14) || " " || pad_left(value, 7)
+        elseif string$empty(value) then out := out || name
+        else out := out || pad_right(name, 14) || " " || value
+        end
+        stream$putl(po, out)
+        if name = "End_of_input" then break end
+        end
+    end start_up

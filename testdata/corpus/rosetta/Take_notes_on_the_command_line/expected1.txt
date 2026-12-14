@@ -1,0 +1,17 @@
+$ ls
+notes
+$ ./notes
+
+$ ./notes This is a test
+$ ./notes This is another test
+$ ./notes Note that this is a test
+$ ./notes
+12/15/2021 11:18:50 AM
+        This is a test
+12/15/2021 11:18:52 AM
+        This is another test
+12/15/2021 11:19:00 AM
+        Note that this is a test
+
+$ ls
+notes  notes.txt

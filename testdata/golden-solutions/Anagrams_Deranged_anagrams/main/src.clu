@@ -1,0 +1,97 @@
+% Rosetta Code: Anagrams/Deranged anagrams
+% https://rosettacode.org/wiki/Anagrams/Deranged_anagrams
+% Reads unixdict.txt from the current directory. Each word gets its
+% letters in sorted order as a key; after sorting by key, the anagrams are
+% neighbours, and the longest pair of them without a letter in the same
+% place is the answer.
+
+entry = struct[key, word: string]
+
+sorted_letters = proc (w: string) returns (string)
+    a: array[char] := string$s2ac(w)
+    for i: int in array[char]$indexes(a) do
+        j: int := i
+        while j > 1 cand a[j - 1] > a[j] do
+            c: char := a[j]
+            a[j] := a[j - 1]
+            a[j - 1] := c
+            j := j - 1
+            end
+        end
+    return (string$ac2s(a))
+    end sorted_letters
+
+% Bottom-up merge sort by key, then word.
+sort = proc (a: array[entry])
+    n: int := array[entry]$size(a)
+    src: array[entry] := array[entry]$copy(a)
+    dst: array[entry] := array[entry]$copy(a)
+    array[entry]$set_low(src, 0)
+    array[entry]$set_low(dst, 0)
+    width: int := 1
+    while width < n do
+        i: int := 0
+        while i < n do
+            mid: int := int$min(i + width, n)
+            hi: int := int$min(i + 2 * width, n)
+            l: int := i
+            r: int := mid
+            for k: int in int$from_to(i, hi - 1) do
+                if r >= hi cor (l < mid cand (src[l].key < src[r].key
+                                              cor (src[l].key = src[r].key cand src[l].word <= src[r].word))) then
+                    dst[k] := src[l]
+                    l := l + 1
+                else
+                    dst[k] := src[r]
+                    r := r + 1
+                    end
+                end
+            i := hi
+            end
+        src, dst := dst, src
+        width := 2 * width
+        end
+    lo: int := array[entry]$low(a)
+    for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
+    end sort
+
+deranged = proc (a, b: string) returns (bool)
+    for i: int in int$from_to(1, string$size(a)) do
+        if a[i] = b[i] then return (false) end
+        end
+    return (true)
+    end deranged
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    input: stream := stream$open(file_name$parse("unixdict.txt"), "read")
+    entries: array[entry] := array[entry]$new()
+    while true do
+        w: string := stream$getl(input)
+           except when end_of_file: break end
+        array[entry]$addh(entries, entry${key: sorted_letters(w), word: w})
+        end
+    stream$close(input)
+    sort(entries)
+    best_a: string := ""
+    best_b: string := ""
+    i: int := 1
+    n: int := array[entry]$size(entries)
+    while i <= n do
+        j: int := i
+        while j < n cand entries[j + 1].key = entries[i].key do j := j + 1 end
+        if string$size(entries[i].word) > string$size(best_a) then
+            for x: int in int$from_to(i, j - 1) do
+                for y: int in int$from_to(x + 1, j) do
+                    if deranged(entries[x].word, entries[y].word) cand
+                       string$size(entries[x].word) > string$size(best_a) then
+                        best_a := entries[x].word
+                        best_b := entries[y].word
+                        end
+                    end
+                end
+            end
+        i := j + 1
+        end
+    stream$putl(po, best_a || " " || best_b)
+    end start_up

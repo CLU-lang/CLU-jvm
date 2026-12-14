@@ -1,0 +1,88 @@
+% Rosetta Code: Earliest difference between prime gaps
+% https://rosettacode.org/wiki/Earliest_difference_between_prime_gaps
+% Records where each gap between consecutive primes first occurs, and for
+% each magnitude m = 10, 100, ... 10^8 finds the first two gaps that
+% differ by 2 whose first occurrences are more than m apart. The primes
+% come from an iterator over a segmented sieve of the odd numbers, so no
+% limit has to be fixed in advance. Output as in the Java solution.
+
+% All primes, in order.
+primes = iter () yields (int)
+    seg = 65536                     % odd numbers per segment
+    yield (2)
+    base: array[int] := array[int]$new()   % odd primes for sieving
+    lo: int := 3                    % the first odd number of the segment
+    next_base: int := 3             % the next odd number to test for base
+    while true do
+        hi: int := lo + 2 * seg     % the segment holds lo, lo+2, ..., hi-2
+        % extend the sieving primes up to sqrt(hi)
+        while next_base * next_base < hi do
+            prime: bool := true
+            for p: int in array[int]$elements(base) do
+                if p * p > next_base then break end
+                if next_base // p = 0 then
+                    prime := false
+                    break
+                    end
+                end
+            if prime then array[int]$addh(base, next_base) end
+            next_base := next_base + 2
+            end
+        composite: array[bool] := array[bool]$fill(0, seg, false)
+        for p: int in array[int]$elements(base) do
+            if p * p >= hi then break end
+            % the first odd multiple of p in the segment, at least p*p
+            m: int := int$max(p * p, (lo + p - 1) / p * p)
+            if m // 2 = 0 then m := m + p end
+            for k: int in int$from_to_by((m - lo) / 2, seg - 1, p) do
+                composite[k] := true
+                end
+            end
+        for k: int in int$from_to(0, seg - 1) do
+            if ~composite[k] then yield (lo + 2 * k) end
+            end
+        lo := hi
+        end
+    end primes
+
+commas = proc (n: int) returns (string)
+    s: string := int$unparse(n)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+        end
+    return (s || r)
+    end commas
+
+start_up = proc ()
+    limit = 100000000
+    po: stream := stream$primary_output()
+    start: array[int] := array[int]$fill(1, 1000, 0)   % start[g] of gap g
+    m: int := 10
+    gap: int := 2
+    prev: int := 0
+    for p: int in primes() do
+        if prev > 0 then
+            g: int := p - prev
+            if start[g] = 0 then start[g] := prev end
+            end
+        prev := p
+        % report every magnitude that the known gap starts settle
+        while start[gap] > 0 cand start[gap + 2] > 0 do
+            d: int := int$abs(start[gap + 2] - start[gap])
+            if d > m then
+                stream$putl(po, "Earliest difference > " || commas(m) ||
+                                " between adjacent prime gap starting primes:")
+                stream$putl(po, "Gap " || commas(gap) || " starts at " || commas(start[gap]) ||
+                                ", gap " || commas(gap + 2) || " starts at " ||
+                                commas(start[gap + 2]) || ", difference is " || commas(d) || ".")
+                stream$putl(po, "")
+                if m = limit then return end
+                m := m * 10
+            else
+                gap := gap + 2
+            end
+            end
+        end
+    end start_up

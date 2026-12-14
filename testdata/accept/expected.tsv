@@ -1,0 +1,14 @@
+case	expected	marked lines	oracle line	oracle message
+assign/parallel_assignment.clu	accept	-	-	-
+clusters/cluster.clu	accept	-	-	-
+constructors/constructors.clu	accept	-	-	-
+equates/constants.clu	accept	-	-	-
+folding/not_folded.clu	accept	-	-	-
+names/declared_before_use.clu	accept	-	-	-
+names/separate_modules.clu	accept	-	-	-
+names/sequential_loops.clu	accept	-	-	-
+params/where_satisfied.clu	accept	-	-	-
+signals/exit_caught.clu	accept	-	-	-
+signals/handlers.clu	accept	-	-	-
+signals/unhandled_signal.clu	accept	-	-	-
+tagcase/others_for_missing_tags.clu	accept	-	-	-

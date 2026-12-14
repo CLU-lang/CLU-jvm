@@ -1,0 +1,65 @@
+% Rosetta Code: Mayan calendar
+% https://rosettacode.org/wiki/Mayan_calendar
+% Same output as the Java solution, with the GMT correlation: 21 December
+% 2012 is 13.0.0.0.0 in the Long Count, 4 Ajaw 3 K'ank'in G9. Every other
+% date follows from the number of days since then.
+
+tzolkin = sequence[string]$["Imix'", "Ik'", "Ak'bal", "K'an", "Chikchan", "Kimi", "Manik'",
+                            "Lamat", "Muluk", "Ok", "Chuwen", "Eb", "Ben", "Hix", "Men", "K'ib'",
+                            "Kaban", "Etz'nab'", "Kawak", "Ajaw"]
+haab = sequence[string]$["Pop", "Wo'", "Sip", "Sotz'", "Sek", "Xul", "Yaxk'in", "Mol", "Ch'en",
+                         "Yax", "Sak'", "Keh", "Mak", "K'ank'in", "Muwan", "Pax", "K'ayab",
+                         "Kumk'u", "Wayeb'"]
+
+% Days since 1 March of year 0 in the proleptic Gregorian calendar.
+day_number = proc (y, m, d: int) returns (int)
+    if m < 3 then
+        y := y - 1
+        m := m + 12
+        end
+    return (365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 1)
+    end day_number
+
+two = proc (n: int) returns (string)
+    if n < 10 then return ("0" || int$unparse(n)) end
+    return (int$unparse(n))
+    end two
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := s || " " end
+    return (s)
+    end pad
+
+% "2012-12-21" -> its row of the table
+mayan = proc (date: string) returns (string)
+    y: int := int$parse(string$substr(date, 1, 4))
+    m: int := int$parse(string$substr(date, 6, 2))
+    d: int := int$parse(string$substr(date, 9, 2))
+    days: int := day_number(y, m, d) - day_number(2012, 12, 21)
+    count: int := 13 * 144000 + days
+    long: string := ""
+    for unit: int in sequence[int]$elements(sequence[int]$[144000, 7200, 360, 20, 1]) do
+        if ~string$empty(long) then long := long || "." end
+        long := long || two(count / unit)
+        count := count // unit
+        end
+    tz: string := int$unparse((3 + days) // 13 + 1) || " " || tzolkin[(19 + days) // 20 + 1]
+    p: int := (263 + days) // 365    % 3 K'ank'in is day 3 of month 13 (from 0)
+    h: string
+    if p // 20 = 0 then h := "Chum " || haab[p / 20 + 1]
+    else h := int$unparse(p // 20) || " " || haab[p / 20 + 1]
+    end
+    lord: string := "G" || int$unparse((8 + days) // 9 + 1)
+    return (pad(date, 15) || pad(long, 19) || pad(tz, 12) || pad(h, 18) || lord)
+    end mayan
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "Gregorian      Long Count         Tzolk'in    Haab'         Lords of the Night")
+    stream$putl(po, "------------------------------------------------------------------------------")
+    for date: string in sequence[string]$elements(sequence[string]$[
+            "2004-06-19", "2012-12-18", "2012-12-21", "2019-01-19", "2019-03-27",
+            "2020-02-29", "2020-03-01", "2071-05-16", "2020-02-02"]) do
+        stream$putl(po, mayan(date))
+        end
+    end start_up

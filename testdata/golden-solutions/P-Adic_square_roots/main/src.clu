@@ -1,0 +1,155 @@
+% Rosetta Code: P-Adic square roots
+% https://rosettacode.org/wiki/P-Adic_square_roots
+% After the Java solution, with bigints throughout, so no evaluation of
+% f(x) = b x^2 - a can overflow. A p-adic number is kept as a unit u modulo
+% p^N and an order k (the number is u * p^k); N = 30 digits are computed.
+% The square of the root is turned back into a rational number with
+% Lagrange's (Gauss's) lattice basis reduction.
+
+bi = proc (n: int) returns (bigint)
+    return (bigint$i2bi(n))
+    end bi
+
+padic = record[p, order: int, unit: bigint]    % unit modulo p^digits
+
+digits = 30
+
+modulus = proc (p: int) returns (bigint)
+    return (bi(p) ** bi(digits))
+    end modulus
+
+% The square root of a/b (a, b not divisible by p) modulo p^digits.
+unit_root = proc (p, a, b: int) returns (bigint) signals (no_root)
+    m: bigint := modulus(p)
+    if p = 2 then
+        % as in the Java solution: x := x + 2^(v-1), where 2^v divides b x^2 - a
+        if (a * b) // 8 ~= 1 then signal no_root end
+        mm: bigint := m * bi(4)
+        x: bigint := bi(1)
+        while true do
+            f: bigint := bi(b) * x * x - bi(a)
+            if f = bi(0) then break end
+            v: int := 0
+            while f // bi(2) = bi(0) do
+                f := f / bi(2)
+                v := v + 1
+                end
+            if v - 1 >= digits + 1 then break end
+            x := x + bi(2) ** bi(v - 1)
+            end
+        return (x // m)
+        end
+    % odd p: a first digit, then Newton's (Hensel's) lifting one digit at a time
+    x1: int := 0
+    for i: int in int$from_to(1, p - 1) do
+        if (b * i * i - a) // p = 0 then x1 := i break end
+        end
+    if x1 = 0 then signal no_root end
+    c: int := 0    % the inverse of f'(x1) = 2 b x1 modulo p
+    for i: int in int$from_to(1, p - 1) do
+        if (2 * b * x1 * i) // p = 1 then c := i break end
+        end
+    x: bigint := bi(x1)
+    pk: bigint := bi(p)
+    for k: int in int$from_to(2, digits) do
+        pk := pk * bi(p)
+        x := (x - bi(c) * (bi(b) * x * x - bi(a))) // pk
+        end
+    return (x)
+    end unit_root
+
+square_root = proc (p, a, b: int) returns (padic) signals (no_root)
+    order: int := 0
+    while a // p = 0 do a := a / p order := order + 1 end
+    while b // p = 0 do b := b / p order := order - 1 end
+    if order // 2 ~= 0 then signal no_root end
+    return (padic${p: p, order: order / 2, unit: unit_root(p, a, b)})
+       resignal no_root
+    end square_root
+
+negate = proc (x: padic) returns (padic)
+    return (padic${p: x.p, order: x.order, unit: (bi(0) - x.unit) // modulus(x.p)})
+    end negate
+
+multiply = proc (x, y: padic) returns (padic)
+    return (padic${p: x.p, order: x.order + y.order, unit: (x.unit * y.unit) // modulus(x.p)})
+    end multiply
+
+% The digits, most significant first, with the p-adic point.
+show = proc (x: padic) returns (string)
+    ds: array[char] := array[char]$[]
+    u: bigint := x.unit
+    for i: int in int$from_to(1, digits) do
+        d: int := bigint$bi2i(u // bi(x.p))
+        array[char]$addl(ds, "0123456789"[d + 1])
+        u := u / bi(x.p)
+        end
+    s: string := string$ac2s(ds)
+    if x.order >= 0 then
+        for i: int in int$from_to(1, x.order) do s := s || "0" end
+        return ("..." || s || ".0")
+        end
+    n: int := string$size(s)
+    s := string$substr(s, 1, n + x.order) || "." || string$rest(s, n + x.order + 1)
+    while s[string$size(s)] = '0' do s := string$substr(s, 1, string$size(s) - 1) end
+    return ("..." || s)
+    end show
+
+% round(a / b) for b > 0
+round_div = proc (a, b: bigint) returns (bigint)
+    return ((bi(2) * a + b) / (bi(2) * b))
+    end round_div
+
+% The rational number x / y with x = y * unit (mod p^digits) and the
+% shortest (x, y): Gauss's reduction of the lattice basis (M, 0), (unit, 1).
+to_rational = proc (z: padic) returns (string)
+    m: bigint := modulus(z.p)
+    ux: bigint := m
+    uy: bigint := bi(0)
+    vx: bigint := z.unit
+    vy: bigint := bi(1)
+    while true do
+        nu: bigint := ux * ux + uy * uy
+        nv: bigint := vx * vx + vy * vy
+        if nv < nu then
+            ux, vx := vx, ux
+            uy, vy := vy, uy
+            nu, nv := nv, nu
+            end
+        q: bigint := round_div(ux * vx + uy * vy, nu)
+        if q = bi(0) then break end
+        vx := vx - q * ux
+        vy := vy - q * uy
+        end
+    x: bigint := ux
+    y: bigint := uy
+    if y < bi(0) then x := bi(0) - x y := bi(0) - y end
+    if z.order > 0 then x := x * bi(z.p) ** bi(z.order) end
+    if z.order < 0 then y := y * bi(z.p) ** bi(-z.order) end
+    return (bigint$unparse(x) || " / " || bigint$unparse(y))
+    end to_rational
+
+start_up = proc ()
+    test = struct[p, a, b: int]
+    po: stream := stream$primary_output()
+    for t: test in sequence[test]$elements(sequence[test]$[test${p: 2, a: 497, b: 10496},
+                                                          test${p: 3, a: 15403, b: 26685},
+                                                          test${p: 7, a: -19, b: 1},
+                                                          test${p: 5, a: 2, b: 1}]) do
+        stream$putl(po, "Number: " || int$unparse(t.a) || " / " || int$unparse(t.b) || " in "
+                        || int$unparse(t.p) || "-adic")
+        r: padic := square_root(t.p, t.a, t.b)
+           except when no_root:
+               stream$putl(po, "    has no square root in the " || int$unparse(t.p) || "-adic numbers")
+               stream$putl(po, "")
+               continue
+           end
+        stream$putl(po, "The two square roots are:")
+        stream$putl(po, "    " || show(r))
+        stream$putl(po, "    " || show(negate(r)))
+        sq: padic := multiply(r, r)
+        stream$putl(po, "The p-adic value is " || show(sq))
+        stream$putl(po, "The rational value is " || to_rational(sq))
+        stream$putl(po, "")
+        end
+    end start_up

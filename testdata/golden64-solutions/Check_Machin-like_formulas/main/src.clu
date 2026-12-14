@@ -1,0 +1,157 @@
+% Rosetta Code: Check Machin-like formulas
+% https://rosettacode.org/wiki/Check_Machin-like_formulas
+% Parses each formula from text, "pi/4 = 2*arctan(1/3) + arctan(1/7)",
+% and computes tan of the right hand side exactly with bigint fractions:
+% tan(n x) by doubling and adding, tan(x + y) = (tan x + tan y) /
+% (1 - tan x tan y), and tan(-x) = -tan x. A correct formula gives 1.
+% Output as in the Java solution.
+
+big = bigint
+
+% A fraction n/d in lowest terms, d > 0.
+frac = cluster is make, add, mul, sub, div, minus, equal, unparse
+    rep = struct[n, d: big]
+
+    gcd = proc (a, b: big) returns (big)
+        zero: big := big$i2bi(0)
+        if a < zero then a := -a end
+        if b < zero then b := -b end
+        while b ~= zero do a, b := b, a // b end
+        return (a)
+        end gcd
+
+    make = proc (n, d: big) returns (cvt)
+        if d < big$i2bi(0) then n, d := -n, -d end
+        g: big := gcd(n, d)
+        return (rep${n: n / g, d: d / g})
+        end make
+
+    add = proc (a, b: cvt) returns (frac)
+        return (make(a.n * b.d + b.n * a.d, a.d * b.d))
+        end add
+
+    sub = proc (a, b: cvt) returns (frac)
+        return (make(a.n * b.d - b.n * a.d, a.d * b.d))
+        end sub
+
+    mul = proc (a, b: cvt) returns (frac)
+        return (make(a.n * b.n, a.d * b.d))
+        end mul
+
+    div = proc (a, b: cvt) returns (frac)
+        return (make(a.n * b.d, a.d * b.n))
+        end div
+
+    minus = proc (a: cvt) returns (cvt)
+        return (rep${n: -a.n, d: a.d})
+        end minus
+
+    equal = proc (a, b: cvt) returns (bool)
+        return (a.n = b.n cand a.d = b.d)
+        end equal
+
+    unparse = proc (a: cvt) returns (string)
+        if a.d = big$i2bi(1) then return (big$unparse(a.n)) end
+        return (big$unparse(a.n) || " / " || big$unparse(a.d))
+        end unparse
+    end frac
+
+term = struct[coef, a, b: int]
+
+one = proc () returns (frac)
+    return (frac$make(big$i2bi(1), big$i2bi(1)))
+    end one
+
+% tan(x + y) from tan x and tan y
+tan_sum = proc (x, y: frac) returns (frac)
+    return ((x + y) / (one() - x * y))
+    end tan_sum
+
+% tan(n x) from t = tan x, for any integer n
+tan_mul = proc (t: frac, n: int) returns (frac)
+    if n < 0 then return (-tan_mul(t, -n)) end
+    r: frac := frac$make(big$i2bi(0), big$i2bi(1))
+    while n > 0 do
+        if n // 2 = 1 then r := tan_sum(r, t) end
+        t := tan_sum(t, t)
+        n := n / 2
+        end
+    return (r)
+    end tan_mul
+
+% The terms of "pi/4 = c1*arctan(a1/b1) + c2*arctan(a2/b2) - ...".
+parse = proc (s: string) returns (array[term]) signals (bad_formula)
+    i: int := string$indexc('=', s)
+    if i = 0 then signal bad_formula end
+    rest: string := ""
+    for c: char in string$chars(string$rest(s, i + 1)) do
+        if c ~= ' ' then rest := rest || string$c2s(c) end
+        end
+    terms: array[term] := array[term]$new()
+    i := 1
+    while i <= string$size(rest) do
+        sign: int := 1
+        if rest[i] = '+' then i := i + 1
+        elseif rest[i] = '-' then
+            sign := -1
+            i := i + 1
+        end
+        coef: int := 1
+        if rest[i] >= '0' cand rest[i] <= '9' then
+            coef := 0
+            while rest[i] >= '0' cand rest[i] <= '9' do
+                coef := coef * 10 + char$c2i(rest[i]) - char$c2i('0')
+                i := i + 1
+                end
+            if rest[i] ~= '*' then signal bad_formula end
+            i := i + 1
+            end
+        if string$substr(rest, i, 7) ~= "arctan(" then signal bad_formula end
+        i := i + 7
+        close: int := i
+        while rest[close] ~= ')' do close := close + 1 end
+        frac_text: string := string$substr(rest, i, close - i)
+        slash: int := string$indexc('/', frac_text)
+        if slash = 0 then signal bad_formula end
+        a: int := int$parse(string$substr(frac_text, 1, slash - 1))
+        b: int := int$parse(string$rest(frac_text, slash + 1))
+        array[term]$addh(terms, term${coef: sign * coef, a: a, b: b})
+        i := close + 1
+        end except when bounds, bad_format, overflow: signal bad_formula end
+    return (terms)
+    end parse
+
+start_up = proc ()
+    formulas = sequence[string]$[
+        "pi/4 = arctan(1/2) + arctan(1/3)",
+        "pi/4 = 2*arctan(1/3) + arctan(1/7)",
+        "pi/4 = 4*arctan(1/5) - arctan(1/239)",
+        "pi/4 = 5*arctan(1/7) + 2*arctan(3/79)",
+        "pi/4 = 5*arctan(29/278) + 7*arctan(3/79)",
+        "pi/4 = arctan(1/2) + arctan(1/5) + arctan(1/8)",
+        "pi/4 = 4*arctan(1/5) - arctan(1/70) + arctan(1/99)",
+        "pi/4 = 5*arctan(1/7) + 4*arctan(1/53) + 2*arctan(1/4443)",
+        "pi/4 = 6*arctan(1/8) + 2*arctan(1/57) + arctan(1/239)",
+        "pi/4 = 8*arctan(1/10) - arctan(1/239) - 4*arctan(1/515)",
+        "pi/4 = 12*arctan(1/18) + 8*arctan(1/57) - 5*arctan(1/239)",
+        "pi/4 = 16*arctan(1/21) + 3*arctan(1/239) + 4*arctan(3/1042)",
+        "pi/4 = 22*arctan(1/28) + 2*arctan(1/443) - 5*arctan(1/1393) - 10*arctan(1/11018)",
+        "pi/4 = 22*arctan(1/38) + 17*arctan(7/601) + 10*arctan(7/8149)",
+        "pi/4 = 44*arctan(1/57) + 7*arctan(1/239) - 12*arctan(1/682) + 24*arctan(1/12943)",
+        "pi/4 = 88*arctan(1/172) + 51*arctan(1/239) + 32*arctan(1/682) + 44*arctan(1/5357) + 68*arctan(1/12943)",
+        "pi/4 = 88*arctan(1/172) + 51*arctan(1/239) + 32*arctan(1/682) + 44*arctan(1/5357) + 68*arctan(1/12944)"]
+    po: stream := stream$primary_output()
+    for f: string in sequence[string]$elements(formulas) do
+        terms: array[term] := parse(f)
+        t: frac := frac$make(big$i2bi(0), big$i2bi(1))
+        line: string := "1 = "
+        for i: int in array[term]$indexes(terms) do
+            x: term := terms[i]
+            if i > 1 then line := line || " + " end
+            line := line || int$unparse(x.coef) || "*arctan(" || int$unparse(x.a) || "/" ||
+                    int$unparse(x.b) || ")"
+            t := tan_sum(t, tan_mul(frac$make(big$i2bi(x.a), big$i2bi(x.b)), x.coef))
+            end
+        stream$putl(po, line || " = " || frac$unparse(t))
+        end
+    end start_up

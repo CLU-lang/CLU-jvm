@@ -1,0 +1,8 @@
+% An equate cannot be defined in terms of itself (manual 8.3).
+a = b + 1   % error
+b = a + 1
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(a))
+    end start_up

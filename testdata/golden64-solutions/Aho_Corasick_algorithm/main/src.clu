@@ -1,0 +1,103 @@
+% Rosetta Code: Aho-Corasick algorithm
+% https://rosettacode.org/wiki/Aho%E2%80%93Corasick_algorithm
+% Builds a trie of the patterns, then the failure links breadth first:
+% the failure of a node is the longest proper suffix of its string that is
+% also in the trie, and its outputs include those of its failure. The text
+% is scanned once, following failure links on a mismatch, and each output
+% of the current node is a match ending here. Output as in the Java
+% solution, with indexes from 0.
+
+% A trie node: its transitions as parallel arrays of characters and
+% nodes, its failure link, and the patterns that end here.
+node = record[chars: array[char], next: array[int], fail: int, out: array[int]]
+
+automaton = cluster is create, matches
+    rep = array[node]                    % node 1 is the root
+
+    new_node = proc (a: rep) returns (int)
+        rep$addh(a, node${chars: array[char]$new(), next: array[int]$new(), fail: 1,
+                          out: array[int]$new()})
+        return (rep$high(a))
+        end new_node
+
+    child = proc (a: rep, v: int, c: char) returns (int)
+        n: node := a[v]
+        for i: int in array[char]$indexes(n.chars) do
+            if n.chars[i] = c then return (n.next[i]) end
+            end
+        return (0)
+        end child
+
+    create = proc (patterns: sequence[string]) returns (cvt)
+        a: rep := rep$new()
+        new_node(a)
+        for p: int in sequence[string]$indexes(patterns) do
+            v: int := 1
+            for c: char in string$chars(patterns[p]) do
+                w: int := child(a, v, c)
+                if w = 0 then
+                    w := new_node(a)
+                    array[char]$addh(a[v].chars, c)
+                    array[int]$addh(a[v].next, w)
+                    end
+                v := w
+                end
+            array[int]$addh(a[v].out, p)
+            end
+        % failure links, breadth first
+        queue: array[int] := array[int]$new()
+        for w: int in array[int]$elements(a[1].next) do array[int]$addh(queue, w) end
+        while ~array[int]$empty(queue) do
+            v: int := array[int]$reml(queue)
+            for i: int in array[char]$indexes(a[v].chars) do
+                c: char := a[v].chars[i]
+                w: int := a[v].next[i]
+                array[int]$addh(queue, w)
+                f: int := a[v].fail
+                while f ~= 1 cand child(a, f, c) = 0 do f := a[f].fail end
+                g: int := child(a, f, c)
+                if g ~= 0 cand g ~= w then a[w].fail := g else a[w].fail := 1 end
+                for o: int in array[int]$elements(a[a[w].fail].out) do
+                    array[int]$addh(a[w].out, o)
+                    end
+                end
+            end
+        return (a)
+        end create
+
+    % Yields (pattern number, end position) for every match, in the order
+    % of the end positions (counted from 1).
+    matches = iter (a: cvt, text: string) yields (int, int)
+        v: int := 1
+        for j: int in int$from_to(1, string$size(text)) do
+            c: char := text[j]
+            while v ~= 1 cand child(a, v, c) = 0 do v := a[v].fail end
+            w: int := child(a, v, c)
+            if w ~= 0 then v := w end
+            for p: int in array[int]$elements(a[v].out) do yield (p, j) end
+            end
+        end matches
+    end automaton
+
+start_up = proc ()
+    patterns = sequence[string]$["a", "bb", "aa", "abaa", "abaaa"]
+    text = "abaaabaa"
+    po: stream := stream$primary_output()
+    ac: automaton := automaton$create(patterns)
+    starts: array[array[int]] := array[array[int]]$new()
+    for p: string in sequence[string]$elements(patterns) do
+        array[array[int]]$addh(starts, array[int]$new())
+        end
+    for p, j: int in automaton$matches(ac, text) do
+        array[int]$addh(starts[p], j - string$size(patterns[p]))   % from 0
+        end
+    for p: int in sequence[string]$indexes(patterns) do
+        s: string := ""
+        for i: int in array[int]$indexes(starts[p]) do
+            if i > 1 then s := s || ", " end
+            s := s || int$unparse(starts[p][i])
+            end
+        stream$putl(po, "The word \"" || patterns[p] || "\" appears in \"" || text ||
+                        "\" starting at indexes [" || s || "]")
+        end
+    end start_up

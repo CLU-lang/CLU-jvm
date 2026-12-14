@@ -1,0 +1,2 @@
+Show the (decimal) value of a number of 1s appended with a 3, then squared
+https://rosettacode.org/wiki/Show_the_%28decimal%29_value_of_a_number_of_1s_appended_with_a_3%2C_then_squared

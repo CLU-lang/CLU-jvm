@@ -1,0 +1,2 @@
+Idoneal numbers
+https://rosettacode.org/wiki/Idoneal_numbers

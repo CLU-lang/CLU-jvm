@@ -1,0 +1,304 @@
+% Rosetta Code: Universal Lambda Machine
+% https://rosettacode.org/wiki/Universal_Lambda_Machine
+% A Binary Lambda Calculus interpreter with the tests of the Java solution,
+% in bit mode and in byte mode. Evaluation is lazy (call by need) on a
+% Krivine-style machine: a term is evaluated with an environment of thunks
+% and a stack of argument and update frames; an update frame writes the
+% value of a thunk back once it is known, so no thunk is evaluated twice.
+% Terms, environments and thunks live in integer arrays and are referred to
+% by their index; 0 is the empty environment.
+
+machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
+    % term kinds
+    var = 0
+    lam = 1
+    app = 2
+    atom = 3
+    pairing = 4
+    % evaluation results
+    function = 0
+    constant = 1
+    cons_cell = 2
+
+    rep = record[kind, tx, ty: array[int],            % terms
+                 efirst, erest: array[int],            % environments
+                 tterm, tenv, tstate, tv1, tv2: array[int],    % thunks
+                 bits: string, pos: int,               % the program being read
+                 true_term, false_term, pair_thunk, zero_thunk, one_thunk: int]
+
+    create = proc () returns (cvt)
+        m: rep := rep${kind: array[int]$new(), tx: array[int]$new(), ty: array[int]$new(),
+                       efirst: array[int]$new(), erest: array[int]$new(),
+                       tterm: array[int]$new(), tenv: array[int]$new(), tstate: array[int]$new(),
+                       tv1: array[int]$new(), tv2: array[int]$new(),
+                       bits: "", pos: 0, true_term: 0, false_term: 0,
+                       pair_thunk: 0, zero_thunk: 0, one_thunk: 0}
+        m.true_term := new_term(m, lam, new_term(m, lam, new_term(m, var, 2, 0), 0), 0)
+        m.false_term := new_term(m, lam, new_term(m, lam, new_term(m, var, 1, 0), 0), 0)
+        m.pair_thunk := constant_thunk(m, new_term(m, pairing, 0, 0))
+        m.zero_thunk := constant_thunk(m, new_term(m, atom, 0, 0))
+        m.one_thunk := constant_thunk(m, new_term(m, atom, 1, 0))
+        return (m)
+        end create
+
+    new_term = proc (m: rep, k, x, y: int) returns (int)
+        array[int]$addh(m.kind, k)
+        array[int]$addh(m.tx, x)
+        array[int]$addh(m.ty, y)
+        return (array[int]$high(m.kind))
+        end new_term
+
+    new_env = proc (m: rep, first, rest: int) returns (int)
+        array[int]$addh(m.efirst, first)
+        array[int]$addh(m.erest, rest)
+        return (array[int]$high(m.efirst))
+        end new_env
+
+    % state 0: not evaluated; 1: a closure (v1 term, v2 env); 2: a pair (v1 head, v2 tail)
+    new_thunk = proc (m: rep, t, e: int) returns (int)
+        array[int]$addh(m.tterm, t)
+        array[int]$addh(m.tenv, e)
+        array[int]$addh(m.tstate, 0)
+        array[int]$addh(m.tv1, 0)
+        array[int]$addh(m.tv2, 0)
+        return (array[int]$high(m.tterm))
+        end new_thunk
+
+    constant_thunk = proc (m: rep, t: int) returns (int)
+        th: int := new_thunk(m, t, 0)
+        m.tstate[th] := 1
+        m.tv1[th] := t
+        return (th)
+        end constant_thunk
+
+    % ---- reading programs
+
+    next_bit = proc (m: rep) returns (char)
+        m.pos := m.pos + 1
+        return (m.bits[m.pos])
+        end next_bit
+
+    read_term = proc (m: rep) returns (int)
+        if next_bit(m) = '0' then
+            if next_bit(m) = '0' then return (new_term(m, lam, read_term(m), 0)) end
+            f: int := read_term(m)
+            return (new_term(m, app, f, read_term(m)))
+            end
+        i: int := 1
+        while next_bit(m) = '1' do i := i + 1 end
+        return (new_term(m, var, i, 0))
+        end read_term
+
+    cons = proc (m: rep, head, tail: int) returns (int)
+        return (new_term(m, lam, new_term(m, app, new_term(m, app, new_term(m, var, 1, 0), head),
+                                          tail), 0))
+        end cons
+
+    % A program in bits ('0' and '1'), followed by its input bits.
+    parse_bits = proc (m: cvt, program: string) returns (int)
+        m.bits := program
+        m.pos := 0
+        t: int := read_term(m)
+        input: int := m.false_term
+        for i: int in int$from_to_by(string$size(program), m.pos + 1, -1) do
+            if program[i] = '0' then input := cons(m, m.true_term, input)
+            else input := cons(m, m.false_term, input)
+            end
+            end
+        return (new_thunk(m, new_term(m, app, t, input), 0))
+        end parse_bits
+
+    % A program in bytes (given in hexadecimal), followed by its input bytes.
+    parse_bytes = proc (m: cvt, hex, input: string) returns (int)
+        bytes: array[int] := array[int]$new()
+        for i: int in int$from_to_by(1, string$size(hex), 2) do
+            array[int]$addh(bytes, 16 * hex_digit(hex[i]) + hex_digit(hex[i + 1]))
+            end
+        for c: char in string$chars(input) do array[int]$addh(bytes, char$c2i(c)) end
+        bits: array[char] := array[char]$new()
+        for b: int in array[int]$elements(bytes) do
+            for k: int in int$from_to_by(7, 0, -1) do
+                if (b / 2 ** k) // 2 = 1 then array[char]$addh(bits, '1')
+                else array[char]$addh(bits, '0')
+                end
+                end
+            end
+        m.bits := string$ac2s(bits)
+        m.pos := 0
+        t: int := read_term(m)
+        used: int := (m.pos + 7) / 8
+        list: int := m.false_term
+        for i: int in int$from_to_by(array[int]$size(bytes), used + 1, -1) do
+            byte: int := m.false_term
+            for k: int in int$from_to(0, 7) do
+                if (bytes[i] / 2 ** k) // 2 = 0 then byte := cons(m, m.true_term, byte)
+                else byte := cons(m, m.false_term, byte)
+                end
+                end
+            list := cons(m, byte, list)
+            end
+        return (new_thunk(m, new_term(m, app, t, list), 0))
+        end parse_bytes
+
+    hex_digit = proc (c: char) returns (int)
+        if c >= '0' cand c <= '9' then return (char$c2i(c) - char$c2i('0')) end
+        return (char$c2i(c) - char$c2i('a') + 10)
+        end hex_digit
+
+    % ---- evaluation
+
+    % Write the value v (state, v1, v2) into the thunks of the update frames on
+    % top of the stack (frames: thunk > 0 an argument, -thunk an update).
+    settle = proc (m: rep, stack: array[int], state, v1, v2: int)
+        while ~array[int]$empty(stack) cand array[int]$top(stack) < 0 do
+            th: int := -array[int]$remh(stack)
+            m.tstate[th] := state
+            m.tv1[th] := v1
+            m.tv2[th] := v2
+            end
+        end settle
+
+    % Evaluate thunk start applied to the given argument thunks.
+    evaluate = proc (m: rep, start: int, args: sequence[int]) returns (int, int, int)
+        stack: array[int] := array[int]$new()
+        for i: int in int$from_to_by(sequence[int]$size(args), 1, -1) do
+            array[int]$addh(stack, args[i])
+            end
+        th0: int := new_thunk(m, 0, 0)
+        term: int := new_term(m, var, 1, 0)
+        env: int := new_env(m, start, 0)
+        while true do
+            k: int := m.kind[term]
+            if k = lam then
+                settle(m, stack, 1, term, env)
+                if array[int]$empty(stack) then return (function, 0, 0) end
+                env := new_env(m, array[int]$remh(stack), env)
+                term := m.tx[term]
+            elseif k = app then
+                array[int]$addh(stack, new_thunk(m, m.ty[term], env))
+                term := m.tx[term]
+            elseif k = var then
+                e: int := env
+                for i: int in int$from_to(2, m.tx[term]) do e := m.erest[e] end
+                th: int := m.efirst[e]
+                s: int := m.tstate[th]
+                if s = 1 then
+                    term := m.tv1[th]
+                    env := m.tv2[th]
+                elseif s = 2 then
+                    settle(m, stack, 2, m.tv1[th], m.tv2[th])
+                    return (cons_cell, m.tv1[th], m.tv2[th])
+                else
+                    array[int]$addh(stack, -th)
+                    term := m.tterm[th]
+                    env := m.tenv[th]
+                    end
+            elseif k = atom then
+                settle(m, stack, 1, term, 0)
+                return (constant, m.tx[term], 0)
+            else    % pairing
+                head: int := array[int]$remh(stack)
+                tail: int := array[int]$remh(stack)
+                settle(m, stack, 2, head, tail)
+                return (cons_cell, head, tail)
+                end
+            end
+        end evaluate
+
+    % The first items (at most limit) of the list in thunk t.
+    items = proc (m: rep, t, limit: int) returns (array[int])
+        out: array[int] := array[int]$new()
+        while array[int]$size(out) < limit do
+            k, head, tail: int := evaluate(m, t, sequence[int]$[m.pair_thunk])
+            if k ~= cons_cell then break end
+            array[int]$addh(out, head)
+            t := tail
+            end
+        return (out)
+        end items
+
+    bit_of = proc (m: rep, t: int) returns (int)
+        k, value, x: int := evaluate(m, t, sequence[int]$[m.zero_thunk, m.one_thunk])
+        return (value)
+        end bit_of
+
+    run_bits = proc (m: cvt, t, limit: int) returns (string)
+        out: array[char] := array[char]$new()
+        for b: int in array[int]$elements(items(m, t, limit)) do
+            array[char]$addh(out, char$i2c(char$c2i('0') + bit_of(m, b)))
+            end
+        return (string$ac2s(out))
+        end run_bits
+
+    run_bytes = proc (m: cvt, t, limit: int) returns (string)
+        out: array[char] := array[char]$new()
+        for byte: int in array[int]$elements(items(m, t, limit)) do
+            v: int := 0
+            for b: int in array[int]$elements(items(m, byte, 8)) do v := 2 * v + bit_of(m, b) end
+            array[char]$addh(out, char$i2c(v))
+            end
+        return (string$ac2s(out))
+        end run_bytes
+    end machine
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    bit_titles: sequence[string] := sequence[string]$["342 bit program", "Quine", "100 doors",
+                                                      "Sieve of Eratosthenes"]
+    bit_programs: sequence[string] := sequence[string]$[
+        "0101000110100000000110000101100111100000100101111101111000010101"
+        || "1000000001100001111100000010111111011001011111101100101111010011"
+        || "1010111100010000001011100101010001101000000000010110000101011111"
+        || "1011111000000101011110111110111111000010110000001011111110101101"
+        || "1100000011111100001011011110111001111010000001011000001101100010"
+        || "0000101111000111001110",
+        "0001011001000110100000000000010110111100101111001111110111110110"
+        || "1000010110010001101000000000000101101111001011110011111101111101"
+        || "1010",
+        "0001000100010101000110100000010110000011001110110010100011010000"
+        || "0000001011111110000001011111010110010110010001101000011111001101"
+        || "0010111110111100000000101111111111011001100111111101110000000010"
+        || "1111110000001011111010110011011100101011000000101111011001011110"
+        || "0111100111101101000000000010110111001110111100000000010000001110"
+        || "01110100000000101101110110",
+        "0001000110011001010001101000000001011000001001000101011111011110"
+        || "1001000110100001110011010000000000101101110011100111111101111000"
+        || "000001111100110111000000101100000110110"]
+    bit_limits: sequence[int] := sequence[int]$[100, 1000, 100, 100]
+    for i: int in sequence[string]$indexes(bit_titles) do
+        m: machine := machine$create()
+        stream$putl(po, bit_titles[i])
+        stream$putl(po, machine$run_bits(m, machine$parse_bits(m, bit_programs[i]), bit_limits[i]))
+        stream$putl(po, "")
+        end
+    bf: string := "++++++++++[>+++++++>++++++++++>+++>+<<<<-]>++.>+.+++++++..+++.>++."
+                  || "<<+++++++++++++++.>.+++.------.--------.>+.>.]"
+    symbolic_input: string := "010000011100111001110100000011100111010"
+    byte_titles: sequence[string] := sequence[string]$["Hilbert Curve of degree 3",
+        "BrainFuck program with argument '" || bf || "'",
+        "Symbolic BLC with argument '" || symbolic_input || "'"]
+    byte_programs: sequence[string] := sequence[string]$[
+        "18181818111154680604155ff0419df9de16fffe5f3feff615ff94684058117e05cbfebc"
+        || "bfee86cb946816005c0bfacbfbf71a85e05cf414d5fe08180b048d0800e078016445ffe5"
+        || "ff7ffffe5fff2fc0eed97f5bfffffbfffcaafff7817ffadf76695468060157f7e1605c13"
+        || "fe80b22c18581bfe5c1042ff805deec06c2c0c0608191a00167fbcbcfdf65f7c0a20",
+        "4451a1018455d502b7703022ff32f000bff9857f5ee16f957f7deec0e55468005855fdfb"
+        || "e04557fdebfbf0b6f02fd607e16f73d7f114bcc00bff2e1fa16f6617e85bef2fcfff13ff"
+        || "e1ca34200ac8d00b99ee1fe5ff7f5a6a1fff0fff879d04d0ab0005db2340b73b28ccc0b0"
+        || "6c0e7410",
+        "18181818181844451a101818457ffbcff0b9fe00787f0b6fcff87fc00b9fde7ef2cfe1b0"
+        || "bfe1ff0e6f79ffd340f3a44687340aa8d0802b0bff7816fffe16fc2dfffffcabff06551a"
+        || "005857ef8115bfbf0b6f02fd607e16f73d117f3f00dffbc0bff97ef8855fe060df70b7ff"
+        || "ffe55ff030306fdd805bb341be85bfffcaa3420ac2bcc0378300c03c2bff9ff51022bc03"
+        || "3df07195f657d0601805dfefc0300bbf7f019ac1702e805bffe7c2dffee1155575554182"
+        || "0a2028295c61"]
+    byte_inputs: sequence[string] := sequence[string]$["123", bf, symbolic_input]
+    byte_limits: sequence[int] := sequence[int]$[1000, 100, 1000]
+    for i: int in sequence[string]$indexes(byte_titles) do
+        m: machine := machine$create()
+        stream$putl(po, byte_titles[i])
+        stream$putl(po, machine$run_bytes(m, machine$parse_bytes(m, byte_programs[i], byte_inputs[i]),
+                                          byte_limits[i]))
+        stream$putl(po, "")
+        end
+    end start_up

@@ -1,0 +1,10 @@
+% An operation of a type parameter needs a where clause (manual 13.4).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(biggest[int](1, 2)))
+    end start_up
+
+biggest = proc [t: type] (a, b: t) returns (t)
+    if a < b then return(b) end   % error
+    return(a)
+    end biggest

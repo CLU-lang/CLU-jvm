@@ -1,0 +1,127 @@
+% Rosetta Code: Anaprimes
+% https://rosettacode.org/wiki/Anaprimes
+% After the Java solution, up to seven digits (the first stretch goal).
+% The primes of each length are grouped by their digits sorted in
+% descending order (a number of the same length); a stable radix sort on
+% that key brings each group together, smallest prime first.
+
+% Odd-only sieve: composite[i] tells whether 2i + 1 is composite.
+odd_sieve = proc (limit: int) returns (array[bool])
+    half: int := limit / 2
+    composite: array[bool] := array[bool]$fill(0, half, false)
+    i: int := 1
+    while (2 * i + 1) * (2 * i + 1) < limit do
+        if ~composite[i] then
+            p: int := 2 * i + 1
+            j: int := (p * p) / 2
+            while j < half do
+                composite[j] := true
+                j := j + p
+                end
+            end
+        i := i + 1
+        end
+    return (composite)
+    end odd_sieve
+
+% The digits of n in descending order, as a number.
+signature = proc (n: int) returns (int)
+    counts: array[int] := array[int]$fill(0, 10, 0)
+    while n > 0 do
+        counts[n // 10] := counts[n // 10] + 1
+        n := n / 10
+        end
+    s: int := 0
+    for d: int in int$from_to_by(9, 0, -1) do
+        for k: int in int$from_to(1, counts[d]) do s := s * 10 + d end
+        end
+    return (s)
+    end signature
+
+% Stable LSD radix sort of the primes by their signatures (digits digits).
+sort_by_signature = proc (primes, sigs: array[int], digits: int)
+    n: int := array[int]$size(primes)
+    p2: array[int] := array[int]$fill(0, n, 0)
+    s2: array[int] := array[int]$fill(0, n, 0)
+    div: int := 1
+    for pass: int in int$from_to(1, digits) do
+        start: array[int] := array[int]$fill(0, 11, 0)
+        for i: int in int$from_to(0, n - 1) do
+            d: int := (sigs[i] / div) // 10
+            start[d + 1] := start[d + 1] + 1
+            end
+        for d: int in int$from_to(1, 10) do start[d] := start[d] + start[d - 1] end
+        for i: int in int$from_to(0, n - 1) do
+            d: int := (sigs[i] / div) // 10
+            p2[start[d]] := primes[i]
+            s2[start[d]] := sigs[i]
+            start[d] := start[d] + 1
+            end
+        for i: int in int$from_to(0, n - 1) do
+            primes[i] := p2[i]
+            sigs[i] := s2[i]
+            end
+        div := div * 10
+        end
+    end sort_by_signature
+
+start_up = proc ()
+    max_digits = 7
+    po: stream := stream$primary_output()
+    composite: array[bool] := odd_sieve(10 ** max_digits)
+    for digits: int in int$from_to(3, max_digits) do
+        lo: int := 10 ** (digits - 1)
+        primes: array[int] := array[int]$predict(0, lo)
+        sigs: array[int] := array[int]$predict(0, lo)
+        array[int]$set_low(primes, 0)
+        array[int]$set_low(sigs, 0)
+        for p: int in int$from_to_by(lo + 1, 10 * lo - 1, 2) do
+            if ~composite[p / 2] then
+                array[int]$addh(primes, p)
+                array[int]$addh(sigs, signature(p))
+                end
+            end
+        sort_by_signature(primes, sigs, digits)
+        % the largest groups, by their smallest member
+        best: int := 0
+        firsts: array[int] := array[int]$[]
+        lasts: array[int] := array[int]$[]
+        i: int := 0
+        n: int := array[int]$size(primes)
+        while i < n do
+            j: int := i
+            while j + 1 < n cand sigs[j + 1] = sigs[i] do j := j + 1 end
+            size: int := j - i + 1
+            if size > best then
+                best := size
+                firsts := array[int]$[]
+                lasts := array[int]$[]
+                end
+            if size = best then
+                array[int]$addh(firsts, primes[i])
+                array[int]$addh(lasts, primes[j])
+                end
+            i := j + 1
+            end
+        % order the groups by their first members (insertion sort; few groups)
+        for a: int in array[int]$indexes(firsts) do
+            b: int := a
+            while b > array[int]$low(firsts) cand firsts[b - 1] > firsts[b] do
+                f: int := firsts[b - 1]
+                firsts[b - 1] := firsts[b]
+                firsts[b] := f
+                l: int := lasts[b - 1]
+                lasts[b - 1] := lasts[b]
+                lasts[b] := l
+                b := b - 1
+                end
+            end
+        stream$putl(po, "Largest group(s) of anaprimes less than " || int$unparse(10 * lo)
+                        || " has " || int$unparse(best) || " members:")
+        for k: int in array[int]$indexes(firsts) do
+            stream$putl(po, "    First: " || int$unparse(firsts[k]) || ", Last: "
+                            || int$unparse(lasts[k]))
+            end
+        stream$putl(po, "")
+        end
+    end start_up

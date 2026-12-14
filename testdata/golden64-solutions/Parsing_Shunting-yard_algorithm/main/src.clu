@@ -1,0 +1,95 @@
+% Rosetta Code: Parsing/Shunting-yard algorithm
+% https://rosettacode.org/wiki/Parsing/Shunting-yard_algorithm
+% Dijkstra's algorithm on space separated tokens, with a line for every
+% change of the output or the operator stack (the extra credit).
+
+precedence = proc (op: string) returns (int)
+    if op = "^" then return (4)
+    elseif op = "*" cor op = "/" then return (3)
+    elseif op = "+" cor op = "-" then return (2)
+    else return (0)
+    end
+    end precedence
+
+right_associative = proc (op: string) returns (bool)
+    return (op = "^")
+    end right_associative
+
+tokens = iter (s: string) yields (string)
+    start: int := 1
+    for i: int in int$from_to(1, string$size(s) + 1) do
+        if i > string$size(s) cor s[i] = ' ' then
+            if i > start then yield (string$substr(s, start, i - start)) end
+            start := i + 1
+            end
+        end
+    end tokens
+
+join = proc (a: array[string]) returns (string)
+    s: string := ""
+    for t: string in array[string]$elements(a) do
+        if ~string$empty(s) then s := s || " " end
+        s := s || t
+        end
+    return (s)
+    end join
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := s || " " end
+    return (s)
+    end pad
+
+step = proc (po: stream, token, action: string, out, ops: array[string])
+    line: string := pad(token, 6) || pad(action, 34) || pad(join(out), 26) || join(ops)
+    n: int := string$size(line)
+    while line[n] = ' ' do n := n - 1 end
+    stream$putl(po, string$substr(line, 1, n))
+    end step
+
+shunting_yard = proc (po: stream, infix: string) returns (string)
+    out: array[string] := array[string]$new()
+    ops: array[string] := array[string]$new()    % the top is the last element
+    stream$putl(po, pad("Token", 6) || pad("Action", 34) || pad("Output", 26) || "Stack")
+    for t: string in tokens(infix) do
+        if t = "(" then
+            array[string]$addh(ops, t)
+            step(po, t, "push ( on the stack", out, ops)
+        elseif t = ")" then
+            while array[string]$top(ops) ~= "(" do
+                array[string]$addh(out, array[string]$remh(ops))
+                step(po, t, "pop the stack to the output", out, ops)
+                end
+            array[string]$remh(ops)
+            step(po, t, "pop ( and discard it", out, ops)
+        elseif precedence(t) > 0 then
+            while ~array[string]$empty(ops) do
+                top: string := array[string]$top(ops)
+                if top = "(" then break end
+                if precedence(top) < precedence(t) then break end
+                if precedence(top) = precedence(t) cand right_associative(t) then break end
+                array[string]$addh(out, array[string]$remh(ops))
+                step(po, t, "pop " || top || " to the output", out, ops)
+                end
+            array[string]$addh(ops, t)
+            step(po, t, "push " || t || " on the stack", out, ops)
+        else
+            array[string]$addh(out, t)
+            step(po, t, "add " || t || " to the output", out, ops)
+            end
+        end
+    while ~array[string]$empty(ops) do
+        top: string := array[string]$remh(ops)
+        array[string]$addh(out, top)
+        step(po, "", "pop " || top || " to the output", out, ops)
+        end
+    return (join(out))
+    end shunting_yard
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    infix: string := "3 + 4 * 2 / ( 1 - 5 ) ^ 2 ^ 3"
+    postfix: string := shunting_yard(po, infix)
+    stream$putl(po, "")
+    stream$putl(po, "infix:   " || infix)
+    stream$putl(po, "postfix: " || postfix)
+    end start_up

@@ -1,0 +1,79 @@
+% Sorting and heaps of misc.lib: QuickSort, LQSort, SISort, quick_sort, heap.
+
+start_up = proc ()
+    ai = array[int]
+    pr = record[k, v: int]
+    pa = array[pr]
+    po: stream := stream$primary_output()
+    for n: int in int$from_to(0, 40) do
+        a: ai := data(n)
+        b: ai := ai$copy(a)
+        QuickSort[int](b, ai$low(b), ai$high(b), int$lt)
+        show(po, "QuickSort", b)
+        b := ai$copy(a)
+        SISort[int](b, ai$low(b), ai$high(b), int$lt)
+        show(po, "SISort", b)
+        b := ai$copy(a)
+        LQSort[int](b, ai$low(b), ai$high(b), 5, int$lt)
+        show(po, "LQSort", b)
+        b := ai$copy(a)
+        quick_sort[int](b, ai$low(b), ai$high(b), int$lt, int$equal)
+        show(po, "quick_sort", b)
+        b := ai$copy(a)
+        quick_sort[int](b, ai$low(b), ai$high(b), int$gt, int$equal)
+        show(po, "quick_sort gt", b)
+        h: heap[int] := heap[int]$create(int$gt)
+        for x: int in ai$elements(a) do
+            heap[int]$insert(h, x)
+            end
+        stream$puts(po, "heap size " || int$unparse(heap[int]$size(h)) || ":")
+        while ~heap[int]$empty(h) do
+            stream$puts(po, " " || int$unparse(heap[int]$remove(h)))
+            end
+        stream$putl(po, "")
+        end
+    % stability and order of equal keys: sort records by key only
+    a: pa := pa$new()
+    for i: int in int$from_to(1, 30) do
+        pa$addh(a, pr${k: (i * 7) // 5, v: i})
+        end
+    QuickSort[pr](a, 1, 30, pr_lt)
+    stream$puts(po, "records")
+    for p: pr in pa$elements(a) do
+        stream$puts(po, " " || int$unparse(p.k) || "/" || int$unparse(p.v))
+        end
+    stream$putl(po, "")
+    h: heap[pr] := heap[pr]$create(pr_lt)
+    for i: int in int$from_to(1, 30) do
+        heap[pr]$insert(h, pr${k: (i * 3) // 4, v: i})
+        end
+    stream$puts(po, "heap records top " || int$unparse(heap[pr]$top(h).v))
+    while true do
+        p: pr := heap[pr]$remove(h)
+        stream$puts(po, " " || int$unparse(p.k) || "/" || int$unparse(p.v))
+        end except when empty: end
+    stream$putl(po, "")
+    end start_up
+
+pr_lt = proc (a, b: record[k, v: int]) returns (bool)
+    return(a.k < b.k)
+    end pr_lt
+
+% A deterministic list of n numbers with repetitions.
+data = proc (n: int) returns (array[int])
+    a: array[int] := array[int]$new()
+    x: int := 12345
+    for i: int in int$from_to(1, n) do
+        x := (x * 1103 + 12345) // 10007
+        array[int]$addh(a, x // (n + 3) - n / 2)
+        end
+    return(a)
+    end data
+
+show = proc (po: stream, name: string, a: array[int])
+    stream$puts(po, name || ":")
+    for x: int in array[int]$elements(a) do
+        stream$puts(po, " " || int$unparse(x))
+        end
+    stream$putl(po, "")
+    end show

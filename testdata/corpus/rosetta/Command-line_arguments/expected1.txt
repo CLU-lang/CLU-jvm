@@ -1,0 +1,5 @@
+$ ./cmdline -c "alpha beta" -h "gamma"
+arg: -c
+arg: alpha beta
+arg: -h
+arg: gamma

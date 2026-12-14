@@ -1,0 +1,61 @@
+% Rosetta Code: Ludic numbers
+% https://rosettacode.org/wiki/Ludic_numbers
+% Same output as the Java solution. The sieve works in place: the numbers
+% not yet taken stay at the end of one array, and each round compacts
+% them, dropping every L-th one.
+
+ludics = proc (limit: int) returns (array[int])
+    a: array[int] := array[int]$predict(1, limit)
+    for i: int in int$from_to(2, limit) do array[int]$addh(a, i) end
+    result: array[int] := array[int]$[1]
+    head: int := 1    % a[head..n] are the numbers still in the sieve
+    n: int := array[int]$size(a)
+    while head <= n do
+        l: int := a[head]
+        array[int]$addh(result, l)
+        % drop a[head] and every l-th number after it: keep the others in order
+        k: int := head
+        for i: int in int$from_to(head + 1, n) do
+            if (i - head) // l ~= 0 then
+                a[k] := a[i]
+                k := k + 1
+                end
+            end
+        n := k - 1
+        end
+    return (result)
+    end ludics
+
+show = proc (a: array[int], from, to: int) returns (string)
+    s: string := "["
+    for i: int in int$from_to(from, to) do
+        if i > from then s := s || ", " end
+        s := s || int$unparse(a[i])
+        end
+    return (s || "]")
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    l: array[int] := ludics(22000)
+    stream$putl(po, "First 25 Ludics: " || show(l, 1, 25))
+    count: int := 0
+    for x: int in array[int]$elements(l) do
+        if x <= 1000 then count := count + 1 end
+        end
+    stream$putl(po, "Ludics up to 1000: " || int$unparse(count))
+    stream$putl(po, "2000th - 2005th Ludics: " || show(l, 2000, 2005))
+    is_ludic: array[bool] := array[bool]$fill(1, 260, false)
+    for x: int in array[int]$elements(l) do
+        if x <= 260 then is_ludic[x] := true end
+        end
+    s: string := "["
+    for x: int in int$from_to(1, 249) do
+        if is_ludic[x] cand is_ludic[x + 2] cand is_ludic[x + 6] cand x + 6 < 250 then
+            if s ~= "[" then s := s || ", " end
+            s := s || "[" || int$unparse(x) || ", " || int$unparse(x + 2) || ", "
+                 || int$unparse(x + 6) || "]"
+            end
+        end
+    stream$putl(po, "Triplets up to 250: " || s || "]")
+    end start_up

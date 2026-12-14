@@ -1,0 +1,60 @@
+% Rosetta Code: Kosaraju
+% https://rosettacode.org/wiki/Kosaraju
+% Kosaraju's algorithm as on Wikipedia: a depth-first search records the
+% vertices in post-order; then, in reverse post-order, each unassigned
+% vertex becomes the root of the component of all vertices that reach it
+% (a search on the transposed graph). As in the Java (Go) solution, each
+% vertex is reported with the root of its component.
+
+graph = array[array[int]]
+
+kosaraju = proc (g: graph) returns (array[int])
+    n: int := graph$size(g)
+    visited: array[bool] := array[bool]$fill(0, n, false)
+    order: array[int] := array[int]$new()
+    % the transposed graph
+    t: graph := graph$new()
+    for v: int in int$from_to(0, n - 1) do graph$addh(t, array[int]$new()) end
+    graph$set_low(t, 0)
+    for u: int in int$from_to(0, n - 1) do
+        for v: int in array[int]$elements(g[u]) do array[int]$addh(t[v], u) end
+        end
+    for v: int in int$from_to(0, n - 1) do visit(g, v, visited, order) end
+    root: array[int] := array[int]$fill(0, n, -1)
+    for i: int in int$from_to_by(array[int]$high(order), array[int]$low(order), -1) do
+        assign(t, order[i], order[i], root)
+        end
+    return (root)
+    end kosaraju
+
+visit = proc (g: graph, u: int, visited: array[bool], order: array[int])
+    if visited[u] then return end
+    visited[u] := true
+    for v: int in array[int]$elements(g[u]) do visit(g, v, visited, order) end
+    array[int]$addh(order, u)
+    end visit
+
+assign = proc (t: graph, u, r: int, root: array[int])
+    if root[u] >= 0 then return end
+    root[u] := r
+    for v: int in array[int]$elements(t[u]) do assign(t, v, r, root) end
+    end assign
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    edges: sequence[sequence[int]] := sequence[sequence[int]]$[
+        sequence[int]$[1], sequence[int]$[2], sequence[int]$[0], sequence[int]$[1, 2, 4],
+        sequence[int]$[3, 5], sequence[int]$[2, 6], sequence[int]$[5], sequence[int]$[4, 6, 7]]
+    g: graph := graph$new()
+    for s: sequence[int] in sequence[sequence[int]]$elements(edges) do
+        graph$addh(g, sequence[int]$s2a(s))
+        end
+    graph$set_low(g, 0)
+    root: array[int] := kosaraju(g)
+    line: string := "["
+    for i: int in array[int]$indexes(root) do
+        if i > 0 then line := line || ", " end
+        line := line || int$unparse(root[i])
+        end
+    stream$putl(po, line || "]")
+    end start_up

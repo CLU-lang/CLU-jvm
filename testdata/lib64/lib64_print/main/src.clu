@@ -1,0 +1,18 @@
+% int$print with a 64-bit int, including its least and greatest values.
+
+start_up = proc ()
+    ai = array[int]
+    ps: pstream := pstream$create(stream$primary_output(), 5, 100)
+    ps.flat := true
+    least: int := -9223372036854775807 - 1
+    vals: ai := ai$[0, -1, 2147483647, -2147483648, 2147483648, -2147483649,
+                    4294967296, 1000000000000000000, 9223372036854775807, least]
+    for i: int in ai$elements(vals) do
+        int$print(i, ps)
+        pstream$pause(ps, "")
+        end
+    ai$print(vals, ps)
+    pstream$pause(ps, "")
+    ai$print(ai$[least: 1, 2], ps)
+    pstream$pause(ps, "")
+    end start_up

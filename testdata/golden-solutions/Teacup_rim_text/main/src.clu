@@ -1,0 +1,85 @@
+% Rosetta Code: Teacup rim text
+% https://rosettacode.org/wiki/Teacup_rim_text
+% Reads unixdict.txt from the current directory. A word starts a set if
+% all its rotations are words and it is the smallest of them, so each set
+% is shown once.
+
+% Bottom-up merge sort of strings.
+sort = proc (a: array[string])
+    n: int := array[string]$size(a)
+    src: array[string] := array[string]$copy(a)
+    dst: array[string] := array[string]$copy(a)
+    array[string]$set_low(src, 0)
+    array[string]$set_low(dst, 0)
+    width: int := 1
+    while width < n do
+        i: int := 0
+        while i < n do
+            mid: int := int$min(i + width, n)
+            hi: int := int$min(i + 2 * width, n)
+            l: int := i
+            r: int := mid
+            for k: int in int$from_to(i, hi - 1) do
+                if r >= hi cor (l < mid cand src[l] <= src[r]) then
+                    dst[k] := src[l]
+                    l := l + 1
+                else
+                    dst[k] := src[r]
+                    r := r + 1
+                    end
+                end
+            i := hi
+            end
+        src, dst := dst, src
+        width := 2 * width
+        end
+    lo: int := array[string]$low(a)
+    for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
+    end sort
+
+contains = proc (words: array[string], w: string) returns (bool)
+    lo: int := array[string]$low(words)
+    hi: int := array[string]$high(words)
+    while lo <= hi do
+        mid: int := (lo + hi) / 2
+        if words[mid] = w then return (true)
+        elseif words[mid] < w then lo := mid + 1
+        else hi := mid - 1
+        end
+        end
+    return (false)
+    end contains
+
+rotate = proc (w: string) returns (string)
+    return (string$rest(w, 2) || string$c2s(w[1]))
+    end rotate
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    input: stream := stream$open(file_name$parse("unixdict.txt"), "read")
+    words: array[string] := array[string]$[]
+    while true do
+        array[string]$addh(words, stream$getl(input))
+           except when end_of_file: break end
+        end
+    stream$close(input)
+    sort(words)
+    for w: string in array[string]$elements(words) do
+        n: int := string$size(w)
+        if n < 3 then continue end
+        same: bool := true
+        for c: char in string$chars(w) do
+            if c ~= w[1] then same := false break end
+            end
+        if same then continue end
+        line: string := w
+        r: string := w
+        ok: bool := true
+        for i: int in int$from_to(2, n) do
+            r := rotate(r)
+            if r < w cor ~contains(words, r) then ok := false break end
+            line := line || " " || r
+            end
+        if ok then stream$putl(po, line) end
+        end
+    end start_up

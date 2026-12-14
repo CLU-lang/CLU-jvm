@@ -1,0 +1,9 @@
+{
+ "task": "Quine\u2013McCluskey algorithm",
+ "url": "https://rosettacode.org/wiki/Quine%E2%80%93McCluskey_algorithm",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
+ "exit_status": 0,
+ "seconds": 0.9
+}

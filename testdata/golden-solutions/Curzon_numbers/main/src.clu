@@ -1,0 +1,51 @@
+% Rosetta Code: Curzon numbers
+% https://rosettacode.org/wiki/Curzon_numbers
+% Same output as the Java solution: n is a generalized Curzon number to base
+% k if k^n + 1 is divisible by k n + 1, that is, if k^n mod (k n + 1) is
+% k n. The products in the modular exponentiation would exceed 31 bits, so
+% mulmod splits one factor.
+
+% a * b mod m for 0 <= a, b < m < 2^22, without overflow in 32 bits.
+mulmod = proc (a, b, m: int) returns (int)
+    high: int := (a * (b / 1024)) // m
+    return ((high * 1024 + a * (b // 1024)) // m)
+    end mulmod
+
+powmod = proc (b, e, m: int) returns (int)
+    r: int := 1 // m
+    b := b // m
+    while e > 0 do
+        if e // 2 = 1 then r := mulmod(r, b, m) end
+        b := mulmod(b, b, m)
+        e := e / 2
+        end
+    return (r)
+    end powmod
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for k: int in int$from_to_by(2, 10, 2) do
+        stream$putl(po, "Generalised Curzon numbers with base " || int$unparse(k) || ":")
+        count: int := 0
+        n: int := 0
+        while count < 1000 do
+            n := n + 1
+            m: int := k * n + 1
+            if powmod(k, n, m) = m - 1 then
+                count := count + 1
+                if count <= 50 then
+                    stream$puts(po, pad(int$unparse(n), 4))
+                    if count // 10 = 0 then stream$putl(po, "") else stream$puts(po, " ") end
+                    end
+                end
+            end
+        stream$putl(po, "1,000th Generalised Curzon number with base " || int$unparse(k) || ": "
+                        || int$unparse(n))
+        if k < 10 then stream$putl(po, "") end
+        end
+    end start_up

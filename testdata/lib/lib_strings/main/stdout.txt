@@ -1,0 +1,156 @@
+[]
+  padl [        ] padr [        ] padlc [********] padrc [--------]
+  supper [] slower [] remblank []
+  upper_case [] lower_case [] capitalize []
+  trim_head [] trim_tail [] trim_both []
+  unify_spacing []
+  verify abc false lindexs 'b' 1 lindexs 'o' 1
+  split_line ,"
+  parse_line
+  hash 0 0 0 0 0 0 0 0 0 0 0 0
+[a]
+  padl [       a] padr [a       ] padlc [*******a] padrc [a-------]
+  supper [A] slower [a] remblank [a]
+  upper_case [A] lower_case [a] capitalize [A]
+  trim_head [a] trim_tail [a] trim_both [a]
+  unify_spacing [a]
+  verify abc false lindexs 'b' 2 lindexs 'o' 2
+  split_line ," [a]
+  parse_line [a]
+  hash 5954 5954 13873 21792 21792 37630 37630 21792 13873 0 6356992 2
+[ab]
+  padl [      ab] padr [ab      ] padlc [******ab] padrc [ab------]
+  supper [AB] slower [ab] remblank [ab]
+  upper_case [AB] lower_case [ab] capitalize [Ab]
+  trim_head [ab] trim_tail [ab] trim_both [ab]
+  unify_spacing [ab]
+  verify abc false lindexs 'b' 2 lindexs 'o' 3
+  split_line ," [ab]
+  parse_line [ab]
+  hash 6052 6052 13971 21890 21890 37728 37728 21890 13971 0 6357090 0
+[abc]
+  padl [     abc] padr [abc     ] padlc [*****abc] padrc [abc-----]
+  supper [ABC] slower [abc] remblank [abc]
+  upper_case [ABC] lower_case [abc] capitalize [Abc]
+  trim_head [abc] trim_tail [abc] trim_both [abc]
+  unify_spacing [abc]
+  verify abc false lindexs 'b' 2 lindexs 'o' 4
+  split_line ," [abc]
+  parse_line [abc]
+  hash 536 536 16374 16374 16374 16374 40131 48050 16374 0 12845154 4
+[Hello, World!]
+  padl [Hello, World!] padr [Hello, World!] padlc [Hello, World!] padrc [Hello, World!]
+  supper [HELLO, WORLD!] slower [hello, world!] remblank [Hello, World!]
+  upper_case [HELLO, WORLD!] lower_case [hello, world!] capitalize [Hello, world!]
+  trim_head [Hello, World!] trim_tail [Hello, World!] trim_both [Hello, World!]
+  unify_spacing [Hello, World!]
+  verify abc true lindexs 'b' 14 lindexs 'o' 9
+  split_line ," [Hello] [ World!]
+  parse_line [Hello] [World!]
+  hash 5152 5152 5152 20990 28909 5152 44747 52666 52666 0 37683754 4
+[  lead]
+  padl [    lead] padr [  lead  ] padlc [**  lead] padrc [  lead--]
+  supper [  LEAD] slower [  lead] remblank [lead]
+  upper_case [  LEAD] lower_case [  lead] capitalize [  lead]
+  trim_head [lead] trim_tail [  lead] trim_both [lead]
+  unify_spacing [lead]
+  verify abc true lindexs 'b' 7 lindexs 'o' 7
+  split_line ," [  lead]
+  parse_line [lead]
+  hash 3106 11025 18944 11025 11025 42701 11025 11025 66458 0 15532265 5
+[trail  ]
+  padl [ trail  ] padr [trail   ] padlc [*trail  ] padrc [trail  -]
+  supper [TRAIL  ] slower [trail  ] remblank [trail  ]
+  upper_case [TRAIL  ] lower_case [trail  ] capitalize [Trail  ]
+  trim_head [trail  ] trim_tail [trail] trim_both [trail]
+  unify_spacing [trail]
+  verify abc true lindexs 'b' 8 lindexs 'o' 8
+  split_line ," [trail  ]
+  parse_line [trail]
+  hash 3060 10979 18898 10979 10979 42655 18898 10979 42655 0 23134459 9
+[  both  ]
+  padl [  both  ] padr [  both  ] padlc [  both  ] padrc [  both  ]
+  supper [  BOTH  ] slower [  both  ] remblank [both  ]
+  upper_case [  BOTH  ] lower_case [  both  ] capitalize [  both  ]
+  trim_head [both  ] trim_tail [  both] trim_both [both]
+  unify_spacing [both]
+  verify abc true lindexs 'b' 3 lindexs 'o' 4
+  split_line ," [  both  ]
+  parse_line [both]
+  hash 5587 5587 21425 5587 5587 21425 37263 37263 45182 0 18219287 7
+[	Tabs	 and  spaces 	]
+  padl [	Tabs	 and  spaces 	] padr [	Tabs	 and  spaces 	] padlc [	Tabs	 and  spaces 	] padrc [	Tabs	 and  spaces 	]
+  supper [	TABS	 AND  SPACES 	] slower [	tabs	 and  spaces 	] remblank [	Tabs	 and  spaces 	]
+  upper_case [	TABS	 AND  SPACES 	] lower_case [	tabs	 and  spaces 	] capitalize [	tabs	 and  spaces 	]
+  trim_head [Tabs	 and  spaces 	] trim_tail [	Tabs	 and  spaces] trim_both [Tabs	 and  spaces]
+  unify_spacing [Tabs and spaces]
+  verify abc true lindexs 'b' 4 lindexs 'o' 21
+  split_line ," [	Tabs	 and  spaces 	]
+  parse_line [Tabs] [and] [spaces]
+  hash 1439 1439 9358 1439 33115 33115 48953 33115 33115 0 48497395 5
+[MiXeD cAsE 123]
+  padl [MiXeD cAsE 123] padr [MiXeD cAsE 123] padlc [MiXeD cAsE 123] padrc [MiXeD cAsE 123]
+  supper [MIXED CASE 123] slower [mixed case 123] remblank [MiXeD cAsE 123]
+  upper_case [MIXED CASE 123] lower_case [mixed case 123] capitalize [Mixed case 123]
+  trim_head [MiXeD cAsE 123] trim_tail [MiXeD cAsE 123] trim_both [MiXeD cAsE 123]
+  unify_spacing [MiXeD cAsE 123]
+  verify abc true lindexs 'b' 15 lindexs 'o' 15
+  split_line ," [MiXeD cAsE 123]
+  parse_line [MiXeD] [cAsE] [123]
+  hash 7553 15472 7553 15472 23391 31310 23391 15472 31310 0 34669016 6
+[הצü high]
+  padl [הצü high] padr [הצü high] padlc [הצü high] padrc [הצü high]
+  supper [הצü HIGH] slower [הצü high] remblank [הצü high]
+  upper_case [הצü HIGH] lower_case [הצü high] capitalize [הצü high]
+  trim_head [הצü high] trim_tail [הצü high] trim_both [הצü high]
+  unify_spacing [הצü high]
+  verify abc true lindexs 'b' 9 lindexs 'o' 9
+  split_line ," [הצü high]
+  parse_line [הצü] [high]
+  hash 2319 2319 18157 2319 26076 18157 49833 2319 65671 0 11469031 1
+[x y  z   w]
+  padl [x y  z   w] padr [x y  z   w] padlc [x y  z   w] padrc [x y  z   w]
+  supper [X Y  Z   W] slower [x y  z   w] remblank [x y  z   w]
+  upper_case [X Y  Z   W] lower_case [x y  z   w] capitalize [X y  z   w]
+  trim_head [x y  z   w] trim_tail [x y  z   w] trim_both [x y  z   w]
+  unify_spacing [x y z w]
+  verify abc true lindexs 'b' 11 lindexs 'o' 11
+  split_line ," [x y  z   w]
+  parse_line [x] [y] [z] [w]
+  hash 7797 7797 15716 7797 31554 39473 23635 39473 63230 0 22085969 9
+[one,two,,three]
+  padl [one,two,,three] padr [one,two,,three] padlc [one,two,,three] padrc [one,two,,three]
+  supper [ONE,TWO,,THREE] slower [one,two,,three] remblank [one,two,,three]
+  upper_case [ONE,TWO,,THREE] lower_case [one,two,,three] capitalize [One,two,,three]
+  trim_head [one,two,,three] trim_tail [one,two,,three] trim_both [one,two,,three]
+  unify_spacing [one,two,,three]
+  verify abc true lindexs 'b' 15 lindexs 'o' 7
+  split_line ," [one] [two] [] [three]
+  parse_line [one] [two] [three]
+  hash 6549 14468 22387 14468 30306 46144 22387 46144 46144 0 45089416 6
+["q,a",b,"c""d"]
+  padl ["q,a",b,"c""d"] padr ["q,a",b,"c""d"] padlc ["q,a",b,"c""d"] padrc ["q,a",b,"c""d"]
+  supper ["Q,A",B,"C""D"] slower ["q,a",b,"c""d"] remblank ["q,a",b,"c""d"]
+  upper_case ["Q,A",B,"C""D"] lower_case ["q,a",b,"c""d"] capitalize ["q,a",b,"c""d"]
+  trim_head ["q,a",b,"c""d"] trim_tail ["q,a",b,"c""d"] trim_both ["q,a",b,"c""d"]
+  unify_spacing ["q,a",b,"c""d"]
+  verify abc true lindexs 'b' 7 lindexs 'o' 15
+  split_line ," ["q] [a",b] ["c""d"]
+  parse_line ["q] [a"] [b] ["c""d"]
+  hash 2441 2441 18279 2441 26198 18279 49955 2441 42036 0 24773073 3
+[a\,b,c]
+  padl [  a\,b,c] padr [a\,b,c  ] padlc [**a\,b,c] padrc [a\,b,c--]
+  supper [A\,B,C] slower [a\,b,c] remblank [a\,b,c]
+  upper_case [A\,B,C] lower_case [a\,b,c] capitalize [A\,b,c]
+  trim_head [a\,b,c] trim_tail [a\,b,c] trim_both [a\,b,c]
+  unify_spacing [a\,b,c]
+  verify abc true lindexs 'b' 4 lindexs 'o' 7
+  split_line ," [a\] [b] [c]
+  parse_line [a\] [b] [c]
+  hash 460 8379 8379 24217 8379 8379 40055 24217 8379 0 12124449 9
+upper A lower a
+upper Z lower z
+upper 5 lower 5
+upper   lower  
+upper ~ lower ~
+upper ה lower ה

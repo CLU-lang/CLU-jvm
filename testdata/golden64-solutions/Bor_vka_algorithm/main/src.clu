@@ -1,0 +1,114 @@
+% Rosetta Code: Boruvka algorithm
+% https://rosettacode.org/wiki/Bor%C5%AFvka_algorithm
+% In each stage every tree of the forest picks its cheapest edge to
+% another tree, and all those edges are added; a union-find structure
+% with path compression and union by rank keeps track of the trees.
+% Follows the Java solution, run on its graph and on a second one.
+
+edge = struct[u, v: int, weight: real]
+
+% Union-find over the vertices 0 .. n-1.
+forest = cluster is create, find, union
+    rep = record[parent, rank: array[int]]
+
+    create = proc (n: int) returns (cvt)
+        p: array[int] := array[int]$fill(0, n, 0)
+        for i: int in int$from_to(0, n - 1) do p[i] := i end
+        return (rep${parent: p, rank: array[int]$fill(0, n, 0)})
+        end create
+
+    find = proc (f: cvt, x: int) returns (int)
+        if f.parent[x] ~= x then f.parent[x] := find(up(f), f.parent[x]) end
+        return (f.parent[x])
+        end find
+
+    union = proc (f: cvt, x, y: int)
+        a: int := find(up(f), x)
+        b: int := find(up(f), y)
+        if f.rank[a] < f.rank[b] then
+            f.parent[a] := b
+        elseif f.rank[a] > f.rank[b] then
+            f.parent[b] := a
+        else
+            f.parent[b] := a
+            f.rank[a] := f.rank[a] + 1
+        end
+        end union
+    end forest
+
+% A real with one decimal place, without leading blanks.
+one_place = proc (x: real) returns (string)
+    s: string := f_form(x, 6, 1)
+    while s[1] = ' ' do s := string$rest(s, 2) end
+    return (s)
+    end one_place
+
+boruvka = proc (po: stream, n: int, edges: sequence[edge], names: string)
+    f: forest := forest$create(n)
+    trees: int := n
+    total: real := 0.0
+    while trees > 1 do
+        % the index of the cheapest edge leaving each tree, or 0
+        cheapest: array[int] := array[int]$fill(0, n, 0)
+        for i: int in sequence[edge]$indexes(edges) do
+            e: edge := edges[i]
+            a: int := forest$find(f, e.u)
+            b: int := forest$find(f, e.v)
+            if a ~= b then
+                if cheapest[a] = 0 cor edges[cheapest[a]].weight > e.weight then
+                    cheapest[a] := i
+                    end
+                if cheapest[b] = 0 cor edges[cheapest[b]].weight > e.weight then
+                    cheapest[b] := i
+                    end
+                end
+            end
+        added: int := 0
+        for v: int in int$from_to(0, n - 1) do
+            if cheapest[v] > 0 then
+                e: edge := edges[cheapest[v]]
+                a: int := forest$find(f, e.u)
+                b: int := forest$find(f, e.v)
+                if a ~= b then
+                    forest$union(f, a, b)
+                    total := total + e.weight
+                    trees := trees - 1
+                    added := added + 1
+                    stream$putl(po, "Edge " || string$c2s(names[e.u + 1]) || "--" ||
+                                    string$c2s(names[e.v + 1]) || " with weight " ||
+                                    one_place(e.weight) ||
+                                    " is included in the minimum spanning tree")
+                    end
+                end
+            end
+        if added = 0 then
+            stream$putl(po, "The graph is not connected")
+            break
+            end
+        end
+    stream$putl(po, "")
+    stream$putl(po, "Weight of minimum spanning tree is " || one_place(total))
+    end boruvka
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "The graph of the Java solution:")
+    boruvka(po, 4, sequence[edge]$[edge${u: 0, v: 1, weight: 10.0},
+                                   edge${u: 0, v: 2, weight: 6.0},
+                                   edge${u: 0, v: 3, weight: 5.0},
+                                   edge${u: 1, v: 3, weight: 15.0},
+                                   edge${u: 2, v: 3, weight: 4.0}], "0123")
+    stream$putl(po, "")
+    stream$putl(po, "A graph of seven vertices:")
+    boruvka(po, 7, sequence[edge]$[edge${u: 0, v: 1, weight: 7.0},
+                                   edge${u: 0, v: 3, weight: 5.0},
+                                   edge${u: 1, v: 2, weight: 8.0},
+                                   edge${u: 1, v: 3, weight: 9.0},
+                                   edge${u: 1, v: 4, weight: 7.0},
+                                   edge${u: 2, v: 4, weight: 5.0},
+                                   edge${u: 3, v: 4, weight: 15.0},
+                                   edge${u: 3, v: 5, weight: 6.0},
+                                   edge${u: 4, v: 5, weight: 8.0},
+                                   edge${u: 4, v: 6, weight: 9.0},
+                                   edge${u: 5, v: 6, weight: 11.0}], "ABCDEFG")
+    end start_up

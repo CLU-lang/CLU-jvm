@@ -1,0 +1,2 @@
+Pascal matrix generation
+https://rosettacode.org/wiki/Pascal_matrix_generation

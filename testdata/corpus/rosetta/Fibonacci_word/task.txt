@@ -1,0 +1,2 @@
+Fibonacci word
+https://rosettacode.org/wiki/Fibonacci_word

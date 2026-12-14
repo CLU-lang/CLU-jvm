@@ -1,0 +1,53 @@
+% Rosetta Code: Chaocipher
+% https://rosettacode.org/wiki/Chaocipher
+% Byrne's Chaocipher: a letter is replaced by the letter at the same
+% place in the other alphabet, and then both alphabets are permuted. Each
+% is rotated to bring that place to the front; the left alphabet moves its
+% second letter to the middle (place 14), the right alphabet rotates one
+% more step and moves its third letter to the middle. Output as in the
+% Java solution.
+
+% Moves the letter at place from to place 14.
+to_middle = proc (s: string, from: int) returns (string)
+    return (string$substr(s, 1, from - 1) || string$substr(s, from + 1, 14 - from) ||
+            string$c2s(s[from]) || string$rest(s, 15))
+    end to_middle
+
+% Rotates s so that place i comes first.
+rotate = proc (s: string, i: int) returns (string)
+    return (string$rest(s, i) || string$substr(s, 1, i - 1))
+    end rotate
+
+chao = proc (po: stream, text: string, encrypt, show: bool) returns (string)
+    left: string := "HXUCZVAMDSLKPEFJRIGTWOBNYQ"
+    right: string := "PTLNBQDEOYSFAVZKGJRIHWXUMC"
+    out: array[char] := array[char]$new()
+    for k: int in int$from_to(1, string$size(text)) do
+        if show then stream$putl(po, left || "  " || right) end
+        i: int
+        if encrypt then
+            i := string$indexc(text[k], right)
+            array[char]$addh(out, left[i])
+        else
+            i := string$indexc(text[k], left)
+            array[char]$addh(out, right[i])
+        end
+        if k = string$size(text) then break end
+        left := to_middle(rotate(left, i), 2)
+        right := to_middle(rotate(rotate(right, i), 2), 3)
+        end
+    return (string$ac2s(out))
+    end chao
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    plain: string := "WELLDONEISBETTERTHANWELLSAID"
+    stream$putl(po, "The original plaintext is : " || plain)
+    stream$putl(po, "")
+    stream$putl(po, "The left and right alphabets after each permutation during encryption are:")
+    cipher: string := chao(po, plain, true, true)
+    stream$putl(po, "")
+    stream$putl(po, "The cipher text is : " || cipher)
+    stream$putl(po, "")
+    stream$putl(po, "The recovered plaintext is : " || chao(po, cipher, false, false))
+    end start_up

@@ -1,0 +1,2 @@
+Smallest square that begins with n
+https://rosettacode.org/wiki/Smallest_square_that_begins_with_n

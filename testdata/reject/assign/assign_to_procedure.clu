@@ -1,0 +1,9 @@
+% A procedure name cannot be assigned (manual 9.2).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    f := 3   % error
+    end start_up
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f

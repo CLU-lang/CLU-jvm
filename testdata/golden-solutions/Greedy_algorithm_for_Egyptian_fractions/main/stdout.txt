@@ -1,0 +1,9 @@
+43/48 -> 1/2 + 1/3 + 1/16
+5/121 -> 1/25 + 1/757 + 1/763309 + 1/873960180913 + 1/1527612795642093418846225
+2014/59 -> [34] + 1/8 + 1/95 + 1/14947 + 1/670223480
+
+For proper fractions with 1 or 2 digits:
+  largest number of terms = 8
+  fraction(s) with this number: [44/53, 8/97]
+  largest denominator = 150 digits, 57950458706754280171...62011424993909789665
+  fraction(s) with this denominator: [8/97]

@@ -1,0 +1,2 @@
+Safe primes and unsafe primes
+https://rosettacode.org/wiki/Safe_primes_and_unsafe_primes

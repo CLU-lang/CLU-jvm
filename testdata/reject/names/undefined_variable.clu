@@ -1,0 +1,5 @@
+% A variable must be declared before it is used (manual 8.2).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(count))   % error
+    end start_up

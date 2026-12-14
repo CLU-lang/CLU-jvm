@@ -1,0 +1,3 @@
+    % names.equ, which itself includes words.equ
+    # include "words.equ"
+    greeting = hello || " " || world

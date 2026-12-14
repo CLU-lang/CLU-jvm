@@ -1,0 +1,96 @@
+% Rosetta Code: Esthetic numbers
+% https://rosettacode.org/wiki/Esthetic_numbers
+% After the Java solution. The large base-10 ranges are searched on digit
+% strings, so the program needs no integers wider than 32 bits.
+
+digits = "0123456789abcdef"
+
+is_esthetic = proc (n, b: int) returns (bool)
+    if n = 0 then return (false) end
+    d: int := n // b
+    n := n / b
+    while n > 0 do
+        e: int := n // b
+        if int$abs(d - e) ~= 1 then return (false) end
+        d := e
+        n := n / b
+        end
+    return (true)
+    end is_esthetic
+
+to_base = proc (n, b: int) returns (string)
+    s: string := ""
+    while true do
+        s := string$c2s(digits[n // b + 1]) || s
+        n := n / b
+        if n = 0 then return (s) end
+        end
+    end to_base
+
+% The esthetic numbers with the digits of lo and hi (equal lengths), from lo
+% to hi, in increasing order: a depth-first search over the digit strings
+% that drops every prefix outside the prefixes of lo and hi.
+esthetics_between = iter (lo, hi: string) yields (string)
+    len: int := string$size(lo)
+    stack: array[string] := array[string]$[]
+    for d: int in int$from_to_by(9, 1, -1) do
+        array[string]$addh(stack, string$c2s(digits[d + 1]))
+        end
+    while ~array[string]$empty(stack) do
+        p: string := array[string]$remh(stack)
+        k: int := string$size(p)
+        if p < string$substr(lo, 1, k) cor p > string$substr(hi, 1, k) then continue end
+        if k = len then yield (p) continue end
+        d: int := char$c2i(p[k]) - char$c2i('0')
+        % push the larger digit first, so the smaller is searched first
+        if d < 9 then array[string]$addh(stack, p || string$c2s(digits[d + 2])) end
+        if d > 0 then array[string]$addh(stack, p || string$c2s(digits[d])) end
+        end
+    end esthetics_between
+
+list_esthetics = proc (po: stream, lo, hi: string, per_line: int, all: bool)
+    found: array[string] := array[string]$[]
+    for s: string in esthetics_between(lo, hi) do
+        array[string]$addh(found, s)
+        end
+    n: int := array[string]$size(found)
+    stream$putl(po, "Base 10: " || int$unparse(n) || " esthetic numbers between "
+                    || lo || " and " || hi || ":")
+    if all then
+        for i: int in int$from_to(1, n) do
+            stream$puts(po, found[i] || " ")
+            if i // per_line = 0 then stream$putl(po, "") end
+            end
+    else
+        for i: int in int$from_to(1, per_line) do stream$puts(po, found[i] || " ") end
+        stream$putl(po, "")
+        stream$putl(po, "............")
+        for i: int in int$from_to(n - per_line + 1, n) do stream$puts(po, found[i] || " ") end
+        end
+    stream$putl(po, "")
+    stream$putl(po, "")
+    end list_esthetics
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for b: int in int$from_to(2, 16) do
+        stream$putl(po, "Base " || int$unparse(b) || ": " || int$unparse(4 * b) || "th to "
+                        || int$unparse(6 * b) || "th esthetic numbers:")
+        n: int := 1
+        count: int := 0
+        while count < 6 * b do
+            if is_esthetic(n, b) then
+                count := count + 1
+                if count >= 4 * b then stream$puts(po, to_base(n, b) || " ") end
+                end
+            n := n + 1
+            end
+        stream$putl(po, "")
+        end
+    stream$putl(po, "")
+    list_esthetics(po, "1000", "9999", 16, true)
+    list_esthetics(po, "100000000", "130000000", 9, true)
+    list_esthetics(po, "100000000000", "130000000000", 7, false)
+    list_esthetics(po, "100000000000000", "130000000000000", 5, false)
+    list_esthetics(po, "100000000000000000", "130000000000000000", 4, false)
+    end start_up

@@ -1,0 +1,6 @@
+{
+ "test": "lib_file_spec",
+ "source": "oracle32 (scripts/make_lib_tests.py)",
+ "note": "file_spec: create, parse, unparse, parts, equal, bad_format",
+ "exit_status": 0
+}

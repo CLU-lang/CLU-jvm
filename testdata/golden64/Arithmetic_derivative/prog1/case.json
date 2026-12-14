@@ -1,0 +1,17 @@
+{
+ "task": "Arithmetic derivative",
+ "url": "https://rosettacode.org/wiki/Arithmetic_derivative",
+ "unit": "prog1",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "38615ad75e39954502859085a838c1ac01679fc1",
+ "pclu_flags": [
+  "-merge",
+  "~CLU/lib/misc",
+  "-spec",
+  "src"
+ ],
+ "exit_status": 0,
+ "seconds": 0.01,
+ "page_output": "exact",
+ "oracle32": "same"
+}

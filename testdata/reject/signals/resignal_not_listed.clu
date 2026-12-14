@@ -1,0 +1,9 @@
+% A resignaled exception must be in the signals clause (manual 12.3).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(twice(1)))
+    end start_up
+
+twice = proc (n: int) returns (int)
+    return(n * 2) resignal overflow   % error
+    end twice

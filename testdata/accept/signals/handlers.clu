@@ -1,0 +1,22 @@
+% (*) ignores the values, others catches anything, failure carries a string (manual 12.2).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(g(-1)))
+       except when bad (*): stream$putl(po, "bad") end
+    stream$putl(po, int$unparse(g(-2)))
+       except others (s: string): stream$putl(po, s) end
+    stream$putl(po, int$unparse(g(-3)))
+       except when failure (s: string): stream$putl(po, s)
+              when bad (n: int): stream$putl(po, int$unparse(n))
+              end
+    stream$putl(po, int$unparse(h(1)))
+    end start_up
+
+g = proc (n: int) returns (int) signals (bad(int))
+    if n < 0 then signal bad(n) end
+    return(n)
+    end g
+
+        h = proc (n: int) returns (int) signals (bad(int))
+            return(g(n)) resignal bad
+            end h

@@ -1,0 +1,127 @@
+% Rosetta Code: Vogel's approximation method
+% https://rosettacode.org/wiki/Vogel%27s_approximation_method
+% In each step the penalty of every open task (column) and contractor
+% (row) is the difference of its two lowest costs, or the cost itself when
+% only one is left. The line with the largest penalty gets as much as
+% possible at its cheapest cell; ties go to the line with the lower
+% cheapest cost, then to the first line. Shows the penalties of each step
+% as the task description does, the allocation and its total cost.
+
+problem = record[cost: array[array[int]], supply, demand: array[int]]
+
+pad = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := " " || s end
+    return (s)
+    end pad
+
+% Penalty and cheapest cell of row i (by_row) or column i.
+penalty = proc (p: problem, i: int, by_row: bool) returns (int, int, int)
+    n: int := array[int]$size(p.demand)
+    if ~by_row then n := array[int]$size(p.supply) end
+    min1: int := -1
+    min2: int := -1
+    at: int := 0
+    for j: int in int$from_to(1, n) do
+        open: bool
+        c: int
+        if by_row then
+            open := p.demand[j] > 0
+            c := p.cost[i][j]
+        else
+            open := p.supply[j] > 0
+            c := p.cost[j][i]
+        end
+        if open then
+            if min1 < 0 cor c < min1 then
+                min2 := min1
+                min1 := c
+                at := j
+            elseif min2 < 0 cor c < min2 then
+                min2 := c
+            end
+            end
+        end
+    if min2 < 0 then return (min1, min1, at) end
+    return (min2 - min1, min1, at)
+    end penalty
+
+vam = proc (po: stream, p: problem, tasks, workers: string)
+    rows: int := array[int]$size(p.supply)
+    cols: int := array[int]$size(p.demand)
+    alloc: array[array[int]] := array[array[int]]$new()
+    for r: int in int$from_to(1, rows) do
+        array[array[int]]$addh(alloc, array[int]$fill(1, cols, 0))
+        end
+    header: string := " "
+    for c: char in string$chars(tasks || workers) do header := header || pad(string$c2s(c), 8) end
+    stream$putl(po, header)
+    step: int := 0
+    total: int := 0
+    left: int := 0
+    for s: int in array[int]$elements(p.supply) do left := left + s end
+    while left > 0 do
+        step := step + 1
+        line: string := int$unparse(step)
+        best: int := -1
+        best_min: int := 0
+        r: int := 0
+        c: int := 0
+        % the columns, then the rows
+        for k: int in int$from_to(1, cols + rows) do
+            by_row: bool := k > cols
+            i: int := k
+            if by_row then i := k - cols end
+            open: bool
+            if by_row then open := p.supply[i] > 0 else open := p.demand[i] > 0 end
+            if open then
+                pen, low, at: int := penalty(p, i, by_row)
+                line := line || pad(int$unparse(pen), 8)
+                if pen > best cor (pen = best cand low < best_min) then
+                    best := pen
+                    best_min := low
+                    if by_row then r, c := i, at else r, c := at, i end
+                    end
+            else
+                line := line || pad("-", 8)
+            end
+            end
+        q: int := int$min(p.supply[r], p.demand[c])
+        p.supply[r] := p.supply[r] - q
+        p.demand[c] := p.demand[c] - q
+        alloc[r][c] := q
+        total := total + q * p.cost[r][c]
+        left := left - q
+        stream$putl(po, line || "   " || string$c2s(tasks[c]) || "-" || string$c2s(workers[r]) ||
+                        "(" || int$unparse(q) || ")")
+        end
+    stream$putl(po, "")
+    line: string := " "
+    for ch: char in string$chars(tasks) do line := line || pad(string$c2s(ch), 3) end
+    stream$putl(po, line)
+    for r: int in int$from_to(1, rows) do
+        line := string$c2s(workers[r])
+        for c: int in int$from_to(1, cols) do
+            if alloc[r][c] > 0 then line := line || pad(int$unparse(alloc[r][c]), 3)
+            else line := line || "   "
+            end
+            end
+        while line[string$size(line)] = ' ' do
+            line := string$substr(line, 1, string$size(line) - 1)
+            end
+        stream$putl(po, line)
+        end
+    stream$putl(po, "")
+    stream$putl(po, "Total cost: " || int$unparse(total))
+    end vam
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    p: problem := problem${
+        cost: array[array[int]]$[array[int]$[16, 16, 13, 22, 17],
+                                 array[int]$[14, 14, 13, 19, 15],
+                                 array[int]$[19, 19, 20, 23, 50],
+                                 array[int]$[50, 12, 50, 15, 11]],
+        supply: array[int]$[50, 60, 50, 50],
+        demand: array[int]$[30, 20, 70, 30, 60]}
+    vam(po, p, "ABCDE", "WXYZ")
+    end start_up

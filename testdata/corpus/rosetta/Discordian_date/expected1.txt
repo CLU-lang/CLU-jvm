@@ -1,0 +1,9 @@
+$ ./ddate
+Today is Boomtime, day 45 of The Aftermath in the YOLD 3187
+
+$ ./ddate 4/27/2020 9/26/1995 2/29/1996 7/22/2011 1/5/2005
+Boomtime, day 44 of Discord in the YOLD 3186
+Prickle-Prickle, day 50 of Bureacuracy in the YOLD 3161: celebrate Bureflux
+St. Tib's Day in the YOLD 3162
+Pungenday, day 57 of Confusion in the YOLD 3177
+Setting Orange, day 5 of Chaos in the YOLD 3171: celebrate Mungday

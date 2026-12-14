@@ -1,0 +1,2 @@
+Entropy
+https://rosettacode.org/wiki/Entropy

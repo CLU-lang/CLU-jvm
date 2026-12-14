@@ -1,0 +1,2 @@
+Totient function
+https://rosettacode.org/wiki/Totient_function

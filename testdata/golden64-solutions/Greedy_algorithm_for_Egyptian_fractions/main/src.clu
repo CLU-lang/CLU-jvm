@@ -1,0 +1,96 @@
+% Rosetta Code: Greedy algorithm for Egyptian fractions
+% https://rosettacode.org/wiki/Greedy_algorithm_for_Egyptian_fractions
+% Fibonacci's greedy algorithm with bigints: take the largest unit
+% fraction 1/d not above x/y, that is d = ceiling(y/x), and continue with
+% x/y - 1/d, reduced. An improper fraction first gives its integer part.
+% Shows the three examples and, for all proper fractions with numerator
+% and denominator of one or two digits, those with the most terms and
+% with the largest denominator. (Three digits would take too long with
+% interpreted bigints.)
+
+big = bigint
+
+gcd = proc (a, b: big) returns (big)
+    while b ~= big$i2bi(0) do a, b := b, a // b end
+    return (a)
+    end gcd
+
+% The integer part and the denominators of the unit fractions.
+egyptian = proc (x, y: big) returns (big, array[big])
+    zero: big := big$i2bi(0)
+    one: big := big$i2bi(1)
+    whole: big := x / y
+    x := x // y
+    ds: array[big] := array[big]$new()
+    while x ~= zero do
+        d: big := (y + x - one) / x
+        array[big]$addh(ds, d)
+        x, y := x * d - y, y * d
+        g: big := gcd(x, y)
+        if g ~= zero then
+            x := x / g
+            y := y / g
+            end
+        end
+    return (whole, ds)
+    end egyptian
+
+show = proc (a, b: int) returns (string)
+    whole: big, ds: array[big] := egyptian(big$i2bi(a), big$i2bi(b))
+    s: string := int$unparse(a) || "/" || int$unparse(b) || " -> "
+    parts: array[string] := array[string]$new()
+    if whole ~= big$i2bi(0) then array[string]$addh(parts, "[" || big$unparse(whole) || "]") end
+    for d: big in array[big]$elements(ds) do array[string]$addh(parts, "1/" || big$unparse(d)) end
+    for i: int in array[string]$indexes(parts) do
+        if i > 1 then s := s || " + " end
+        s := s || parts[i]
+        end
+    return (s)
+    end show
+
+list = proc (fs: array[string]) returns (string)
+    s: string := "["
+    for i: int in array[string]$indexes(fs) do
+        if i > 1 then s := s || ", " end
+        s := s || fs[i]
+        end
+    return (s || "]")
+    end list
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, show(43, 48))
+    stream$putl(po, show(5, 121))
+    stream$putl(po, show(2014, 59))
+    most: int := 0
+    most_fs: array[string] := array[string]$new()
+    largest: big := big$i2bi(0)
+    largest_fs: array[string] := array[string]$new()
+    for b: int in int$from_to(2, 99) do
+        for a: int in int$from_to(1, b - 1) do
+            whole: big, ds: array[big] := egyptian(big$i2bi(a), big$i2bi(b))
+            f: string := int$unparse(a) || "/" || int$unparse(b)
+            n: int := array[big]$size(ds)
+            if n > most then
+                most := n
+                most_fs := array[string]$new()
+                end
+            if n = most then array[string]$addh(most_fs, f) end
+            d: big := array[big]$top(ds)
+            if d > largest then
+                largest := d
+                largest_fs := array[string]$new()
+                end
+            if d = largest then array[string]$addh(largest_fs, f) end
+            end
+        end
+    digits: string := big$unparse(largest)
+    stream$putl(po, "")
+    stream$putl(po, "For proper fractions with 1 or 2 digits:")
+    stream$putl(po, "  largest number of terms = " || int$unparse(most))
+    stream$putl(po, "  fraction(s) with this number: " || list(most_fs))
+    stream$putl(po, "  largest denominator = " || int$unparse(string$size(digits)) || " digits, " ||
+                    string$substr(digits, 1, 20) || "..." ||
+                    string$rest(digits, string$size(digits) - 19))
+    stream$putl(po, "  fraction(s) with this denominator: " || list(largest_fs))
+    end start_up

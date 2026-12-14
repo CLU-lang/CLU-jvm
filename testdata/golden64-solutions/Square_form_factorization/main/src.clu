@@ -1,0 +1,160 @@
+% Rosetta Code: Square form factorization
+% https://rosettacode.org/wiki/Square_form_factorization
+% The algorithm of the Java solution, on the 20 numbers its output shows.
+% The numbers (up to 10^17) are bigints, but the coefficients of the
+% quadratic forms stay near sqrt(N) < 2^31, so the search runs with plain
+% integers; the few products that may exceed 31 bits (in rho_inverse, and
+% rarely in rho) are computed with bigints. Division truncates toward zero,
+% as in Java.
+
+bi = proc (n: int) returns (bigint)
+    return (bigint$i2bi(n))
+    end bi
+
+% Java's / for ints
+tdiv = proc (a, b: int) returns (int)
+    q: int := int$abs(a) / int$abs(b)
+    if (a < 0) ~= (b < 0) then return (-q) end
+    return (q)
+    end tdiv
+
+isqrt_bi = proc (n: bigint) returns (bigint)
+    lo: bigint := bi(0)
+    hi: bigint := bi(1)
+    while hi * hi <= n do hi := hi * bi(2) end
+    while hi - lo > bi(1) do
+        m: bigint := (lo + hi) / bi(2)
+        if m * m <= n then lo := m else hi := m end
+        end
+    return (lo)
+    end isqrt_bi
+
+% floor(sqrt(n)) for 0 <= n < 2^31, by binary search in plain integers
+isqrt = proc (n: int) returns (int)
+    if n < 0 then return (0) end
+    lo: int := 0
+    hi: int := 46341    % > sqrt(2^31)
+    while hi - lo > 1 do
+        m: int := (lo + hi) / 2
+        if m * m <= n then lo := m else hi := m end
+        end
+    return (lo)
+    end isqrt
+
+powmod = proc (b, e, m: bigint) returns (bigint)
+    r: bigint := bi(1)
+    b := b // m
+    while e > bi(0) do
+        if e // bi(2) = bi(1) then r := (r * b) // m end
+        b := (b * b) // m
+        e := e / bi(2)
+        end
+    return (r)
+    end powmod
+
+% Deterministic Miller-Rabin for numbers below 3.3 * 10^24.
+is_prime = proc (n: bigint) returns (bool)
+    bases: sequence[int] := sequence[int]$[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41]
+    for p: int in sequence[int]$elements(bases) do
+        if n // bi(p) = bi(0) then return (n = bi(p)) end
+        end
+    d: bigint := n - bi(1)
+    r: int := 0
+    while d // bi(2) = bi(0) do
+        d := d / bi(2)
+        r := r + 1
+        end
+    for p: int in sequence[int]$elements(bases) do
+        x: bigint := powmod(bi(p), d, n)
+        if x = bi(1) cor x = n - bi(1) then continue end
+        composite: bool := true
+        for k: int in int$from_to(1, r - 1) do
+            x := (x * x) // n
+            if x = n - bi(1) then composite := false break end
+            end
+        if composite then return (false) end
+        end
+    return (true)
+    end is_prime
+
+% A binary quadratic form (a, b, c) with q and bb as in the Java solution.
+form = record[a, b, c, q, bb: int]
+
+make_form = proc (a, b, c, s: int) returns (form)
+    q: int := tdiv(s + b, c)
+    return (form${a: a, b: b, c: c, q: q, bb: q * c - b})
+    end make_form
+
+rho = proc (f: form, s: int) returns (form)
+    c: int := f.a + f.q * (f.b - f.bb)
+       except when overflow:
+           c := bigint$bi2i(bi(f.a) + bi(f.q) * (bi(f.b) - bi(f.bb)))
+       end
+    return (make_form(f.c, f.bb, c, s))
+    end rho
+
+% Java's / for longs: rounded toward zero (bigint$div rounds down)
+tdiv_bi = proc (a, b: bigint) returns (bigint)
+    q: bigint := bigint$abs(a) / bigint$abs(b)
+    if (a < bi(0)) ~= (b < bi(0)) then return (bi(0) - q) end
+    return (q)
+    end tdiv_bi
+
+rho_inverse = proc (f: form, s: int, n: bigint) returns (form)
+    c: int := bigint$bi2i(tdiv_bi(n - bi(f.bb) * bi(f.bb), bi(f.c)))
+    return (make_form(f.c, f.bb, c, s))
+    end rho_inverse
+
+gcd = proc (a, b: int) returns (int)
+    a := int$abs(a)
+    b := int$abs(b)
+    while b ~= 0 do a, b := b, a // b end
+    return (a)
+    end gcd
+
+% A factor of n: 1 if n is prime, 0 if the search fails.
+squfof = proc (n: bigint) returns (bigint)
+    if is_prime(n) then return (bi(1)) end
+    r: bigint := isqrt_bi(n)
+    if r * r = n then return (r) end
+    s: int := bigint$bi2i(r)
+    f: form := rho_inverse(make_form(0, s, 1, s), s, n)
+    limit: int := 4 * isqrt(2 * s)
+    i: int := 0
+    while i < limit do
+        f := rho(f, s)
+        sc: int := isqrt(f.c)
+        if sc * sc = f.c then
+            g: form := rho_inverse(make_form(0, -f.b, sc, s), s, n)
+            while true do
+                previous: int := g.b
+                g := rho(g, s)
+                if g.b = previous then break end
+                end
+            d: int := gcd(bigint$bi2i(n // bi(int$abs(g.a))), g.a)
+            if d ~= 1 then return (bi(d)) end
+            end
+        f := rho(f, s)
+        i := i + 2
+        end
+    if n // bi(2) = bi(0) then return (bi(2)) end
+    return (bi(0))
+    end squfof
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for t: string in sequence[string]$elements(sequence[string]$[
+            "20096060843736547", "24628423963378844", "68276045265502398", "61072103663732497",
+            "63462639942509072", "60313009405143787", "76093594148871700", "31796652636180617",
+            "87047981623879461", "71567116631895554", "50852012325831410", "65816967116185802",
+            "89627452852493643", "41735751565855318", "97291513005945602", "88974788272758998",
+            "53903340306287681", "10811459482792395", "95115727966103864", "11340988571009785"]) do
+        if t ~= "20096060843736547" then stream$putl(po, "") end
+        n: bigint := bigint$parse(t)
+        f: bigint := squfof(n)
+        if f = bi(0) then stream$putl(po, t || " - failed to factorise")
+        elseif f = bi(1) then stream$putl(po, t || " is a prime number")
+        else stream$putl(po, t || " = " || bigint$unparse(f) || " * " || bigint$unparse(n / f))
+        end
+        end
+    end start_up

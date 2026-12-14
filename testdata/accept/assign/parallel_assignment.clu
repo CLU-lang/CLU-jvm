@@ -1,0 +1,13 @@
+% Several values can be assigned at once (manual 9.2).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: int := 1
+    b: int := 2
+    a, b := b, a
+    q, r: int := divmod(7, 2)
+    stream$putl(po, int$unparse(a) || int$unparse(b) || int$unparse(q) || int$unparse(r))
+    end start_up
+
+divmod = proc (n, d: int) returns (int, int)
+    return(n / d, n // d)
+    end divmod

@@ -1,0 +1,17 @@
+{
+ "task": "Arbitrary-precision integers (included)",
+ "url": "https://rosettacode.org/wiki/Arbitrary-precision_integers_%28included%29",
+ "unit": "prog1",
+ "oracle": "oracle32",
+ "oracle_commit": "8aafef9e55fee5d8f3a04fab25e8cda60e3b32fb",
+ "pclu_flags": [
+  "-merge",
+  "~CLU/lib/misc",
+  "-spec",
+  "src"
+ ],
+ "exit_status": 0,
+ "seconds": 117.48,
+ "page_output": "exact",
+ "oracle64_jon": "same"
+}

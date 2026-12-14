@@ -1,0 +1,3 @@
+The hailstone sequence for 27 has 112 elements.
+The first 4 elements are: 27 82 41 124, and the last 4 elements are: 8 4 2 1
+77031 has the longest hailstone sequence < 100000: 351

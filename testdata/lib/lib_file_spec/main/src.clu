@@ -1,0 +1,48 @@
+% file_spec: create, parse, unparse, the parts, equal and the bad_format cases.
+
+show = proc (po: stream, fs: file_spec)
+    stream$putl(po, "  unparse=\"" || file_spec$unparse(fs) || "\" dir=\"" || fs.dir ||
+                    "\" name=\"" || fs.name || "\" suffix=\"" || fs.suffix ||
+                    "\" other=\"" || fs.other || "\"")
+    end show
+
+b2s = proc (b: bool) returns (string)
+    if b then return("true") else return("false") end
+    end b2s
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for s: string in sequence[string]$elements(sequence[string]$[
+            "", "a", "a.b", "a.b.c", "a.b.c.d", "/", "/x", "/x/y/z.clu", "dir/", "dir//f.x",
+            "./f", "../up/f.c", ".hidden", "f.", "f..", "a/b.c/d.e.f"]) do
+        stream$putl(po, "parse \"" || s || "\"")
+        show(po, file_spec$parse(s))
+           except when bad_format: stream$putl(po, "  bad_format") end
+        end
+    for parts: sequence[string] in sequence[sequence[string]]$elements(
+            sequence[sequence[string]]$[
+                sequence[string]$["", "n", "s", "o"],
+                sequence[string]$["d", "n", "", ""],
+                sequence[string]$["d/", "n", "s", ""],
+                sequence[string]$["/", "n", "", "o"],
+                sequence[string]$["d", "n.", "", ""],
+                sequence[string]$["d", "n..", "", ""],
+                sequence[string]$["d", "n.x", "", ""],
+                sequence[string]$["d", "n", ".s", ""],
+                sequence[string]$["d", "n", "s.", ""],
+                sequence[string]$["d", "n", "s.t", ""],
+                sequence[string]$["d", "a/b", "", ""],
+                sequence[string]$["d", "n", "s", "o/p"],
+                sequence[string]$["d", "n", "s", ".o"]]) do
+        stream$putl(po, "create \"" || parts[1] || "\" \"" || parts[2] || "\" \"" ||
+                        parts[3] || "\" \"" || parts[4] || "\"")
+        show(po, file_spec$create(parts[1], parts[2], parts[3], parts[4]))
+           except when bad_format: stream$putl(po, "  bad_format") end
+        end
+    x: file_spec := file_spec$parse("d/n.s")
+    y: file_spec := file_spec$create("d", "n", "s", "")
+    z: file_spec := file_spec$parse("d/n.t")
+    stream$putl(po, "equal " || b2s(x = y) || " " || b2s(x = z) ||
+                    " similar " || b2s(file_spec$similar(x, y)) ||
+                    " copy " || b2s(file_spec$copy(x) = x))
+    end start_up

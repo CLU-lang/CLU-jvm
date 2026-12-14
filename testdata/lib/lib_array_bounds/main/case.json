@@ -1,0 +1,6 @@
+{
+ "test": "lib_array_bounds",
+ "source": "oracle32 (scripts/make_lib_tests.py)",
+ "note": "array bounds that would leave the int range: failure; int$parse: bad_format before overflow",
+ "exit_status": 0
+}

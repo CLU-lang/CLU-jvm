@@ -1,0 +1,14 @@
+Bulls and cows
+----- --- ----
+
+Guess? 1234
+Bulls: 0, cows: 1
+Guess? 5678
+Bulls: 0, cows: 2
+Guess? 4579
+Bulls: 1, cows: 2
+Guess? 3579
+Bulls: 2, cows: 2
+Guess? 3759
+Bulls: 4, cows: 0
+Congratulations! You won in 5 tries.

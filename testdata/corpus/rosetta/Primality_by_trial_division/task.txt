@@ -1,0 +1,2 @@
+Primality by trial division
+https://rosettacode.org/wiki/Primality_by_trial_division

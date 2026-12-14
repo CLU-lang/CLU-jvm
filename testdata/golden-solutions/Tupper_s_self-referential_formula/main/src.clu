@@ -1,0 +1,37 @@
+% Rosetta Code: Tupper's self-referential formula
+% https://rosettacode.org/wiki/Tupper%27s_self-referential_formula
+% For the k of the task, the inequality holds at column x and row r exactly
+% when bit 17x + r of k / 17 is set. So the 106 x 17 bitmap is read from
+% k / 17, 17 bits (one column) at a time, and drawn in text as in the Java
+% solution (row 0 on top, column 0 on the right), which shows the formula the
+% right way round.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    k: bigint := bigint$parse("960939379918958884971672962127852754715"
+        || "004339660129306651505519271702802395266424689642842174350718121267153782"
+        || "770623355993237280874144307891325963941337723487857735749823926629715517"
+        || "173716995165232890538221612403238855866184013235585136048828693337902491"
+        || "454229288667081096184496091705183454067827731551705405381627380967602565"
+        || "625016981482083418783163849115590225610003652351370343874461848378737238"
+        || "198224849863465033159410054974700593138339226497249461751545728366702369"
+        || "745461014655997933798537483143786841806593422227898388722980000748404719")
+    rows: array[array[char]] := array[array[char]]$new()
+    array[array[char]]$set_low(rows, 0)
+    for r: int in int$from_to(0, 16) do array[array[char]]$addh(rows, array[char]$fill(0, 106, ' ')) end
+    q: bigint := k / bigint$i2bi(17)
+    column_bits: bigint := bigint$i2bi(2 ** 17)
+    for x: int in int$from_to(0, 105) do
+        bits: int := bigint$bi2i(q // column_bits)
+        q := q / column_bits
+        for r: int in int$from_to(0, 16) do
+            if bits // 2 = 1 then rows[r][105 - x] := '#' end
+            bits := bits / 2
+            end
+        end
+    for row: array[char] in array[array[char]]$elements(rows) do
+        n: int := array[char]$high(row)
+        while n >= 0 cand row[n] = ' ' do n := n - 1 end
+        stream$putl(po, string$substr(string$ac2s(row), 1, n + 1))
+        end
+    end start_up

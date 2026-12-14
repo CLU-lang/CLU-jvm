@@ -1,0 +1,14 @@
+% The name rule holds per module: another routine may use the name.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(f(1)))
+    other()
+    end start_up
+
+        other = proc ()
+            f: int := 2
+            stream$putl(stream$primary_output(), int$unparse(f))
+            end other
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f

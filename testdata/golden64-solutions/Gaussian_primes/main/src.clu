@@ -1,0 +1,96 @@
+% Rosetta Code: Gaussian primes
+% https://rosettacode.org/wiki/Gaussian_primes
+% The list follows the Java solution (same order and format); the plot of
+% the Gaussian primes up to radius 50 is drawn in text.
+
+gaussian = struct[re, im: int]
+
+norm = proc (g: gaussian) returns (int)
+    return (g.re * g.re + g.im * g.im)
+    end norm
+
+is_prime = proc (n: int) returns (bool)
+    if n < 2 then return (false) end
+    if n // 2 = 0 then return (n = 2) end
+    d: int := 3
+    while d * d <= n do
+        if n // d = 0 then return (false) end
+        d := d + 2
+        end
+    return (true)
+    end is_prime
+
+% a + bi is a Gaussian prime if a^2 + b^2 is prime, or if it lies on an axis
+% and its distance from 0 is a prime of the form 4n + 3.
+is_gaussian_prime = proc (g: gaussian) returns (bool)
+    r: int := int$abs(g.re)
+    c: int := int$abs(g.im)
+    return (is_prime(r * r + c * c)
+            cor (c = 0 cand is_prime(r) cand r // 4 = 3)
+            cor (r = 0 cand is_prime(c) cand c // 4 = 3))
+    end is_gaussian_prime
+
+% By norm, then real part, then imaginary part.
+less = proc (a, b: gaussian) returns (bool)
+    if norm(a) ~= norm(b) then return (norm(a) < norm(b)) end
+    if a.re ~= b.re then return (a.re < b.re) end
+    return (a.im < b.im)
+    end less
+
+gaussian_primes = proc (radius: int) returns (array[gaussian])
+    found: array[gaussian] := array[gaussian]$[]
+    for re: int in int$from_to(-radius, radius) do
+        for im: int in int$from_to(-radius, radius) do
+            g: gaussian := gaussian${re: re, im: im}
+            if norm(g) < radius * radius cand is_gaussian_prime(g) then
+                % insertion into the sorted list
+                array[gaussian]$addh(found, g)
+                i: int := array[gaussian]$high(found)
+                while i > array[gaussian]$low(found) cand less(g, found[i - 1]) do
+                    found[i] := found[i - 1]
+                    i := i - 1
+                    end
+                found[i] := g
+                end
+            end
+        end
+    return (found)
+    end gaussian_primes
+
+show = proc (g: gaussian) returns (string)
+    s: string := int$unparse(g.re)
+    if g.re >= 0 then s := " " || s end
+    if g.im < 0 then s := s || " - " else s := s || " + " end
+    return (s || int$unparse(int$abs(g.im)) || "i")
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "Gaussian primes less than radius 10 from the origin:")
+    primes: array[gaussian] := gaussian_primes(10)
+    for i: int in array[gaussian]$indexes(primes) do
+        stream$puts(po, show(primes[i]))
+        if i // 10 = 0 then stream$putl(po, "") else stream$puts(po, "  ") end
+        end
+
+    radius: int := 50
+    stream$putl(po, "")
+    stream$putl(po, "Gaussian primes less than radius " || int$unparse(radius)
+                    || " (real part across, imaginary part up):")
+    for im: int in int$from_to_by(radius, -radius, -1) do
+        line: string := ""
+        for re: int in int$from_to(-radius, radius) do
+            g: gaussian := gaussian${re: re, im: im}
+            if norm(g) < radius * radius cand is_gaussian_prime(g) then line := line || "*"
+            elseif re = 0 cand im = 0 then line := line || "+"
+            elseif re = 0 then line := line || "|"
+            elseif im = 0 then line := line || "-"
+            else line := line || " "
+            end
+            end
+        % no trailing blanks
+        n: int := string$size(line)
+        while n > 0 cand line[n] = ' ' do n := n - 1 end
+        stream$putl(po, string$substr(line, 1, n))
+        end
+    end start_up

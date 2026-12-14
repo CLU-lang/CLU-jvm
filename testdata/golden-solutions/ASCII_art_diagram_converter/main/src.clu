@@ -1,0 +1,151 @@
+% Rosetta Code: ASCII art diagram converter
+% https://rosettacode.org/wiki/ASCII_art_diagram_converter
+% Parses a header diagram drawn with + - | into named bit fields, checking
+% its form on the way: blank lines and the blanks around rows are ignored,
+% borders and field rows must alternate, every row has the width of the
+% first border, which must be 8, 16, 32 or 64 boxes of three characters,
+% and field bars must stand on box edges. Then decodes a hex string with
+% the fields. Output as in the Java solution.
+
+field = struct[name: string, first, last: int]
+
+trim = proc (s: string) returns (string)
+    i: int := 1
+    j: int := string$size(s)
+    while i <= j cand (s[i] = ' ' cor s[i] = '\t' cor s[i] = '\r') do i := i + 1 end
+    while j >= i cand (s[j] = ' ' cor s[j] = '\t' cor s[j] = '\r') do j := j - 1 end
+    return (string$substr(s, i, j - i + 1))
+    end trim
+
+% The non-blank lines of the diagram, trimmed.
+rows_of = proc (diagram: string) returns (array[string])
+    rows: array[string] := array[string]$new()
+    start: int := 1
+    for i: int in int$from_to(1, string$size(diagram) + 1) do
+        if i > string$size(diagram) cor diagram[i] = '\n' then
+            line: string := trim(string$substr(diagram, start, i - start))
+            if ~string$empty(line) then array[string]$addh(rows, line) end
+            start := i + 1
+            end
+        end
+    return (rows)
+    end rows_of
+
+parse = proc (rows: array[string]) returns (array[field]) signals (bad_diagram(string))
+    n: int := array[string]$size(rows)
+    if n < 3 cor n // 2 = 0 then signal bad_diagram("expected borders and field rows to alternate") end
+    border: string := rows[1]
+    w: int := (string$size(border) - 1) / 3
+    if string$size(border) ~= 3 * w + 1 cor (w ~= 8 cand w ~= 16 cand w ~= 32 cand w ~= 64) then
+        signal bad_diagram("the border must have 8, 16, 32 or 64 boxes")
+        end
+    for i: int in int$from_to(1, string$size(border)) do
+        if (i // 3 = 1 cand border[i] ~= '+') cor (i // 3 ~= 1 cand border[i] ~= '-') then
+            signal bad_diagram("bad border")
+            end
+        end
+    fields: array[field] := array[field]$new()
+    for r: int in int$from_to(2, n) do
+        row: string := rows[r]
+        if r // 2 = 1 then
+            if row ~= border then signal bad_diagram("row " || int$unparse(r) || " is not a border") end
+            continue
+            end
+        if string$size(row) ~= string$size(border) cor row[1] ~= '|' cor
+           row[string$size(row)] ~= '|' then
+            signal bad_diagram("row " || int$unparse(r) || " is not a field row of the right width")
+            end
+        base: int := (r / 2 - 1) * w
+        bar: int := 1
+        for i: int in int$from_to(2, string$size(row)) do
+            c: char := row[i]
+            if c = '|' then
+                if i // 3 ~= 1 then
+                    signal bad_diagram("a bar in row " || int$unparse(r) || " is not on a box edge")
+                    end
+                name: string := trim(string$substr(row, bar + 1, i - bar - 1))
+                if string$empty(name) then
+                    signal bad_diagram("a field in row " || int$unparse(r) || " has no name")
+                    end
+                array[field]$addh(fields, field${name: name, first: base + bar / 3,
+                                                 last: base + (i - 1) / 3 - 1})
+                bar := i
+            elseif c = '+' cor c = '-' then
+                signal bad_diagram("unexpected '" || string$c2s(c) || "' in row " || int$unparse(r))
+            end
+            end
+        end
+    return (fields)
+    end parse
+
+pad_right = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := s || " " end
+    return (s)
+    end pad_right
+
+pad_left = proc (n, width: int) returns (string)
+    s: string := int$unparse(n)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad_left
+
+% The bits of a hex string, padded with zeros in front to n bits.
+binary = proc (hex: string, n: int) returns (string)
+    digits = "0123456789abcdef"
+    nibbles = sequence[string]$["0000", "0001", "0010", "0011", "0100", "0101", "0110", "0111",
+                                "1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111"]
+    s: string := ""
+    for c: char in string$chars(hex) do s := s || nibbles[string$indexc(c, digits)] end
+    while string$size(s) < n do s := "0" || s end
+    return (string$rest(s, string$size(s) - n + 1))
+    end binary
+
+start_up = proc ()
+    diagram: string :=
+        "  +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+\n" ||
+        "  |                      ID                       |\n" ||
+        "  +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+\n" ||
+        "  |QR|   Opcode  |AA|TC|RD|RA|   Z    |   RCODE   |\n" ||
+        "  +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+\n" ||
+        "  |                    QDCOUNT                    |\n" ||
+        "  +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+\n" ||
+        "\n" ||
+        "  |                    ANCOUNT                    |\n" ||
+        "  +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+\n" ||
+        "  |                    NSCOUNT                    |\n" ||
+        "  +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+\n" ||
+        "  |                    ARCOUNT                    |\n" ||
+        "  +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+\n"
+    po: stream := stream$primary_output()
+    rows: array[string] := rows_of(diagram)
+    fields: array[field] := parse(rows)
+    stream$putl(po, "")
+    stream$putl(po, "Diagram:")
+    stream$putl(po, "")
+    for row: string in array[string]$elements(rows) do stream$putl(po, row) end
+    stream$putl(po, "")
+    stream$putl(po, "Decode:")
+    stream$putl(po, "")
+    stream$putl(po, "Name      Size  Start    End")
+    stream$putl(po, "-------- -----  -----  -----")
+    for f: field in array[field]$elements(fields) do
+        stream$putl(po, pad_right(f.name, 8) || "    " || pad_left(f.last - f.first + 1, 2) ||
+                        "     " || pad_left(f.first, 2) || "     " || pad_left(f.last, 2))
+        end
+    hex: string := "78477bbf5496e12e1bf169a4"
+    bits: int := array[field]$top(fields).last + 1
+    bin: string := binary(hex, bits)
+    stream$putl(po, "")
+    stream$putl(po, "Test string in hex:")
+    stream$putl(po, hex)
+    stream$putl(po, "")
+    stream$putl(po, "Test string in binary:")
+    stream$putl(po, bin)
+    stream$putl(po, "")
+    stream$putl(po, "Name      Size  Bit Pattern")
+    stream$putl(po, "-------- -----  -----------")
+    for f: field in array[field]$elements(fields) do
+        stream$putl(po, pad_right(f.name, 8) || "    " || pad_left(f.last - f.first + 1, 2) ||
+                        "  " || string$substr(bin, f.first + 1, f.last - f.first + 1))
+        end
+    end start_up

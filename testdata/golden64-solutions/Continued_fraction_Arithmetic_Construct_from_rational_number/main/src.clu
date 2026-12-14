@@ -1,0 +1,78 @@
+% Rosetta Code: Continued fraction/Arithmetic/Construct from rational number
+% https://rosettacode.org/wiki/Continued_fraction/Arithmetic/Construct_from_rational_number
+% After the Java solution; r2cf is an iterator, so the terms are produced
+% one at a time. The integer part is rounded down (toward minus infinity),
+% which gives the regular continued fraction also for negative numbers:
+% -151/77 = [-2; 25, 1, 2].
+
+% Quotient rounded down and the remainder that goes with it (0 <= r < d).
+floor_divmod = proc (n, d: int) returns (int, int)
+    q: int := n / d
+    r: int := n - q * d
+    if r < 0 then
+        q := q - 1
+        r := r + d
+        end
+    return (q, r)
+    end floor_divmod
+
+r2cf = iter (n, d: int) yields (int)
+    while d ~= 0 do
+        q, r: int := floor_divmod(n, d)
+        yield (q)
+        n, d := d, r
+        end
+    end r2cf
+
+pad_left = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad_left
+
+pad_right = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := s || " " end
+    return (s)
+    end pad_right
+
+show = proc (po: stream, n, d, width: int)
+    s: string := pad_left(int$unparse(n), width) || " / " || pad_right(int$unparse(d), width)
+                 || " = ["
+    first: bool := true
+    rest: bool := false
+    for t: int in r2cf(n, d) do
+        if rest then s := s || ", "
+        elseif ~first then s := s || "; " rest := true
+        end
+        s := s || int$unparse(t)
+        first := false
+        end
+    stream$putl(po, s || "]")
+    end show
+
+start_up = proc ()
+    pair = struct[n, d: int]
+    pairs = sequence[pair]
+    po: stream := stream$primary_output()
+    for p: pair in pairs$elements(pairs$[pair${n: 1, d: 2}, pair${n: 3, d: 1}, pair${n: 23, d: 8},
+                                         pair${n: 13, d: 11}, pair${n: 22, d: 7},
+                                         pair${n: -151, d: 77}]) do
+        show(po, p.n, p.d, 4)
+        end
+    stream$putl(po, "")
+    stream$putl(po, "Sqrt(2) ->")
+    for p: pair in pairs$elements(pairs$[pair${n: 14142, d: 10000}, pair${n: 141421, d: 100000},
+                                         pair${n: 1414214, d: 1000000},
+                                         pair${n: 14142136, d: 10000000}]) do
+        show(po, p.n, p.d, 8)
+        end
+    stream$putl(po, "")
+    stream$putl(po, "Pi ->")
+    for p: pair in pairs$elements(pairs$[pair${n: 31, d: 10}, pair${n: 314, d: 100},
+                                         pair${n: 3142, d: 1000}, pair${n: 31428, d: 10000},
+                                         pair${n: 314285, d: 100000},
+                                         pair${n: 3142857, d: 1000000},
+                                         pair${n: 31428571, d: 10000000},
+                                         pair${n: 314285714, d: 100000000}]) do
+        show(po, p.n, p.d, 9)
+        end
+    end start_up

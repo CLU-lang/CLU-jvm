@@ -1,0 +1,17 @@
+{
+ "task": "Isqrt (integer square root) of X",
+ "url": "https://rosettacode.org/wiki/Isqrt_%28integer_square_root%29_of_X",
+ "unit": "prog1",
+ "oracle": "oracle32",
+ "oracle_commit": "8aafef9e55fee5d8f3a04fab25e8cda60e3b32fb",
+ "pclu_flags": [
+  "-merge",
+  "~CLU/lib/misc",
+  "-spec",
+  "src"
+ ],
+ "exit_status": 0,
+ "seconds": 0.02,
+ "page_output": "exact",
+ "oracle64_jon": "same"
+}

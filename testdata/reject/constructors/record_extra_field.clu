@@ -1,0 +1,8 @@
+% A record constructor gives only the fields of the type (manual 10.6).
+rec = record[name: string, age: int]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    r: rec := rec${name: "Ann", age: 3, size: 4}   % error
+    stream$putl(po, r.name)
+    end start_up

@@ -1,0 +1,1972 @@
+i = 0
+  not -1 first1 !none last1 !none
+  j 0: and 0 or 0 xor 0 hash_int 0
+  j 1: and 0 or 1 xor 1 hash_int 0
+  j -1: and 0 or -1 xor -1 hash_int 0
+  j 2: and 0 or 2 xor 2 hash_int 0
+  j 3: and 0 or 3 xor 3 hash_int 0
+  j 5: and 0 or 5 xor 5 hash_int 0
+  j 12: and 0 or 12 xor 12 hash_int 0
+  j 255: and 0 or 255 xor 255 hash_int 0
+  j -256: and 0 or -256 xor -256 hash_int 0
+  j 1000: and 0 or 1000 xor 1000 hash_int 0
+  j -1000: and 0 or -1000 xor -1000 hash_int 0
+  j 65535: and 0 or 65535 xor 65535 hash_int 0
+  j 1073741824: and 0 or 1073741824 xor 1073741824 hash_int 0
+  j 2147483647: and 0 or 2147483647 xor 2147483647 hash_int 0
+  j -2147483648: and 0 or -2147483648 xor -2147483648 hash_int 0
+  j 1431655765: and 0 or 1431655765 xor 1431655765 hash_int 0
+  j -1431655766: and 0 or -1431655766 xor -1431655766 hash_int 0
+  c -40: shift 0 rotate 0 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 0 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 0 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate 0 get1 !bounds set1 !bounds !bounds
+  c -16: shift 0 rotate 0 get1 !bounds set1 !bounds !bounds
+  c -5: shift 0 rotate 0 get1 !bounds set1 !bounds !bounds
+  c -1: shift 0 rotate 0 get1 !bounds set1 !bounds !bounds
+  c 0: shift 0 rotate 0 get1 f set1 1 0
+  c 1: shift 0 rotate 0 get1 f set1 2 0
+  c 5: shift 0 rotate 0 get1 f set1 32 0
+  c 16: shift 0 rotate 0 get1 f set1 65536 0
+  c 30: shift 0 rotate 0 get1 f set1 1073741824 0
+  c 31: shift 0 rotate 0 get1 f set1 2147483648 0
+  c 32: shift 0 rotate 0 get1 f set1 4294967296 0
+  c 33: shift 0 rotate 0 get1 f set1 8589934592 0
+  c 40: shift 0 rotate 0 get1 f set1 1099511627776 0
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 0 set 1 1
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set 2 2
+  b 1 n 2: get 0 set 1 3
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 0 set 8 8
+  b 3 n 2: get 0 set 4 12
+  b 3 n 4: get 0 set 5 15
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set 128 128
+  b 7 n 2: get 0 set 64 192
+  b 7 n 4: get 0 set 80 240
+  b 7 n 8: get 0 set 85 255
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 32768 32768
+  b 15 n 2: get 0 set 16384 49152
+  b 15 n 4: get 0 set 20480 61440
+  b 15 n 8: get 0 set 21760 65280
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set 1073741824 1073741824
+  b 30 n 2: get 0 set 536870912 1610612736
+  b 30 n 4: get 0 set 671088640 2013265920
+  b 30 n 8: get 0 set 713031680 2139095040
+  b 30 n 31: get 0 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 2147483648 2147483648
+  b 31 n 2: get 0 set 1073741824 3221225472
+  b 31 n 4: get 0 set 1342177280 4026531840
+  b 31 n 8: get 0 set 1426063360 4278190080
+  b 31 n 31: get 0 set 2863311530 4294967294
+  b 31 n 32: get 0 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 4294967296 4294967296
+  b 32 n 2: get 0 set 2147483648 6442450944
+  b 32 n 4: get 0 set 2684354560 8053063680
+  b 32 n 8: get 0 set 2852126720 8556380160
+  b 32 n 31: get 0 set 5726623060 8589934588
+  b 32 n 32: get 0 set 2863311530 8589934590
+  b 32 n 33: get 0 set 1431655765 8589934591
+i = 1
+  not -2 first1 0 last1 0
+  j 0: and 0 or 1 xor 1 hash_int 0
+  j 1: and 1 or 1 xor 0 hash_int 0
+  j -1: and 1 or -1 xor -2 hash_int 0
+  j 2: and 0 or 3 xor 3 hash_int 1
+  j 3: and 1 or 3 xor 2 hash_int 1
+  j 5: and 1 or 5 xor 4 hash_int 1
+  j 12: and 0 or 13 xor 13 hash_int 1
+  j 255: and 1 or 255 xor 254 hash_int 1
+  j -256: and 0 or -255 xor -255 hash_int 1
+  j 1000: and 0 or 1001 xor 1001 hash_int 1
+  j -1000: and 0 or -999 xor -999 hash_int 1
+  j 65535: and 1 or 65535 xor 65534 hash_int 1
+  j 1073741824: and 0 or 1073741825 xor 1073741825 hash_int 1
+  j 2147483647: and 1 or 2147483647 xor 2147483646 hash_int 1
+  j -2147483648: and 0 or -2147483647 xor -2147483647 hash_int 1
+  j 1431655765: and 1 or 1431655765 xor 1431655764 hash_int 1
+  j -1431655766: and 0 or -1431655765 xor -1431655765 hash_int 1
+  c -40: shift 0 rotate 16777216 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 2147483648 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 4294967296 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate 8589934592 get1 !bounds set1 !bounds !bounds
+  c -16: shift 0 rotate 281474976710656 get1 !bounds set1 !bounds !bounds
+  c -5: shift 0 rotate 576460752303423488 get1 !bounds set1 !bounds !bounds
+  c -1: shift 0 rotate -9223372036854775808 get1 !bounds set1 !bounds !bounds
+  c 0: shift 1 rotate 1 get1 t set1 1 0
+  c 1: shift 2 rotate 2 get1 f set1 3 1
+  c 5: shift 32 rotate 32 get1 f set1 33 1
+  c 16: shift 65536 rotate 65536 get1 f set1 65537 1
+  c 30: shift 1073741824 rotate 1073741824 get1 f set1 1073741825 1
+  c 31: shift 2147483648 rotate 2147483648 get1 f set1 2147483649 1
+  c 32: shift 4294967296 rotate 4294967296 get1 f set1 4294967297 1
+  c 33: shift 8589934592 rotate 8589934592 get1 f set1 8589934593 1
+  c 40: shift 1099511627776 rotate 1099511627776 get1 f set1 1099511627777 1
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 1 set 1 1
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set 3 3
+  b 1 n 2: get 1 set 1 3
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 0 set 9 9
+  b 3 n 2: get 0 set 5 13
+  b 3 n 4: get 1 set 5 15
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set 129 129
+  b 7 n 2: get 0 set 65 193
+  b 7 n 4: get 0 set 81 241
+  b 7 n 8: get 1 set 85 255
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 32769 32769
+  b 15 n 2: get 0 set 16385 49153
+  b 15 n 4: get 0 set 20481 61441
+  b 15 n 8: get 0 set 21761 65281
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set 1073741825 1073741825
+  b 30 n 2: get 0 set 536870913 1610612737
+  b 30 n 4: get 0 set 671088641 2013265921
+  b 30 n 8: get 0 set 713031681 2139095041
+  b 30 n 31: get 1 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 2147483649 2147483649
+  b 31 n 2: get 0 set 1073741825 3221225473
+  b 31 n 4: get 0 set 1342177281 4026531841
+  b 31 n 8: get 0 set 1426063361 4278190081
+  b 31 n 31: get 0 set 2863311531 4294967295
+  b 31 n 32: get 1 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 4294967297 4294967297
+  b 32 n 2: get 0 set 2147483649 6442450945
+  b 32 n 4: get 0 set 2684354561 8053063681
+  b 32 n 8: get 0 set 2852126721 8556380161
+  b 32 n 31: get 0 set 5726623061 8589934589
+  b 32 n 32: get 0 set 2863311531 8589934591
+  b 32 n 33: get 1 set 1431655765 8589934591
+i = -1
+  not 0 first1 63 last1 0
+  j 0: and 0 or -1 xor -1 hash_int 0
+  j 1: and 1 or -1 xor -2 hash_int 0
+  j -1: and -1 or -1 xor 0 hash_int 0
+  j 2: and 2 or -1 xor -3 hash_int 1
+  j 3: and 3 or -1 xor -4 hash_int 0
+  j 5: and 5 or -1 xor -6 hash_int 0
+  j 12: and 12 or -1 xor -13 hash_int 3
+  j 255: and 255 or -1 xor -256 hash_int 0
+  j -256: and -256 or -1 xor 255 hash_int 255
+  j 1000: and 1000 or -1 xor -1001 hash_int 615
+  j -1000: and -1000 or -1 xor 999 hash_int 615
+  j 65535: and 65535 or -1 xor -65536 hash_int 0
+  j 1073741824: and 1073741824 or -1 xor -1073741825 hash_int 1073741823
+  j 2147483647: and 2147483647 or -1 xor -2147483648 hash_int 3
+  j -2147483648: and -2147483648 or -1 xor 2147483647 hash_int 2147483647
+  j 1431655765: and 1431655765 or -1 xor -1431655766 hash_int 0
+  j -1431655766: and -1431655766 or -1 xor 1431655765 hash_int 3
+  c -40: shift -1 rotate -1 get1 !bounds set1 !bounds !bounds
+  c -33: shift -1 rotate -1 get1 !bounds set1 !bounds !bounds
+  c -32: shift -1 rotate -1 get1 !bounds set1 !bounds !bounds
+  c -31: shift -1 rotate -1 get1 !bounds set1 !bounds !bounds
+  c -16: shift -1 rotate -1 get1 !bounds set1 !bounds !bounds
+  c -5: shift -1 rotate -1 get1 !bounds set1 !bounds !bounds
+  c -1: shift -1 rotate -1 get1 !bounds set1 !bounds !bounds
+  c 0: shift -1 rotate -1 get1 t set1 -1 -2
+  c 1: shift -2 rotate -1 get1 t set1 -1 -3
+  c 5: shift -32 rotate -1 get1 t set1 -1 -33
+  c 16: shift -65536 rotate -1 get1 t set1 -1 -65537
+  c 30: shift -1073741824 rotate -1 get1 t set1 -1 -1073741825
+  c 31: shift -2147483648 rotate -1 get1 t set1 -1 -2147483649
+  c 32: shift -4294967296 rotate -1 get1 t set1 -1 -4294967297
+  c 33: shift -8589934592 rotate -1 get1 t set1 -1 -8589934593
+  c 40: shift -1099511627776 rotate -1 get1 t set1 -1 -1099511627777
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 1 set -1 -1
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 1 set -1 -1
+  b 1 n 2: get 3 set -3 -1
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 1 set -1 -1
+  b 3 n 2: get 3 set -9 -1
+  b 3 n 4: get 15 set -11 -1
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 1 set -1 -1
+  b 7 n 2: get 3 set -129 -1
+  b 7 n 4: get 15 set -161 -1
+  b 7 n 8: get 255 set -171 -1
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 1 set -1 -1
+  b 15 n 2: get 3 set -32769 -1
+  b 15 n 4: get 15 set -40961 -1
+  b 15 n 8: get 255 set -43521 -1
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 1 set -1 -1
+  b 30 n 2: get 3 set -1073741825 -1
+  b 30 n 4: get 15 set -1342177281 -1
+  b 30 n 8: get 255 set -1426063361 -1
+  b 30 n 31: get 2147483647 set -715827883 -1
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 1 set -1 -1
+  b 31 n 2: get 3 set -2147483649 -1
+  b 31 n 4: get 15 set -2684354561 -1
+  b 31 n 8: get 255 set -2852126721 -1
+  b 31 n 31: get 2147483647 set -1431655765 -1
+  b 31 n 32: get 4294967295 set -2863311531 -1
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 1 set -1 -1
+  b 32 n 2: get 3 set -4294967297 -1
+  b 32 n 4: get 15 set -5368709121 -1
+  b 32 n 8: get 255 set -5704253441 -1
+  b 32 n 31: get 2147483647 set -2863311529 -1
+  b 32 n 32: get 4294967295 set -5726623061 -1
+  b 32 n 33: get 8589934591 set -7158278827 -1
+i = 2
+  not -3 first1 1 last1 1
+  j 0: and 0 or 2 xor 2 hash_int 0
+  j 1: and 0 or 3 xor 3 hash_int 0
+  j -1: and 2 or -1 xor -3 hash_int 0
+  j 2: and 2 or 2 xor 0 hash_int 0
+  j 3: and 2 or 3 xor 1 hash_int 2
+  j 5: and 0 or 7 xor 7 hash_int 2
+  j 12: and 0 or 14 xor 14 hash_int 2
+  j 255: and 2 or 255 xor 253 hash_int 2
+  j -256: and 0 or -254 xor -254 hash_int 2
+  j 1000: and 0 or 1002 xor 1002 hash_int 2
+  j -1000: and 0 or -998 xor -998 hash_int 2
+  j 65535: and 2 or 65535 xor 65533 hash_int 2
+  j 1073741824: and 0 or 1073741826 xor 1073741826 hash_int 2
+  j 2147483647: and 2 or 2147483647 xor 2147483645 hash_int 2
+  j -2147483648: and 0 or -2147483646 xor -2147483646 hash_int 2
+  j 1431655765: and 0 or 1431655767 xor 1431655767 hash_int 2
+  j -1431655766: and 2 or -1431655766 xor -1431655768 hash_int 2
+  c -40: shift 0 rotate 33554432 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 4294967296 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 8589934592 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate 17179869184 get1 !bounds set1 !bounds !bounds
+  c -16: shift 0 rotate 562949953421312 get1 !bounds set1 !bounds !bounds
+  c -5: shift 0 rotate 1152921504606846976 get1 !bounds set1 !bounds !bounds
+  c -1: shift 1 rotate 1 get1 !bounds set1 !bounds !bounds
+  c 0: shift 2 rotate 2 get1 f set1 3 2
+  c 1: shift 4 rotate 4 get1 t set1 2 0
+  c 5: shift 64 rotate 64 get1 f set1 34 2
+  c 16: shift 131072 rotate 131072 get1 f set1 65538 2
+  c 30: shift 2147483648 rotate 2147483648 get1 f set1 1073741826 2
+  c 31: shift 4294967296 rotate 4294967296 get1 f set1 2147483650 2
+  c 32: shift 8589934592 rotate 8589934592 get1 f set1 4294967298 2
+  c 33: shift 17179869184 rotate 17179869184 get1 f set1 8589934594 2
+  c 40: shift 2199023255552 rotate 2199023255552 get1 f set1 1099511627778 2
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 0 set 3 3
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 1 set 2 2
+  b 1 n 2: get 2 set 1 3
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 0 set 10 10
+  b 3 n 2: get 0 set 6 14
+  b 3 n 4: get 2 set 5 15
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set 130 130
+  b 7 n 2: get 0 set 66 194
+  b 7 n 4: get 0 set 82 242
+  b 7 n 8: get 2 set 85 255
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 32770 32770
+  b 15 n 2: get 0 set 16386 49154
+  b 15 n 4: get 0 set 20482 61442
+  b 15 n 8: get 0 set 21762 65282
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set 1073741826 1073741826
+  b 30 n 2: get 0 set 536870914 1610612738
+  b 30 n 4: get 0 set 671088642 2013265922
+  b 30 n 8: get 0 set 713031682 2139095042
+  b 30 n 31: get 2 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 2147483650 2147483650
+  b 31 n 2: get 0 set 1073741826 3221225474
+  b 31 n 4: get 0 set 1342177282 4026531842
+  b 31 n 8: get 0 set 1426063362 4278190082
+  b 31 n 31: get 1 set 2863311530 4294967294
+  b 31 n 32: get 2 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 4294967298 4294967298
+  b 32 n 2: get 0 set 2147483650 6442450946
+  b 32 n 4: get 0 set 2684354562 8053063682
+  b 32 n 8: get 0 set 2852126722 8556380162
+  b 32 n 31: get 0 set 5726623062 8589934590
+  b 32 n 32: get 1 set 2863311530 8589934590
+  b 32 n 33: get 2 set 1431655765 8589934591
+i = 3
+  not -4 first1 1 last1 0
+  j 0: and 0 or 3 xor 3 hash_int 0
+  j 1: and 1 or 3 xor 2 hash_int 0
+  j -1: and 3 or -1 xor -4 hash_int 0
+  j 2: and 2 or 3 xor 1 hash_int 1
+  j 3: and 3 or 3 xor 0 hash_int 0
+  j 5: and 1 or 7 xor 6 hash_int 3
+  j 12: and 0 or 15 xor 15 hash_int 3
+  j 255: and 3 or 255 xor 252 hash_int 3
+  j -256: and 0 or -253 xor -253 hash_int 3
+  j 1000: and 0 or 1003 xor 1003 hash_int 3
+  j -1000: and 0 or -997 xor -997 hash_int 3
+  j 65535: and 3 or 65535 xor 65532 hash_int 3
+  j 1073741824: and 0 or 1073741827 xor 1073741827 hash_int 3
+  j 2147483647: and 3 or 2147483647 xor 2147483644 hash_int 3
+  j -2147483648: and 0 or -2147483645 xor -2147483645 hash_int 3
+  j 1431655765: and 1 or 1431655767 xor 1431655766 hash_int 3
+  j -1431655766: and 2 or -1431655765 xor -1431655767 hash_int 3
+  c -40: shift 0 rotate 50331648 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 6442450944 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 12884901888 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate 25769803776 get1 !bounds set1 !bounds !bounds
+  c -16: shift 0 rotate 844424930131968 get1 !bounds set1 !bounds !bounds
+  c -5: shift 0 rotate 1729382256910270464 get1 !bounds set1 !bounds !bounds
+  c -1: shift 1 rotate -9223372036854775807 get1 !bounds set1 !bounds !bounds
+  c 0: shift 3 rotate 3 get1 t set1 3 2
+  c 1: shift 6 rotate 6 get1 t set1 3 1
+  c 5: shift 96 rotate 96 get1 f set1 35 3
+  c 16: shift 196608 rotate 196608 get1 f set1 65539 3
+  c 30: shift 3221225472 rotate 3221225472 get1 f set1 1073741827 3
+  c 31: shift 6442450944 rotate 6442450944 get1 f set1 2147483651 3
+  c 32: shift 12884901888 rotate 12884901888 get1 f set1 4294967299 3
+  c 33: shift 25769803776 rotate 25769803776 get1 f set1 8589934595 3
+  c 40: shift 3298534883328 rotate 3298534883328 get1 f set1 1099511627779 3
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 1 set 3 3
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 1 set 3 3
+  b 1 n 2: get 3 set 1 3
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 0 set 11 11
+  b 3 n 2: get 0 set 7 15
+  b 3 n 4: get 3 set 5 15
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set 131 131
+  b 7 n 2: get 0 set 67 195
+  b 7 n 4: get 0 set 83 243
+  b 7 n 8: get 3 set 85 255
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 32771 32771
+  b 15 n 2: get 0 set 16387 49155
+  b 15 n 4: get 0 set 20483 61443
+  b 15 n 8: get 0 set 21763 65283
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set 1073741827 1073741827
+  b 30 n 2: get 0 set 536870915 1610612739
+  b 30 n 4: get 0 set 671088643 2013265923
+  b 30 n 8: get 0 set 713031683 2139095043
+  b 30 n 31: get 3 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 2147483651 2147483651
+  b 31 n 2: get 0 set 1073741827 3221225475
+  b 31 n 4: get 0 set 1342177283 4026531843
+  b 31 n 8: get 0 set 1426063363 4278190083
+  b 31 n 31: get 1 set 2863311531 4294967295
+  b 31 n 32: get 3 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 4294967299 4294967299
+  b 32 n 2: get 0 set 2147483651 6442450947
+  b 32 n 4: get 0 set 2684354563 8053063683
+  b 32 n 8: get 0 set 2852126723 8556380163
+  b 32 n 31: get 0 set 5726623063 8589934591
+  b 32 n 32: get 1 set 2863311531 8589934591
+  b 32 n 33: get 3 set 1431655765 8589934591
+i = 5
+  not -6 first1 2 last1 0
+  j 0: and 0 or 5 xor 5 hash_int 0
+  j 1: and 1 or 5 xor 4 hash_int 0
+  j -1: and 5 or -1 xor -6 hash_int 0
+  j 2: and 0 or 7 xor 7 hash_int 1
+  j 3: and 1 or 7 xor 6 hash_int 2
+  j 5: and 5 or 5 xor 0 hash_int 0
+  j 12: and 4 or 13 xor 9 hash_int 5
+  j 255: and 5 or 255 xor 250 hash_int 5
+  j -256: and 0 or -251 xor -251 hash_int 5
+  j 1000: and 0 or 1005 xor 1005 hash_int 5
+  j -1000: and 0 or -995 xor -995 hash_int 5
+  j 65535: and 5 or 65535 xor 65530 hash_int 5
+  j 1073741824: and 0 or 1073741829 xor 1073741829 hash_int 5
+  j 2147483647: and 5 or 2147483647 xor 2147483642 hash_int 5
+  j -2147483648: and 0 or -2147483643 xor -2147483643 hash_int 5
+  j 1431655765: and 5 or 1431655765 xor 1431655760 hash_int 5
+  j -1431655766: and 0 or -1431655761 xor -1431655761 hash_int 5
+  c -40: shift 0 rotate 83886080 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 10737418240 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 21474836480 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate 42949672960 get1 !bounds set1 !bounds !bounds
+  c -16: shift 0 rotate 1407374883553280 get1 !bounds set1 !bounds !bounds
+  c -5: shift 0 rotate 2882303761517117440 get1 !bounds set1 !bounds !bounds
+  c -1: shift 2 rotate -9223372036854775806 get1 !bounds set1 !bounds !bounds
+  c 0: shift 5 rotate 5 get1 t set1 5 4
+  c 1: shift 10 rotate 10 get1 f set1 7 5
+  c 5: shift 160 rotate 160 get1 f set1 37 5
+  c 16: shift 327680 rotate 327680 get1 f set1 65541 5
+  c 30: shift 5368709120 rotate 5368709120 get1 f set1 1073741829 5
+  c 31: shift 10737418240 rotate 10737418240 get1 f set1 2147483653 5
+  c 32: shift 21474836480 rotate 21474836480 get1 f set1 4294967301 5
+  c 33: shift 42949672960 rotate 42949672960 get1 f set1 8589934597 5
+  c 40: shift 5497558138880 rotate 5497558138880 get1 f set1 1099511627781 5
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 1 set 5 5
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set 7 7
+  b 1 n 2: get 1 set 5 7
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 0 set 13 13
+  b 3 n 2: get 1 set 5 13
+  b 3 n 4: get 5 set 5 15
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set 133 133
+  b 7 n 2: get 0 set 69 197
+  b 7 n 4: get 0 set 85 245
+  b 7 n 8: get 5 set 85 255
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 32773 32773
+  b 15 n 2: get 0 set 16389 49157
+  b 15 n 4: get 0 set 20485 61445
+  b 15 n 8: get 0 set 21765 65285
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set 1073741829 1073741829
+  b 30 n 2: get 0 set 536870917 1610612741
+  b 30 n 4: get 0 set 671088645 2013265925
+  b 30 n 8: get 0 set 713031685 2139095045
+  b 30 n 31: get 5 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 2147483653 2147483653
+  b 31 n 2: get 0 set 1073741829 3221225477
+  b 31 n 4: get 0 set 1342177285 4026531845
+  b 31 n 8: get 0 set 1426063365 4278190085
+  b 31 n 31: get 2 set 2863311531 4294967295
+  b 31 n 32: get 5 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 4294967301 4294967301
+  b 32 n 2: get 0 set 2147483653 6442450949
+  b 32 n 4: get 0 set 2684354565 8053063685
+  b 32 n 8: get 0 set 2852126725 8556380165
+  b 32 n 31: get 1 set 5726623061 8589934589
+  b 32 n 32: get 2 set 2863311531 8589934591
+  b 32 n 33: get 5 set 1431655765 8589934591
+i = 12
+  not -13 first1 3 last1 2
+  j 0: and 0 or 12 xor 12 hash_int 0
+  j 1: and 0 or 13 xor 13 hash_int 0
+  j -1: and 12 or -1 xor -13 hash_int 0
+  j 2: and 0 or 14 xor 14 hash_int 0
+  j 3: and 0 or 15 xor 15 hash_int 0
+  j 5: and 4 or 13 xor 9 hash_int 2
+  j 12: and 12 or 12 xor 0 hash_int 0
+  j 255: and 12 or 255 xor 243 hash_int 12
+  j -256: and 0 or -244 xor -244 hash_int 12
+  j 1000: and 8 or 1004 xor 996 hash_int 12
+  j -1000: and 8 or -996 xor -1004 hash_int 12
+  j 65535: and 12 or 65535 xor 65523 hash_int 12
+  j 1073741824: and 0 or 1073741836 xor 1073741836 hash_int 12
+  j 2147483647: and 12 or 2147483647 xor 2147483635 hash_int 12
+  j -2147483648: and 0 or -2147483636 xor -2147483636 hash_int 12
+  j 1431655765: and 4 or 1431655773 xor 1431655769 hash_int 12
+  j -1431655766: and 8 or -1431655762 xor -1431655770 hash_int 12
+  c -40: shift 0 rotate 201326592 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 25769803776 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 51539607552 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate 103079215104 get1 !bounds set1 !bounds !bounds
+  c -16: shift 0 rotate 3377699720527872 get1 !bounds set1 !bounds !bounds
+  c -5: shift 0 rotate 6917529027641081856 get1 !bounds set1 !bounds !bounds
+  c -1: shift 6 rotate 6 get1 !bounds set1 !bounds !bounds
+  c 0: shift 12 rotate 12 get1 f set1 13 12
+  c 1: shift 24 rotate 24 get1 f set1 14 12
+  c 5: shift 384 rotate 384 get1 f set1 44 12
+  c 16: shift 786432 rotate 786432 get1 f set1 65548 12
+  c 30: shift 12884901888 rotate 12884901888 get1 f set1 1073741836 12
+  c 31: shift 25769803776 rotate 25769803776 get1 f set1 2147483660 12
+  c 32: shift 51539607552 rotate 51539607552 get1 f set1 4294967308 12
+  c 33: shift 103079215104 rotate 103079215104 get1 f set1 8589934604 12
+  c 40: shift 13194139533312 rotate 13194139533312 get1 f set1 1099511627788 12
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 0 set 13 13
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set 14 14
+  b 1 n 2: get 0 set 13 15
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 1 set 12 12
+  b 3 n 2: get 3 set 4 12
+  b 3 n 4: get 12 set 5 15
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set 140 140
+  b 7 n 2: get 0 set 76 204
+  b 7 n 4: get 0 set 92 252
+  b 7 n 8: get 12 set 85 255
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 32780 32780
+  b 15 n 2: get 0 set 16396 49164
+  b 15 n 4: get 0 set 20492 61452
+  b 15 n 8: get 0 set 21772 65292
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set 1073741836 1073741836
+  b 30 n 2: get 0 set 536870924 1610612748
+  b 30 n 4: get 0 set 671088652 2013265932
+  b 30 n 8: get 0 set 713031692 2139095052
+  b 30 n 31: get 12 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 2147483660 2147483660
+  b 31 n 2: get 0 set 1073741836 3221225484
+  b 31 n 4: get 0 set 1342177292 4026531852
+  b 31 n 8: get 0 set 1426063372 4278190092
+  b 31 n 31: get 6 set 2863311530 4294967294
+  b 31 n 32: get 12 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 4294967308 4294967308
+  b 32 n 2: get 0 set 2147483660 6442450956
+  b 32 n 4: get 0 set 2684354572 8053063692
+  b 32 n 8: get 0 set 2852126732 8556380172
+  b 32 n 31: get 3 set 5726623060 8589934588
+  b 32 n 32: get 6 set 2863311530 8589934590
+  b 32 n 33: get 12 set 1431655765 8589934591
+i = 255
+  not -256 first1 7 last1 0
+  j 0: and 0 or 255 xor 255 hash_int 0
+  j 1: and 1 or 255 xor 254 hash_int 0
+  j -1: and 255 or -1 xor -256 hash_int 0
+  j 2: and 2 or 255 xor 253 hash_int 1
+  j 3: and 3 or 255 xor 252 hash_int 0
+  j 5: and 5 or 255 xor 250 hash_int 0
+  j 12: and 12 or 255 xor 243 hash_int 3
+  j 255: and 255 or 255 xor 0 hash_int 0
+  j -256: and 0 or -1 xor -1 hash_int 255
+  j 1000: and 232 or 1023 xor 791 hash_int 255
+  j -1000: and 24 or -769 xor -793 hash_int 255
+  j 65535: and 255 or 65535 xor 65280 hash_int 255
+  j 1073741824: and 0 or 1073742079 xor 1073742079 hash_int 255
+  j 2147483647: and 255 or 2147483647 xor 2147483392 hash_int 255
+  j -2147483648: and 0 or -2147483393 xor -2147483393 hash_int 255
+  j 1431655765: and 85 or 1431655935 xor 1431655850 hash_int 255
+  j -1431655766: and 170 or -1431655681 xor -1431655851 hash_int 255
+  c -40: shift 0 rotate 4278190080 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 547608330240 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 1095216660480 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate 2190433320960 get1 !bounds set1 !bounds !bounds
+  c -16: shift 0 rotate 71776119061217280 get1 !bounds set1 !bounds !bounds
+  c -5: shift 7 rotate -576460752303423481 get1 !bounds set1 !bounds !bounds
+  c -1: shift 127 rotate -9223372036854775681 get1 !bounds set1 !bounds !bounds
+  c 0: shift 255 rotate 255 get1 t set1 255 254
+  c 1: shift 510 rotate 510 get1 t set1 255 253
+  c 5: shift 8160 rotate 8160 get1 t set1 255 223
+  c 16: shift 16711680 rotate 16711680 get1 f set1 65791 255
+  c 30: shift 273804165120 rotate 273804165120 get1 f set1 1073742079 255
+  c 31: shift 547608330240 rotate 547608330240 get1 f set1 2147483903 255
+  c 32: shift 1095216660480 rotate 1095216660480 get1 f set1 4294967551 255
+  c 33: shift 2190433320960 rotate 2190433320960 get1 f set1 8589934847 255
+  c 40: shift 280375465082880 rotate 280375465082880 get1 f set1 1099511628031 255
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 1 set 255 255
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 1 set 255 255
+  b 1 n 2: get 3 set 253 255
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 1 set 255 255
+  b 3 n 2: get 3 set 247 255
+  b 3 n 4: get 15 set 245 255
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 1 set 255 255
+  b 7 n 2: get 3 set 127 255
+  b 7 n 4: get 15 set 95 255
+  b 7 n 8: get 255 set 85 255
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 33023 33023
+  b 15 n 2: get 0 set 16639 49407
+  b 15 n 4: get 0 set 20735 61695
+  b 15 n 8: get 0 set 22015 65535
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set 1073742079 1073742079
+  b 30 n 2: get 0 set 536871167 1610612991
+  b 30 n 4: get 0 set 671088895 2013266175
+  b 30 n 8: get 0 set 713031935 2139095295
+  b 30 n 31: get 255 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 2147483903 2147483903
+  b 31 n 2: get 0 set 1073742079 3221225727
+  b 31 n 4: get 0 set 1342177535 4026532095
+  b 31 n 8: get 0 set 1426063615 4278190335
+  b 31 n 31: get 127 set 2863311531 4294967295
+  b 31 n 32: get 255 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 4294967551 4294967551
+  b 32 n 2: get 0 set 2147483903 6442451199
+  b 32 n 4: get 0 set 2684354815 8053063935
+  b 32 n 8: get 0 set 2852126975 8556380415
+  b 32 n 31: get 63 set 5726623063 8589934591
+  b 32 n 32: get 127 set 2863311531 8589934591
+  b 32 n 33: get 255 set 1431655765 8589934591
+i = -256
+  not 255 first1 63 last1 8
+  j 0: and 0 or -256 xor -256 hash_int 0
+  j 1: and 0 or -255 xor -255 hash_int 0
+  j -1: and -256 or -1 xor 255 hash_int 0
+  j 2: and 0 or -254 xor -254 hash_int 0
+  j 3: and 0 or -253 xor -253 hash_int 0
+  j 5: and 0 or -251 xor -251 hash_int 0
+  j 12: and 0 or -244 xor -244 hash_int 0
+  j 255: and 0 or -1 xor -1 hash_int 0
+  j -256: and -256 or -256 xor 0 hash_int 0
+  j 1000: and 768 or -24 xor -792 hash_int 360
+  j -1000: and -1024 or -232 xor 792 hash_int 360
+  j 65535: and 65280 or -1 xor -65281 hash_int 65280
+  j 1073741824: and 1073741824 or -256 xor -1073742080 hash_int 1073741568
+  j 2147483647: and 2147483392 or -1 xor -2147483393 hash_int 2147483395
+  j -2147483648: and -2147483648 or -256 xor 2147483392 hash_int 2147483392
+  j 1431655765: and 1431655680 or -171 xor -1431655851 hash_int 1431655510
+  j -1431655766: and -1431655936 or -86 xor 1431655850 hash_int 1431655514
+  c -40: shift -1 rotate -4278190081 get1 !bounds set1 !bounds !bounds
+  c -33: shift -1 rotate -547608330241 get1 !bounds set1 !bounds !bounds
+  c -32: shift -1 rotate -1095216660481 get1 !bounds set1 !bounds !bounds
+  c -31: shift -1 rotate -2190433320961 get1 !bounds set1 !bounds !bounds
+  c -16: shift -1 rotate -71776119061217281 get1 !bounds set1 !bounds !bounds
+  c -5: shift -8 rotate 576460752303423480 get1 !bounds set1 !bounds !bounds
+  c -1: shift -128 rotate 9223372036854775680 get1 !bounds set1 !bounds !bounds
+  c 0: shift -256 rotate -256 get1 f set1 -255 -256
+  c 1: shift -512 rotate -511 get1 f set1 -254 -256
+  c 5: shift -8192 rotate -8161 get1 f set1 -224 -256
+  c 16: shift -16777216 rotate -16711681 get1 t set1 -256 -65792
+  c 30: shift -274877906944 rotate -273804165121 get1 t set1 -256 -1073742080
+  c 31: shift -549755813888 rotate -547608330241 get1 t set1 -256 -2147483904
+  c 32: shift -1099511627776 rotate -1095216660481 get1 t set1 -256 -4294967552
+  c 33: shift -2199023255552 rotate -2190433320961 get1 t set1 -256 -8589934848
+  c 40: shift -281474976710656 rotate -280375465082881 get1 t set1 -256 -1099511628032
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 0 set -255 -255
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set -254 -254
+  b 1 n 2: get 0 set -255 -253
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 0 set -248 -248
+  b 3 n 2: get 0 set -252 -244
+  b 3 n 4: get 0 set -251 -241
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set -128 -128
+  b 7 n 2: get 0 set -192 -64
+  b 7 n 4: get 0 set -176 -16
+  b 7 n 8: get 0 set -171 -1
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 1 set -256 -256
+  b 15 n 2: get 3 set -33024 -256
+  b 15 n 4: get 15 set -41216 -256
+  b 15 n 8: get 255 set -43776 -256
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 1 set -256 -256
+  b 30 n 2: get 3 set -1073742080 -256
+  b 30 n 4: get 15 set -1342177536 -256
+  b 30 n 8: get 255 set -1426063616 -256
+  b 30 n 31: get 2147483392 set -715827883 -1
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 1 set -256 -256
+  b 31 n 2: get 3 set -2147483904 -256
+  b 31 n 4: get 15 set -2684354816 -256
+  b 31 n 8: get 255 set -2852126976 -256
+  b 31 n 31: get 2147483520 set -1431655766 -2
+  b 31 n 32: get 4294967040 set -2863311531 -1
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 1 set -256 -256
+  b 32 n 2: get 3 set -4294967552 -256
+  b 32 n 4: get 15 set -5368709376 -256
+  b 32 n 8: get 255 set -5704253696 -256
+  b 32 n 31: get 2147483584 set -2863311532 -4
+  b 32 n 32: get 4294967168 set -5726623062 -2
+  b 32 n 33: get 8589934336 set -7158278827 -1
+i = 1000
+  not -1001 first1 9 last1 3
+  j 0: and 0 or 1000 xor 1000 hash_int 0
+  j 1: and 0 or 1001 xor 1001 hash_int 0
+  j -1: and 1000 or -1 xor -1001 hash_int 0
+  j 2: and 0 or 1002 xor 1002 hash_int 0
+  j 3: and 0 or 1003 xor 1003 hash_int 1
+  j 5: and 0 or 1005 xor 1005 hash_int 0
+  j 12: and 8 or 1004 xor 996 hash_int 4
+  j 255: and 232 or 1023 xor 791 hash_int 235
+  j -256: and 768 or -24 xor -792 hash_int 232
+  j 1000: and 1000 or 1000 xor 0 hash_int 0
+  j -1000: and 8 or -8 xor -16 hash_int 0
+  j 65535: and 1000 or 65535 xor 64535 hash_int 1000
+  j 1073741824: and 0 or 1073742824 xor 1073742824 hash_int 1000
+  j 2147483647: and 1000 or 2147483647 xor 2147482647 hash_int 1000
+  j -2147483648: and 0 or -2147482648 xor -2147482648 hash_int 1000
+  j 1431655765: and 320 or 1431656445 xor 1431656125 hash_int 1000
+  j -1431655766: and 680 or -1431655446 xor -1431656126 hash_int 1000
+  c -40: shift 0 rotate 16777216000 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 2147483648000 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 4294967296000 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate 8589934592000 get1 !bounds set1 !bounds !bounds
+  c -16: shift 0 rotate 281474976710656000 get1 !bounds set1 !bounds !bounds
+  c -5: shift 31 rotate 4611686018427387935 get1 !bounds set1 !bounds !bounds
+  c -1: shift 500 rotate 500 get1 !bounds set1 !bounds !bounds
+  c 0: shift 1000 rotate 1000 get1 f set1 1001 1000
+  c 1: shift 2000 rotate 2000 get1 f set1 1002 1000
+  c 5: shift 32000 rotate 32000 get1 t set1 1000 968
+  c 16: shift 65536000 rotate 65536000 get1 f set1 66536 1000
+  c 30: shift 1073741824000 rotate 1073741824000 get1 f set1 1073742824 1000
+  c 31: shift 2147483648000 rotate 2147483648000 get1 f set1 2147484648 1000
+  c 32: shift 4294967296000 rotate 4294967296000 get1 f set1 4294968296 1000
+  c 33: shift 8589934592000 rotate 8589934592000 get1 f set1 8589935592 1000
+  c 40: shift 1099511627776000 rotate 1099511627776000 get1 f set1 1099511628776 1000
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 0 set 1001 1001
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set 1002 1002
+  b 1 n 2: get 0 set 1001 1003
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 1 set 1000 1000
+  b 3 n 2: get 2 set 996 1004
+  b 3 n 4: get 8 set 997 1007
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 1 set 1000 1000
+  b 7 n 2: get 3 set 872 1000
+  b 7 n 4: get 14 set 856 1016
+  b 7 n 8: get 232 set 853 1023
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 33768 33768
+  b 15 n 2: get 0 set 17384 50152
+  b 15 n 4: get 0 set 21480 62440
+  b 15 n 8: get 3 set 21992 65512
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set 1073742824 1073742824
+  b 30 n 2: get 0 set 536871912 1610613736
+  b 30 n 4: get 0 set 671089640 2013266920
+  b 30 n 8: get 0 set 713032680 2139096040
+  b 30 n 31: get 1000 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 2147484648 2147484648
+  b 31 n 2: get 0 set 1073742824 3221226472
+  b 31 n 4: get 0 set 1342178280 4026532840
+  b 31 n 8: get 0 set 1426064360 4278191080
+  b 31 n 31: get 500 set 2863311530 4294967294
+  b 31 n 32: get 1000 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 4294968296 4294968296
+  b 32 n 2: get 0 set 2147484648 6442451944
+  b 32 n 4: get 0 set 2684355560 8053064680
+  b 32 n 8: get 0 set 2852127720 8556381160
+  b 32 n 31: get 250 set 5726623060 8589934588
+  b 32 n 32: get 500 set 2863311530 8589934590
+  b 32 n 33: get 1000 set 1431655765 8589934591
+i = -1000
+  not 999 first1 63 last1 3
+  j 0: and 0 or -1000 xor -1000 hash_int 0
+  j 1: and 0 or -999 xor -999 hash_int 0
+  j -1: and -1000 or -1 xor 999 hash_int 0
+  j 2: and 0 or -998 xor -998 hash_int 0
+  j 3: and 0 or -997 xor -997 hash_int 0
+  j 5: and 0 or -995 xor -995 hash_int 1
+  j 12: and 8 or -996 xor -1004 hash_int 0
+  j 255: and 24 or -769 xor -793 hash_int 21
+  j -256: and -1024 or -232 xor 792 hash_int 24
+  j 1000: and 8 or -8 xor -16 hash_int 616
+  j -1000: and -1000 or -1000 xor 0 hash_int 616
+  j 65535: and 64536 or -1 xor -64537 hash_int 64536
+  j 1073741824: and 1073741824 or -1000 xor -1073742824 hash_int 1073740824
+  j 2147483647: and 2147482648 or -1 xor -2147482649 hash_int 2147482651
+  j -2147483648: and -2147483648 or -1000 xor 2147482648 hash_int 2147482648
+  j 1431655765: and 1431655440 or -675 xor -1431656115 hash_int 1431654766
+  j -1431655766: and -1431656440 or -326 xor 1431656114 hash_int 1431654770
+  c -40: shift -1 rotate -16760438785 get1 !bounds set1 !bounds !bounds
+  c -33: shift -1 rotate -2145336164353 get1 !bounds set1 !bounds !bounds
+  c -32: shift -1 rotate -4290672328705 get1 !bounds set1 !bounds !bounds
+  c -31: shift -1 rotate -8581344657409 get1 !bounds set1 !bounds !bounds
+  c -16: shift -1 rotate -281193501733945345 get1 !bounds set1 !bounds !bounds
+  c -5: shift -32 rotate -4035225266123964448 get1 !bounds set1 !bounds !bounds
+  c -1: shift -500 rotate 9223372036854775308 get1 !bounds set1 !bounds !bounds
+  c 0: shift -1000 rotate -1000 get1 f set1 -999 -1000
+  c 1: shift -2000 rotate -1999 get1 f set1 -998 -1000
+  c 5: shift -32000 rotate -31969 get1 f set1 -968 -1000
+  c 16: shift -65536000 rotate -65470465 get1 t set1 -1000 -66536
+  c 30: shift -1073741824000 rotate -1072668082177 get1 t set1 -1000 -1073742824
+  c 31: shift -2147483648000 rotate -2145336164353 get1 t set1 -1000 -2147484648
+  c 32: shift -4294967296000 rotate -4290672328705 get1 t set1 -1000 -4294968296
+  c 33: shift -8589934592000 rotate -8581344657409 get1 t set1 -1000 -8589935592
+  c 40: shift -1099511627776000 rotate -1098412116148225 get1 t set1 -1000 -1099511628776
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 0 set -999 -999
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set -998 -998
+  b 1 n 2: get 0 set -999 -997
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 1 set -1000 -1000
+  b 3 n 2: get 2 set -1004 -996
+  b 3 n 4: get 8 set -1003 -993
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set -872 -872
+  b 7 n 2: get 0 set -936 -808
+  b 7 n 4: get 1 set -936 -776
+  b 7 n 8: get 24 set -939 -769
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 1 set -1000 -1000
+  b 15 n 2: get 3 set -33768 -1000
+  b 15 n 4: get 15 set -41960 -1000
+  b 15 n 8: get 252 set -43752 -232
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 1 set -1000 -1000
+  b 30 n 2: get 3 set -1073742824 -1000
+  b 30 n 4: get 15 set -1342178280 -1000
+  b 30 n 8: get 255 set -1426064360 -1000
+  b 30 n 31: get 2147482648 set -715827883 -1
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 1 set -1000 -1000
+  b 31 n 2: get 3 set -2147484648 -1000
+  b 31 n 4: get 15 set -2684355560 -1000
+  b 31 n 8: get 255 set -2852127720 -1000
+  b 31 n 31: get 2147483148 set -1431655766 -2
+  b 31 n 32: get 4294966296 set -2863311531 -1
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 1 set -1000 -1000
+  b 32 n 2: get 3 set -4294968296 -1000
+  b 32 n 4: get 15 set -5368710120 -1000
+  b 32 n 8: get 255 set -5704254440 -1000
+  b 32 n 31: get 2147483398 set -2863311532 -4
+  b 32 n 32: get 4294966796 set -5726623062 -2
+  b 32 n 33: get 8589933592 set -7158278827 -1
+i = 65535
+  not -65536 first1 15 last1 0
+  j 0: and 0 or 65535 xor 65535 hash_int 0
+  j 1: and 1 or 65535 xor 65534 hash_int 0
+  j -1: and 65535 or -1 xor -65536 hash_int 0
+  j 2: and 2 or 65535 xor 65533 hash_int 1
+  j 3: and 3 or 65535 xor 65532 hash_int 0
+  j 5: and 5 or 65535 xor 65530 hash_int 0
+  j 12: and 12 or 65535 xor 65523 hash_int 3
+  j 255: and 255 or 65535 xor 65280 hash_int 0
+  j -256: and 65280 or -1 xor -65281 hash_int 255
+  j 1000: and 1000 or 65535 xor 64535 hash_int 535
+  j -1000: and 64536 or -1 xor -64537 hash_int 535
+  j 65535: and 65535 or 65535 xor 0 hash_int 0
+  j 1073741824: and 0 or 1073807359 xor 1073807359 hash_int 65535
+  j 2147483647: and 65535 or 2147483647 xor 2147418112 hash_int 65535
+  j -2147483648: and 0 or -2147418113 xor -2147418113 hash_int 65535
+  j 1431655765: and 21845 or 1431699455 xor 1431677610 hash_int 65535
+  j -1431655766: and 43690 or -1431633921 xor -1431677611 hash_int 65535
+  c -40: shift 0 rotate 1099494850560 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 140735340871680 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 281470681743360 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate 562941363486720 get1 !bounds set1 !bounds !bounds
+  c -16: shift 0 rotate -281474976710656 get1 !bounds set1 !bounds !bounds
+  c -5: shift 2047 rotate -576460752303421441 get1 !bounds set1 !bounds !bounds
+  c -1: shift 32767 rotate -9223372036854743041 get1 !bounds set1 !bounds !bounds
+  c 0: shift 65535 rotate 65535 get1 t set1 65535 65534
+  c 1: shift 131070 rotate 131070 get1 t set1 65535 65533
+  c 5: shift 2097120 rotate 2097120 get1 t set1 65535 65503
+  c 16: shift 4294901760 rotate 4294901760 get1 f set1 131071 65535
+  c 30: shift 70367670435840 rotate 70367670435840 get1 f set1 1073807359 65535
+  c 31: shift 140735340871680 rotate 140735340871680 get1 f set1 2147549183 65535
+  c 32: shift 281470681743360 rotate 281470681743360 get1 f set1 4295032831 65535
+  c 33: shift 562941363486720 rotate 562941363486720 get1 f set1 8590000127 65535
+  c 40: shift 72056494526300160 rotate 72056494526300160 get1 f set1 1099511693311 65535
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 1 set 65535 65535
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 1 set 65535 65535
+  b 1 n 2: get 3 set 65533 65535
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 1 set 65535 65535
+  b 3 n 2: get 3 set 65527 65535
+  b 3 n 4: get 15 set 65525 65535
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 1 set 65535 65535
+  b 7 n 2: get 3 set 65407 65535
+  b 7 n 4: get 15 set 65375 65535
+  b 7 n 8: get 255 set 65365 65535
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 1 set 65535 65535
+  b 15 n 2: get 3 set 32767 65535
+  b 15 n 4: get 15 set 24575 65535
+  b 15 n 8: get 255 set 22015 65535
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set 1073807359 1073807359
+  b 30 n 2: get 0 set 536936447 1610678271
+  b 30 n 4: get 0 set 671154175 2013331455
+  b 30 n 8: get 0 set 713097215 2139160575
+  b 30 n 31: get 65535 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 2147549183 2147549183
+  b 31 n 2: get 0 set 1073807359 3221291007
+  b 31 n 4: get 0 set 1342242815 4026597375
+  b 31 n 8: get 0 set 1426128895 4278255615
+  b 31 n 31: get 32767 set 2863311531 4294967295
+  b 31 n 32: get 65535 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 4295032831 4295032831
+  b 32 n 2: get 0 set 2147549183 6442516479
+  b 32 n 4: get 0 set 2684420095 8053129215
+  b 32 n 8: get 0 set 2852192255 8556445695
+  b 32 n 31: get 16383 set 5726623063 8589934591
+  b 32 n 32: get 32767 set 2863311531 8589934591
+  b 32 n 33: get 65535 set 1431655765 8589934591
+i = 1073741824
+  not -1073741825 first1 30 last1 30
+  j 0: and 0 or 1073741824 xor 1073741824 hash_int 0
+  j 1: and 0 or 1073741825 xor 1073741825 hash_int 0
+  j -1: and 1073741824 or -1 xor -1073741825 hash_int 0
+  j 2: and 0 or 1073741826 xor 1073741826 hash_int 0
+  j 3: and 0 or 1073741827 xor 1073741827 hash_int 1
+  j 5: and 0 or 1073741829 xor 1073741829 hash_int 4
+  j 12: and 0 or 1073741836 xor 1073741836 hash_int 4
+  j 255: and 0 or 1073742079 xor 1073742079 hash_int 64
+  j -256: and 1073741824 or -256 xor -1073742080 hash_int 0
+  j 1000: and 0 or 1073742824 xor 1073742824 hash_int 824
+  j -1000: and 1073741824 or -1000 xor -1073742824 hash_int 824
+  j 65535: and 0 or 1073807359 xor 1073807359 hash_int 16384
+  j 1073741824: and 1073741824 or 1073741824 xor 0 hash_int 0
+  j 2147483647: and 1073741824 or 2147483647 xor 1073741823 hash_int 1073741824
+  j -2147483648: and 0 or -1073741824 xor -1073741824 hash_int 1073741824
+  j 1431655765: and 1073741824 or 1431655765 xor 357913941 hash_int 1073741824
+  j -1431655766: and 0 or -357913942 xor -357913942 hash_int 1073741824
+  c -40: shift 0 rotate 18014398509481984 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 2305843009213693952 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 4611686018427387904 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate -9223372036854775808 get1 !bounds set1 !bounds !bounds
+  c -16: shift 16384 rotate 16384 get1 !bounds set1 !bounds !bounds
+  c -5: shift 33554432 rotate 33554432 get1 !bounds set1 !bounds !bounds
+  c -1: shift 536870912 rotate 536870912 get1 !bounds set1 !bounds !bounds
+  c 0: shift 1073741824 rotate 1073741824 get1 f set1 1073741825 1073741824
+  c 1: shift 2147483648 rotate 2147483648 get1 f set1 1073741826 1073741824
+  c 5: shift 34359738368 rotate 34359738368 get1 f set1 1073741856 1073741824
+  c 16: shift 70368744177664 rotate 70368744177664 get1 f set1 1073807360 1073741824
+  c 30: shift 1152921504606846976 rotate 1152921504606846976 get1 t set1 1073741824 0
+  c 31: shift 2305843009213693952 rotate 2305843009213693952 get1 f set1 3221225472 1073741824
+  c 32: shift 4611686018427387904 rotate 4611686018427387904 get1 f set1 5368709120 1073741824
+  c 33: shift !overflow rotate -9223372036854775808 get1 f set1 9663676416 1073741824
+  c 40: shift !overflow rotate 64 get1 f set1 1100585369600 1073741824
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 0 set 1073741825 1073741825
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set 1073741826 1073741826
+  b 1 n 2: get 0 set 1073741825 1073741827
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 0 set 1073741832 1073741832
+  b 3 n 2: get 0 set 1073741828 1073741836
+  b 3 n 4: get 0 set 1073741829 1073741839
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set 1073741952 1073741952
+  b 7 n 2: get 0 set 1073741888 1073742016
+  b 7 n 4: get 0 set 1073741904 1073742064
+  b 7 n 8: get 0 set 1073741909 1073742079
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 1073774592 1073774592
+  b 15 n 2: get 0 set 1073758208 1073790976
+  b 15 n 4: get 0 set 1073762304 1073803264
+  b 15 n 8: get 0 set 1073763584 1073807104
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 1 set 1073741824 1073741824
+  b 30 n 2: get 2 set 536870912 1610612736
+  b 30 n 4: get 8 set 671088640 2013265920
+  b 30 n 8: get 128 set 713031680 2139095040
+  b 30 n 31: get 1073741824 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 3221225472 3221225472
+  b 31 n 2: get 1 set 1073741824 3221225472
+  b 31 n 4: get 4 set 1342177280 4026531840
+  b 31 n 8: get 64 set 1426063360 4278190080
+  b 31 n 31: get 536870912 set 2863311530 4294967294
+  b 31 n 32: get 1073741824 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 5368709120 5368709120
+  b 32 n 2: get 0 set 3221225472 7516192768
+  b 32 n 4: get 2 set 2684354560 8053063680
+  b 32 n 8: get 32 set 2852126720 8556380160
+  b 32 n 31: get 268435456 set 5726623060 8589934588
+  b 32 n 32: get 536870912 set 2863311530 8589934590
+  b 32 n 33: get 1073741824 set 1431655765 8589934591
+i = 2147483647
+  not -2147483648 first1 30 last1 0
+  j 0: and 0 or 2147483647 xor 2147483647 hash_int 0
+  j 1: and 1 or 2147483647 xor 2147483646 hash_int 0
+  j -1: and 2147483647 or -1 xor -2147483648 hash_int 0
+  j 2: and 2 or 2147483647 xor 2147483645 hash_int 1
+  j 3: and 3 or 2147483647 xor 2147483644 hash_int 1
+  j 5: and 5 or 2147483647 xor 2147483642 hash_int 2
+  j 12: and 12 or 2147483647 xor 2147483635 hash_int 7
+  j 255: and 255 or 2147483647 xor 2147483392 hash_int 127
+  j -256: and 2147483392 or -1 xor -2147483393 hash_int 255
+  j 1000: and 1000 or 2147483647 xor 2147482647 hash_int 647
+  j -1000: and 2147482648 or -1 xor -2147482649 hash_int 647
+  j 65535: and 65535 or 2147483647 xor 2147418112 hash_int 32767
+  j 1073741824: and 1073741824 or 2147483647 xor 1073741823 hash_int 1073741823
+  j 2147483647: and 2147483647 or 2147483647 xor 0 hash_int 0
+  j -2147483648: and 0 or -1 xor -1 hash_int 2147483647
+  j 1431655765: and 1431655765 or 2147483647 xor 715827882 hash_int 715827882
+  j -1431655766: and 715827882 or -1 xor -715827883 hash_int 715827881
+  c -40: shift 0 rotate 36028797002186752 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 4611686016279904256 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 9223372032559808512 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate -8589934592 get1 !bounds set1 !bounds !bounds
+  c -16: shift 32767 rotate -281474976677889 get1 !bounds set1 !bounds !bounds
+  c -5: shift 67108863 rotate -576460752236314625 get1 !bounds set1 !bounds !bounds
+  c -1: shift 1073741823 rotate -9223372035781033985 get1 !bounds set1 !bounds !bounds
+  c 0: shift 2147483647 rotate 2147483647 get1 t set1 2147483647 2147483646
+  c 1: shift 4294967294 rotate 4294967294 get1 t set1 2147483647 2147483645
+  c 5: shift 68719476704 rotate 68719476704 get1 t set1 2147483647 2147483615
+  c 16: shift 140737488289792 rotate 140737488289792 get1 t set1 2147483647 2147418111
+  c 30: shift 2305843008139952128 rotate 2305843008139952128 get1 t set1 2147483647 1073741823
+  c 31: shift 4611686016279904256 rotate 4611686016279904256 get1 f set1 4294967295 2147483647
+  c 32: shift 9223372032559808512 rotate 9223372032559808512 get1 f set1 6442450943 2147483647
+  c 33: shift !overflow rotate -8589934592 get1 f set1 10737418239 2147483647
+  c 40: shift !overflow rotate -1099511627649 get1 f set1 1101659111423 2147483647
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 1 set 2147483647 2147483647
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 1 set 2147483647 2147483647
+  b 1 n 2: get 3 set 2147483645 2147483647
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 1 set 2147483647 2147483647
+  b 3 n 2: get 3 set 2147483639 2147483647
+  b 3 n 4: get 15 set 2147483637 2147483647
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 1 set 2147483647 2147483647
+  b 7 n 2: get 3 set 2147483519 2147483647
+  b 7 n 4: get 15 set 2147483487 2147483647
+  b 7 n 8: get 255 set 2147483477 2147483647
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 1 set 2147483647 2147483647
+  b 15 n 2: get 3 set 2147450879 2147483647
+  b 15 n 4: get 15 set 2147442687 2147483647
+  b 15 n 8: get 255 set 2147440127 2147483647
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 1 set 2147483647 2147483647
+  b 30 n 2: get 3 set 1073741823 2147483647
+  b 30 n 4: get 15 set 805306367 2147483647
+  b 30 n 8: get 255 set 721420287 2147483647
+  b 30 n 31: get 2147483647 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 4294967295 4294967295
+  b 31 n 2: get 1 set 2147483647 4294967295
+  b 31 n 4: get 7 set 1610612735 4294967295
+  b 31 n 8: get 127 set 1442840575 4294967295
+  b 31 n 31: get 1073741823 set 2863311531 4294967295
+  b 31 n 32: get 2147483647 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 6442450943 6442450943
+  b 32 n 2: get 0 set 4294967295 8589934591
+  b 32 n 4: get 3 set 3221225471 8589934591
+  b 32 n 8: get 63 set 2885681151 8589934591
+  b 32 n 31: get 536870911 set 5726623063 8589934591
+  b 32 n 32: get 1073741823 set 2863311531 8589934591
+  b 32 n 33: get 2147483647 set 1431655765 8589934591
+i = -2147483648
+  not 2147483647 first1 63 last1 31
+  j 0: and 0 or -2147483648 xor -2147483648 hash_int 0
+  j 1: and 0 or -2147483647 xor -2147483647 hash_int 0
+  j -1: and -2147483648 or -1 xor 2147483647 hash_int 0
+  j 2: and 0 or -2147483646 xor -2147483646 hash_int 0
+  j 3: and 0 or -2147483645 xor -2147483645 hash_int 2
+  j 5: and 0 or -2147483643 xor -2147483643 hash_int 3
+  j 12: and 0 or -2147483636 xor -2147483636 hash_int 8
+  j 255: and 0 or -2147483393 xor -2147483393 hash_int 128
+  j -256: and -2147483648 or -256 xor 2147483392 hash_int 0
+  j 1000: and 0 or -2147482648 xor -2147482648 hash_int 968
+  j -1000: and -2147483648 or -1000 xor 2147482648 hash_int 968
+  j 65535: and 0 or -2147418113 xor -2147418113 hash_int 32768
+  j 1073741824: and 0 or -1073741824 xor -1073741824 hash_int 0
+  j 2147483647: and 0 or -1 xor -1 hash_int 3
+  j -2147483648: and -2147483648 or -2147483648 xor 0 hash_int 0
+  j 1431655765: and 0 or -715827883 xor -715827883 hash_int 715827883
+  j -1431655766: and -2147483648 or -1431655766 xor 715827882 hash_int 715827888
+  c -40: shift -1 rotate -36028797002186753 get1 !bounds set1 !bounds !bounds
+  c -33: shift -1 rotate -4611686016279904257 get1 !bounds set1 !bounds !bounds
+  c -32: shift -1 rotate -9223372032559808513 get1 !bounds set1 !bounds !bounds
+  c -31: shift -1 rotate 8589934591 get1 !bounds set1 !bounds !bounds
+  c -16: shift -32768 rotate 281474976677888 get1 !bounds set1 !bounds !bounds
+  c -5: shift -67108864 rotate 576460752236314624 get1 !bounds set1 !bounds !bounds
+  c -1: shift -1073741824 rotate 9223372035781033984 get1 !bounds set1 !bounds !bounds
+  c 0: shift -2147483648 rotate -2147483648 get1 f set1 -2147483647 -2147483648
+  c 1: shift -4294967296 rotate -4294967295 get1 f set1 -2147483646 -2147483648
+  c 5: shift -68719476736 rotate -68719476705 get1 f set1 -2147483616 -2147483648
+  c 16: shift -140737488355328 rotate -140737488289793 get1 f set1 -2147418112 -2147483648
+  c 30: shift -2305843009213693952 rotate -2305843008139952129 get1 f set1 -1073741824 -2147483648
+  c 31: shift -4611686018427387904 rotate -4611686016279904257 get1 t set1 -2147483648 -4294967296
+  c 32: shift -9223372036854775808 rotate -9223372032559808513 get1 t set1 -2147483648 -6442450944
+  c 33: shift !overflow rotate 8589934591 get1 t set1 -2147483648 -10737418240
+  c 40: shift !overflow rotate 1099511627648 get1 t set1 -2147483648 -1101659111424
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 0 set -2147483647 -2147483647
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set -2147483646 -2147483646
+  b 1 n 2: get 0 set -2147483647 -2147483645
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 0 set -2147483640 -2147483640
+  b 3 n 2: get 0 set -2147483644 -2147483636
+  b 3 n 4: get 0 set -2147483643 -2147483633
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set -2147483520 -2147483520
+  b 7 n 2: get 0 set -2147483584 -2147483456
+  b 7 n 4: get 0 set -2147483568 -2147483408
+  b 7 n 8: get 0 set -2147483563 -2147483393
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set -2147450880 -2147450880
+  b 15 n 2: get 0 set -2147467264 -2147434496
+  b 15 n 4: get 0 set -2147463168 -2147422208
+  b 15 n 8: get 0 set -2147461888 -2147418368
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set -1073741824 -1073741824
+  b 30 n 2: get 0 set -1610612736 -536870912
+  b 30 n 4: get 0 set -1476395008 -134217728
+  b 30 n 8: get 0 set -1434451968 -8388608
+  b 30 n 31: get 0 set -715827883 -1
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 1 set -2147483648 -2147483648
+  b 31 n 2: get 2 set -3221225472 -1073741824
+  b 31 n 4: get 8 set -2952790016 -268435456
+  b 31 n 8: get 128 set -2868903936 -16777216
+  b 31 n 31: get 1073741824 set -1431655766 -2
+  b 31 n 32: get 2147483648 set -2863311531 -1
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 1 set -2147483648 -2147483648
+  b 32 n 2: get 3 set -6442450944 -2147483648
+  b 32 n 4: get 12 set -5905580032 -536870912
+  b 32 n 8: get 192 set -5737807872 -33554432
+  b 32 n 31: get 1610612736 set -2863311532 -4
+  b 32 n 32: get 3221225472 set -5726623062 -2
+  b 32 n 33: get 6442450944 set -7158278827 -1
+i = 1431655765
+  not -1431655766 first1 30 last1 0
+  j 0: and 0 or 1431655765 xor 1431655765 hash_int 0
+  j 1: and 1 or 1431655765 xor 1431655764 hash_int 0
+  j -1: and 1431655765 or -1 xor -1431655766 hash_int 0
+  j 2: and 0 or 1431655767 xor 1431655767 hash_int 1
+  j 3: and 1 or 1431655767 xor 1431655766 hash_int 1
+  j 5: and 5 or 1431655765 xor 1431655760 hash_int 0
+  j 12: and 4 or 1431655773 xor 1431655769 hash_int 1
+  j 255: and 85 or 1431655935 xor 1431655850 hash_int 85
+  j -256: and 1431655680 or -171 xor -1431655851 hash_int 85
+  j 1000: and 320 or 1431656445 xor 1431656125 hash_int 765
+  j -1000: and 1431655440 or -675 xor -1431656115 hash_int 765
+  j 65535: and 21845 or 1431699455 xor 1431677610 hash_int 43690
+  j 1073741824: and 1073741824 or 1431655765 xor 357913941 hash_int 357913941
+  j 2147483647: and 1431655765 or 2147483647 xor 715827882 hash_int 1431655765
+  j -2147483648: and 0 or -715827883 xor -715827883 hash_int 1431655765
+  j 1431655765: and 1431655765 or 1431655765 xor 0 hash_int 0
+  j -1431655766: and 0 or -1 xor -1 hash_int 1431655765
+  c -40: shift 0 rotate 24019198007050240 get1 !bounds set1 !bounds !bounds
+  c -33: shift 0 rotate 3074457344902430720 get1 !bounds set1 !bounds !bounds
+  c -32: shift 0 rotate 6148914689804861440 get1 !bounds set1 !bounds !bounds
+  c -31: shift 0 rotate -6148914694099828736 get1 !bounds set1 !bounds !bounds
+  c -16: shift 21845 rotate 6148820866244302165 get1 !bounds set1 !bounds !bounds
+  c -5: shift 44739242 rotate -6341068275292919126 get1 !bounds set1 !bounds !bounds
+  c -1: shift 715827882 rotate -9223372036138947926 get1 !bounds set1 !bounds !bounds
+  c 0: shift 1431655765 rotate 1431655765 get1 t set1 1431655765 1431655764
+  c 1: shift 2863311530 rotate 2863311530 get1 f set1 1431655767 1431655765
+  c 5: shift 45812984480 rotate 45812984480 get1 f set1 1431655797 1431655765
+  c 16: shift 93824992215040 rotate 93824992215040 get1 t set1 1431655765 1431590229
+  c 30: shift 1537228672451215360 rotate 1537228672451215360 get1 t set1 1431655765 357913941
+  c 31: shift 3074457344902430720 rotate 3074457344902430720 get1 f set1 3579139413 1431655765
+  c 32: shift 6148914689804861440 rotate 6148914689804861440 get1 f set1 5726623061 1431655765
+  c 33: shift !overflow rotate -6148914694099828736 get1 f set1 10021590357 1431655765
+  c 40: shift !overflow rotate 6148914324732641365 get1 f set1 1100943283541 1431655765
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 1 set 1431655765 1431655765
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 0 set 1431655767 1431655767
+  b 1 n 2: get 1 set 1431655765 1431655767
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 0 set 1431655773 1431655773
+  b 3 n 2: get 1 set 1431655765 1431655773
+  b 3 n 4: get 5 set 1431655765 1431655775
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 0 set 1431655893 1431655893
+  b 7 n 2: get 1 set 1431655765 1431655893
+  b 7 n 4: get 5 set 1431655765 1431655925
+  b 7 n 8: get 85 set 1431655765 1431655935
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 0 set 1431688533 1431688533
+  b 15 n 2: get 1 set 1431655765 1431688533
+  b 15 n 4: get 5 set 1431655765 1431696725
+  b 15 n 8: get 85 set 1431655765 1431699285
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 1 set 1431655765 1431655765
+  b 30 n 2: get 2 set 894784853 1968526677
+  b 30 n 4: get 10 set 760567125 2102744405
+  b 30 n 8: get 170 set 718624085 2144687445
+  b 30 n 31: get 1431655765 set 1431655765 2147483647
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 0 set 3579139413 3579139413
+  b 31 n 2: get 1 set 1431655765 3579139413
+  b 31 n 4: get 5 set 1431655765 4116010325
+  b 31 n 8: get 85 set 1431655765 4283782485
+  b 31 n 31: get 715827882 set 2863311531 4294967295
+  b 31 n 32: get 1431655765 set 1431655765 4294967295
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 0 set 5726623061 5726623061
+  b 32 n 2: get 0 set 3579139413 7874106709
+  b 32 n 4: get 2 set 3042268501 8410977621
+  b 32 n 8: get 42 set 2874496341 8578749781
+  b 32 n 31: get 357913941 set 5726623061 8589934589
+  b 32 n 32: get 715827882 set 2863311531 8589934591
+  b 32 n 33: get 1431655765 set 1431655765 8589934591
+i = -1431655766
+  not 1431655765 first1 63 last1 1
+  j 0: and 0 or -1431655766 xor -1431655766 hash_int 0
+  j 1: and 0 or -1431655765 xor -1431655765 hash_int 0
+  j -1: and -1431655766 or -1 xor 1431655765 hash_int 0
+  j 2: and 2 or -1431655766 xor -1431655768 hash_int 0
+  j 3: and 2 or -1431655765 xor -1431655767 hash_int 2
+  j 5: and 0 or -1431655761 xor -1431655761 hash_int 0
+  j 12: and 8 or -1431655762 xor -1431655770 hash_int 2
+  j 255: and 170 or -1431655681 xor -1431655851 hash_int 170
+  j -256: and -1431655936 or -86 xor 1431655850 hash_int 170
+  j 1000: and 680 or -1431655446 xor -1431656126 hash_int 850
+  j -1000: and -1431656440 or -326 xor 1431656114 hash_int 850
+  j 65535: and 43690 or -1431633921 xor -1431677611 hash_int 21845
+  j 1073741824: and 0 or -357913942 xor -357913942 hash_int 715827882
+  j 2147483647: and 715827882 or -1 xor -715827883 hash_int 715827885
+  j -2147483648: and -2147483648 or -1431655766 xor 715827882 hash_int 715827882
+  j 1431655765: and 0 or -1 xor -1 hash_int 0
+  j -1431655766: and -1431655766 or -1431655766 xor 0 hash_int 4
+  c -40: shift -1 rotate -24019198007050241 get1 !bounds set1 !bounds !bounds
+  c -33: shift -1 rotate -3074457344902430721 get1 !bounds set1 !bounds !bounds
+  c -32: shift -1 rotate -6148914689804861441 get1 !bounds set1 !bounds !bounds
+  c -31: shift -1 rotate 6148914694099828735 get1 !bounds set1 !bounds !bounds
+  c -16: shift -21846 rotate -6148820866244302166 get1 !bounds set1 !bounds !bounds
+  c -5: shift -44739243 rotate 6341068275292919125 get1 !bounds set1 !bounds !bounds
+  c -1: shift -715827883 rotate 9223372036138947925 get1 !bounds set1 !bounds !bounds
+  c 0: shift -1431655766 rotate -1431655766 get1 f set1 -1431655765 -1431655766
+  c 1: shift -2863311532 rotate -2863311531 get1 t set1 -1431655766 -1431655768
+  c 5: shift -45812984512 rotate -45812984481 get1 t set1 -1431655766 -1431655798
+  c 16: shift -93824992280576 rotate -93824992215041 get1 f set1 -1431590230 -1431655766
+  c 30: shift -1537228673524957184 rotate -1537228672451215361 get1 f set1 -357913942 -1431655766
+  c 31: shift -3074457347049914368 rotate -3074457344902430721 get1 t set1 -1431655766 -3579139414
+  c 32: shift -6148914694099828736 rotate -6148914689804861441 get1 t set1 -1431655766 -5726623062
+  c 33: shift !overflow rotate 6148914694099828735 get1 t set1 -1431655766 -10021590358
+  c 40: shift !overflow rotate -6148914324732641366 get1 t set1 -1431655766 -1100943283542
+  b -1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b -1 n 1: get !bounds set !bounds !bounds
+  b -1 n 2: get !bounds set !bounds !bounds
+  b -1 n 4: get !bounds set !bounds !bounds
+  b -1 n 8: get !bounds set !bounds !bounds
+  b -1 n 31: get !bounds set !bounds !bounds
+  b -1 n 32: get !bounds set !bounds !bounds
+  b -1 n 33: get !bounds set !bounds !bounds
+  b 0 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 0 n 1: get 0 set -1431655765 -1431655765
+  b 0 n 2: get !bounds set !bounds !bounds
+  b 0 n 4: get !bounds set !bounds !bounds
+  b 0 n 8: get !bounds set !bounds !bounds
+  b 0 n 31: get !bounds set !bounds !bounds
+  b 0 n 32: get !bounds set !bounds !bounds
+  b 0 n 33: get !bounds set !bounds !bounds
+  b 1 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 1 n 1: get 1 set -1431655766 -1431655766
+  b 1 n 2: get 2 set -1431655767 -1431655765
+  b 1 n 4: get !bounds set !bounds !bounds
+  b 1 n 8: get !bounds set !bounds !bounds
+  b 1 n 31: get !bounds set !bounds !bounds
+  b 1 n 32: get !bounds set !bounds !bounds
+  b 1 n 33: get !bounds set !bounds !bounds
+  b 3 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 3 n 1: get 1 set -1431655766 -1431655766
+  b 3 n 2: get 2 set -1431655770 -1431655762
+  b 3 n 4: get 10 set -1431655771 -1431655761
+  b 3 n 8: get !bounds set !bounds !bounds
+  b 3 n 31: get !bounds set !bounds !bounds
+  b 3 n 32: get !bounds set !bounds !bounds
+  b 3 n 33: get !bounds set !bounds !bounds
+  b 7 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 7 n 1: get 1 set -1431655766 -1431655766
+  b 7 n 2: get 2 set -1431655830 -1431655702
+  b 7 n 4: get 10 set -1431655846 -1431655686
+  b 7 n 8: get 170 set -1431655851 -1431655681
+  b 7 n 31: get !bounds set !bounds !bounds
+  b 7 n 32: get !bounds set !bounds !bounds
+  b 7 n 33: get !bounds set !bounds !bounds
+  b 15 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 15 n 1: get 1 set -1431655766 -1431655766
+  b 15 n 2: get 2 set -1431672150 -1431639382
+  b 15 n 4: get 10 set -1431676246 -1431635286
+  b 15 n 8: get 170 set -1431677526 -1431634006
+  b 15 n 31: get !bounds set !bounds !bounds
+  b 15 n 32: get !bounds set !bounds !bounds
+  b 15 n 33: get !bounds set !bounds !bounds
+  b 30 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 30 n 1: get 0 set -357913942 -357913942
+  b 30 n 2: get 1 set -1431655766 -357913942
+  b 30 n 4: get 5 set -1431655766 -89478486
+  b 30 n 8: get 85 set -1431655766 -5592406
+  b 30 n 31: get 715827882 set -715827883 -1
+  b 30 n 32: get !bounds set !bounds !bounds
+  b 30 n 33: get !bounds set !bounds !bounds
+  b 31 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 31 n 1: get 1 set -1431655766 -1431655766
+  b 31 n 2: get 2 set -2505397590 -357913942
+  b 31 n 4: get 10 set -2773833046 -89478486
+  b 31 n 8: get 170 set -2857719126 -5592406
+  b 31 n 31: get 1431655765 set -1431655766 -2
+  b 31 n 32: get 2863311530 set -2863311531 -1
+  b 31 n 33: get !bounds set !bounds !bounds
+  b 32 n -1: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 0: get !illegal_size set !illegal_size !illegal_size
+  b 32 n 1: get 1 set -1431655766 -1431655766
+  b 32 n 2: get 3 set -5726623062 -1431655766
+  b 32 n 4: get 13 set -5726623062 -357913942
+  b 32 n 8: get 213 set -5726623062 -22369622
+  b 32 n 31: get 1789569706 set -2863311530 -2
+  b 32 n 32: get 3579139413 set -5726623062 -2
+  b 32 n 33: get 7158278826 set -7158278827 -1

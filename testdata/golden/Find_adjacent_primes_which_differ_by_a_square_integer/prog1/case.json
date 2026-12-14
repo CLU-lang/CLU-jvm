@@ -1,0 +1,12 @@
+{
+ "task": "Find adjacent primes which differ by a square integer",
+ "url": "https://rosettacode.org/wiki/Find_adjacent_primes_which_differ_by_a_square_integer",
+ "unit": "prog1",
+ "oracle": "oracle32",
+ "oracle_commit": "8aafef9e55fee5d8f3a04fab25e8cda60e3b32fb",
+ "pclu_flags": [],
+ "exit_status": 0,
+ "seconds": 0.04,
+ "page_output": "exact",
+ "oracle64_jon": "same"
+}

@@ -1,0 +1,78 @@
+% Rosetta Code: Word ladder
+% https://rosettacode.org/wiki/Word_ladder
+% Reads unixdict.txt from the current directory. A breadth-first search
+% over the words of the same length; the neighbours of a word are found by
+% changing one letter at a time and looking the result up in the sorted
+% list, so the search does not compare all pairs of words.
+
+contains = proc (words: array[string], w: string) returns (int) signals (not_found)
+    lo: int := array[string]$low(words)
+    hi: int := array[string]$high(words)
+    while lo <= hi do
+        mid: int := (lo + hi) / 2
+        if words[mid] = w then return (mid)
+        elseif words[mid] < w then lo := mid + 1
+        else hi := mid - 1
+        end
+        end
+    signal not_found
+    end contains
+
+% The shortest ladder from a to b, as a string "a -> ... -> b".
+ladder = proc (dict: array[string], a, b: string) returns (string) signals (none)
+    words: array[string] := array[string]$[]
+    for w: string in array[string]$elements(dict) do
+        if string$size(w) = string$size(a) then array[string]$addh(words, w) end
+        end
+    start: int := contains(words, a) except when not_found: signal none end
+    goal: int := contains(words, b) except when not_found: signal none end
+    parent: array[int] := array[int]$fill(1, array[string]$size(words), 0)
+    parent[start] := start
+    queue: array[int] := array[int]$[start]
+    head: int := 1
+    while head <= array[int]$size(queue) cand parent[goal] = 0 do
+        cur: int := queue[head]
+        head := head + 1
+        w: string := words[cur]
+        for i: int in int$from_to(1, string$size(w)) do
+            for c: char in string$chars("abcdefghijklmnopqrstuvwxyz") do
+                if c = w[i] then continue end
+                nw: string := string$substr(w, 1, i - 1) || string$c2s(c) || string$rest(w, i + 1)
+                k: int := contains(words, nw)
+                   except when not_found: continue end
+                if parent[k] = 0 then
+                    parent[k] := cur
+                    array[int]$addh(queue, k)
+                    end
+                end
+            end
+        end
+    if parent[goal] = 0 then signal none end
+    path: string := b
+    k: int := goal
+    while k ~= start do
+        k := parent[k]
+        path := words[k] || " -> " || path
+        end
+    return (path)
+    end ladder
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    input: stream := stream$open(file_name$parse("unixdict.txt"), "read")
+    dict: array[string] := array[string]$[]
+    while true do
+        array[string]$addh(dict, stream$getl(input))
+           except when end_of_file: break end
+        end
+    stream$close(input)
+    pairs: sequence[string] := sequence[string]$["boy", "man", "girl", "lady", "john", "jane",
+                                                 "child", "adult", "cat", "dog", "lead", "gold",
+                                                 "white", "black", "bubble", "tickle"]
+    for i: int in int$from_to_by(1, sequence[string]$size(pairs), 2) do
+        stream$putl(po, ladder(dict, pairs[i], pairs[i + 1]))
+           except when none:
+               stream$putl(po, "Cannot turn `" || pairs[i] || "` into `" || pairs[i + 1] || "`")
+           end
+        end
+    end start_up

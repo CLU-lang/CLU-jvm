@@ -1,0 +1,14 @@
+$ ./markov ruleset1.mkv "I bought a B of As from T S."
+I bought a bag of apples from my brother.
+
+$ ./markov ruleset2.mkv "I bought a B of As from T S."
+I bought a bag of apples from T shop.
+
+$ ./markov ruleset3.mkv "I bought a B of As W my Bgage from T S."
+I bought a bag of apples with my money from T shop.
+
+$ ./markov ruleset4.mkv "_1111*11111_"
+11111111111111111111
+
+$ ./markov ruleset5.mkv "000000A000000"
+00011H1111000

@@ -1,0 +1,2 @@
+Ethiopian multiplication
+https://rosettacode.org/wiki/Ethiopian_multiplication

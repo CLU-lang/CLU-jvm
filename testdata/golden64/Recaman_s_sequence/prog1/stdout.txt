@@ -1,0 +1,3 @@
+First 15 items: 0 1 3 6 2 7 13 20 12 21 11 22 10 23 9
+First duplicated number: A(24) = 42
+Terms needed to generate [0..1000]: 328002

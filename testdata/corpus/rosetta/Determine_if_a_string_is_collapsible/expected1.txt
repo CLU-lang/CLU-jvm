@@ -1,0 +1,14 @@
+0 <<<>>>
+0 <<<>>>
+
+72 <<<"If I were two-faced, would I be wearing this one?" --- Abraham Lincoln >>>
+70 <<<"If I were two-faced, would I be wearing this one?" - Abraham Lincoln >>>
+
+72 <<<..1111111111111111111111111111111111111111111111111111111111111117777888>>>
+4 <<<.178>>>
+
+72 <<<I never give 'em hell, I just tell the truth, and they think it's hell. >>>
+69 <<<I never give 'em hel, I just tel the truth, and they think it's hel. >>>
+
+72 <<<                                                    --- Harry S Truman  >>>
+17 <<< - Hary S Truman >>>

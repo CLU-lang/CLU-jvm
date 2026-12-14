@@ -1,0 +1,17 @@
+{
+ "task": "Aliquot sequence classifications",
+ "url": "https://rosettacode.org/wiki/Aliquot_sequence_classifications",
+ "unit": "prog1",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "38615ad75e39954502859085a838c1ac01679fc1",
+ "pclu_flags": [
+  "-merge",
+  "~CLU/lib/misc",
+  "-spec",
+  "src"
+ ],
+ "exit_status": 0,
+ "seconds": 16.42,
+ "page_output": "exact",
+ "oracle32": "same"
+}

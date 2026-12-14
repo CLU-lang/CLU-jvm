@@ -1,0 +1,129 @@
+% Rosetta Code: Lychrel numbers
+% https://rosettacode.org/wiki/Lychrel_numbers
+% Numbers grow to hundreds of digits, so they are arrays of decimal digits
+% (least significant first). A number is a Lychrel candidate if 500 steps of
+% reverse-and-add give no palindrome. A candidate is related if one of the
+% numbers of its series (itself included) occurs in the series of an
+% earlier seed, and a seed otherwise. The series of the seeds are kept as
+% sorted lists of digit strings for fast lookup.
+
+digits = array[int]
+
+from_int = proc (n: int) returns (digits)
+    d: digits := digits$new()
+    while n > 0 do
+        digits$addh(d, n // 10)
+        n := n / 10
+        end
+    return (d)
+    end from_int
+
+reverse_add = proc (d: digits) returns (digits)
+    n: int := digits$size(d)
+    r: digits := digits$new()
+    carry: int := 0
+    for i: int in int$from_to(1, n) do
+        s: int := d[i] + d[n + 1 - i] + carry
+        digits$addh(r, s // 10)
+        carry := s / 10
+        end
+    if carry > 0 then digits$addh(r, carry) end
+    return (r)
+    end reverse_add
+
+is_palindrome = proc (d: digits) returns (bool)
+    n: int := digits$size(d)
+    for i: int in int$from_to(1, n / 2) do
+        if d[i] ~= d[n + 1 - i] then return (false) end
+        end
+    return (true)
+    end is_palindrome
+
+text = proc (d: digits) returns (string)
+    c: array[char] := array[char]$new()
+    for i: int in int$from_to_by(digits$size(d), 1, -1) do
+        array[char]$addh(c, char$i2c(char$c2i('0') + d[i]))
+        end
+    return (string$ac2s(c))
+    end text
+
+% Shorter numbers first, then by digits: the order of their values.
+less = proc (a, b: string) returns (bool)
+    if string$size(a) ~= string$size(b) then return (string$size(a) < string$size(b)) end
+    return (a < b)
+    end less
+
+position = proc (s: array[string], x: string) returns (int, bool)
+    lo: int := 1
+    hi: int := array[string]$size(s)
+    while lo <= hi do
+        mid: int := (lo + hi) / 2
+        if s[mid] = x then return (mid, true) end
+        if less(s[mid], x) then lo := mid + 1 else hi := mid - 1 end
+        end
+    return (lo, false)
+    end position
+
+insert = proc (s: array[string], x: string)
+    i: int, found: bool := position(s, x)
+    if found then return end
+    array[string]$addh(s, x)
+    for k: int in int$from_to_by(array[string]$high(s), i + 1, -1) do s[k] := s[k - 1] end
+    s[i] := x
+    end insert
+
+show = proc (a: array[int]) returns (string)
+    s: string := "["
+    for i: int in array[int]$indexes(a) do
+        if i > 1 then s := s || ", " end
+        s := s || int$unparse(a[i])
+        end
+    return (s || "]")
+    end show
+
+start_up = proc ()
+    limit = 500
+    po: stream := stream$primary_output()
+    seeds: array[int] := array[int]$new()
+    related: array[int] := array[int]$new()
+    seen: array[string] := array[string]$new()    % the series of the seeds
+    for n: int in int$from_to(1, 10000) do
+        d: digits := from_int(n)
+        series: array[string] := array[string]$[text(d)]
+        lychrel: bool := true
+        for k: int in int$from_to(1, limit) do
+            d := reverse_add(d)
+            if is_palindrome(d) then
+                lychrel := false
+                break
+                end
+            array[string]$addh(series, text(d))
+            end
+        if ~lychrel then continue end
+        is_related: bool := false
+        for s: string in array[string]$elements(series) do
+            i: int, found: bool := position(seen, s)
+            if found then is_related := true break end
+            end
+        if is_related then
+            array[int]$addh(related, n)
+        else
+            array[int]$addh(seeds, n)
+            for s: string in array[string]$elements(series) do insert(seen, s) end
+            end
+        end
+    stream$putl(po, int$unparse(array[int]$size(seeds)) || " Lychrel seeds: " || show(seeds))
+    stream$putl(po, int$unparse(array[int]$size(related)) || " Lychrel related")
+    palindromes: array[int] := array[int]$new()
+    for n: int in int$from_to(1, 10000) do
+        if is_palindrome(from_int(n)) then
+            for x: int in array[int]$elements(seeds) do
+                if x = n then array[int]$addh(palindromes, n) end
+                end
+            for x: int in array[int]$elements(related) do
+                if x = n then array[int]$addh(palindromes, n) end
+                end
+            end
+        end
+    stream$putl(po, int$unparse(array[int]$size(palindromes)) || " Lychrel palindromes: " || show(palindromes))
+    end start_up

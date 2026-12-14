@@ -1,0 +1,95 @@
+% Rosetta Code: Eertree
+% https://rosettacode.org/wiki/Eertree
+% The palindromic tree of Rubchinsky and Kosolobov, as in the Python and
+% Java solutions: node 1 is the root of length -1 (odd palindromes), node 2
+% the root of length 0 (even ones); each other node is a distinct
+% sub-palindrome, reached from the node of its center by adding the same
+% character on both sides. The sub-palindromes are listed by a depth-first
+% walk from both roots, children in alphabetical order.
+
+edge = struct[c: char, to: int]
+
+eertree = cluster is create, add, palindromes
+    node = record[len, suffix: int, edges: array[edge]]
+    rep = record[nodes: array[node], text: string, last: int]
+
+    create = proc () returns (cvt)
+        nodes: array[node] := array[node]$[node${len: -1, suffix: 1, edges: array[edge]$[]},
+                                            node${len: 0, suffix: 1, edges: array[edge]$[]}]
+        return (rep${nodes: nodes, text: "", last: 2})
+        end create
+
+    child = proc (t: rep, n: int, c: char) returns (int) signals (none)
+        for e: edge in array[edge]$elements(t.nodes[n].edges) do
+            if e.c = c then return (e.to) end
+            end
+        signal none
+        end child
+
+    % The longest suffix palindrome X of the text, starting from node n,
+    % such that cXc is a suffix after appending the character at position i.
+    suffix_for = proc (t: rep, n, i: int) returns (int)
+        while true do
+            k: int := t.nodes[n].len
+            if i - k - 1 >= 1 cand t.text[i - k - 1] = t.text[i] then return (n) end
+            n := t.nodes[n].suffix
+            end
+        end suffix_for
+
+    add = proc (t: cvt, c: char)
+        t.text := t.text || string$c2s(c)
+        i: int := string$size(t.text)
+        cur: int := suffix_for(t, t.last, i)
+        t.last := child(t, cur, c)
+           except when none:
+               len: int := t.nodes[cur].len + 2
+               suffix: int := 2
+               if len > 1 then suffix := child(t, suffix_for(t, t.nodes[cur].suffix, i), c) end
+               array[node]$addh(t.nodes, node${len: len, suffix: suffix, edges: array[edge]$[]})
+               n: int := array[node]$high(t.nodes)
+               % keep the edges in alphabetical order
+               es: array[edge] := t.nodes[cur].edges
+               array[edge]$addh(es, edge${c: c, to: n})
+               j: int := array[edge]$high(es)
+               while j > array[edge]$low(es) cand es[j - 1].c > c do
+                   es[j] := es[j - 1]
+                   j := j - 1
+                   end
+               es[j] := edge${c: c, to: n}
+               t.last := n
+           end
+        end add
+
+    walk = iter (t: rep, n: int, s: string) yields (string)
+        for e: edge in array[edge]$elements(t.nodes[n].edges) do
+            p: string
+            if n = 1 then p := string$c2s(e.c)
+            else p := string$c2s(e.c) || s || string$c2s(e.c)
+            end
+            yield (p)
+            for q: string in walk(t, e.to, p) do yield (q) end
+            end
+        end walk
+
+    palindromes = iter (t: cvt) yields (string)
+        for p: string in walk(t, 2, "") do yield (p) end
+        for p: string in walk(t, 1, "") do yield (p) end
+        end palindromes
+    end eertree
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for word: string in sequence[string]$elements(sequence[string]$["eertree", "abracadabra",
+                                                                    "mississippi"]) do
+        t: eertree := eertree$create()
+        for c: char in string$chars(word) do eertree$add(t, c) end
+        line: string := word || ": ["
+        first: bool := true
+        for p: string in eertree$palindromes(t) do
+            if ~first then line := line || ", " end
+            line := line || p
+            first := false
+            end
+        stream$putl(po, line || "]")
+        end
+    end start_up

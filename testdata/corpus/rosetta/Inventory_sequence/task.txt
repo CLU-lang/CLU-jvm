@@ -1,0 +1,2 @@
+Inventory sequence
+https://rosettacode.org/wiki/Inventory_sequence

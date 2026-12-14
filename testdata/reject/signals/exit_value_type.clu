@@ -1,0 +1,7 @@
+% The variables of the when arm must have the types of the values (manual 12.4).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    begin
+        exit found("three")   % error
+        end except when found (n: int): stream$putl(po, int$unparse(n)) end
+    end start_up

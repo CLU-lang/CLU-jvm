@@ -1,0 +1,2 @@
+Extract file extension
+https://rosettacode.org/wiki/Extract_file_extension

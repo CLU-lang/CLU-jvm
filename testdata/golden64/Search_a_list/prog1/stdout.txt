@@ -1,0 +1,4 @@
+Ronald: 4
+McDonald: not found
+Bush: 5
+Obama: not found

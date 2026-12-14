@@ -1,0 +1,5 @@
+
+<syntaxhighlight lang="clu">start_up = proc ()
+    stream$putl(stream$error_output(), "Goodbye, World!")
+end start_up</syntaxhighlight>
+

@@ -1,0 +1,66 @@
+% Rosetta Code: Narcissistic decimal number
+% https://rosettacode.org/wiki/Narcissistic_decimal_number
+% An m-digit number is narcissistic if it is the sum of the m-th powers of
+% its digits. The sum only depends on which digits occur, so instead of
+% testing every number, each multiset of m digits is tried once: its sum
+% of powers is narcissistic if it has m digits and they are the same
+% multiset. The first 25 have up to seven digits.
+
+% count[d + 1]: how often digit d occurs in n (which has m digits).
+digit_counts = proc (n, m: int) returns (array[int]) signals (wrong_length)
+    c: array[int] := array[int]$fill(1, 10, 0)
+    for k: int in int$from_to(1, m) do
+        c[n // 10 + 1] := c[n // 10 + 1] + 1
+        n := n / 10
+        end
+    if n ~= 0 then signal wrong_length end
+    return (c)
+    end digit_counts
+
+% Chooses how often each digit from d down to 0 occurs, with left digits
+% still to place, and records the narcissistic sums.
+choose = proc (d, left, m, sum: int, counts: array[int], powers: array[int],
+               found: array[int])
+    if d < 0 then
+        if left > 0 then return end
+        c: array[int] := digit_counts(sum, m)
+            except when wrong_length: return end
+        for i: int in int$from_to(1, 10) do
+            if c[i] ~= counts[i] then return end
+            end
+        if m = 1 cor sum >= 10 ** (m - 1) then array[int]$addh(found, sum) end
+        return
+        end
+    for k: int in int$from_to(0, left) do
+        counts[d + 1] := k
+        choose(d - 1, left - k, m, sum + k * powers[d + 1], counts, powers, found)
+        end
+    counts[d + 1] := 0
+    end choose
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    found: array[int] := array[int]$new()
+    m: int := 0
+    while array[int]$size(found) < 25 do
+        m := m + 1
+        powers: array[int] := array[int]$new()
+        for d: int in int$from_to(0, 9) do array[int]$addh(powers, d ** m) end
+        these: array[int] := array[int]$new()
+        choose(9, m, m, 0, array[int]$fill(1, 10, 0), powers, these)
+        % the sums are found out of order
+        for i: int in int$from_to(2, array[int]$size(these)) do
+            x: int := these[i]
+            j: int := i
+            while j > 1 cand these[j - 1] > x do
+                these[j] := these[j - 1]
+                j := j - 1
+                end
+            these[j] := x
+            end
+        for x: int in array[int]$elements(these) do array[int]$addh(found, x) end
+        end
+    line: string := ""
+    for i: int in int$from_to(1, 25) do line := line || int$unparse(found[i]) || " " end
+    stream$putl(po, line)
+    end start_up

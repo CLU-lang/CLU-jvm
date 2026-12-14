@@ -1,0 +1,68 @@
+% Rosetta Code: Super-Poulet numbers
+% https://rosettacode.org/wiki/Super-Poulet_numbers
+% A Poulet number is a composite n with 2^(n-1) = 1 (mod n); it is a
+% super-Poulet number if every divisor d > 1 has 2^d = 2 (mod d). Even
+% numbers never pass the first test and primes come from a sieve, so the
+% power test runs only for odd composites. The numbers stay below 2^20,
+% and a product modulo m is formed in two steps of 10 bits, so that a
+% 32-bit int never overflows. Output as in the Java solution.
+
+limit = 1048575
+
+% a b mod m, for a, b < m <= limit
+mulmod = proc (a, b, m: int) returns (int)
+    return (((a * (b / 1024)) // m * 1024 + a * (b // 1024)) // m)
+    end mulmod
+
+powmod = proc (b, e, m: int) returns (int)
+    if m = 1 then return (0) end
+    r: int := 1
+    b := b // m
+    while e > 0 do
+        if e // 2 = 1 then r := mulmod(r, b, m) end
+        b := mulmod(b, b, m)
+        e := e / 2
+        end
+    return (r)
+    end powmod
+
+super_poulet = proc (n: int, composite: array[bool]) returns (bool)
+    if n // 2 = 0 cor ~composite[n] cor powmod(2, n - 1, n) ~= 1 then return (false) end
+    d: int := 2
+    while d * d <= n do
+        if n // d = 0 then
+            if powmod(2, d, d) ~= 2 cor powmod(2, n / d, n / d) ~= 2 then return (false) end
+            end
+        d := d + 1
+        end
+    return (true)
+    end super_poulet
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    composite: array[bool] := array[bool]$fill(0, limit + 1, false)
+    for i: int in int$from_to(2, limit) do
+        if i * i > limit then break end
+        if ~composite[i] then
+            for j: int in int$from_to_by(i * i, limit, i) do composite[j] := true end
+            end
+        end
+    count: int := 0
+    n: int := 1
+    while true do
+        n := n + 1
+        if super_poulet(n, composite) then
+            count := count + 1
+            if count <= 20 then
+                s: string := int$unparse(n)
+                while string$size(s) < 6 do s := " " || s end
+                if count // 5 = 0 then stream$putl(po, s) else stream$puts(po, s || " ") end
+            elseif n > 1000000 then
+                stream$putl(po, "")
+                stream$putl(po, "The first super-Poulet number greater than one million is " ||
+                                int$unparse(n) || " at index " || int$unparse(count))
+                break
+            end
+            end
+        end
+    end start_up

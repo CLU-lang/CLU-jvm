@@ -1,0 +1,2 @@
+Doomsday rule
+https://rosettacode.org/wiki/Doomsday_rule

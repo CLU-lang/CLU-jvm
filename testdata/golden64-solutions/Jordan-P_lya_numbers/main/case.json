@@ -1,0 +1,9 @@
+{
+ "task": "Jordan-P\u00f3lya numbers",
+ "url": "https://rosettacode.org/wiki/Jordan-P%C3%B3lya_numbers",
+ "unit": "main",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "098664fbb39edeb38e069aeab69b79785c3f1b18",
+ "exit_status": 0,
+ "seconds": 0.64
+}

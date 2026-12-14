@@ -1,0 +1,2 @@
+Munchausen numbers
+https://rosettacode.org/wiki/Munchausen_numbers

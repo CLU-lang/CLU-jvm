@@ -1,0 +1,60 @@
+The outline indented with four spaces, sorted ascending:
+alpha
+    epsilon
+    iota
+    theta
+zeta
+    beta
+    delta
+    gamma
+        kappa
+        lambda
+        mu
+
+The outline indented with four spaces, sorted descending:
+zeta
+    gamma
+        mu
+        lambda
+        kappa
+    delta
+    beta
+alpha
+    theta
+    iota
+    epsilon
+
+The outline indented with tabs, sorted ascending:
+alpha
+<tab>epsilon
+<tab>iota
+<tab>theta
+zeta
+<tab>beta
+<tab>delta
+<tab>gamma
+<tab><tab>kappa
+<tab><tab>lambda
+<tab><tab>mu
+
+The outline indented with tabs, sorted descending:
+zeta
+<tab>gamma
+<tab><tab>mu
+<tab><tab>lambda
+<tab><tab>kappa
+<tab>delta
+<tab>beta
+alpha
+<tab>theta
+<tab>iota
+<tab>epsilon
+
+The first inconsistent outline, sorted ascending:
+  inconsistent indentation, line 3: tabs and spaces mixed in the indentation
+  inconsistent indentation, line 9: tabs and spaces mixed in the indentation
+
+The second inconsistent outline, sorted ascending:
+  inconsistent indentation, line 3: an indent of 3 is not a multiple of the unit of 4
+  inconsistent indentation, line 5: an indent of 9 is not a multiple of the unit of 4
+

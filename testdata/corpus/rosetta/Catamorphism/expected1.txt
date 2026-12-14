@@ -1,0 +1,2 @@
+The sum of [1..10] is: 55
+The product of [1..10] is: 3628800

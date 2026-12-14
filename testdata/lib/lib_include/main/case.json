@@ -1,0 +1,6 @@
+{
+ "test": "lib_include",
+ "source": "oracle32 (scripts/make_lib_tests.py)",
+ "note": "# include of equate files, with and without a suffix",
+ "exit_status": 0
+}

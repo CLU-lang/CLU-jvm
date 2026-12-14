@@ -1,0 +1,10 @@
+% A cluster must equate rep (manual 13.3).
+counter = cluster is create   % error
+    create = proc () returns (cvt)
+        return(0)
+        end create
+    end counter
+
+start_up = proc ()
+    c: counter := counter$create()
+    end start_up

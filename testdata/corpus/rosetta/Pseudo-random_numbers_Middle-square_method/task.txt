@@ -1,0 +1,2 @@
+Pseudo-random numbers/Middle-square method
+https://rosettacode.org/wiki/Pseudo-random_numbers/Middle-square_method

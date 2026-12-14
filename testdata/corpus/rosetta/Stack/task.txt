@@ -1,0 +1,2 @@
+Stack
+https://rosettacode.org/wiki/Stack

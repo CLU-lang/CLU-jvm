@@ -1,0 +1,8 @@
+% cvt can only be used in the operations of a cluster (manual 13.3).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    show(1)
+    end start_up
+
+show = proc (n: cvt)   % error
+    end show

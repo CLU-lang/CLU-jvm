@@ -1,0 +1,52 @@
+% Rosetta Code: Matrix chain multiplication
+% https://rosettacode.org/wiki/Matrix_chain_multiplication
+% Dynamic programming over the chains A(i) .. A(j) by increasing length:
+% the cheapest split k of a chain costs the two halves plus the product
+% d(i-1) d(k) d(j); the first cheapest split is kept and gives the
+% brackets. Output as in the Java solution.
+
+chain = proc (po: stream, dims: sequence[int])
+    n: int := sequence[int]$size(dims) - 1
+    cost: array[array[int]] := array[array[int]]$new()
+    split: array[array[int]] := array[array[int]]$new()
+    for i: int in int$from_to(1, n) do
+        array[array[int]]$addh(cost, array[int]$fill(1, n, 0))
+        array[array[int]]$addh(split, array[int]$fill(1, n, 0))
+        end
+    for len: int in int$from_to(2, n) do
+        for i: int in int$from_to(1, n - len + 1) do
+            j: int := i + len - 1
+            best: int := -1
+            for k: int in int$from_to(i, j - 1) do
+                c: int := cost[i][k] + cost[k + 1][j] + dims[i] * dims[k + 1] * dims[j + 1]
+                if best < 0 cor c < best then
+                    best := c
+                    split[i][j] := k
+                    end
+                end
+            cost[i][j] := best
+            end
+        end
+    s: string := "["
+    for i: int in sequence[int]$indexes(dims) do
+        if i > 1 then s := s || ", " end
+        s := s || int$unparse(dims[i])
+        end
+    stream$putl(po, "Array Dimension  = " || s || "]")
+    stream$putl(po, "Cost             = " || int$unparse(cost[1][n]))
+    stream$putl(po, "Optimal Multiply = " || brackets(split, 1, n))
+    stream$putl(po, "")
+    end chain
+
+brackets = proc (split: array[array[int]], i, j: int) returns (string)
+    if i = j then return (string$c2s(char$i2c(char$c2i('A') + i - 1))) end
+    k: int := split[i][j]
+    return ("(" || brackets(split, i, k) || " * " || brackets(split, k + 1, j) || ")")
+    end brackets
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    chain(po, sequence[int]$[5, 6, 3, 1])
+    chain(po, sequence[int]$[1, 5, 25, 30, 100, 70, 2, 1, 100, 250, 1, 1000, 2])
+    chain(po, sequence[int]$[1000, 1, 500, 12, 1, 700, 2500, 3, 2, 5, 14, 10])
+    end start_up

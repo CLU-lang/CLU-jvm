@@ -1,0 +1,8 @@
+% Without an others arm every tag must have an arm (manual 11.6).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    v: oneof[num: int, word: string] := oneof[num: int, word: string]$make_num(1)
+    tagcase v   % error
+       tag num (n: int): stream$putl(po, int$unparse(n))
+       end
+    end start_up

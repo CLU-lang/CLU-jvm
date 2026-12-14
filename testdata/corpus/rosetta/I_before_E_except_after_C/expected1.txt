@@ -1,0 +1,9 @@
+Amount of words: 25104
+CIE: 24
+xIE: 465
+CEI: 13
+xEI: 209
+
+I before E when not preceded by C: plausible.
+E before I when preceded by C: not plausible.
+I before E, except after C: not plausible.

@@ -1,0 +1,2 @@
+Jaro similarity
+https://rosettacode.org/wiki/Jaro_similarity

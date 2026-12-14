@@ -1,0 +1,8 @@
+Input                               Output    Built-in
+---------------------------------------------------------
+http://example.com/download.tar.gz  .gz       tar
+CharacterModel.3DS                  .3DS      3DS
+.desktop                            .desktop  desktop
+document
+document.txt_backup                           txt_backup
+/etc/pam.d/login

@@ -1,0 +1,24 @@
+Number: 497 / 10496 in 2-adic
+The two square roots are:
+    ...01111001000101011010110011.1101
+    ...10000110111010100101001100.0011
+The p-adic value is ...0001111100111000001100.10001001
+The rational value is 497 / 10496
+
+Number: 15403 / 26685 in 3-adic
+The two square roots are:
+    ...12010201112112112212211122110.1
+    ...10212021110110110010011100112.2
+The p-adic value is ...0001110002111212012201101222.01
+The rational value is 15403 / 26685
+
+Number: -19 / 1 in 7-adic
+The two square roots are:
+    ...552205336100126260226045320643.0
+    ...114461330566540406440621346024.0
+The p-adic value is ...666666666666666666666666666642.0
+The rational value is -19 / 1
+
+Number: 2 / 1 in 5-adic
+    has no square root in the 5-adic numbers
+

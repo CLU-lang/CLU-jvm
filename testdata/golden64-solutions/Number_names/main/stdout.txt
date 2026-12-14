@@ -1,0 +1,14 @@
+zero
+ten
+thirty
+forty-seven
+one hundred
+nine hundred ninety-nine
+one thousand
+nine thousand nine hundred ninety-nine
+one hundred twenty-three thousand four hundred fifty-six
+nine hundred million one
+one billion two hundred thirty-four million five hundred sixty-seven thousand eight hundred ninety
+negative nine hundred eighty-seven million six hundred fifty-four thousand three hundred twenty-one
+nine quintillion two hundred twenty-three quadrillion three hundred seventy-two trillion thirty-six billion eight hundred fifty-four million seven hundred seventy-five thousand eight hundred seven
+negative nine quintillion two hundred twenty-three quadrillion three hundred seventy-two trillion thirty-six billion eight hundred fifty-four million seven hundred seventy-five thousand eight hundred eight

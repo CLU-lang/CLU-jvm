@@ -1,0 +1,12 @@
+% An others arm covers the tags without arms (manual 11.6).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    v: oneof[num: int, word: string] := oneof[num: int, word: string]$make_num(1)
+    tagcase v
+       tag num (n: int): stream$putl(po, int$unparse(n))
+       others: stream$putl(po, "other")
+       end
+    tagcase v
+       tag num, word: stream$putl(po, "any")
+       end
+    end start_up

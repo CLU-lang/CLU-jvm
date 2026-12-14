@@ -1,0 +1,9 @@
+{
+ "task": "Permutations/Rank of a permutation",
+ "url": "https://rosettacode.org/wiki/Permutations/Rank_of_a_permutation",
+ "unit": "main",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "098664fbb39edeb38e069aeab69b79785c3f1b18",
+ "exit_status": 0,
+ "seconds": 0.62
+}

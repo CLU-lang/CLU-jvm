@@ -1,0 +1,16 @@
+The graph of the Java solution:
+Edge 0--3 with weight 5.0 is included in the minimum spanning tree
+Edge 0--1 with weight 10.0 is included in the minimum spanning tree
+Edge 2--3 with weight 4.0 is included in the minimum spanning tree
+
+Weight of minimum spanning tree is 19.0
+
+A graph of seven vertices:
+Edge A--D with weight 5.0 is included in the minimum spanning tree
+Edge A--B with weight 7.0 is included in the minimum spanning tree
+Edge C--E with weight 5.0 is included in the minimum spanning tree
+Edge D--F with weight 6.0 is included in the minimum spanning tree
+Edge E--G with weight 9.0 is included in the minimum spanning tree
+Edge B--E with weight 7.0 is included in the minimum spanning tree
+
+Weight of minimum spanning tree is 39.0

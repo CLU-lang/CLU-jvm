@@ -1,0 +1,53 @@
+% Rosetta Code: Numbers which are not the sum of distinct squares
+% https://rosettacode.org/wiki/Numbers_which_are_not_the_sum_of_distinct_squares
+% After the Java solution.
+%
+% Justification of the stopping rule: if every number in (g, 2g] is a sum
+% of distinct squares, where g is the last gap found so far, and n^2 is the
+% largest square not above 2g, then adding the next square (n+1)^2 to those
+% sums covers the next range, and so on: no gap can follow. So the search
+% stops once it has gone past twice the last gap.
+
+% Is n a sum of distinct squares taken from squares?
+% A subset-sum table over 0..n, filled square by square.
+sum_of_distinct_squares = proc (n: int, squares: array[int]) returns (bool)
+    reachable: array[bool] := array[bool]$fill(0, n + 1, false)
+    reachable[0] := true
+    for sq: int in array[int]$elements(squares) do
+        for s: int in int$from_to_by(n, sq, -1) do
+            if reachable[s - sq] then reachable[s] := true end
+            end
+        end
+    return (reachable[n])
+    end sum_of_distinct_squares
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    squares: array[int] := array[int]$[]
+    gaps: array[int] := array[int]$[]
+    test: int := 1
+    last_gap: int := 1
+    root: int := 1
+    while last_gap >= test / 2 do
+        if root * root = test then
+            array[int]$addh(squares, test)
+            root := root + 1
+            end
+        if ~sum_of_distinct_squares(test, squares) then
+            array[int]$addh(gaps, test)
+            last_gap := test
+            end
+        test := test + 1
+        end
+    stream$putl(po, "Numbers which are not the sum of distinct squares:")
+    line: string := "["
+    for i: int in array[int]$indexes(gaps) do
+        if i > array[int]$low(gaps) then line := line || ", " end
+        line := line || int$unparse(gaps[i])
+        end
+    stream$putl(po, line || "]")
+    stream$putl(po, "")
+    stream$putl(po, "Stopped checking after finding " || int$unparse(test - last_gap)
+                    || " sequential non-gaps after the final gap of " || int$unparse(last_gap))
+    stream$putl(po, "Found " || int$unparse(array[int]$size(gaps)) || " numbers in total")
+    end start_up

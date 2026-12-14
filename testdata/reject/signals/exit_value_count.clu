@@ -1,0 +1,7 @@
+% The when arm of an exit must declare its values (manual 12.4).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    begin
+        exit found(3)   % error
+        end except when found: end
+    end start_up

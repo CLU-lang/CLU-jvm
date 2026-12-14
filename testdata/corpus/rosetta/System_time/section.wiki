@@ -1,0 +1,7 @@
+
+<syntaxhighlight lang="clu">start_up = proc ()
+    stream$putl(stream$primary_output(), date$unparse(now()))
+end start_up</syntaxhighlight>
+{{out}}
+<pre>19 December 2021 01:50:11</pre>
+

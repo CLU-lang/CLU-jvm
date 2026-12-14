@@ -1,0 +1,215 @@
+% pstream and the print operations of the built-in and library types.
+
+ai = array[int]
+aai = array[ai]
+si = sequence[int]
+rec = record[zeta: int, alpha: string, mid: bool]
+st = struct[b: char, a: real]
+on = oneof[none: null, num: int, text: string]
+va = variant[left: ai, right: si]
+
+b2s = proc (b: bool) returns (string)
+    if b then return("true") else return("false") end
+    end b2s
+
+% Ends the current output line (pause at depth 0 writes a newline).
+nl = proc (ps: pstream)
+    pstream$pause(ps, "")
+    end nl
+
+label = proc (ps: pstream, s: string)
+    pstream$text(ps, s || ": ")
+    end label
+
+deep = proc (n: int) returns (aai)
+    a: aai := aai$[ai$[n]]
+    return(a)
+    end deep
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    wide: pstream := pstream$create(po, 20, 100)
+    flat: pstream := pstream$create(po, 20, 100)
+    flat.flat := true
+
+    % integers, including the extremes of a 32-bit int
+    for i: int in si$elements(si$[0, 1, -1, 7, -42, 123456789, 2147483647, -2147483647]) do
+        int$print(i, flat)
+        pstream$text(flat, " ")
+        end
+    int$print(-2147483647 - 1, flat)
+    nl(flat)
+
+    bool$print(true, flat)
+    pstream$textc(flat, ' ')
+    bool$print(false, flat)
+    pstream$textc(flat, ' ')
+    null$print(nil, flat)
+    nl(flat)
+
+    % every character
+    for i: int in int$from_to(0, 255) do
+        char$print(char$i2c(i), flat)
+        if i // 16 = 15
+           then nl(flat)
+           else pstream$textc(flat, ' ')
+           end
+        end
+
+    % strings: escapes, and the cut after 16 * max_width + 4 characters
+    all: string := ""
+    for i: int in int$from_to(0, 255) do
+        all := string$append(all, char$i2c(i))
+        end
+    string$print("", flat) nl(flat)
+    string$print("plain text", flat) nl(flat)
+    string$print("quote \" backslash \\ tab \t newline \n", flat) nl(flat)
+    string$print(all, flat) nl(flat)
+    short: pstream := pstream$create(po, 4, 4)
+    short.flat := true
+    string$print(all, short) nl(short)
+    string$print(string$substr(all, 33, 68), short) nl(short)
+    string$print(string$substr(all, 33, 69), short) nl(short)
+
+    % reals
+    for r: real in sequence[real]$elements(sequence[real]$[0.0, 1.5, -2.25, 1.0e10, 3.0e-5, 1.0 / 3.0]) do
+        real$print(r, flat)
+        pstream$textc(flat, ' ')
+        end
+    nl(flat)
+
+    % arrays: empty, low bound, size at the width limit, nesting
+    label(flat, "empty") ai$print(ai$[], flat) nl(flat)
+    label(flat, "low 0") ai$print(ai$[0: 5, 6], flat) nl(flat)
+    label(flat, "three") ai$print(ai$[1, 2, 3], flat) nl(flat)
+    label(flat, "neg low") ai$print(ai$[-3: 9], flat) nl(flat)
+    label(short, "four") ai$print(ai$[1, 2, 3, 4], short) nl(short)
+    label(short, "three") ai$print(ai$[1, 2, 3], short) nl(short)
+    label(short, "ten") ai$print(ai$[5: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], short) nl(short)
+    label(short, "empty") ai$print(ai$[7:], short) nl(short)
+    label(flat, "nested") aai$print(aai$[ai$[1, 2], ai$[], ai$[3]], flat) nl(flat)
+    d5: array[array[array[array[array[int]]]]] :=
+        array[array[array[array[array[int]]]]]$[array[array[array[array[int]]]]$[
+            array[array[array[int]]]$[aai$[ai$[1]]]]]
+    label(short, "depth 5") array[array[array[array[array[int]]]]]$print(d5, short) nl(short)
+    deepv: array[array[array[array[va]]]] :=
+        array[array[array[array[va]]]]$[array[array[array[va]]]$[array[array[va]]$[
+            array[va]$[va$make_right(si$[1])]]]]
+    label(short, "variant at depth 5") array[array[array[array[va]]]]$print(deepv, short) nl(short)
+    deepo: array[array[array[array[on]]]] :=
+        array[array[array[array[on]]]]$[array[array[array[on]]]$[array[array[on]]$[
+            array[on]$[on$make_num(1)]]]]
+    label(short, "oneof at depth 5") array[array[array[array[on]]]]$print(deepo, short) nl(short)
+    deepr: array[array[array[array[st]]]] :=
+        array[array[array[array[st]]]]$[array[array[array[st]]]$[array[array[st]]$[
+            array[st]$[st${b: 'c', a: 1.0}]]]]
+    label(short, "struct at depth 5") array[array[array[array[st]]]]$print(deepr, short) nl(short)
+    deeps: array[array[array[array[si]]]] :=
+        array[array[array[array[si]]]]$[array[array[array[si]]]$[array[array[si]]$[
+            array[si]$[si$[1]]]]]
+    label(short, "sequence at depth 5") array[array[array[array[si]]]]$print(deeps, short) nl(short)
+    label(flat, "depth 5") array[array[array[array[array[int]]]]]$print(d5, flat) nl(flat)
+
+    % sequences and selector types
+    label(flat, "seq") si$print(si$[4, 5, 6], flat) nl(flat)
+    label(flat, "empty seq") si$print(si$[], flat) nl(flat)
+    label(short, "long seq") si$print(si$[1, 2, 3, 4, 5, 6], short) nl(short)
+    r: rec := rec${zeta: 26, alpha: "a", mid: true}
+    label(flat, "record") rec$print(r, flat) nl(flat)
+    label(flat, "struct") st$print(st${b: 'x', a: 2.5}, flat) nl(flat)
+    label(flat, "oneof") on$print(on$make_num(5), flat) nl(flat)
+    label(flat, "oneof") on$print(on$make_none(nil), flat) nl(flat)
+    label(flat, "oneof") on$print(on$make_text("t"), flat) nl(flat)
+    label(flat, "variant") va$print(va$make_left(ai$[1, 2]), flat) nl(flat)
+    label(flat, "variant") va$print(va$make_right(si$[3]), flat) nl(flat)
+    big: array[rec] := array[rec]$[r, rec${zeta: 1, alpha: "b\nc", mid: false}]
+    label(flat, "array of records") array[rec]$print(big, flat) nl(flat)
+    label(short, "array of records") array[rec]$print(big, short) nl(short)
+    w5: record[a, b, c, d, e: int] := record[a, b, c, d, e: int]${a: 1, b: 2, c: 3, d: 4, e: 5}
+    label(short, "wide record") record[a, b, c, d, e: int]$print(w5, short) nl(short)
+
+    % not flat: a newline and the indentation at every pause
+    label(wide, "lines") aai$print(aai$[ai$[1, 2], ai$[3, 4]], wide) nl(wide)
+    label(wide, "record") array[rec]$print(big, wide) nl(wide)
+
+    % the pstream operations themselves
+    ps: pstream := pstream$create(po, 2, 3)
+    stream$putl(po, "depth=" || int$unparse(ps.depth) || " hpos=" || int$unparse(ps.hpos) ||
+                    " indent=" || int$unparse(ps.indent) || " max_depth=" ||
+                    int$unparse(ps.max_depth) || " max_width=" || int$unparse(ps.max_width) ||
+                    " flat=" || b2s(ps.flat) || " wrap=" || b2s(ps.wrap))
+    pstream$text(ps, "abc")
+    b1: bool := pstream$start(ps, "(")
+    stream$putl(po, "")
+    stream$putl(po, "start=" || b2s(b1) || " depth=" || int$unparse(ps.depth) ||
+                    " hpos=" || int$unparse(ps.hpos) || " indent=" || int$unparse(ps.indent))
+    pstream$set_indent(ps, 1)
+    b2: bool := pstream$pause(ps, ";")
+    b3: bool := pstream$text(ps, "x")
+    b4: bool := pstream$start(ps, "[")
+    b5: bool := pstream$start(ps, "{")
+    b6: bool := pstream$text(ps, "hidden")
+    b7: bool := pstream$stop(ps, "}")
+    b8: bool := pstream$stop(ps, "]")
+    b9: bool := pstream$pause(ps, ",")
+    b10: bool := pstream$pause(ps, ",")
+    b11: bool := pstream$text(ps, "y")
+    b12: bool := pstream$stop(ps, ")")
+    stream$putl(po, "")
+    stream$putl(po, b2s(b2) || " " || b2s(b3) || " " || b2s(b4) || " " || b2s(b5) || " " ||
+                    b2s(b6) || " " || b2s(b7) || " " || b2s(b8) || " " || b2s(b9) || " " ||
+                    b2s(b10) || " " || b2s(b11) || " " || b2s(b12) ||
+                    " depth=" || int$unparse(ps.depth))
+    pstream$reset(ps)
+    pstream$putleft(ps, "L", 4)
+    pstream$putright(ps, "R", 4)
+    pstream$putspace(ps, 2)
+    pstream$putleft(ps, "toolong", 3)
+    pstream$textc(ps, '|')
+    pstream$textc(ps, '\n')
+    stream$putl(po, "hpos after newline=" || int$unparse(ps.hpos))
+    pstream$putleft(ps, "x", -1)
+       except when negative_field_width: stream$putl(po, "putleft negative_field_width") end
+    pstream$putright(ps, "x", -1)
+       except when negative_field_width: stream$putl(po, "putright negative_field_width") end
+    pstream$putspace(ps, -1)
+       except when negative_field_width: stream$putl(po, "putspace negative_field_width") end
+    pstream$get_line_length(ps)
+       except when no_limit: stream$putl(po, "line_length no_limit") end
+    pstream$get_page_length(ps)
+       except when no_limit: stream$putl(po, "page_length no_limit") end
+    stream$putl(po, "equal " || b2s(ps = ps) || " " || b2s(ps = wide))
+
+    % primary_output: max_depth 4, max_width 4, not flat
+    pp: pstream := pstream$primary_output()
+    stream$putl(po, "primary " || int$unparse(pp.max_depth) || " " || int$unparse(pp.max_width) ||
+                    " " || b2s(pp.flat) || " same=" || b2s(pp = pstream$primary_output()))
+    ai$print(ai$[1, 2, 3, 4, 5], pp) nl(pp)
+
+    % printing to a file
+    fn: file_name := file_name$parse("print_out.txt")
+    out: stream := stream$open(fn, "write")
+    fps: pstream := pstream$create(out, 3, 3)
+    aai$print(aai$[ai$[1, 2], ai$[3]], fps) nl(fps)
+    stream$close(out)
+    inp: stream := stream$open(fn, "read")
+    while true do
+        stream$putl(po, "file: " || stream$getl(inp))
+        end except when end_of_file: end
+    stream$close(inp)
+    inp := stream$open(fn, "read")
+    pstream$create(inp, 1, 1)
+       except when illegal_stream: stream$putl(po, "read stream: illegal_stream") end
+    stream$close(inp)
+
+    % the print operations of library types
+    label(flat, "file_name") file_name$print(file_name$create("d", "n", "s", "o"), flat) nl(flat)
+    label(flat, "file_name") file_name$print(file_name$parse("/x"), flat) nl(flat)
+    label(flat, "file_spec") file_spec$print(file_spec$parse("a/b.c"), flat) nl(flat)
+    label(flat, "date") date$print(date$create(9, 2, 1987, 13, 5, 7), flat) nl(flat)
+    label(flat, "time") time$print(time$create(1, 2, 3, 4, 5, 6), flat) nl(flat)
+    % (the name of a file stream is an absolute path; the primary streams are "/dev/p")
+    label(flat, "stream") stream$print(po, flat) nl(flat)
+    label(flat, "pstream") pstream$print(wide, flat) nl(flat)
+    label(flat, "pstream") pstream$print(short, flat) nl(flat)
+    end start_up

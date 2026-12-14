@@ -1,0 +1,13 @@
+% A routine cannot declare a local variable with its own name (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(count_up(3)))
+    end start_up
+
+count_up = proc (n: int) returns (int)
+    s: int := 0
+    for count_up: int in int$from_to(1, n) do   % error
+        s := s + 1
+        end
+    return(s)
+    end count_up

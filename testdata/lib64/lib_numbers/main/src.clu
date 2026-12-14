@@ -1,0 +1,100 @@
+% Numbers and times of useful.lib: isqrt, i_hparse, i_hunparse, i_oparse,
+% i_ounparse, time.
+
+start_up = proc ()
+    ai = array[int]
+    as = array[string]
+    tm = time
+    po: stream := stream$primary_output()
+    least: int := -2147483647 - 1
+    for i: int in ai$elements(ai$[-5, -1, 0, 1, 2, 3, 4, 8, 9, 15, 16, 17, 99,
+                                   100, 1000000, 2147395599, 2147395600,
+                                   2147483647, least]) do
+        stream$putl(po, int$unparse(i) || ": isqrt " || isq(i) || " hex " ||
+                    i_hunparse(i) || " oct " || i_ounparse(i))
+        end
+    for s: string in as$elements(as$["0", "1", "-1", "+1", "ff", "FF", "7fffffff",
+                                      "80000000", "-80000000", "ffffffff",
+                                      "100000000", "", "-", "+", "1g", " 1",
+                                      "17", "777", "37777777777",
+                                      "20000000000", "-20000000000", "8",
+                                      "123abc"]) do
+        stream$putl(po, "[" || s || "] hparse " || hp(s) || " oparse " || op(s))
+        end
+    t1: tm := tm$create(1, 25, 61, 59, 1999, 1001)
+    t2: tm := tm$create(0, 0, 0, 7, 500, 250)
+    showt(po, "t1", t1)
+    showt(po, "t2", t2)
+    showt(po, "t1 + t2", t1 + t2)
+    showt(po, "t1 - t2", t1 - t2)
+    showt(po, "t2 * 1000", t2 * 1000)
+    showt(po, "t1 / 7", t1 / 7)
+    showt(po, "average 3", tm$average(t1, 3))
+    stream$putl(po, "t2 - t1 " || tsub(t2, t1))
+    stream$putl(po, "lt " || b2s(t2 < t1) || " " || b2s(t1 < t2) || " le " ||
+                b2s(t1 <= t1) || " gt " || b2s(t1 > t2) || " ge " ||
+                b2s(t2 >= t1) || " equal " || b2s(t1 = tm$copy(t1)))
+    stream$putl(po, "format " || tm$format(t1, 0) || " " || tm$format(t1, 3) ||
+                " " || tm$format(t2, 2) || " " || tm$format(t2, 9))
+    stream$putl(po, "t2r " || f_form(tm$t2r(t2), 3, 6))
+    for s: string in as$elements(as$["0", "1.5", "59", "1:00", "1:2:3",
+                                      "2:03:04:05.123456", "1.0000009",
+                                      "x", "", "1:", ":1", "61", "1:61"]) do
+        stream$putl(po, "parse [" || s || "] " || tparse(s))
+        end
+    tm$create(0, -1, 0, 0, 0, 0)
+       except when bad_format: stream$putl(po, "create -1: bad_format") end
+    tm$mul(t1, -1)
+       except when negative_multiplier: stream$putl(po, "mul -1: negative_multiplier") end
+    tm$div(t1, 0)
+       except when bad_divisor: stream$putl(po, "div 0: bad_divisor") end
+    d: date := date_parse("3 Mar 1999 10:11:12")
+    stream$putl(po, "date_parse " || date$unparse(d))
+    stream$putl(po, "date_parse " || date$unparse(date_parse("Jul 4, 1976")))
+    stream$putl(po, "date_parse " || date$unparse(date_parse("12/25/2000 23:59")))
+    stream$putl(po, "date_sub " || date$unparse(date_sub(d, 3, 2, 1)))
+    stream$putl(po, "date_sub " || date$unparse(date_sub(d, 60, 0, 0)))
+    date_parse("nonsense")
+       except when invalid_format: stream$putl(po, "date_parse: invalid_format") end
+    end start_up
+
+isq = proc (i: int) returns (string)
+    return(int$unparse(isqrt(i)))
+       except others (s: string): return("!" || s) end
+    end isq
+
+hp = proc (s: string) returns (string)
+    return(int$unparse(i_hparse(s)))
+       except others (n: string): return("!" || n) end
+    end hp
+
+op = proc (s: string) returns (string)
+    return(int$unparse(i_oparse(s)))
+       except others (n: string): return("!" || n) end
+    end op
+
+tsub = proc (a, b: time) returns (string)
+    return(time$unparse(a - b))
+       except others (n: string): return("!" || n) end
+    end tsub
+
+tparse = proc (s: string) returns (string)
+    return(time$unparse(time$parse(s)))
+       except others (n: string): return("!" || n) end
+    end tparse
+
+showt = proc (po: stream, name: string, t: time)
+    d, h, m, s, ms, us: int := time$get_all(t)
+    stream$putl(po, name || ": " || time$unparse(t) || " = " ||
+                int$unparse(time$get_days(t)) || "d " ||
+                int$unparse(time$get_hours(t)) || "h " ||
+                int$unparse(time$get_minutes(t)) || "m " ||
+                int$unparse(time$get_seconds(t)) || "s " ||
+                int$unparse(time$get_millis(t)) || "ms " ||
+                int$unparse(time$get_micros(t)) || "us " ||
+                int$unparse(d + h + m + s + ms + us))
+    end showt
+
+b2s = proc (b: bool) returns (string)
+    if b then return("true") else return("false") end
+    end b2s

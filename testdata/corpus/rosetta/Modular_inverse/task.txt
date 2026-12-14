@@ -1,0 +1,2 @@
+Modular inverse
+https://rosettacode.org/wiki/Modular_inverse

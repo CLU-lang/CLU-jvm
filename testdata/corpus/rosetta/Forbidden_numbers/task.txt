@@ -1,0 +1,2 @@
+Forbidden numbers
+https://rosettacode.org/wiki/Forbidden_numbers

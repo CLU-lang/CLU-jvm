@@ -1,0 +1,81 @@
+% Rosetta Code: Heronian triangles
+% https://rosettacode.org/wiki/Heronian_triangles
+% Same output as the Java solution. A Heronian triangle has an even
+% perimeter, so s = (a + b + c) / 2 is an integer and Hero's formula
+% A^2 = s (s - a) (s - b) (s - c) stays within 31 bits for sides up to 200;
+% the area is integral when that product is a perfect square.
+
+triangle = struct[a, b, c, perimeter, area: int]
+
+isqrt = proc (n: int) returns (int)
+    lo: int := 0
+    hi: int := n
+    if hi > 46340 then hi := 46340 end
+    while lo < hi do
+        m: int := (lo + hi + 1) / 2
+        if m * m <= n then lo := m else hi := m - 1 end
+        end
+    return (lo)
+    end isqrt
+
+% Hero's formula: the area if it is an integer.
+hero = proc (a, b, c: int) returns (int) signals (not_integral)
+    p: int := a + b + c
+    if p // 2 ~= 0 then signal not_integral end
+    s: int := p / 2
+    q: int := s * (s - a) * (s - b) * (s - c)
+    r: int := isqrt(q)
+    if r * r ~= q cor r = 0 then signal not_integral end
+    return (r)
+    end hero
+
+gcd = proc (a, b: int) returns (int)
+    while b ~= 0 do a, b := b, a // b end
+    return (a)
+    end gcd
+
+before = proc (x, y: triangle) returns (bool)
+    if x.area ~= y.area then return (x.area < y.area) end
+    if x.perimeter ~= y.perimeter then return (x.perimeter < y.perimeter) end
+    return (x.c < y.c)
+    end before
+
+show = proc (po: stream, t: triangle)
+    stream$putl(po, int$unparse(t.a) || " x " || int$unparse(t.b) || " x " || int$unparse(t.c)
+                    || "\t" || int$unparse(t.perimeter) || "\t\t" || int$unparse(t.area))
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    found: array[triangle] := array[triangle]$new()
+    for c: int in int$from_to(1, 200) do
+        for b: int in int$from_to(1, c) do
+            for a: int in int$from_to(c - b + 1, b) do
+                if gcd(gcd(a, b), c) ~= 1 then continue end
+                area: int := hero(a, b, c)
+                   except when not_integral: continue end
+                t: triangle := triangle${a: a, b: b, c: c, perimeter: a + b + c, area: area}
+                % stable insertion into the sorted list
+                array[triangle]$addh(found, t)
+                i: int := array[triangle]$high(found)
+                while i > 1 cand before(t, found[i - 1]) do
+                    found[i] := found[i - 1]
+                    i := i - 1
+                    end
+                found[i] := t
+                end
+            end
+        end
+    stream$putl(po, "Number of primitive Heronian triangles with sides up to 200: "
+                    || int$unparse(array[triangle]$size(found)))
+    stream$putl(po, "")
+    stream$putl(po, "First ten when ordered by increasing area, then perimeter:")
+    stream$putl(po, "Sides\t\tPerimeter\tArea")
+    for i: int in int$from_to(1, 10) do show(po, found[i]) end
+    stream$putl(po, "")
+    stream$putl(po, "Area = 210")
+    stream$putl(po, "Sides\t\tPerimeter\tArea")
+    for t: triangle in array[triangle]$elements(found) do
+        if t.area = 210 then show(po, t) end
+        end
+    end start_up

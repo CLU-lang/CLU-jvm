@@ -1,0 +1,9 @@
+{
+ "task": "Display an outline as a nested table",
+ "url": "https://rosettacode.org/wiki/Display_an_outline_as_a_nested_table",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
+ "exit_status": 0,
+ "seconds": 0.53
+}

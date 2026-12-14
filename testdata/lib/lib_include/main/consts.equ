@@ -1,0 +1,6 @@
+% Equates shared through # include.
+width = 3
+greeting = "hello"
+ai = array[int]
+twice = width * 2
+pair = record[name: string, value: int]

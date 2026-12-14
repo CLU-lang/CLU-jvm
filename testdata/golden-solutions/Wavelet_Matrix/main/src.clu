@@ -1,0 +1,96 @@
+% Rosetta Code: Wavelet Matrix
+% https://rosettacode.org/wiki/Wavelet_Matrix
+% Same data, queries and output as the Java solution. The values are first
+% replaced by their ranks among the distinct values; level j of the matrix
+% stores bit (L-1-j) of every number in the current order, with prefix
+% counts of the 0s for constant-time rank queries, and then orders the
+% numbers stably by that bit. quantile(k, l, r) is the k-th smallest value
+% (from 0) in the positions l to r - 1.
+
+wavelet = cluster is create, quantile
+    rep = record[levels: int, zeros: array[array[int]], total_zeros: array[int]]
+
+    create = proc (values: array[int]) returns (cvt)
+        n: int := array[int]$size(values)
+        biggest: int := 0
+        for v: int in array[int]$elements(values) do biggest := int$max(biggest, v) end
+        levels: int := 1
+        while 2 ** levels <= biggest do levels := levels + 1 end
+        cur: array[int] := array[int]$copy(values)
+        array[int]$set_low(cur, 0)
+        w: rep := rep${levels: levels, zeros: array[array[int]]$new(), total_zeros: array[int]$new()}
+        for j: int in int$from_to(0, levels - 1) do
+            bit: int := levels - 1 - j
+            % zeros[i]: number of 0 bits among the first i numbers
+            z: array[int] := array[int]$fill(0, n + 1, 0)
+            lows: array[int] := array[int]$new()
+            highs: array[int] := array[int]$new()
+            for i: int in int$from_to(0, n - 1) do
+                if (cur[i] / 2 ** bit) // 2 = 0 then
+                    z[i + 1] := z[i] + 1
+                    array[int]$addh(lows, cur[i])
+                else
+                    z[i + 1] := z[i]
+                    array[int]$addh(highs, cur[i])
+                    end
+                end
+            array[array[int]]$addh(w.zeros, z)
+            array[int]$addh(w.total_zeros, z[n])
+            cur := array[int]$new()
+            array[int]$set_low(cur, 0)
+            for v: int in array[int]$elements(lows) do array[int]$addh(cur, v) end
+            for v: int in array[int]$elements(highs) do array[int]$addh(cur, v) end
+            end
+        return (w)
+        end create
+
+    quantile = proc (w: cvt, k, l, r: int) returns (int)
+        value: int := 0
+        for j: int in int$from_to(1, w.levels) do
+            z: array[int] := w.zeros[j]
+            zl: int := z[l]
+            zr: int := z[r]
+            value := 2 * value
+            if k < zr - zl then
+                l, r := zl, zr
+            else
+                k := k - (zr - zl)
+                value := value + 1
+                l := w.total_zeros[j] + (l - zl)
+                r := w.total_zeros[j] + (r - zr)
+                end
+            end
+        return (value)
+        end quantile
+    end wavelet
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: sequence[int] := sequence[int]$[3374, 956, 2114, 3415, 3437]
+    % the distinct values in increasing order
+    distinct: array[int] := array[int]$new()
+    array[int]$set_low(distinct, 0)
+    for v: int in sequence[int]$elements(a) do
+        i: int := 0
+        while i < array[int]$size(distinct) cand distinct[i] < v do i := i + 1 end
+        if i = array[int]$size(distinct) cor distinct[i] ~= v then
+            array[int]$addh(distinct, v)
+            for k: int in int$from_to_by(array[int]$high(distinct), i + 1, -1) do
+                distinct[k] := distinct[k - 1]
+                end
+            distinct[i] := v
+            end
+        end
+    ranks: array[int] := array[int]$new()
+    for v: int in sequence[int]$elements(a) do
+        for i: int in array[int]$indexes(distinct) do
+            if distinct[i] = v then array[int]$addh(ranks, i) end
+            end
+        end
+    w: wavelet := wavelet$create(ranks)
+    queries: sequence[sequence[int]] := sequence[sequence[int]]$[sequence[int]$[2, 2, 1],
+        sequence[int]$[3, 4, 1], sequence[int]$[4, 5, 1], sequence[int]$[1, 2, 2], sequence[int]$[4, 4, 1]]
+    for q: sequence[int] in sequence[sequence[int]]$elements(queries) do
+        stream$putl(po, int$unparse(distinct[wavelet$quantile(w, q[3] - 1, q[1] - 1, q[2])]))
+        end
+    end start_up

@@ -1,0 +1,2 @@
+Pig the dice game
+https://rosettacode.org/wiki/Pig_the_dice_game

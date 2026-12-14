@@ -1,0 +1,9 @@
+% A variable cannot be used outside the block that declares it (manual 8.1).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    begin
+        n: int := 2
+        stream$putl(po, int$unparse(n))
+        end
+    stream$putl(po, int$unparse(n))   % error
+    end start_up

@@ -1,0 +1,6 @@
+% An integer literal must fit into int (64-bit int, manual 6.3).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    n: int := 9223372036854775808   % error
+    stream$putl(po, int$unparse(n))
+    end start_up

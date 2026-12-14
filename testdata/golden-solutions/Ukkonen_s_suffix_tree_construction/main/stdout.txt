@@ -1,0 +1,18 @@
+First 1000 digits of pi has longest repeated characters:
+    '23846' starting at index 15 and 578
+    '33446' starting at index 214 and 830
+    '42019' starting at index 700 and 993
+    '60943' starting at index 396 and 550
+    '82534' starting at index 87 and 902
+    '93751' starting at index 44 and 940
+    '99999' starting at index 761 and 762
+
+First 10000 digits of pi has longest repeated characters:
+    '7111369' starting at index 3501 and 6114
+    '8530614' starting at index 4166 and 4600
+
+First 100000 digits of pi has longest repeated characters:
+    '041021944' starting at index 21760 and 75869
+    '134926158' starting at index 69596 and 86281
+    '201890888' starting at index 30626 and 33843
+

@@ -1,0 +1,150 @@
+% Rosetta Code: Natural sorting
+% https://rosettacode.org/wiki/Natural_sorting
+% The first four features, and title sorts (the fifth) for extra credit:
+% a string's sort key ignores leading, trailing and repeated white space,
+% treats all white space characters alike, ignores case and a leading
+% "the", and splits into text and number fields; numbers compare by value.
+% The test strings follow the Python solution.
+
+is_space = proc (c: char) returns (bool)
+    n: int := char$c2i(c)
+    return (c = ' ' cor (n >= 9 cand n <= 13))
+    end is_space
+
+is_digit = proc (c: char) returns (bool)
+    return (c >= '0' cand c <= '9')
+    end is_digit
+
+lower = proc (c: char) returns (char)
+    if c >= 'A' cand c <= 'Z' then return (char$i2c(char$c2i(c) + 32)) end
+    return (c)
+    end lower
+
+% White space collapsed to single blanks and trimmed, lower case, without
+% a leading "the ".
+normalize = proc (s: string) returns (string)
+    out: array[char] := array[char]$new()
+    pending: bool := false
+    for c: char in string$chars(s) do
+        if is_space(c) then
+            pending := ~array[char]$empty(out)
+        else
+            if pending then array[char]$addh(out, ' ') end
+            pending := false
+            array[char]$addh(out, lower(c))
+            end
+        end
+    t: string := string$ac2s(out)
+    if string$size(t) > 4 cand string$substr(t, 1, 4) = "the " then t := string$rest(t, 5) end
+    return (t)
+    end normalize
+
+% The fields of a normalized string: runs of digits and runs of the rest.
+fields = proc (s: string) returns (array[string])
+    out: array[string] := array[string]$new()
+    i: int := 1
+    while i <= string$size(s) do
+        j: int := i
+        while j <= string$size(s) cand is_digit(s[j]) = is_digit(s[i]) do j := j + 1 end
+        array[string]$addh(out, string$substr(s, i, j - i))
+        i := j
+        end
+    return (out)
+    end fields
+
+% Numbers as digit strings, compared by value (any length).
+number_less = proc (a, b: string) returns (bool)
+    while string$size(a) > 1 cand a[1] = '0' do a := string$rest(a, 2) end
+    while string$size(b) > 1 cand b[1] = '0' do b := string$rest(b, 2) end
+    if string$size(a) ~= string$size(b) then return (string$size(a) < string$size(b)) end
+    return (a < b)
+    end number_less
+
+natural_less = proc (x, y: string) returns (bool)
+    a: array[string] := fields(normalize(x))
+    b: array[string] := fields(normalize(y))
+    for i: int in int$from_to(1, int$min(array[string]$size(a), array[string]$size(b))) do
+        if a[i] = b[i] then continue end
+        if is_digit(a[i][1]) cand is_digit(b[i][1]) then
+            if number_less(a[i], b[i]) then return (true) end
+            if number_less(b[i], a[i]) then return (false) end
+        else
+            return (a[i] < b[i])
+            end
+        end
+    return (array[string]$size(a) < array[string]$size(b))
+    end natural_less
+
+plain_less = proc (x, y: string) returns (bool)
+    return (x < y)
+    end plain_less
+
+sorted = proc (s: sequence[string], less: proctype (string, string) returns (bool))
+           returns (array[string])
+    a: array[string] := sequence[string]$s2a(s)
+    for i: int in array[string]$indexes(a) do
+        j: int := i
+        while j > 1 cand less(a[j], a[j - 1]) do
+            t: string := a[j]
+            a[j] := a[j - 1]
+            a[j - 1] := t
+            j := j - 1
+            end
+        end
+    return (a)
+    end sorted
+
+% A string as a quoted literal, control characters escaped.
+quote = proc (s: string) returns (string)
+    out: string := "'"
+    for c: char in string$chars(s) do
+        n: int := char$c2i(c)
+        if c = '\n' then out := out || "\\n"
+        elseif c = '\t' then out := out || "\\t"
+        elseif c = '\r' then out := out || "\\r"
+        elseif n = 11 then out := out || "\\x0b"
+        elseif n = 12 then out := out || "\\x0c"
+        else out := out || string$c2s(c)
+        end
+        end
+    return (out || "'")
+    end quote
+
+show = proc (po: stream, title: string, a: array[string])
+    stream$putl(po, title)
+    for i: int in array[string]$indexes(a) do
+        prefix: string := " "
+        if i = 1 then prefix := "[" end
+        suffix: string := ","
+        if i = array[string]$high(a) then suffix := "]" end
+        stream$putl(po, prefix || quote(a[i]) || suffix)
+        end
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    vt: string := string$c2s(char$i2c(11))
+    ff: string := string$c2s(char$i2c(12))
+    titles: sequence[string] := sequence[string]$["Ignoring leading spaces",
+        "Ignoring multiple adjacent spaces (MAS)", "Equivalent whitespace characters",
+        "Case independent sort", "Numeric fields as numerics", "Title sorts"]
+    tests: sequence[sequence[string]] := sequence[sequence[string]]$[
+        sequence[string]$["ignore leading spaces: 2-2", " ignore leading spaces: 2-1",
+                          "  ignore leading spaces: 2+0", "   ignore leading spaces: 2+1"],
+        sequence[string]$["ignore MAS spaces: 2-2", "ignore MAS  spaces: 2-1",
+                          "ignore MAS   spaces: 2+0", "ignore MAS    spaces: 2+1"],
+        sequence[string]$["Equiv. spaces: 3-3", "Equiv.\rspaces: 3-2", "Equiv." || ff || "spaces: 3-1",
+                          "Equiv." || vt || "spaces: 3+0", "Equiv.\nspaces: 3+1", "Equiv.\tspaces: 3+2"],
+        sequence[string]$["cASE INDEPENDENT: 3-2", "caSE INDEPENDENT: 3-1",
+                          "casE INDEPENDENT: 3+0", "case INDEPENDENT: 3+1"],
+        sequence[string]$["foo100bar99baz0.txt", "foo100bar10baz0.txt",
+                          "foo1000bar99baz10.txt", "foo1000bar99baz9.txt"],
+        sequence[string]$["The Wind in the Willows", "The 40th step more", "The 39 steps", "Wanda"]]
+    for k: int in sequence[string]$indexes(titles) do
+        if k > 1 then stream$putl(po, "") end
+        stream$putl(po, "# " || titles[k])
+        show(po, "Text strings:", sequence[string]$s2a(tests[k]))
+        show(po, "Normally sorted:", sorted(tests[k], plain_less))
+        show(po, "Naturally sorted:", sorted(tests[k], natural_less))
+        end
+    end start_up

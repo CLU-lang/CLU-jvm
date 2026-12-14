@@ -1,0 +1,6 @@
+{
+ "test": "bigint_arith",
+ "source": "docs/pclu-notes.md, section \"Libraries\" (bigint)",
+ "note": "bigint add, sub, mul, div and mod on random operands",
+ "exit_status": 0
+}

@@ -1,0 +1,64 @@
+% An optional value: like oneof[exists: t, none: null].
+%
+% This is a rewrite of the file lib/clu/maybe.clu of the Portable CLU compiler
+% (see NOTICE.txt). The original represents a maybe by the object itself,
+% converted to an int with _cvt, and none by the least 32-bit integer; so its
+% maybe[int]$make fails for that integer. Here the representation is a oneof,
+% and make never fails. The operation _gcd is left out.
+
+maybe = cluster [t: type] is none, make, exists, value, equal, similar, copy
+
+rep = oneof[exists: t, none: null]
+
+none = proc () returns (cvt)
+    return(rep$make_none(nil))
+    end none
+
+make = proc (x: t) returns (cvt)
+    return(rep$make_exists(x))
+    end make
+
+exists = proc (m: cvt) returns (bool)
+    return(rep$is_exists(m))
+    end exists
+
+value = proc (m: cvt) returns (t) signals (wrong_tag)
+    return(rep$value_exists(m))
+       except when wrong_tag: signal wrong_tag end
+    end value
+
+equal = proc (m1, m2: cvt) returns (bool)
+        where t has equal: proctype (t, t) returns (bool)
+    tagcase m1
+       tag none:
+       return(rep$is_none(m2))
+       tag exists (x1: t):
+       tagcase m2
+          tag none: return(false)
+          tag exists (x2: t): return(x1 = x2)
+          end
+       end
+    end equal
+
+similar = proc (m1, m2: cvt) returns (bool)
+        where t has similar: proctype (t, t) returns (bool)
+    tagcase m1
+       tag none:
+       return(rep$is_none(m2))
+       tag exists (x1: t):
+       tagcase m2
+          tag none: return(false)
+          tag exists (x2: t): return(t$similar(x1, x2))
+          end
+       end
+    end similar
+
+copy = proc (m: cvt) returns (cvt)
+        where t has copy: proctype (t) returns (t)
+    tagcase m
+       tag none: return(m)
+       tag exists (x: t): return(rep$make_exists(t$copy(x)))
+       end
+    end copy
+
+end maybe

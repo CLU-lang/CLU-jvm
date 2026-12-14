@@ -1,0 +1,2 @@
+N-queens problem
+https://rosettacode.org/wiki/N-queens_problem

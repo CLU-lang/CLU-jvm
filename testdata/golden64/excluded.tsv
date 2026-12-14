@@ -1,0 +1,23 @@
+slug	unit	reason
+100_prisoners	prog1	uses clock, time-based seed or unprepared command line
+Balanced_brackets	prog1	uses clock, time-based seed or unprepared command line
+Bulls_and_cows	prog1	reads standard input, no input prepared
+Discordian_date	prog1	uses clock, time-based seed or unprepared command line
+Doomsday_rule	prog1	uses clock, time-based seed or unprepared command line
+Evolutionary_algorithm	prog1	uses clock, time-based seed or unprepared command line
+Greatest_common_divisor	prog1	reads standard input, no input prepared
+Guess_the_number_With_feedback	prog1	reads standard input, no input prepared
+Idoneal_numbers	prog1	reads standard input, no input prepared
+Integer_sequence	prog1	killed by signal 25
+Knuth_shuffle	prog1	uses clock, time-based seed or unprepared command line
+Largest_five_adjacent_number	prog1	uses clock, time-based seed or unprepared command line
+Number_reversal_game	prog1	reads standard input, no input prepared
+Pick_random_element	prog1	uses clock, time-based seed or unprepared command line
+Pig_the_dice_game	prog1	reads standard input, no input prepared
+Playing_cards	prog1	uses clock, time-based seed or unprepared command line
+Primality_by_trial_division	prog1	reads standard input, no input prepared
+Primorial_numbers	prog1	timeout in corpus run
+RPG_attributes_generator	prog1	uses clock, time-based seed or unprepared command line
+Strange_plus_numbers	prog1	reads standard input, no input prepared
+System_time	prog1	uses clock, time-based seed or unprepared command line
+Take_notes_on_the_command_line	prog1	uses clock, time-based seed or unprepared command line

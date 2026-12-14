@@ -1,0 +1,105 @@
+% Rosetta Code: Hopcroft-Karp Algorithm
+% https://rosettacode.org/wiki/Hopcroft-Karp_Algorithm
+% The pseudocode of the task, with the tests of the Java solution. Vertices
+% are numbered from 1 in both partitions; 0 stands for NIL.
+
+bipartite = cluster is create, add_edge, max_matching
+    inf = 1000000000
+    rep = record[m, n: int, adj: array[array[int]]]
+
+    create = proc (m, n: int) returns (cvt)
+        adj: array[array[int]] := array[array[int]]$new()
+        for u: int in int$from_to(0, m) do array[array[int]]$addh(adj, array[int]$new()) end
+        array[array[int]]$set_low(adj, 0)
+        return (rep${m: m, n: n, adj: adj})
+        end create
+
+    add_edge = proc (g: cvt, u, v: int) signals (bounds)
+        if u < 1 cor u > g.m cor v < 1 cor v > g.n then signal bounds end
+        array[int]$addh(g.adj[u], v)
+        end add_edge
+
+    % Layers of the free vertices of U: true if some augmenting path exists.
+    bfs = proc (g: rep, pair_u, pair_v, dist: array[int]) returns (bool)
+        queue: array[int] := array[int]$new()
+        for u: int in int$from_to(1, g.m) do
+            if pair_u[u] = 0 then
+                dist[u] := 0
+                array[int]$addh(queue, u)
+            else
+                dist[u] := inf
+                end
+            end
+        dist[0] := inf
+        head: int := 1
+        while head <= array[int]$size(queue) do
+            u: int := queue[head]
+            head := head + 1
+            if dist[u] < dist[0] then
+                for v: int in array[int]$elements(g.adj[u]) do
+                    if dist[pair_v[v]] = inf then
+                        dist[pair_v[v]] := dist[u] + 1
+                        array[int]$addh(queue, pair_v[v])
+                        end
+                    end
+                end
+            end
+        return (dist[0] ~= inf)
+        end bfs
+
+    dfs = proc (g: rep, u: int, pair_u, pair_v, dist: array[int]) returns (bool)
+        if u = 0 then return (true) end
+        for v: int in array[int]$elements(g.adj[u]) do
+            if dist[pair_v[v]] = dist[u] + 1 cand dfs(g, pair_v[v], pair_u, pair_v, dist) then
+                pair_v[v] := u
+                pair_u[u] := v
+                return (true)
+                end
+            end
+        dist[u] := inf
+        return (false)
+        end dfs
+
+    max_matching = proc (g: cvt) returns (int)
+        pair_u: array[int] := array[int]$fill(0, g.m + 1, 0)
+        pair_v: array[int] := array[int]$fill(0, g.n + 1, 0)
+        dist: array[int] := array[int]$fill(0, g.m + 1, 0)
+        size: int := 0
+        while bfs(g, pair_u, pair_v, dist) do
+            for u: int in int$from_to(1, g.m) do
+                if pair_u[u] = 0 cand dfs(g, u, pair_u, pair_v, dist) then size := size + 1 end
+                end
+            end
+        return (size)
+        end max_matching
+    end bipartite
+
+edge = struct[u, v: int]
+
+test = proc (po: stream, number, m, n: int, edges: sequence[edge], expected: int) returns (int)
+    g: bipartite := bipartite$create(m, n)
+    for e: edge in sequence[edge]$elements(edges) do bipartite$add_edge(g, e.u, e.v) end
+    result: int := bipartite$max_matching(g)
+    stream$putl(po, "Test " || int$unparse(number) || ": Result = " || int$unparse(result)
+                    || ", Expected = " || int$unparse(expected))
+    if result = expected then return (1) else return (0) end
+    end test
+
+start_up = proc ()
+    edges = sequence[edge]
+    po: stream := stream$primary_output()
+    stream$putl(po, "Running tests:")
+    passed: int := test(po, 1, 3, 5, edges$[edge${u: 1, v: 4}], 1)
+    passed := passed + test(po, 2, 6, 6, edges$[edge${u: 1, v: 4}, edge${u: 1, v: 5},
+                                               edge${u: 5, v: 1}], 2)
+    complete: array[edge] := array[edge]$new()
+    for i: int in int$from_to(1, 3) do
+        for j: int in int$from_to(1, 3) do array[edge]$addh(complete, edge${u: i, v: j}) end
+        end
+    passed := passed + test(po, 3, 3, 3, edges$a2s(complete), 3)
+    passed := passed + test(po, 4, 2, 2, edges$[], 0)
+    passed := passed + test(po, 5, 4, 4, edges$[edge${u: 1, v: 1}, edge${u: 1, v: 3},
+                                               edge${u: 2, v: 3}, edge${u: 3, v: 4},
+                                               edge${u: 4, v: 3}, edge${u: 4, v: 2}], 4)
+    if passed = 5 then stream$putl(po, "All tests passed.") end
+    end start_up

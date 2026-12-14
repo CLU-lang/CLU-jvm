@@ -1,0 +1,5 @@
+% A type has only the operations its cluster defines (manual 10.5).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(int$frob(1)))   % error
+    end start_up

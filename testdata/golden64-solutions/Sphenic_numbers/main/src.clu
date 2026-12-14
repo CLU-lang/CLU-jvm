@@ -1,0 +1,87 @@
+% Rosetta Code: Sphenic numbers
+% https://rosettacode.org/wiki/Sphenic_numbers
+% Same output as the Java solution, the stretch goal included. A sieve of
+% smallest prime factors up to 1,000,000 gives every factorization; a
+% number is sphenic if it has three distinct prime factors, each once.
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+commas = proc (n: int) returns (string)
+    s: string := int$unparse(n)
+    out: string := ""
+    k: int := 0
+    for i: int in int$from_to_by(string$size(s), 1, -1) do
+        if k > 0 cand k // 3 = 0 then out := "," || out end
+        out := string$c2s(s[i]) || out
+        k := k + 1
+        end
+    return (out)
+    end commas
+
+start_up = proc ()
+    limit = 1000000
+    po: stream := stream$primary_output()
+    spf: array[int] := array[int]$fill(0, limit, 0)
+    for p: int in int$from_to(2, limit - 1) do
+        if spf[p] = 0 then
+            for m: int in int$from_to_by(p, limit - 1, p) do
+                if spf[m] = 0 then spf[m] := p end
+                end
+            end
+        end
+    sphenic: array[bool] := array[bool]$fill(0, limit, false)
+    for n: int in int$from_to(30, limit - 1) do
+        p: int := spf[n]
+        q: int := n / p
+        if spf[q] > p then
+            r: int := q / spf[q]
+            sphenic[n] := r > spf[q] cand spf[r] = r
+            end
+        end
+    stream$putl(po, "Sphenic numbers < 1000:")
+    count: int := 0
+    for n: int in int$from_to(1, 999) do
+        if sphenic[n] then
+            count := count + 1
+            stream$puts(po, pad(int$unparse(n), 3))
+            if count // 15 = 0 then stream$putl(po, "") else stream$puts(po, " ") end
+            end
+        end
+    stream$putl(po, "")
+    stream$putl(po, "Sphenic triplets < 10,000:")
+    count := 0
+    for n: int in int$from_to(1, 9997) do
+        if sphenic[n] cand sphenic[n + 1] cand sphenic[n + 2] then
+            count := count + 1
+            stream$puts(po, "(" || int$unparse(n) || ", " || int$unparse(n + 1) || ", "
+                            || int$unparse(n + 2) || ")")
+            if count // 3 = 0 then stream$putl(po, "") else stream$puts(po, " ") end
+            end
+        end
+    stream$putl(po, "")
+    numbers: int := 0
+    triplets: int := 0
+    n200k: int := 0
+    t5000: int := 0
+    for n: int in int$from_to(1, limit - 1) do
+        if sphenic[n] then
+            numbers := numbers + 1
+            if numbers = 200000 then n200k := n end
+            if n >= 3 cand sphenic[n - 1] cand sphenic[n - 2] then
+                triplets := triplets + 1
+                if triplets = 5000 then t5000 := n - 2 end
+                end
+            end
+        end
+    stream$putl(po, "Number of sphenic numbers < 1,000,000: " || int$unparse(numbers))
+    stream$putl(po, "Number of sphenic triplets < 1,000,000: " || int$unparse(triplets))
+    p: int := spf[n200k]
+    q: int := spf[n200k / p]
+    stream$putl(po, "The 200,000th sphenic number: " || int$unparse(n200k) || " = " || int$unparse(p)
+                    || " * " || int$unparse(q) || " * " || int$unparse(n200k / p / q))
+    stream$putl(po, "The 5,000th sphenic triplet: (" || int$unparse(t5000) || ", "
+                    || int$unparse(t5000 + 1) || ", " || int$unparse(t5000 + 2) || ")")
+    end start_up

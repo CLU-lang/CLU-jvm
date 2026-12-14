@@ -1,0 +1,5 @@
+The word "a" appears in "abaaabaa" starting at indexes [0, 2, 3, 4, 6, 7]
+The word "bb" appears in "abaaabaa" starting at indexes []
+The word "aa" appears in "abaaabaa" starting at indexes [2, 3, 6]
+The word "abaa" appears in "abaaabaa" starting at indexes [0, 4]
+The word "abaaa" appears in "abaaabaa" starting at indexes [0]

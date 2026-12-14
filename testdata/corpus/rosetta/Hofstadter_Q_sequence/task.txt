@@ -1,0 +1,2 @@
+Hofstadter Q sequence
+https://rosettacode.org/wiki/Hofstadter_Q_sequence

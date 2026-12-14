@@ -1,0 +1,181 @@
+% Rosetta Code: Parse an IP Address
+% https://rosettacode.org/wiki/Parse_an_IP_Address
+% Parses IPv4 and IPv6 addresses, with an optional port (an IPv6 address
+% with a port is written in brackets). An IPv6 address may compress one
+% run of zero groups with "::" and may end in a dotted IPv4 address. The
+% address is kept as 16-bit groups and shown as a hex number and, with
+% bigint, in decimal. Invalid inputs are reported with the reason.
+
+address = record[v6: bool, groups: array[int], port: int]   % port -1: none
+
+hex_value = proc (s: string) returns (int) signals (bad)
+    if string$empty(s) cor string$size(s) > 4 then signal bad end
+    n: int := 0
+    for c: char in string$chars(s) do
+        d: int
+        if c >= '0' cand c <= '9' then d := char$c2i(c) - char$c2i('0')
+        elseif c >= 'a' cand c <= 'f' then d := char$c2i(c) - char$c2i('a') + 10
+        elseif c >= 'A' cand c <= 'F' then d := char$c2i(c) - char$c2i('A') + 10
+        else signal bad
+        end
+        n := n * 16 + d
+        end
+    return (n)
+    end hex_value
+
+dec_value = proc (s: string, max: int) returns (int) signals (bad)
+    if string$empty(s) cor string$size(s) > 5 then signal bad end
+    n: int := 0
+    for c: char in string$chars(s) do
+        if c < '0' cor c > '9' then signal bad end
+        n := n * 10 + char$c2i(c) - char$c2i('0')
+        end
+    if n > max then signal bad end
+    return (n)
+    end dec_value
+
+% The parts of s between the separator c.
+split = proc (s: string, c: char) returns (array[string])
+    parts: array[string] := array[string]$new()
+    start: int := 1
+    for i: int in int$from_to(1, string$size(s) + 1) do
+        if i > string$size(s) cor s[i] = c then
+            array[string]$addh(parts, string$substr(s, start, i - start))
+            start := i + 1
+            end
+        end
+    return (parts)
+    end split
+
+% Dotted IPv4 as two 16-bit groups.
+ipv4 = proc (s: string) returns (array[int]) signals (bad_address(string))
+    parts: array[string] := split(s, '.')
+    if array[string]$size(parts) ~= 4 then signal bad_address("an IPv4 address has four parts") end
+    b: array[int] := array[int]$new()
+    for p: string in array[string]$elements(parts) do
+        array[int]$addh(b, dec_value(p, 255))
+            except when bad: signal bad_address("\"" || p || "\" is not a number from 0 to 255") end
+        end
+    return (array[int]$[b[1] * 256 + b[2], b[3] * 256 + b[4]])
+    end ipv4
+
+% Groups of an IPv6 address without the "::"; a dotted IPv4 address may
+% come last.
+groups6 = proc (s: string) returns (array[int]) signals (bad_address(string))
+    g: array[int] := array[int]$new()
+    if string$empty(s) then return (g) end
+    parts: array[string] := split(s, ':')
+    for i: int in array[string]$indexes(parts) do
+        p: string := parts[i]
+        if i = array[string]$high(parts) cand string$indexc('.', p) > 0 then
+            for x: int in array[int]$elements(ipv4(p)) do array[int]$addh(g, x) end
+        else
+            array[int]$addh(g, hex_value(p))
+                except when bad: signal bad_address("\"" || p || "\" is not a 16-bit hex group") end
+        end
+        end resignal bad_address
+    return (g)
+    end groups6
+
+ipv6 = proc (s: string) returns (array[int]) signals (bad_address(string))
+    begin
+        i: int := 0
+        for k: int in int$from_to(1, string$size(s) - 1) do
+            if s[k] = ':' cand s[k + 1] = ':' then
+                if i > 0 then signal bad_address("\"::\" may appear only once") end
+                i := k
+                end
+            end
+        if i = 0 then
+            g: array[int] := groups6(s)
+            if array[int]$size(g) ~= 8 then signal bad_address("an IPv6 address has eight groups") end
+            return (g)
+            end
+        head: array[int] := groups6(string$substr(s, 1, i - 1))
+        tail: array[int] := groups6(string$rest(s, i + 2))
+        zeros: int := 8 - array[int]$size(head) - array[int]$size(tail)
+        if zeros < 1 then signal bad_address("too many groups") end
+        for k: int in int$from_to(1, zeros) do array[int]$addh(head, 0) end
+        for x: int in array[int]$elements(tail) do array[int]$addh(head, x) end
+        return (head)
+        end resignal bad_address
+    end ipv6
+
+parse = proc (s: string) returns (address) signals (bad_address(string))
+    begin
+        port: int := -1
+        if ~string$empty(s) cand s[1] = '[' then
+            close: int := string$indexc(']', s)
+            if close = 0 then signal bad_address("missing ']'") end
+            rest: string := string$rest(s, close + 1)
+            if ~string$empty(rest) then
+                if rest[1] ~= ':' then signal bad_address("expected \":port\" after ']'") end
+                port := dec_value(string$rest(rest, 2), 65535)
+                    except when bad: signal bad_address("bad port") end
+                end
+            return (address${v6: true, groups: ipv6(string$substr(s, 2, close - 2)), port: port})
+            end
+        colons: int := 0
+        for c: char in string$chars(s) do
+            if c = ':' then colons := colons + 1 end
+            end
+        if colons <= 1 cand string$indexc('.', s) > 0 then
+            a: string := s
+            if colons = 1 then
+                k: int := string$indexc(':', s)
+                a := string$substr(s, 1, k - 1)
+                port := dec_value(string$rest(s, k + 1), 65535)
+                    except when bad: signal bad_address("bad port") end
+                end
+            return (address${v6: false, groups: ipv4(a), port: port})
+            end
+        return (address${v6: true, groups: ipv6(s), port: port})
+        end resignal bad_address
+    end parse
+
+hex = proc (a: address) returns (string)
+    digits = "0123456789ABCDEF"
+    s: string := ""
+    for g: int in array[int]$elements(a.groups) do
+        for shift: int in int$from_to_by(12, 0, -4) do
+            s := s || string$c2s(digits[g / 2 ** shift // 16 + 1])
+            end
+        end
+    return (s)
+    end hex
+
+decimal = proc (a: address) returns (string)
+    n: bigint := bigint$i2bi(0)
+    for g: int in array[int]$elements(a.groups) do
+        n := n * bigint$i2bi(65536) + bigint$i2bi(g)
+        end
+    return (bigint$unparse(n))
+    end decimal
+
+pad = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := s || " " end
+    return (s)
+    end pad
+
+start_up = proc ()
+    tests = sequence[string]$["127.0.0.1", "127.0.0.1:80", "::1", "[::1]:80",
+        "2605:2700:0:3::4713:93e3", "[2605:2700:0:3::4713:93e3]:80", "::ffff:127.0.0.1",
+        "192.168.0.1", "[32e::12f]:80", "2001:db8:85a3:0:0:8a2e:370:7334", "::", "1::",
+        "256.0.0.1", "127.0.0.1:99999", "1:2:3:4:5:6:7:8:9", "1::2::3", "[::1",
+        "12345::1", "1.2.3"]
+    po: stream := stream$primary_output()
+    stream$putl(po, pad("Input", 32) || pad("Space", 6) || pad("Address", 34) || "Port")
+    for s: string in sequence[string]$elements(tests) do
+        line: string := pad(s, 32)
+        begin
+            a: address := parse(s)
+            if a.v6 then line := line || "IPv6  " else line := line || "IPv4  " end
+            line := line || pad(hex(a), 34)
+            if a.port >= 0 then line := line || int$unparse(a.port) else line := line || "-" end
+            stream$putl(po, line)
+            stream$putl(po, pad("", 38) || "= " || decimal(a))
+            end except when bad_address (why: string):
+                           stream$putl(po, line || "invalid: " || why)
+                       end
+        end
+    end start_up

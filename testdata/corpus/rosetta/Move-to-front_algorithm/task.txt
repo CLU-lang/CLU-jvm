@@ -1,0 +1,2 @@
+Move-to-front algorithm
+https://rosettacode.org/wiki/Move-to-front_algorithm

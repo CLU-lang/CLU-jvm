@@ -1,0 +1,2 @@
+Triplet of three numbers
+https://rosettacode.org/wiki/Triplet_of_three_numbers

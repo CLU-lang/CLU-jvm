@@ -1,0 +1,7 @@
+% tagcase needs a oneof or variant (manual 11.6).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    tagcase 3   % error
+       tag num: stream$putl(po, "three")
+       end
+    end start_up

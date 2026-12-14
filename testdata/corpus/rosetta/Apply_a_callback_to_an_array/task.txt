@@ -1,0 +1,2 @@
+Apply a callback to an array
+https://rosettacode.org/wiki/Apply_a_callback_to_an_array

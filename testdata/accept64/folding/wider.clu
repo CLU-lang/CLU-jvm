@@ -1,0 +1,7 @@
+% With a 64-bit int these operators of constants do not overflow.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: int := 2147483647 + 1
+    y: int := 3037000499 * 3037000499
+    stream$putl(po, int$unparse(x) || " " || int$unparse(y))
+    end start_up

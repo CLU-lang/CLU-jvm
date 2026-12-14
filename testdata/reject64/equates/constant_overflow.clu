@@ -1,0 +1,7 @@
+% A constant expression that overflows is an error (64-bit int).
+big = 9223372036854775807 + 1   % error
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(big))
+    end start_up

@@ -1,0 +1,48 @@
+% Rosetta Code: Lucas-Lehmer test
+% https://rosettacode.org/wiki/Lucas-Lehmer_test
+% For an odd prime p, M(p) = 2^p - 1 is prime exactly when s(p-2) = 0
+% modulo M(p), where s(0) = 4 and s(k+1) = s(k)^2 - 2. The squares are
+% reduced modulo M(p) without division: as 2^p = 1 (mod M(p)), the part
+% of a number above bit p can be added to the part below. Lists the
+% Mersenne primes with exponents up to a limit chosen so that the
+% interpreted bigints finish in reasonable time.
+
+big = bigint
+
+% x mod (2^p - 1), for x >= 0, given two = 2^p and m = 2^p - 1.
+reduce = proc (x, two, m: big) returns (big)
+    while x > m do x := x / two + x // two end
+    if x = m then return (big$i2bi(0)) end
+    return (x)
+    end reduce
+
+is_prime = proc (n: int) returns (bool)
+    if n < 2 then return (false) end
+    d: int := 2
+    while d * d <= n do
+        if n // d = 0 then return (false) end
+        d := d + 1
+        end
+    return (true)
+    end is_prime
+
+mersenne_prime = proc (p: int) returns (bool)
+    if p = 2 then return (true) end
+    two: big := big$i2bi(2) ** big$i2bi(p)
+    m: big := two - big$i2bi(1)
+    s: big := big$i2bi(4)
+    for k: int in int$from_to(1, p - 2) do
+        s := reduce(s * s + m - big$i2bi(2), two, m)
+        end
+    return (s = big$i2bi(0))
+    end mersenne_prime
+
+start_up = proc ()
+    limit = 300
+    po: stream := stream$primary_output()
+    stream$puts(po, "Mersenne primes with exponents up to " || int$unparse(limit) || ":")
+    for p: int in int$from_to(2, limit) do
+        if is_prime(p) cand mersenne_prime(p) then stream$puts(po, " M" || int$unparse(p)) end
+        end
+    stream$putl(po, "")
+    end start_up

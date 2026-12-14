@@ -1,0 +1,146 @@
+% Rosetta Code: Achilles numbers
+% https://rosettacode.org/wiki/Achilles_numbers
+% Every powerful number is a^2 * b^3 with b squarefree, in exactly one way.
+% So the powerful numbers below 10^8 are generated from their factors
+% instead of testing all numbers; a powerful number is an Achilles number
+% when the exponents of its prime factorization have no common divisor
+% greater than 1 (otherwise it is a perfect power).
+
+factor = struct[p, e: int]
+factors = array[factor]
+
+% Prime factorization by trial division.
+factorize = proc (n: int) returns (factors)
+    fs: factors := factors$[]
+    p: int := 2
+    while p * p <= n do
+        if n // p = 0 then
+            e: int := 0
+            while n // p = 0 do
+                n := n / p
+                e := e + 1
+                end
+            factors$addh(fs, factor${p: p, e: e})
+            end
+        if p = 2 then p := 3 else p := p + 2 end
+        end
+    if n > 1 then factors$addh(fs, factor${p: n, e: 1}) end
+    return (fs)
+    end factorize
+
+gcd = proc (a, b: int) returns (int)
+    while b ~= 0 do a, b := b, a // b end
+    return (a)
+    end gcd
+
+is_achilles = proc (n: int) returns (bool)
+    if n < 2 then return (false) end
+    g: int := 0
+    for f: factor in factors$elements(factorize(n)) do
+        if f.e < 2 then return (false) end
+        g := gcd(g, f.e)
+        end
+    return (g = 1)
+    end is_achilles
+
+totient = proc (n: int) returns (int)
+    t: int := 1
+    for f: factor in factors$elements(factorize(n)) do
+        t := t * (f.p - 1) * f.p ** (f.e - 1)
+        end
+    return (t)
+    end totient
+
+is_squarefree = proc (n: int) returns (bool)
+    for f: factor in factors$elements(factorize(n)) do
+        if f.e > 1 then return (false) end
+        end
+    return (true)
+    end is_squarefree
+
+% Insertion sort is too slow for 20,000 numbers; a bottom-up merge sort.
+sort = proc (a: array[int])
+    n: int := array[int]$size(a)
+    src: array[int] := array[int]$copy(a)
+    dst: array[int] := array[int]$copy(a)
+    array[int]$set_low(src, 0)
+    array[int]$set_low(dst, 0)
+    width: int := 1
+    while width < n do
+        i: int := 0
+        while i < n do
+            mid: int := int$min(i + width, n)
+            hi: int := int$min(i + 2 * width, n)
+            l: int := i
+            r: int := mid
+            for k: int in int$from_to(i, hi - 1) do
+                if r >= hi cor (l < mid cand src[l] <= src[r]) then
+                    dst[k] := src[l]
+                    l := l + 1
+                else
+                    dst[k] := src[r]
+                    r := r + 1
+                    end
+                end
+            i := hi
+            end
+        src, dst := dst, src
+        width := 2 * width
+        end
+    lo: int := array[int]$low(a)
+    for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
+    end sort
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+start_up = proc ()
+    limit = 100000000
+    po: stream := stream$primary_output()
+    achilles: array[int] := array[int]$[]
+    b: int := 1
+    while b * b * b < limit do
+        if is_squarefree(b) then
+            a: int := 1
+            while a * a <= (limit - 1) / (b * b * b) do
+                n: int := a * a * b * b * b
+                if is_achilles(n) then array[int]$addh(achilles, n) end
+                a := a + 1
+                end
+            end
+        b := b + 1
+        end
+    sort(achilles)
+
+    stream$putl(po, "First 50 Achilles numbers:")
+    for i: int in int$from_to(1, 50) do
+        stream$puts(po, pad(int$unparse(achilles[i]), 4) || " ")
+        if i // 10 = 0 then stream$putl(po, "") end
+        end
+    stream$putl(po, "")
+
+    stream$putl(po, "First 30 strong Achilles numbers:")
+    count: int := 0
+    for n: int in array[int]$elements(achilles) do
+        if is_achilles(totient(n)) then
+            count := count + 1
+            stream$puts(po, pad(int$unparse(n), 5) || " ")
+            if count // 10 = 0 then stream$putl(po, "") end
+            if count = 30 then break end
+            end
+        end
+    stream$putl(po, "")
+
+    stream$putl(po, "Number of Achilles numbers with:")
+    for digits: int in int$from_to(2, 8) do
+        lo: int := 10 ** (digits - 1)
+        c: int := 0
+        for n: int in array[int]$elements(achilles) do
+            if n >= lo cand n < 10 * lo then c := c + 1 end
+            end
+        stream$putl(po, pad(int$unparse(digits), 2) || " digits: " || int$unparse(c))
+        end
+    stream$putl(po, "")
+    end start_up

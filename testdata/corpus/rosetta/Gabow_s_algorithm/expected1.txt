@@ -1,0 +1,28 @@
+Digraph has 13 vertices and 22 edges.
+Adjacency lists:
+ 0: 1 5 6
+ 1:
+ 2: 3 0
+ 3: 2 5
+ 4: 2
+ 5: 4 3
+ 6: 0 4 9
+ 7: 6 8
+ 8: 9 7
+ 9: 10 11
+10: 12
+11: 12
+12: 9
+
+It has 4 strongly connected components:
+* 1
+* 9 10 11 12
+* 0 2 3 4 5 6
+* 7 8
+
+Example connectivity checks:
+Vertices 0 and 3 strongly connected? yes
+Vertices 0 and 7 strongly connected? no
+Vertices 9 and 12 strongly connected? yes
+Component ID of vertex 5: 2
+Component ID of vertex 8: 3

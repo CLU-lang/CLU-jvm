@@ -1,0 +1,107 @@
+case	expected	marked lines	oracle line	oracle message
+assign/assign_to_equate.clu	reject	6	6	identifier 'limit' not a variable
+assign/assign_to_procedure.clu	reject	4	4	identifier 'f' not a variable
+assign/assignment_wrong_type.clu	reject	5	5	object assigned to 'x' of wrong type
+assign/declaration_wrong_type.clu	reject	4	4	object assigned to 'x' of wrong type
+assign/multiple_count.clu	reject	4	4	more values (3) than variables for assignment
+assign/multiple_not_invocation.clu	reject	4	4	right side of multiple assignment not an invocation
+clusters/cvt_outside_cluster.clu	reject	7	7	illegal use of 'cvt'
+clusters/down_wrong_type.clu	reject	8	8	argument to DOWN of wrong type
+clusters/missing_operation.clu	reject	2	2	operation 'value' not defined
+clusters/no_rep.clu	reject	2	2	REP undefined
+clusters/own_not_initialized.clu	warn	3	-	-
+clusters/rep_outside_cluster.clu	reject	4	4	object assigned to 'x' of wrong type
+clusters/up_outside_cluster.clu	reject	4	4	use of UP operation outside of a cluster
+constructors/array_element_type.clu	reject	4	4	element 3 of array/sequence constructor of wrong type
+constructors/array_low_bound_type.clu	reject	4	4	low bound of array constructor of wrong type
+constructors/record_duplicate_field.clu	reject	6	6	duplicate selector 'age'
+constructors/record_extra_field.clu	reject	6	6	'size' not a legal selector
+constructors/record_field_type.clu	reject	6	6	value of 'age' field of wrong type
+constructors/record_missing_field.clu	reject	6	6	fields missing in record/struct constructor: age
+constructors/sequence_low_bound.clu	reject	4	4	sequence constructor cannot have low bound
+control/break_outside_loop.clu	reject	4	4	break statement not inside a loop
+control/continue_outside_loop.clu	reject	4	4	continue statement not inside a loop
+control/for_variable_type.clu	reject	4	4	object assigned to 's' of wrong type
+control/if_not_bool.clu	reject	4	4	result of conditional test of wrong type
+control/return_value_in_iterator.clu	reject	9	9	iterator cannot return values
+control/return_wrong_count.clu	reject	8	8	missing (expression_list) - assumed present
+control/return_wrong_type.clu	reject	8	8	expression 1 of return statement of wrong type
+control/while_not_bool.clu	reject	4	4	result of loop test of wrong type
+control/yield_in_procedure.clu	reject	4	4	yield statement within procedure
+control/yield_wrong_type.clu	reject	8	8	expression 1 of yield statement of wrong type
+equates/array_constructor.clu	reject	2	2	constructor not a legal constant
+equates/constant_overflow.clu	reject	2	2	invocation of 'int$add' evaluates to 'overflow' exception
+equates/cycle.clu	reject	2	3	recursive use of identifier 'a' declared in line 2
+equates/invocation_in_constant.clu	reject	2	2	invocation of 'f' illegal in constant
+equates/literal_too_large.clu	reject	4	4	Integer value overflowed: 3000000000
+equates/record_constructor.clu	reject	2	2	constructor not a legal constant
+equates/string_bounds.clu	reject	2	2	invocation of 'string$fetch' evaluates to 'bounds' exception
+equates/type_as_value.clu	reject	4	4	use of type as expression: int
+equates/variable_in_constant.clu	reject	6	6	use of variable 'n' as constant
+equates/wrong_tag.clu	reject	4	4	invocation of 'oneof[..2..]$value_b' evaluates to 'wrong_tag' exception
+equates/zero_divide.clu	reject	2	2	invocation of 'int$div' evaluates to 'zero_divide' exception
+folding/add_overflow.clu	reject	4	4	invocation of 'int$add' evaluates to 'overflow' exception
+folding/equate_operand.clu	reject	6	6	invocation of 'int$add' evaluates to 'overflow' exception
+folding/inside_call.clu	reject	4	4	invocation of 'int$add' evaluates to 'overflow' exception
+folding/minus_least.clu	reject	4	4	invocation of 'int$minus' evaluates to 'overflow' exception
+folding/mod_zero.clu	reject	4	4	invocation of 'int$mod' evaluates to 'zero_divide' exception
+folding/negative_exponent.clu	reject	4	4	invocation of 'int$power' evaluates to 'negative_exponent' exception
+folding/nested.clu	reject	5	5	invocation of 'int$add' evaluates to 'overflow' exception
+folding/real_overflow.clu	reject	4	-	-
+folding/real_zero_divide.clu	reject	4	4	invocation of 'real$div' evaluates to 'zero_divide' exception
+folding/zero_divide.clu	reject	4	4	invocation of 'int$div' evaluates to 'zero_divide' exception
+invoke/argument_wrong_type.clu	reject	4	4	argument 1 to 'f' of wrong type
+invoke/iterator_as_procedure.clu	reject	4	4	illegal iterator invocation: evens
+invoke/missing_operation.clu	reject	4	4	'int$frob' does not exist 1
+invoke/missing_selector.clu	reject	5	5	'b' not a legal selector
+invoke/no_result.clu	reject	4	4	more variables than values (0) for assignment
+invoke/not_a_procedure.clu	reject	5	5	invocation of non-procedure: n
+invoke/operator_wrong_types.clu	reject	4	4	'string$add' does not exist 1
+invoke/procedure_in_for.clu	reject	4	4	invocation of non-iterator: f
+invoke/too_few_arguments.clu	reject	4	4	0 arguments to 'f', 1 expected
+invoke/too_many_arguments.clu	reject	4	4	2 arguments to 'f', 1 expected
+invoke/two_results.clu	reject	4	4	'pair' returns 2 values, 1 expected
+names/cluster_argument_external.clu	reject	5	5	use of 'f' outside scope of declaration
+names/equate_external.clu	reject	6	6	declaration of external 'f' used on line 4
+names/external_after_local.clu	reject	8	8	use of 'f' outside scope of declaration
+names/handler_variable_external.clu	reject	6	6	declaration of external 'f' used on line 4
+names/local_after_external.clu	reject	5	5	declaration of external 'f' used on line 4
+names/module_name_as_local.clu	reject	9	9	declaration of external 'count_up' used on line 7
+names/out_of_scope.clu	reject	8	8	use of 'n' outside scope of declaration
+names/redeclaration.clu	reject	5	5	redeclaration of 'n'
+names/redeclaration_inner_scope.clu	reject	6	6	redeclaration of 'n'
+names/type_name_as_local.clu	reject	6	6	declaration of external 'stream' used on line 3
+names/undefined_procedure.clu	reject	4	4	specifications for frobnicate missing.
+names/undefined_variable.clu	reject	4	4	argument 1 to 'int$unparse' of wrong type
+params/missing_where.clu	reject	8	8	't$lt' does not exist 3
+params/parameter_count.clu	reject	4	4	illegal parameters to DU 'biggest'
+params/unsatisfied_where.clu	reject	4	4	type 'any' has no operations
+params/value_for_type_parameter.clu	reject	4	4	illegal parameters to DU 'biggest'
+signals/duplicate_in_signals_clause.clu	reject	7	7	duplicate name 'bad' in exception_list
+signals/exit_caught_by_others.clu	reject	5	5	exit 'done' caught by OTHERS arm
+signals/exit_caught_by_resignal.clu	reject	9	9	exit 'done' caught by resignal statement
+signals/exit_caught_by_star.clu	reject	5	5	exit 'done' caught by handler with (*) declaration
+signals/exit_not_caught.clu	reject	5	5	exit 'found' not caught
+signals/exit_value_count.clu	reject	5	5	1 values accompany exit 'found', 0 expected
+signals/exit_value_type.clu	reject	5	5	value assigned to 'n' by exit 'found' of wrong type
+signals/failure_handler_type.clu	reject	5	4	value assigned to 'n' by exception 'failure' of wrong type
+signals/handler_in_two_arms.clu	reject	6	5	multiple handlers for condition 'bad'
+signals/handler_listed_twice.clu	reject	5	5	condition 'bad' listed twice
+signals/handler_without_values.clu	reject	4	4	1 values accompany exception 'bad', 0 expected
+signals/handler_wrong_type.clu	reject	4	4	value assigned to 's' by exception 'bad' of wrong type
+signals/resignal_not_listed.clu	reject	8	8	resignal 'overflow' not listed in header
+signals/resignal_twice.clu	reject	8	8	duplicate resignal 'overflow'
+signals/resignal_wrong_values.clu	reject	13	13	1 values accompany exception 'bad', 0 expected
+signals/signal_not_listed.clu	reject	8	8	signal 'negative' not listed in header
+signals/signal_wrong_count.clu	reject	8	8	0 expressions in signal statement, 1 expected
+signals/signal_wrong_type.clu	reject	8	8	expression 1 of signal statement of wrong type
+syntax/extra_comma.clu	reject	4	4	extra comma at end of expression_list
+syntax/missing_end.clu	reject	4	4	missing END and trailing idn of module start_up - assumed present
+syntax/missing_then.clu	reject	4	4	missing THEN in IF statement - assumed present
+syntax/unterminated_string.clu	reject	4	4	Unterminated string literal: hi)   % error
+tagcase/duplicate_tag.clu	reject	7	7	duplicate selector 'num'
+tagcase/missing_tag.clu	reject	5	6	others arm required - selectors missing
+tagcase/not_oneof.clu	reject	4	4	tagcase expression not a oneof/variant: int
+tagcase/others_not_needed.clu	reject	8	7	others arm not allowed - all selectors present
+tagcase/tag_value_type.clu	reject	6	6	value for tag 'num' of wrong type
+tagcase/unknown_tag.clu	reject	7	7	'letter' not a legal selector

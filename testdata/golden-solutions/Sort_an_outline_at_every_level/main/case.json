@@ -1,0 +1,9 @@
+{
+ "task": "Sort an outline at every level",
+ "url": "https://rosettacode.org/wiki/Sort_an_outline_at_every_level",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "009c7064c7044fc3edfd0ae5ac84307356230e75",
+ "exit_status": 0,
+ "seconds": 0.6
+}

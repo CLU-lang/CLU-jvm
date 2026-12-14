@@ -1,0 +1,1738 @@
+[
+ {
+  "title": "100 doors",
+  "slug": "100_doors",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "100 prisoners",
+  "slug": "100_prisoners",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "99 bottles of beer",
+  "slug": "99_bottles_of_beer",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "ABC problem",
+  "slug": "ABC_problem",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "ABC words",
+  "slug": "ABC_words",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Abundant odd numbers",
+  "slug": "Abundant_odd_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Abundant, deficient and perfect number classifications",
+  "slug": "Abundant_deficient_and_perfect_number_classifications",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Ackermann function",
+  "slug": "Ackermann_function",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Additive primes",
+  "slug": "Additive_primes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Aliquot sequence classifications",
+  "slug": "Aliquot_sequence_classifications",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Almost prime",
+  "slug": "Almost_prime",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Amicable pairs",
+  "slug": "Amicable_pairs",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Anagrams",
+  "slug": "Anagrams",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Anti-primes",
+  "slug": "Anti-primes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Append numbers at same position in strings",
+  "slug": "Append_numbers_at_same_position_in_strings",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Apply a callback to an array",
+  "slug": "Apply_a_callback_to_an_array",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Arbitrary-precision integers (included)",
+  "slug": "Arbitrary-precision_integers_included",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Arithmetic derivative",
+  "slug": "Arithmetic_derivative",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Attractive numbers",
+  "slug": "Attractive_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Balanced brackets",
+  "slug": "Balanced_brackets",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Base 16 numbers needing a to f",
+  "slug": "Base_16_numbers_needing_a_to_f",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Bell numbers",
+  "slug": "Bell_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Bin given limits",
+  "slug": "Bin_given_limits",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Binary digits",
+  "slug": "Binary_digits",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Binary search",
+  "slug": "Binary_search",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Bulls and cows",
+  "slug": "Bulls_and_cows",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Cantor set",
+  "slug": "Cantor_set",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Catalan numbers",
+  "slug": "Catalan_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Catamorphism",
+  "slug": "Catamorphism",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Character codes",
+  "slug": "Character_codes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Chowla numbers",
+  "slug": "Chowla_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Combinations",
+  "slug": "Combinations",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Comma quibbling",
+  "slug": "Comma_quibbling",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Command-line arguments",
+  "slug": "Command-line_arguments",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Common list elements",
+  "slug": "Common_list_elements",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Compound data type",
+  "slug": "Compound_data_type",
+  "programs": 5,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Convert seconds to compound duration",
+  "slug": "Convert_seconds_to_compound_duration",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Copy stdin to stdout",
+  "slug": "Copy_stdin_to_stdout",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Count how many vowels and consonants occur in a string",
+  "slug": "Count_how_many_vowels_and_consonants_occur_in_a_string",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Create a two-dimensional array at runtime",
+  "slug": "Create_a_two-dimensional_array_at_runtime",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "CUSIP",
+  "slug": "CUSIP",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Cycle detection",
+  "slug": "Cycle_detection",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Damm algorithm",
+  "slug": "Damm_algorithm",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Day of the week",
+  "slug": "Day_of_the_week",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Day of the week of Christmas and New Year",
+  "slug": "Day_of_the_week_of_Christmas_and_New_Year",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "De Bruijn sequences",
+  "slug": "De_Bruijn_sequences",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Department numbers",
+  "slug": "Department_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Detect division by zero",
+  "slug": "Detect_division_by_zero",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Determine if a string is collapsible",
+  "slug": "Determine_if_a_string_is_collapsible",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Determine sentence type",
+  "slug": "Determine_sentence_type",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Digit fifth powers",
+  "slug": "Digit_fifth_powers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Digital root",
+  "slug": "Digital_root",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Digital root/Multiplicative digital root",
+  "slug": "Digital_root_Multiplicative_digital_root",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Disarium numbers",
+  "slug": "Disarium_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Discordian date",
+  "slug": "Discordian_date",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Doomsday rule",
+  "slug": "Doomsday_rule",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Dot product",
+  "slug": "Dot_product",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Eban numbers",
+  "slug": "Eban_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Empty program",
+  "slug": "Empty_program",
+  "programs": 0,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Entropy",
+  "slug": "Entropy",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Ethiopian multiplication",
+  "slug": "Ethiopian_multiplication",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Evolutionary algorithm",
+  "slug": "Evolutionary_algorithm",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Exactly three adjacent 3 in lists",
+  "slug": "Exactly_three_adjacent_3_in_lists",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Execute a Markov algorithm",
+  "slug": "Execute_a_Markov_algorithm",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Execute Brain****",
+  "slug": "Execute_Brain",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Execute HQ9+",
+  "slug": "Execute_HQ9",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Exponentiation order",
+  "slug": "Exponentiation_order",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Extract file extension",
+  "slug": "Extract_file_extension",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Factorial",
+  "slug": "Factorial",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Factors of an integer",
+  "slug": "Factors_of_an_integer",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Fibonacci n-step number sequences",
+  "slug": "Fibonacci_n-step_number_sequences",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Fibonacci sequence",
+  "slug": "Fibonacci_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Fibonacci word",
+  "slug": "Fibonacci_word",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Find adjacent primes which differ by a square integer",
+  "slug": "Find_adjacent_primes_which_differ_by_a_square_integer",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Find first missing positive",
+  "slug": "Find_first_missing_positive",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Find prime n such that reversed n is also prime",
+  "slug": "Find_prime_n_such_that_reversed_n_is_also_prime",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Find prime numbers of the form n*n*n+2",
+  "slug": "Find_prime_numbers_of_the_form_n_n_n_2",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Find squares n where n+1 is prime",
+  "slug": "Find_squares_n_where_n_1_is_prime",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Find words which contain all the vowels",
+  "slug": "Find_words_which_contain_all_the_vowels",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Find words which contain the most consonants",
+  "slug": "Find_words_which_contain_the_most_consonants",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Find words which contains more than 3 e vowels",
+  "slug": "Find_words_which_contains_more_than_3_e_vowels",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "First 9 prime Fibonacci number",
+  "slug": "First_9_prime_Fibonacci_number",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "FizzBuzz",
+  "slug": "FizzBuzz",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Floyd's triangle",
+  "slug": "Floyd_s_triangle",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Forbidden numbers",
+  "slug": "Forbidden_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Fractran",
+  "slug": "Fractran",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Function definition",
+  "slug": "Function_definition",
+  "programs": 2,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Fusc sequence",
+  "slug": "Fusc_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Gabow's algorithm",
+  "slug": "Gabow_s_algorithm",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Generate lower case ASCII alphabet",
+  "slug": "Generate_lower_case_ASCII_alphabet",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Greatest common divisor",
+  "slug": "Greatest_common_divisor",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Greatest element of a list",
+  "slug": "Greatest_element_of_a_list",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Guess the number/With feedback",
+  "slug": "Guess_the_number_With_feedback",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Hailstone sequence",
+  "slug": "Hailstone_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Happy numbers",
+  "slug": "Happy_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Harshad or Niven series",
+  "slug": "Harshad_or_Niven_series",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Hello world/Standard error",
+  "slug": "Hello_world_Standard_error",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Hello world/Text",
+  "slug": "Hello_world_Text",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Higher-order functions",
+  "slug": "Higher-order_functions",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Hofstadter Figure-Figure sequences",
+  "slug": "Hofstadter_Figure-Figure_sequences",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Hofstadter Q sequence",
+  "slug": "Hofstadter_Q_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Honaker primes",
+  "slug": "Honaker_primes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "I before E except after C",
+  "slug": "I_before_E_except_after_C",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Idoneal numbers",
+  "slug": "Idoneal_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Integer sequence",
+  "slug": "Integer_sequence",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Inventory sequence",
+  "slug": "Inventory_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "ISBN13 check digit",
+  "slug": "ISBN13_check_digit",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Isqrt (integer square root) of X",
+  "slug": "Isqrt_integer_square_root_of_X",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Jaro similarity",
+  "slug": "Jaro_similarity",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Jewels and stones",
+  "slug": "Jewels_and_stones",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Kaprekar numbers",
+  "slug": "Kaprekar_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Knuth shuffle",
+  "slug": "Knuth_shuffle",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Largest five adjacent number",
+  "slug": "Largest_five_adjacent_number",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Leap year",
+  "slug": "Leap_year",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Least common multiple",
+  "slug": "Least_common_multiple",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Levenshtein distance",
+  "slug": "Levenshtein_distance",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Long year",
+  "slug": "Long_year",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Longest common prefix",
+  "slug": "Longest_common_prefix",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Look-and-say sequence",
+  "slug": "Look-and-say_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Loops/For",
+  "slug": "Loops_For",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Loops/For with a specified step",
+  "slug": "Loops_For_with_a_specified_step",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Loops/Foreach",
+  "slug": "Loops_Foreach",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Loops/While",
+  "slug": "Loops_While",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Luhn test of credit card numbers",
+  "slug": "Luhn_test_of_credit_card_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Magic squares of odd order",
+  "slug": "Magic_squares_of_odd_order",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Magnanimous numbers",
+  "slug": "Magnanimous_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Matrix with two diagonals",
+  "slug": "Matrix_with_two_diagonals",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Mayan numerals",
+  "slug": "Mayan_numerals",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "McNuggets problem",
+  "slug": "McNuggets_problem",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Mertens function",
+  "slug": "Mertens_function",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Middle three digits",
+  "slug": "Middle_three_digits",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Minimum multiple of m where digital sum equals m",
+  "slug": "Minimum_multiple_of_m_where_digital_sum_equals_m",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Minimum number of cells after, before, above and below NxN squares",
+  "slug": "Minimum_number_of_cells_after_before_above_and_below_NxN_squares",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Modular inverse",
+  "slug": "Modular_inverse",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Move-to-front algorithm",
+  "slug": "Move-to-front_algorithm",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Multifactorial",
+  "slug": "Multifactorial",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Munchausen numbers",
+  "slug": "Munchausen_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Mutual recursion",
+  "slug": "Mutual_recursion",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "N'th",
+  "slug": "N_th",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "N-grams",
+  "slug": "N-grams",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "N-queens problem",
+  "slug": "N-queens_problem",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Number reversal game",
+  "slug": "Number_reversal_game",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Numbers divisible by their individual digits, but not by the product of their digits",
+  "slug": "Numbers_divisible_by_their_individual_digits_but_not_by_the_product_of_their_digits",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Numbers in base-16 representation that cannot be written with decimal digits",
+  "slug": "Numbers_in_base-16_representation_that_cannot_be_written_with_decimal_digits",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Numbers whose binary and ternary digit sums are prime",
+  "slug": "Numbers_whose_binary_and_ternary_digit_sums_are_prime",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Numbers whose count of divisors is prime",
+  "slug": "Numbers_whose_count_of_divisors_is_prime",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Numbers with equal rises and falls",
+  "slug": "Numbers_with_equal_rises_and_falls",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Odd and square numbers",
+  "slug": "Odd_and_square_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Old lady swallowed a fly",
+  "slug": "Old_lady_swallowed_a_fly",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Ordered words",
+  "slug": "Ordered_words",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Palindrome detection",
+  "slug": "Palindrome_detection",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Pangram checker",
+  "slug": "Pangram_checker",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Parsing/RPN calculator algorithm",
+  "slug": "Parsing_RPN_calculator_algorithm",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Partition an integer x into n primes",
+  "slug": "Partition_an_integer_x_into_n_primes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Pascal matrix generation",
+  "slug": "Pascal_matrix_generation",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Perfect totient numbers",
+  "slug": "Perfect_totient_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Permuted multiples",
+  "slug": "Permuted_multiples",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Pernicious numbers",
+  "slug": "Pernicious_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Pick random element",
+  "slug": "Pick_random_element",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Pig the dice game",
+  "slug": "Pig_the_dice_game",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Playing cards",
+  "slug": "Playing_cards",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Population count",
+  "slug": "Population_count",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Primality by trial division",
+  "slug": "Primality_by_trial_division",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Primality by Wilson's theorem",
+  "slug": "Primality_by_Wilson_s_theorem",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Prime numbers which contain 123",
+  "slug": "Prime_numbers_which_contain_123",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Primorial numbers",
+  "slug": "Primorial_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Priority queue",
+  "slug": "Priority_queue",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Product of min and max prime factors",
+  "slug": "Product_of_min_and_max_prime_factors",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Pseudo-random numbers/Middle-square method",
+  "slug": "Pseudo-random_numbers_Middle-square_method",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Quaternion",
+  "slug": "Quaternion",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Quickselect algorithm",
+  "slug": "Quickselect_algorithm",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Quine",
+  "slug": "Quine",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Radical of an integer",
+  "slug": "Radical_of_an_integer",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Read a file line by line",
+  "slug": "Read_a_file_line_by_line",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Recaman's sequence",
+  "slug": "Recaman_s_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Rep-string",
+  "slug": "Rep-string",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Return multiple values",
+  "slug": "Return_multiple_values",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Reverse a string",
+  "slug": "Reverse_a_string",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Roman numerals/Decode",
+  "slug": "Roman_numerals_Decode",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Roman numerals/Encode",
+  "slug": "Roman_numerals_Encode",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Rot-13",
+  "slug": "Rot-13",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "RPG attributes generator",
+  "slug": "RPG_attributes_generator",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Safe primes and unsafe primes",
+  "slug": "Safe_primes_and_unsafe_primes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Search a list",
+  "slug": "Search_a_list",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Self-describing numbers",
+  "slug": "Self-describing_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sequence of non-squares",
+  "slug": "Sequence_of_non-squares",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Shift list elements to left by 3",
+  "slug": "Shift_list_elements_to_left_by_3",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Show ASCII table",
+  "slug": "Show_ASCII_table",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Show the (decimal) value of a number of 1s appended with a 3, then squared",
+  "slug": "Show_the_decimal_value_of_a_number_of_1s_appended_with_a_3_then_squared",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sierpinski triangle",
+  "slug": "Sierpinski_triangle",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sieve of Eratosthenes",
+  "slug": "Sieve_of_Eratosthenes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sleeping Beauty problem",
+  "slug": "Sleeping_Beauty_problem",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Smallest power of 6 whose decimal expansion contains n",
+  "slug": "Smallest_power_of_6_whose_decimal_expansion_contains_n",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "Smallest square that begins with n",
+  "slug": "Smallest_square_that_begins_with_n",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Smith numbers",
+  "slug": "Smith_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sort the letters of string in alphabetical order",
+  "slug": "Sort_the_letters_of_string_in_alphabetical_order",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sort three variables",
+  "slug": "Sort_three_variables",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sorting algorithms/Bubble sort",
+  "slug": "Sorting_algorithms_Bubble_sort",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sorting algorithms/Heapsort",
+  "slug": "Sorting_algorithms_Heapsort",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sorting algorithms/Insertion sort",
+  "slug": "Sorting_algorithms_Insertion_sort",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Soundex",
+  "slug": "Soundex",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Special divisors",
+  "slug": "Special_divisors",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Split a character string based on change of character",
+  "slug": "Split_a_character_string_based_on_change_of_character",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Square but not cube",
+  "slug": "Square_but_not_cube",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Stack",
+  "slug": "Stack",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Steady squares",
+  "slug": "Steady_squares",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Stern-Brocot sequence",
+  "slug": "Stern-Brocot_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Strange numbers",
+  "slug": "Strange_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Strange plus numbers",
+  "slug": "Strange_plus_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Strip a set of characters from a string",
+  "slug": "Strip_a_set_of_characters_from_a_string",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Subleq",
+  "slug": "Subleq",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sudan function",
+  "slug": "Sudan_function",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sum and product of an array",
+  "slug": "Sum_and_product_of_an_array",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sum data type",
+  "slug": "Sum_data_type",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sum digits of an integer",
+  "slug": "Sum_digits_of_an_integer",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sum of a series",
+  "slug": "Sum_of_a_series",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sum of divisors",
+  "slug": "Sum_of_divisors",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sum of first n cubes",
+  "slug": "Sum_of_first_n_cubes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sum of square and cube digits of an integer are primes",
+  "slug": "Sum_of_square_and_cube_digits_of_an_integer_are_primes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sum of squares",
+  "slug": "Sum_of_squares",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Sum of the digits of n is substring of n",
+  "slug": "Sum_of_the_digits_of_n_is_substring_of_n",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Summarize and say sequence",
+  "slug": "Summarize_and_say_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Summation of primes",
+  "slug": "Summation_of_primes",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Super-d numbers",
+  "slug": "Super-d_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": true
+ },
+ {
+  "title": "System time",
+  "slug": "System_time",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Take notes on the command line",
+  "slug": "Take_notes_on_the_command_line",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Tau function",
+  "slug": "Tau_function",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Tau number",
+  "slug": "Tau_number",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Temperature conversion",
+  "slug": "Temperature_conversion",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "The Twelve Days of Christmas",
+  "slug": "The_Twelve_Days_of_Christmas",
+  "programs": 1,
+  "outputs": 0,
+  "mentions_merge": false
+ },
+ {
+  "title": "Thue-Morse",
+  "slug": "Thue-Morse",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Tokenize a string",
+  "slug": "Tokenize_a_string",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Tokenize a string with escaping",
+  "slug": "Tokenize_a_string_with_escaping",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Totient function",
+  "slug": "Totient_function",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Towers of Hanoi",
+  "slug": "Towers_of_Hanoi",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Tree traversal",
+  "slug": "Tree_traversal",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Triplet of three numbers",
+  "slug": "Triplet_of_three_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Two identical strings",
+  "slug": "Two_identical_strings",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Universal Turing machine",
+  "slug": "Universal_Turing_machine",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Van der Corput sequence",
+  "slug": "Van_der_Corput_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Van Eck sequence",
+  "slug": "Van_Eck_sequence",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Vector",
+  "slug": "Vector",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Vector products",
+  "slug": "Vector_products",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Water collected between towers",
+  "slug": "Water_collected_between_towers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Yin and yang",
+  "slug": "Yin_and_yang",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Zeckendorf number representation",
+  "slug": "Zeckendorf_number_representation",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Zero to the zero power",
+  "slug": "Zero_to_the_zero_power",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ },
+ {
+  "title": "Zsigmondy numbers",
+  "slug": "Zsigmondy_numbers",
+  "programs": 1,
+  "outputs": 1,
+  "mentions_merge": false
+ }
+]

@@ -1,0 +1,81 @@
+% Rosetta Code: Brace expansion
+% https://rosettacode.org/wiki/Brace_expansion
+% A recursive descent over the string: an item is a run of literal
+% characters and groups, and a group {a,b,...} expands to the union of
+% its alternatives. A brace pair without a comma at its own level stays
+% literal, an unmatched brace is a literal character, and a backslash
+% keeps the character after it (both are copied). Output as in the Java
+% solution.
+
+strings = array[string]
+
+% Every string of a followed by every string of b.
+product = proc (a, b: strings) returns (strings)
+    r: strings := strings$new()
+    for x: string in strings$elements(a) do
+        for y: string in strings$elements(b) do strings$addh(r, x || y) end
+        end
+    return (r)
+    end product
+
+% The expansions of the item at pos; stops (inside a group) at a comma or
+% closing brace of the group. Returns the position after the item.
+item = proc (s: string, pos, depth: int) returns (strings, int)
+    out: strings := strings$[""]
+    n: int := string$size(s)
+    while pos <= n do
+        c: char := s[pos]
+        if depth > 0 cand (c = ',' cor c = '}') then return (out, pos) end
+        if c = '{' then
+            begin
+                alts: strings, next: int := group(s, pos + 1, depth + 1)
+                out := product(out, alts)
+                pos := next
+                continue
+                end except when no_group: end
+            end
+        lit: string := string$c2s(c)
+        if c = '\\' cand pos < n then
+            lit := lit || string$c2s(s[pos + 1])
+            pos := pos + 1
+            end
+        out := product(out, strings$[lit])
+        pos := pos + 1
+        end
+    return (out, pos)
+    end item
+
+% The alternatives of a group whose opening brace is just before pos.
+group = proc (s: string, pos, depth: int) returns (strings, int) signals (no_group)
+    out: strings := strings$new()
+    comma: bool := false
+    while pos <= string$size(s) do
+        alts: strings, next: int := item(s, pos, depth)
+        if next > string$size(s) then break end
+        for a: string in strings$elements(alts) do strings$addh(out, a) end
+        if s[next] = '}' then
+            if comma then return (out, next + 1) end
+            % no comma: the braces are literal
+            lit: strings := strings$new()
+            for a: string in strings$elements(out) do strings$addh(lit, "{" || a || "}") end
+            return (lit, next + 1)
+            end
+        comma := true                      % s[next] = ','
+        pos := next + 1
+        end
+    signal no_group
+    end group
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    tests: sequence[string] := sequence[string]$[
+        "It{{em,alic}iz,erat}e{d,}, please.",
+        "~/{Downloads,Pictures}/*.{jpg,gif,png}",
+        "{,{,gotta have{ ,\\, again\\, }}more }cowbell!",
+        "{}} some }{,{\\\\{ edge, edge} \\,}{ cases, {here} \\\\\\\\\\}"]
+    for i: int in sequence[string]$indexes(tests) do
+        if i > 1 then stream$putl(po, "") end
+        out: strings, pos: int := item(tests[i], 1, 0)
+        for x: string in strings$elements(out) do stream$putl(po, x) end
+        end
+    end start_up

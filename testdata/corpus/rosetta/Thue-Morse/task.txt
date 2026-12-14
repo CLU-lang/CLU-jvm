@@ -1,0 +1,2 @@
+Thue-Morse
+https://rosettacode.org/wiki/Thue-Morse

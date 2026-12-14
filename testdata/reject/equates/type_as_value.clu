@@ -1,0 +1,5 @@
+% A type is not a value (manual 7.15).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: int := int   % error
+    end start_up

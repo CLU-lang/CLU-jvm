@@ -1,0 +1,9 @@
+
+This is the shortest program that actually produces a working executable (that does nothing).
+
+<syntaxhighlight lang="text">start_up = proc () 
+end start_up</syntaxhighlight>
+
+[[Portable CLU]] will compile the empty file without complaint, but not produce an
+object file. 
+

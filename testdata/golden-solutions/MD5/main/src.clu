@@ -1,0 +1,179 @@
+% Rosetta Code: MD5
+% https://rosettacode.org/wiki/MD5
+% MD5 (RFC 1321) written out in CLU. A 32-bit word is kept as two 16-bit
+% halves, as in the SHA-256 and RIPEMD-160 solutions, so the additions
+% modulo 2^32 never overflow and the program runs the same with 32-bit
+% and with 64-bit integers. The constants are those of the RFC (the sine
+% table is given, as single precision reals could not compute it). Shows
+% the digest of "The quick brown fox jumped over the lazy dog's back" and
+% the test suite of the RFC.
+
+word = struct[hi, lo: int]
+bytes = array[int]
+
+mask = 65535
+
+w = proc (hi, lo: int) returns (word)
+    return (word${hi: hi, lo: lo})
+    end w
+
+% "6a09e667" -> its word
+hexw = proc (s: string) returns (word)
+    v: array[int] := array[int]$[0, 0]
+    for i: int in int$from_to(1, 8) do
+        c: char := s[i]
+        d: int
+        if c >= '0' cand c <= '9' then d := char$c2i(c) - char$c2i('0')
+        else d := char$c2i(c) - char$c2i('a') + 10
+        end
+        k: int := (i - 1) / 4 + 1
+        v[k] := 16 * v[k] + d
+        end
+    return (w(v[1], v[2]))
+    end hexw
+
+add = proc (a, b: word) returns (word)
+    lo: int := a.lo + b.lo
+    return (w((a.hi + b.hi + lo / 65536) // 65536, lo // 65536))
+    end add
+
+band = proc (a, b: word) returns (word)
+    return (w(i_and(a.hi, b.hi), i_and(a.lo, b.lo)))
+    end band
+
+bor = proc (a, b: word) returns (word)
+    return (w(i_or(a.hi, b.hi), i_or(a.lo, b.lo)))
+    end bor
+
+bxor = proc (a, b: word) returns (word)
+    return (w(i_xor(a.hi, b.hi), i_xor(a.lo, b.lo)))
+    end bxor
+
+bnot = proc (a: word) returns (word)
+    return (w(i_and(i_not(a.hi), mask), i_and(i_not(a.lo), mask)))
+    end bnot
+
+rotl = proc (a: word, n: int) returns (word)
+    n := n // 32
+    hi: int := a.hi
+    lo: int := a.lo
+    if n >= 16 then
+        hi, lo := lo, hi
+        n := n - 16
+        end
+    if n = 0 then return (w(hi, lo)) end
+    return (w((hi * 2 ** n) // 65536 + lo / 2 ** (16 - n),
+              (lo * 2 ** n) // 65536 + hi / 2 ** (16 - n)))
+    end rotl
+
+rotr = proc (a: word, n: int) returns (word)
+    return (rotl(a, 32 - n))
+    end rotr
+
+% Padding of SHA-256 (big-endian length) and RIPEMD-160 (little-endian).
+pad = proc (msg: bytes, big_endian: bool) returns (bytes)
+    m: bytes := bytes$copy(msg)
+    bytes$set_low(m, 1)
+    bits: int := 8 * bytes$size(msg)
+    bytes$addh(m, 128)
+    while bytes$size(m) // 64 ~= 56 do bytes$addh(m, 0) end
+    len: bytes := bytes$new()
+    for k: int in int$from_to(0, 7) do
+        if k < 4 then bytes$addh(len, (bits / 256 ** k) // 256) else bytes$addh(len, 0) end
+        end
+    for k: int in int$from_to(1, 8) do
+        if big_endian then bytes$addh(m, len[9 - k]) else bytes$addh(m, len[k]) end
+        end
+    return (m)
+    end pad
+
+md5 = proc (msg: bytes) returns (bytes)
+    k: array[word] := array[word]$new()
+    for s: string in sequence[string]$elements(sequence[string]$[
+            "d76aa478", "e8c7b756", "242070db", "c1bdceee", "f57c0faf", "4787c62a", "a8304613", "fd469501",
+            "698098d8", "8b44f7af", "ffff5bb1", "895cd7be", "6b901122", "fd987193", "a679438e", "49b40821",
+            "f61e2562", "c040b340", "265e5a51", "e9b6c7aa", "d62f105d", "02441453", "d8a1e681", "e7d3fbc8",
+            "21e1cde6", "c33707d6", "f4d50d87", "455a14ed", "a9e3e905", "fcefa3f8", "676f02d9", "8d2a4c8a",
+            "fffa3942", "8771f681", "6d9d6122", "fde5380c", "a4beea44", "4bdecfa9", "f6bb4b60", "bebfbc70",
+            "289b7ec6", "eaa127fa", "d4ef3085", "04881d05", "d9d4d039", "e6db99e5", "1fa27cf8", "c4ac5665",
+            "f4292244", "432aff97", "ab9423a7", "fc93a039", "655b59c3", "8f0ccc92", "ffeff47d", "85845dd1",
+            "6fa87e4f", "fe2ce6e0", "a3014314", "4e0811a1", "f7537e82", "bd3af235", "2ad7d2bb", "eb86d391"]) do
+        array[word]$addh(k, hexw(s))
+        end
+    shifts: sequence[int] := sequence[int]$[7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21]
+    h: array[word] := array[word]$[hexw("67452301"), hexw("efcdab89"), hexw("98badcfe"),
+                                   hexw("10325476")]
+    m: bytes := pad(msg, false)
+    for block: int in int$from_to_by(1, bytes$size(m), 64) do
+        x: array[word] := array[word]$new()
+        for t: int in int$from_to(0, 15) do
+            i: int := block + 4 * t
+            array[word]$addh(x, w(256 * m[i + 3] + m[i + 2], 256 * m[i + 1] + m[i]))
+            end
+        a: word := h[1]
+        b: word := h[2]
+        c: word := h[3]
+        d: word := h[4]
+        for i: int in int$from_to(0, 63) do
+            f: word
+            g: int
+            if i < 16 then
+                f := bor(band(b, c), band(bnot(b), d))
+                g := i
+            elseif i < 32 then
+                f := bor(band(d, b), band(bnot(d), c))
+                g := (5 * i + 1) // 16
+            elseif i < 48 then
+                f := bxor(bxor(b, c), d)
+                g := (3 * i + 5) // 16
+            else
+                f := bxor(c, bor(b, bnot(d)))
+                g := (7 * i) // 16
+            end
+            t: word := d
+            d := c
+            c := b
+            b := add(b, rotl(add(add(a, f), add(k[i + 1], x[g + 1])), shifts[i / 16 * 4 + i // 4 + 1]))
+            a := t
+            end
+        h[1] := add(h[1], a)
+        h[2] := add(h[2], b)
+        h[3] := add(h[3], c)
+        h[4] := add(h[4], d)
+        end
+    out: bytes := bytes$new()
+    for v: word in array[word]$elements(h) do
+        bytes$addh(out, v.lo // 256)
+        bytes$addh(out, v.lo / 256)
+        bytes$addh(out, v.hi // 256)
+        bytes$addh(out, v.hi / 256)
+        end
+    return (out)
+    end md5
+
+to_hex = proc (b: bytes) returns (string)
+    digits: string := "0123456789abcdef"
+    s: array[char] := array[char]$new()
+    for x: int in bytes$elements(b) do
+        array[char]$addh(s, digits[x / 16 + 1])
+        array[char]$addh(s, digits[x // 16 + 1])
+        end
+    return (string$ac2s(s))
+    end to_hex
+
+string_bytes = proc (s: string) returns (bytes)
+    b: bytes := bytes$new()
+    for c: char in string$chars(s) do bytes$addh(b, char$c2i(c)) end
+    return (b)
+    end string_bytes
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for s: string in sequence[string]$elements(sequence[string]$[
+            "The quick brown fox jumped over the lazy dog's back", "", "a", "abc",
+            "message digest", "abcdefghijklmnopqrstuvwxyz",
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+            "12345678901234567890123456789012345678901234567890123456789012345678901234567890"]) do
+        stream$putl(po, to_hex(md5(string_bytes(s))) || "  \"" || s || "\"")
+        end
+    end start_up

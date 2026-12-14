@@ -1,0 +1,19 @@
+% In a cluster the arguments of all operations count as declared before the bodies (PCLU).
+counter = cluster is first, second
+    rep = int
+    first = proc () returns (int)
+        return(f(1))   % error
+        end first
+    second = proc (f: int) returns (int)
+        return(f)
+        end second
+    end counter
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(counter$first() + counter$second(1)))
+    end start_up
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f

@@ -1,0 +1,134 @@
+% Rosetta Code: Bitwise IO
+% https://rosettacode.org/wiki/Bitwise_IO
+% A bit writer collects bits, most significant first, into bytes and pads
+% the last byte with zeros; a bit reader takes them back in the same
+% order. Up to 24 bits go in one call. As tests: the 13 bits of the task,
+% a rough 7-bit compression of ASCII text and its decompression, and
+% 9-bit words as LZW would write them.
+
+bit_writer = cluster is create, write, flush, bytes
+    rep = record[out: array[int], acc, count: int]
+
+    create = proc () returns (cvt)
+        return (rep${out: array[int]$new(), acc: 0, count: 0})
+        end create
+
+    % The low n bits of value, high bit first.
+    write = proc (w: cvt, value, n: int) signals (too_many)
+        if n > 24 then signal too_many end
+        for i: int in int$from_to_by(n - 1, 0, -1) do
+            w.acc := w.acc * 2 + value / 2 ** i // 2
+            w.count := w.count + 1
+            if w.count = 8 then
+                array[int]$addh(w.out, w.acc)
+                w.acc := 0
+                w.count := 0
+                end
+            end
+        end write
+
+    flush = proc (w: cvt)
+        if w.count > 0 then
+            array[int]$addh(w.out, w.acc * 2 ** (8 - w.count))
+            w.acc := 0
+            w.count := 0
+            end
+        end flush
+
+    bytes = proc (w: cvt) returns (array[int])
+        return (w.out)
+        end bytes
+    end bit_writer
+
+bit_reader = cluster is create, read
+    rep = record[data: array[int], pos, bit: int]   % bit: bits used of data[pos]
+
+    create = proc (data: array[int]) returns (cvt)
+        return (rep${data: data, pos: 1, bit: 0})
+        end create
+
+    read = proc (r: cvt, n: int) returns (int) signals (end_of_data, too_many)
+        if n > 24 then signal too_many end
+        v: int := 0
+        for i: int in int$from_to(1, n) do
+            if r.pos > array[int]$size(r.data) then signal end_of_data end
+            v := v * 2 + r.data[r.pos] / 2 ** (7 - r.bit) // 2
+            r.bit := r.bit + 1
+            if r.bit = 8 then
+                r.pos := r.pos + 1
+                r.bit := 0
+                end
+            end
+        return (v)
+        end read
+    end bit_reader
+
+hex = proc (bytes: array[int]) returns (string)
+    digits = "0123456789ABCDEF"
+    s: string := ""
+    for i: int in array[int]$indexes(bytes) do
+        if i > 1 then s := s || " " end
+        b: int := bytes[i]
+        s := s || string$c2s(digits[b / 16 + 1]) || string$c2s(digits[b // 16 + 1])
+        end
+    return (s)
+    end hex
+
+% Seven bits per character.
+compress = proc (s: string) returns (array[int])
+    w: bit_writer := bit_writer$create()
+    for c: char in string$chars(s) do bit_writer$write(w, char$c2i(c), 7) end
+    bit_writer$flush(w)
+    return (bit_writer$bytes(w))
+    end compress
+
+% Characters until the bits run out; a zero character is padding.
+decompress = proc (bytes: array[int]) returns (string)
+    r: bit_reader := bit_reader$create(bytes)
+    a: array[char] := array[char]$new()
+    while true do
+        c: int := bit_reader$read(r, 7)
+        if c = 0 then break end
+        array[char]$addh(a, char$i2c(c))
+        end except when end_of_data: end
+    return (string$ac2s(a))
+    end decompress
+
+start_up = proc ()
+    bits = "0101011101010"
+    codes = sequence[int]$[256, 65, 66, 257, 300, 511, 0, 1]
+    po: stream := stream$primary_output()
+    w: bit_writer := bit_writer$create()
+    for c: char in string$chars(bits) do
+        bit_writer$write(w, char$c2i(c) - char$c2i('0'), 1)
+        end
+    bit_writer$flush(w)
+    stream$putl(po, "The 13 bits " || bits || " give the bytes " || hex(bit_writer$bytes(w)))
+    stream$putl(po, "")
+
+    for text: string in sequence[string]$elements(sequence[string]$["STRING",
+            "Rosetta Code is a programming chrestomathy site.",
+            "abcdefgh"]) do
+        packed: array[int] := compress(text)
+        stream$putl(po, "\"" || text || "\": " || int$unparse(string$size(text)) || " bytes")
+        stream$putl(po, "  packed in " || int$unparse(array[int]$size(packed)) || " bytes: " ||
+                        hex(packed))
+        back: string := decompress(packed)
+        if back = text then stream$putl(po, "  unpacked: \"" || back || "\"")
+        else stream$putl(po, "  unpacked wrongly: \"" || back || "\"")
+        end
+        end
+    stream$putl(po, "")
+
+    w := bit_writer$create()
+    for c: int in sequence[int]$elements(codes) do bit_writer$write(w, c, 9) end
+    bit_writer$flush(w)
+    stream$putl(po, "The 9-bit words 256 65 66 257 300 511 0 1 as bytes: " ||
+                    hex(bit_writer$bytes(w)))
+    r: bit_reader := bit_reader$create(bit_writer$bytes(w))
+    stream$puts(po, "and read back:")
+    for i: int in int$from_to(1, sequence[int]$size(codes)) do
+        stream$puts(po, " " || int$unparse(bit_reader$read(r, 9)))
+        end
+    stream$putl(po, "")
+    end start_up

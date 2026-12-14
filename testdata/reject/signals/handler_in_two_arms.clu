@@ -1,0 +1,13 @@
+% An except statement handles an exception only once (manual 12.2).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(g(1)))
+       except when bad (*): stream$putl(po, "one")
+              when bad (*): stream$putl(po, "two")   % error
+              end
+    end start_up
+
+g = proc (n: int) returns (int) signals (bad(int))
+    if n < 0 then signal bad(n) end
+    return(n)
+    end g

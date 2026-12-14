@@ -1,0 +1,151 @@
+% Rosetta Code: Pierpont primes
+% https://rosettacode.org/wiki/Pierpont_primes
+% Pierpont primes are 2^u 3^v + 1 (first kind) and 2^u 3^v - 1 (second
+% kind). The 3-smooth numbers 2^u 3^v are generated in increasing order
+% (as the Hamming numbers are) as bigints with their exponents, and both
+% neighbors are tested. Trial division by the primes below 1000 needs no
+% bigints: 2^u 3^v mod p is a small power. The survivors get the
+% Miller-Rabin test with the first five primes as bases, which proves
+% primality below 2.1 * 10^12 and makes it very probable beyond (the
+% results agree with the Java solution, whose output this follows).
+
+big = bigint
+
+smooth = struct[n: big, u, v: int]
+
+small_primes = proc () returns (array[int])
+    ps: array[int] := array[int]$new()
+    for i: int in int$from_to(2, 1000) do
+        prime: bool := true
+        for p: int in array[int]$elements(ps) do
+            if p * p > i then break end
+            if i // p = 0 then
+                prime := false
+                break
+                end
+            end
+        if prime then array[int]$addh(ps, i) end
+        end
+    return (ps)
+    end small_primes
+
+powmod_int = proc (b, e, m: int) returns (int)
+    r: int := 1 // m
+    b := b // m
+    while e > 0 do
+        if e // 2 = 1 then r := r * b // m end
+        b := b * b // m
+        e := e / 2
+        end
+    return (r)
+    end powmod_int
+
+powmod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := b // m
+    while e > zero do
+        if e // two ~= zero then r := r * b // m end
+        b := b * b // m
+        e := e / two
+        end
+    return (r)
+    end powmod
+
+% Is 2^u 3^v + sign (sign = 1 or -1) prime?
+is_prime = proc (s: smooth, sign: int, ps: array[int]) returns (bool)
+    n: big := s.n + big$i2bi(sign)
+    if n < big$i2bi(2) then return (false) end
+    for p: int in array[int]$elements(ps) do
+        if (powmod_int(2, s.u, p) * powmod_int(3, s.v, p) + sign) // p = 0 then
+            return (n = big$i2bi(p))
+            end
+        end
+    if n < big$i2bi(1000000) then return (true) end   % no factor below 1000
+    one: big := big$i2bi(1)
+    d: big := n - one
+    r: int := 0
+    while d // big$i2bi(2) = big$i2bi(0) do
+        d := d / big$i2bi(2)
+        r := r + 1
+        end
+    for i: int in int$from_to(1, 5) do
+        x: big := powmod(big$i2bi(ps[i]), d, n)
+        if x = one cor x = n - one then continue end
+        composite: bool := true
+        for k: int in int$from_to(1, r - 1) do
+            x := x * x // n
+            if x = n - one then
+                composite := false
+                break
+                end
+            end
+        if composite then return (false) end
+        end
+    return (true)
+    end is_prime
+
+commas = proc (n: big) returns (string)
+    s: string := big$unparse(n)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+        end
+    return (s || r)
+    end commas
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    ps: array[int] := small_primes()
+    first: array[big] := array[big]$new()
+    second: array[big] := array[big]$new()
+    h: array[smooth] := array[smooth]$[smooth${n: big$i2bi(1), u: 0, v: 0}]
+    i2: int := 1
+    i3: int := 1
+    k: int := 1
+    while array[big]$size(first) < 250 cor array[big]$size(second) < 250 do
+        s: smooth := h[k]
+        if array[big]$size(first) < 250 cand is_prime(s, 1, ps) then
+            array[big]$addh(first, s.n + big$i2bi(1))
+            end
+        if array[big]$size(second) < 250 cand is_prime(s, -1, ps) then
+            array[big]$addh(second, s.n - big$i2bi(1))
+            end
+        % the next 3-smooth number
+        a: smooth := smooth${n: h[i2].n * big$i2bi(2), u: h[i2].u + 1, v: h[i2].v}
+        b: smooth := smooth${n: h[i3].n * big$i2bi(3), u: h[i3].u, v: h[i3].v + 1}
+        if a.n < b.n then
+            array[smooth]$addh(h, a)
+            i2 := i2 + 1
+        elseif b.n < a.n then
+            array[smooth]$addh(h, b)
+            i3 := i3 + 1
+        else
+            array[smooth]$addh(h, a)
+            i2 := i2 + 1
+            i3 := i3 + 1
+        end
+        k := k + 1
+        end
+    for kind: int in int$from_to(1, 2) do
+        list: array[big] := first
+        name: string := "first"
+        if kind = 2 then
+            list := second
+            name := "second"
+            end
+        stream$putl(po, "First 50 Pierpont primes of the " || name || " kind:")
+        for i: int in int$from_to(1, 50) do
+            s: string := commas(list[i])
+            while string$size(s) < 10 do s := " " || s end
+            stream$puts(po, s || "  ")
+            if i // 10 = 0 then stream$putl(po, "") end
+            end
+        stream$putl(po, "")
+        end
+    stream$putl(po, "250th Pierpont prime of the first kind:     " || commas(first[250]))
+    stream$putl(po, "")
+    stream$putl(po, "250th Pierpont prime of the second kind: " || commas(second[250]))
+    end start_up

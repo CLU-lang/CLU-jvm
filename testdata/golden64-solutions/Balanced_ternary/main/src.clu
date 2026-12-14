@@ -1,0 +1,166 @@
+% Rosetta Code: Balanced ternary
+% https://rosettacode.org/wiki/Balanced_ternary
+% A cluster of balanced ternary integers of any length, kept as an array
+% of digits -1, 0 and 1, least significant first, without leading zeros.
+% Addition, negation and multiplication work on the digits; conversion to
+% int signals overflow when the value does not fit. The test case prints
+% as in the Java solution; a second part shows numbers beyond int, also
+% beyond a 64-bit int.
+
+bt = cluster is parse, from_int, to_int, to_bigint, unparse, add, minus, sub, mul
+
+    rep = array[int]
+
+    % Drops leading zeros (at the high end).
+    trim = proc (r: rep) returns (rep)
+        while ~rep$empty(r) cand rep$top(r) = 0 do rep$remh(r) end
+        return (r)
+        end trim
+
+    parse = proc (s: string) returns (cvt) signals (bad_format)
+        r: rep := rep$new()
+        for i: int in int$from_to_by(string$size(s), 1, -1) do
+            c: char := s[i]
+            if c = '+' then rep$addh(r, 1)
+            elseif c = '-' then rep$addh(r, -1)
+            elseif c = '0' then rep$addh(r, 0)
+            else signal bad_format
+            end
+            end
+        return (trim(r))
+        end parse
+
+    from_int = proc (n: int) returns (cvt)
+        r: rep := rep$new()
+        while n ~= 0 do
+            d: int := n // 3            % 0, 1 or 2
+            if d = 2 then
+                rep$addh(r, -1)
+                n := n / 3 + 1
+            else
+                rep$addh(r, d)
+                n := n / 3
+            end
+            end
+        return (r)
+        end from_int
+
+    to_int = proc (a: cvt) returns (int) signals (overflow)
+        n: int := 0
+        for i: int in int$from_to_by(rep$high(a), rep$low(a), -1) do
+            n := n * 3 + a[i]
+            end resignal overflow
+        return (n)
+        end to_int
+
+    to_bigint = proc (a: cvt) returns (bigint)
+        n: bigint := bigint$i2bi(0)
+        three: bigint := bigint$i2bi(3)
+        for i: int in int$from_to_by(rep$high(a), rep$low(a), -1) do
+            n := n * three + bigint$i2bi(a[i])
+            end
+        return (n)
+        end to_bigint
+
+    unparse = proc (a: cvt) returns (string)
+        if rep$empty(a) then return ("0") end
+        s: array[char] := array[char]$new()
+        for i: int in int$from_to_by(rep$high(a), rep$low(a), -1) do
+            if a[i] = 1 then array[char]$addh(s, '+')
+            elseif a[i] = -1 then array[char]$addh(s, '-')
+            else array[char]$addh(s, '0')
+            end
+            end
+        return (string$ac2s(s))
+        end unparse
+
+    digit = proc (a: rep, i: int) returns (int)
+        return (a[i]) except when bounds: return (0) end
+        end digit
+
+    add = proc (a, b: cvt) returns (cvt)
+        r: rep := rep$new()
+        carry: int := 0
+        for i: int in int$from_to(1, int$max(rep$size(a), rep$size(b))) do
+            s: int := digit(a, i) + digit(b, i) + carry
+            carry := 0
+            if s > 1 then
+                s := s - 3
+                carry := 1
+            elseif s < -1 then
+                s := s + 3
+                carry := -1
+            end
+            rep$addh(r, s)
+            end
+        if carry ~= 0 then rep$addh(r, carry) end
+        return (trim(r))
+        end add
+
+    minus = proc (a: cvt) returns (cvt)
+        r: rep := rep$new()
+        for d: int in rep$elements(a) do rep$addh(r, -d) end
+        return (r)
+        end minus
+
+    sub = proc (a, b: bt) returns (bt)
+        return (a + -b)
+        end sub
+
+    % Long multiplication: a times each digit of b is a, -a or 0.
+    mul = proc (a, b: bt) returns (bt)
+        r: bt := bt$from_int(0)
+        neg: bt := -a
+        for i: int in int$from_to_by(rep$high(down(b)), 1, -1) do
+            r := shift(r)
+            d: int := down(b)[i]
+            if d = 1 then r := r + a
+            elseif d = -1 then r := r + neg
+            end
+            end
+        return (r)
+        end mul
+
+    % a times 3.
+    shift = proc (a: cvt) returns (cvt)
+        if rep$empty(a) then return (a) end
+        r: rep := rep$copy(a)
+        rep$addl(r, 0)
+        rep$set_low(r, 1)
+        return (r)
+        end shift
+
+    end bt
+
+show_int = proc (x: bt) returns (string)
+    return (int$unparse(bt$to_int(x)))
+        except when overflow: return ("overflow") end
+    end show_int
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: bt := bt$parse("+-0++0+")
+    b: bt := bt$from_int(-436)
+    c: bt := bt$parse("+-++-")
+    stream$putl(po, "a=" || show_int(a))
+    stream$putl(po, "b=" || show_int(b))
+    stream$putl(po, "c=" || show_int(c))
+    stream$putl(po, "")
+    result: bt := a * (b - c)
+    stream$putl(po, "result= " || bt$unparse(result) || " " || show_int(result))
+    stream$putl(po, "")
+
+    stream$putl(po, "Beyond int:")
+    x: bt := bt$parse("+++++++++++++++++++++++++++++++++++++++++++++")
+    y: bt := x * x - bt$from_int(1)
+    for v: bt in array[bt]$elements(array[bt]$[x, y, y * y * -x]) do
+        stream$putl(po, bt$unparse(v))
+        stream$putl(po, "  = " || bigint$unparse(bt$to_bigint(v)) || ", as int: " || show_int(v))
+        end
+    stream$putl(po, "")
+    stream$putl(po, "Round trips through int:")
+    for n: int in array[int]$elements(array[int]$[0, 1, -1, 2, 13, -13, 2147483647, -2147483647]) do
+        t: bt := bt$from_int(n)
+        stream$putl(po, int$unparse(n) || " = " || bt$unparse(t) || " -> " || show_int(t))
+        end
+    end start_up

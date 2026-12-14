@@ -1,0 +1,147 @@
+Game of Pig
+---- -- ----
+
+Current scores: Player 1 = 0    Player 2 = 0
+
+Player 1's turn.
+Score: 0 Turn: 0 Roll: 6        R)oll again, or H)old? r
+Score: 0 Turn: 6 Roll: 6        R)oll again, or H)old? h
+Player 1's turn ends.
+
+Current scores: Player 1 = 12   Player 2 = 0
+
+Player 2's turn.
+Score: 0 Turn: 0 Roll: 4        R)oll again, or H)old? r
+Score: 0 Turn: 4 Roll: 4        R)oll again, or H)old? r
+Score: 0 Turn: 8 Roll: 2        R)oll again, or H)old? h
+Player 2's turn ends.
+
+Current scores: Player 1 = 12   Player 2 = 10
+
+Player 1's turn.
+Score: 12 Turn: 0 Roll: 2       R)oll again, or H)old? r
+Score: 12 Turn: 2 Roll: 5       R)oll again, or H)old? r
+Score: 12 Turn: 7 Roll: 1 - Too bad!
+Player 1's turn ends.
+
+Current scores: Player 1 = 12   Player 2 = 10
+
+Player 2's turn.
+Score: 10 Turn: 0 Roll: 5       R)oll again, or H)old? r
+Score: 10 Turn: 5 Roll: 5       R)oll again, or H)old? r
+Score: 10 Turn: 10 Roll: 4      R)oll again, or H)old? h
+Player 2's turn ends.
+
+Current scores: Player 1 = 12   Player 2 = 24
+
+Player 1's turn.
+Score: 12 Turn: 0 Roll: 2       R)oll again, or H)old? r
+Score: 12 Turn: 2 Roll: 1 - Too bad!
+Player 1's turn ends.
+
+Current scores: Player 1 = 12   Player 2 = 24
+
+Player 2's turn.
+Score: 24 Turn: 0 Roll: 5       R)oll again, or H)old? r
+Score: 24 Turn: 5 Roll: 5       R)oll again, or H)old? r
+Score: 24 Turn: 10 Roll: 5      R)oll again, or H)old? h
+Player 2's turn ends.
+
+Current scores: Player 1 = 12   Player 2 = 39
+
+Player 1's turn.
+Score: 12 Turn: 0 Roll: 3       R)oll again, or H)old? r
+Score: 12 Turn: 3 Roll: 3       R)oll again, or H)old? r
+Score: 12 Turn: 6 Roll: 3       R)oll again, or H)old? r
+Score: 12 Turn: 9 Roll: 6       R)oll again, or H)old? h
+Player 1's turn ends.
+
+Current scores: Player 1 = 27   Player 2 = 39
+
+Player 2's turn.
+Score: 39 Turn: 0 Roll: 1 - Too bad!
+Player 2's turn ends.
+
+Current scores: Player 1 = 27   Player 2 = 39
+
+Player 1's turn.
+Score: 27 Turn: 0 Roll: 3       R)oll again, or H)old? r
+Score: 27 Turn: 3 Roll: 1 - Too bad!
+Player 1's turn ends.
+
+Current scores: Player 1 = 27   Player 2 = 39
+
+Player 2's turn.
+Score: 39 Turn: 0 Roll: 1 - Too bad!
+Player 2's turn ends.
+
+Current scores: Player 1 = 27   Player 2 = 39
+
+Player 1's turn.
+Score: 27 Turn: 0 Roll: 1 - Too bad!
+Player 1's turn ends.
+
+Current scores: Player 1 = 27   Player 2 = 39
+
+Player 2's turn.
+Score: 39 Turn: 0 Roll: 4       R)oll again, or H)old? r
+Score: 39 Turn: 4 Roll: 5       R)oll again, or H)old? r
+Score: 39 Turn: 9 Roll: 3       R)oll again, or H)old? r
+Score: 39 Turn: 12 Roll: 5      R)oll again, or H)old? h
+Player 2's turn ends.
+
+Current scores: Player 1 = 27   Player 2 = 56
+
+Player 1's turn.
+Score: 27 Turn: 0 Roll: 5       R)oll again, or H)old? r
+Score: 27 Turn: 5 Roll: 5       R)oll again, or H)old? r
+Score: 27 Turn: 10 Roll: 1 - Too bad!
+Player 1's turn ends.
+
+Current scores: Player 1 = 27   Player 2 = 56
+
+Player 2's turn.
+Score: 56 Turn: 0 Roll: 6       R)oll again, or H)old? r
+Score: 56 Turn: 6 Roll: 5       R)oll again, or H)old? r
+Score: 56 Turn: 11 Roll: 5      R)oll again, or H)old? r
+Score: 56 Turn: 16 Roll: 4      R)oll again, or H)old? h
+Player 2's turn ends.
+
+Current scores: Player 1 = 27   Player 2 = 76
+
+Player 1's turn.
+Score: 27 Turn: 0 Roll: 2       R)oll again, or H)old? r
+Score: 27 Turn: 2 Roll: 6       R)oll again, or H)old? r
+Score: 27 Turn: 8 Roll: 3       R)oll again, or H)old? r
+Score: 27 Turn: 11 Roll: 6      R)oll again, or H)old? h
+Player 1's turn ends.
+
+Current scores: Player 1 = 44   Player 2 = 76
+
+Player 2's turn.
+Score: 76 Turn: 0 Roll: 6       R)oll again, or H)old? r
+Score: 76 Turn: 6 Roll: 2       R)oll again, or H)old? r
+Score: 76 Turn: 8 Roll: 3       R)oll again, or H)old? r
+Score: 76 Turn: 11 Roll: 2      R)oll again, or H)old? h
+Player 2's turn ends.
+
+Current scores: Player 1 = 44   Player 2 = 89
+
+Player 1's turn.
+Score: 44 Turn: 0 Roll: 4       R)oll again, or H)old? r
+Score: 44 Turn: 4 Roll: 2       R)oll again, or H)old? r
+Score: 44 Turn: 6 Roll: 5       R)oll again, or H)old? r
+Score: 44 Turn: 11 Roll: 1 - Too bad!
+Player 1's turn ends.
+
+Current scores: Player 1 = 44   Player 2 = 89
+
+Player 2's turn.
+Score: 89 Turn: 0 Roll: 5       R)oll again, or H)old? r
+Score: 89 Turn: 5 Roll: 2       R)oll again, or H)old? r
+Score: 89 Turn: 7 Roll: 3       R)oll again, or H)old? r
+Score: 89 Turn: 10 Roll: 5      R)oll again, or H)old? h
+Player 2's turn ends.
+
+Current scores: Player 1 = 44   Player 2 = 104
+Player 2 wins!

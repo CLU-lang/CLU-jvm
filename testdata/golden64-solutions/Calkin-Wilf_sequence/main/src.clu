@@ -1,0 +1,52 @@
+% Rosetta Code: Calkin-Wilf sequence
+% https://rosettacode.org/wiki/Calkin-Wilf_sequence
+% Same output as the Java solution. The terms are exact fractions:
+%     a(n+1) = 1 / (2 floor(a(n)) + 1 - a(n)).
+% The position of a fraction comes from its continued fraction of odd
+% length: its terms, from the last one, are the lengths of alternating
+% runs of 1s and 0s in the binary representation of the position.
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+% p/q -> its continued fraction terms
+continued = proc (p, q: int) returns (array[int])
+    terms: array[int] := array[int]$new()
+    while q ~= 0 do
+        array[int]$addh(terms, p / q)
+        p, q := q, p // q
+        end
+    return (terms)
+    end continued
+
+position = proc (p, q: int) returns (int)
+    terms: array[int] := continued(p, q)
+    if array[int]$size(terms) // 2 = 0 then
+        % [..., a] = [..., a - 1, 1]
+        array[int]$addh(terms, array[int]$remh(terms) - 1)
+        array[int]$addh(terms, 1)
+        end
+    n: int := 0
+    bit: int := 1
+    for i: int in int$from_to_by(array[int]$high(terms), array[int]$low(terms), -1) do
+        for k: int in int$from_to(1, terms[i]) do n := 2 * n + bit end
+        bit := 1 - bit
+        end
+    return (n)
+    end position
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "First 20 terms of the Calkin-Wilf sequence are:")
+    p: int := 1
+    q: int := 1
+    for n: int in int$from_to(1, 20) do
+        stream$putl(po, pad(int$unparse(n), 2) || ": " || int$unparse(p) || "/" || int$unparse(q))
+        p, q := q, 2 * (p / q) * q + q - p
+        end
+    stream$putl(po, "")
+    stream$putl(po, " 83116/51639 is the " || int$unparse(position(83116, 51639))
+                    || "th term of the sequence.")
+    end start_up

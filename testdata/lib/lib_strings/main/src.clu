@@ -1,0 +1,52 @@
+% String routines of misc.lib and useful.lib: string_ops, strim, scase,
+% split_line, parse_line, string_lindexs, unify_spacing, hash.
+
+start_up = proc ()
+    as = array[string]
+    po: stream := stream$primary_output()
+    strs: as := as$["", "a", "ab", "abc", "Hello, World!", "  lead",
+                    "trail  ", "  both  ", "\tTabs\t and  spaces \t",
+                    "MiXeD cAsE 123", "\344\366\374 high", "x y  z   w",
+                    "one,two,,three", "\"q,a\",b,\"c\"\"d\"", "a\\,b,c"]
+    for s: string in as$elements(strs) do
+        stream$putl(po, "[" || s || "]")
+        stream$putl(po, "  padl [" || padl(s, 8) || "] padr [" || padr(s, 8) ||
+                    "] padlc [" || padlc(s, 8, '*') || "] padrc [" ||
+                    padrc(s, 8, '-') || "]")
+        stream$putl(po, "  supper [" || supper(s) || "] slower [" ||
+                    slower(s) || "] remblank [" || remblank(s) || "]")
+        stream$putl(po, "  upper_case [" || upper_case(s) || "] lower_case [" ||
+                    lower_case(s) || "] capitalize [" || capitalize(s) || "]")
+        stream$putl(po, "  trim_head [" || trim_head(s) || "] trim_tail [" ||
+                    trim_tail(s) || "] trim_both [" || trim_both(s) || "]")
+        stream$putl(po, "  unify_spacing [" || unify_spacing(s) || "]")
+        stream$putl(po, "  verify abc " || bool2s(verify(s, "abc")) ||
+                    " lindexs 'b' " || int$unparse(string_lindexs("b", s)) ||
+                    " lindexs 'o' " || int$unparse(string_lindexs("o", s)))
+        stream$puts(po, "  split_line ,\"")
+        for p: string in as$elements(split_line(s, ',', '"')) do
+            stream$puts(po, " [" || p || "]")
+            end
+        stream$putl(po, "")
+        stream$puts(po, "  parse_line")
+        for p: string in as$elements(parse_line(s)) do
+            stream$puts(po, " [" || p || "]")
+            end
+        stream$putl(po, "")
+        stream$puts(po, "  hash")
+        for n: int in int$from_to(1, 9) do
+            stream$puts(po, " " || int$unparse(hash(s, n * 7919)))
+            end
+        stream$putl(po, " " || int$unparse(hash(s, 1)) || " " ||
+                    int$unparse(hash(s, 2147483647)) || " " ||
+                    int$unparse(hash(s, -10)))
+        end
+    for c: char in string$chars("aZ5 ~\344") do
+        stream$putl(po, "upper " || string$c2s(upper(c)) || " lower " ||
+                    string$c2s(lower(c)))
+        end
+    end start_up
+
+bool2s = proc (b: bool) returns (string)
+    if b then return("true") else return("false") end
+    end bool2s

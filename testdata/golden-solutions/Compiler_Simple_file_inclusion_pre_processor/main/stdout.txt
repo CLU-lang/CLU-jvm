@@ -1,0 +1,18 @@
+---- main.clu
+% A small program that uses two equate files.
+% limits.equ
+limit = 100
+
+start_up = proc ()
+    % names.equ, which itself includes words.equ
+    hello = "Hello"
+    world = "world"
+    greeting = hello || " " || world
+    po: stream := stream$primary_output()
+    stream$putl(po, greeting || ", the limit is " || int$unparse(limit))
+    end start_up
+---- cycle.clu
+% This file includes a file that includes it.
+error: "cycle.clu" includes itself
+---- none.clu
+error: cannot open "none.clu"

@@ -1,0 +1,6 @@
+% Only procedures and iterators can be invoked (manual 10.4).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    n: int := 3
+    stream$putl(po, int$unparse(n(1)))   % error
+    end start_up

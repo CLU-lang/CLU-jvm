@@ -1,0 +1,2 @@
+Determine sentence type
+https://rosettacode.org/wiki/Determine_sentence_type

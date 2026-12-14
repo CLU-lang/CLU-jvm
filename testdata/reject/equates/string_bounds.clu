@@ -1,0 +1,7 @@
+% Computing a constant must not signal (manual 8.3).
+c = "abc"[5]   % error
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "ok")
+    end start_up

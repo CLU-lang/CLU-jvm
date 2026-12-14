@@ -1,0 +1,145 @@
+% Rosetta Code: Stable marriage problem
+% https://rosettacode.org/wiki/Stable_marriage_problem
+% The Gale-Shapley algorithm: free men propose in order of preference, and
+% a woman accepts a proposal if she is free or prefers the new man, who
+% then replaces her partner among the free men. The check looks for a
+% couple of whom one prefers someone who also prefers them to their own
+% partner. Swapping the partners of abi and bea makes the result unstable.
+% Output as in the Java solution.
+
+names = array[string]
+prefs = array[array[int]]
+
+index_of = proc (a: names, s: string) returns (int)
+    for i: int in names$indexes(a) do
+        if a[i] = s then return (i) end
+        end
+    signal failure("unknown name " || s)
+    end index_of
+
+% Preference lists as indexes into the other sex; a list starts with the
+% name it belongs to.
+read_prefs = proc (these, other: names, lists: sequence[string]) returns (prefs)
+    p: prefs := prefs$fill(1, names$size(these), array[int]$new())
+    for line: string in sequence[string]$elements(lists) do
+        words: names := names$new()
+        start: int := 1
+        for i: int in int$from_to(1, string$size(line) + 1) do
+            if i > string$size(line) cor line[i] = ' ' then
+                if i > start then array[string]$addh(words, string$substr(line, start, i - start)) end
+                start := i + 1
+                end
+            end
+        ranks: array[int] := array[int]$new()
+        for k: int in int$from_to(2, names$size(words)) do
+            array[int]$addh(ranks, index_of(other, words[k]))
+            end
+        p[index_of(these, words[1])] := ranks
+        end
+    return (p)
+    end read_prefs
+
+% The position of x in the list a (the lower, the better).
+rank = proc (a: array[int], x: int) returns (int)
+    for i: int in array[int]$indexes(a) do
+        if a[i] = x then return (i) end
+        end
+    return (array[int]$size(a) + 1)
+    end rank
+
+% husband[w] for every woman w.
+match = proc (guy_prefs, girl_prefs: prefs) returns (array[int])
+    n: int := prefs$size(guy_prefs)
+    husband: array[int] := array[int]$fill(1, n, 0)
+    free: array[int] := array[int]$new()
+    for m: int in int$from_to(1, n) do array[int]$addh(free, m) end
+    while ~array[int]$empty(free) do
+        m: int := array[int]$reml(free)
+        for w: int in array[int]$elements(guy_prefs[m]) do
+            if husband[w] = 0 then
+                husband[w] := m
+                break
+            elseif rank(girl_prefs[w], m) < rank(girl_prefs[w], husband[w]) then
+                array[int]$addh(free, husband[w])
+                husband[w] := m
+                break
+            end
+            end
+        end
+    return (husband)
+    end match
+
+stable = proc (po: stream, husband: array[int], guys, girls: names,
+               guy_prefs, girl_prefs: prefs) returns (bool)
+    n: int := array[int]$size(husband)
+    wife: array[int] := array[int]$fill(1, n, 0)
+    for w: int in int$from_to(1, n) do wife[husband[w]] := w end
+    for w: int in int$from_to(1, n) do
+        h: int := husband[w]
+        she: array[int] := girl_prefs[w]
+        for i: int in int$from_to(1, rank(she, h) - 1) do
+            m: int := she[i]
+            if rank(guy_prefs[m], wife[m]) > rank(guy_prefs[m], w) then
+                stream$putl(po, girls[w] || " likes " || guys[m] || " better than " || guys[h] ||
+                                " and " || guys[m] || " likes " || girls[w] ||
+                                " better than their current partner")
+                return (false)
+                end
+            end
+        he: array[int] := guy_prefs[h]
+        for i: int in int$from_to(1, rank(he, w) - 1) do
+            g: int := he[i]
+            if rank(girl_prefs[g], husband[g]) > rank(girl_prefs[g], h) then
+                stream$putl(po, guys[h] || " likes " || girls[g] || " better than " || girls[w] ||
+                                " and " || girls[g] || " likes " || guys[h] ||
+                                " better than their current partner")
+                return (false)
+                end
+            end
+        end
+    return (true)
+    end stable
+
+report = proc (po: stream, ok: bool)
+    if ok then stream$putl(po, "Marriages are stable")
+    else stream$putl(po, "Marriages are unstable")
+    end
+    end report
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    guys: names := names$["abe", "bob", "col", "dan", "ed", "fred", "gav", "hal", "ian", "jon"]
+    girls: names := names$["abi", "bea", "cath", "dee", "eve", "fay", "gay", "hope", "ivy", "jan"]
+    guy_prefs: prefs := read_prefs(guys, girls, sequence[string]$[
+        "abe abi eve cath ivy jan dee fay bea hope gay",
+        "bob cath hope abi dee eve fay bea jan ivy gay",
+        "col hope eve abi dee bea fay ivy gay cath jan",
+        "dan ivy fay dee gay hope eve jan bea cath abi",
+        "ed jan dee bea cath fay eve abi ivy hope gay",
+        "fred bea abi dee gay eve ivy cath jan hope fay",
+        "gav gay eve ivy bea cath abi dee hope jan fay",
+        "hal abi eve hope fay ivy cath jan bea gay dee",
+        "ian hope cath dee gay bea abi fay ivy jan eve",
+        "jon abi fay jan gay eve bea dee cath ivy hope"])
+    girl_prefs: prefs := read_prefs(girls, guys, sequence[string]$[
+        "abi bob fred jon gav ian abe dan ed col hal",
+        "bea bob abe col fred gav dan ian ed jon hal",
+        "cath fred bob ed gav hal col ian abe dan jon",
+        "dee fred jon col abe ian hal gav dan bob ed",
+        "eve jon hal fred dan abe gav col ed ian bob",
+        "fay bob abe ed ian jon dan fred gav col hal",
+        "gay jon gav hal fred bob abe col ed dan ian",
+        "hope gav jon bob abe ian dan hal ed col fred",
+        "ivy ian col hal gav fred bob abe ed jon dan",
+        "jan ed hal gav abe bob jon col ian fred dan"])
+    husband: array[int] := match(guy_prefs, girl_prefs)
+    for w: int in array[int]$indexes(husband) do
+        stream$putl(po, girls[w] || " is engaged to " || guys[husband[w]])
+        end
+    report(po, stable(po, husband, guys, girls, guy_prefs, girl_prefs))
+    t: int := husband[1]
+    husband[1] := husband[2]
+    husband[2] := t
+    stream$putl(po, girls[1] || " and " || girls[2] || " have switched partners")
+    report(po, stable(po, husband, guys, girls, guy_prefs, girl_prefs))
+    end start_up

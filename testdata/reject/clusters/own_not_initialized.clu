@@ -1,0 +1,6 @@
+% Own variables are usually initialized; PCLU warns if none is (manual 13.5).
+start_up = proc ()
+    own n: int   % warn
+    po: stream := stream$primary_output()
+    stream$putl(po, "hi")
+    end start_up

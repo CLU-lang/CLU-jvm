@@ -1,0 +1,43 @@
+% Rosetta Code: Lah numbers
+% https://rosettacode.org/wiki/Lah_numbers
+% Same output as the Java solution. Unsigned Lah numbers from the recurrence
+%     L(n, k) = L(n - 1, k - 1) + (n - 1 + k) * L(n - 1, k),
+% L(0, 0) = 1, L(n, 0) = 0 for n > 0, in bigints.
+
+lah_triangle = proc (size: int) returns (array[array[bigint]])
+    t: array[array[bigint]] := array[array[bigint]]$new()
+    array[array[bigint]]$set_low(t, 0)
+    zero: bigint := bigint$i2bi(0)
+    for n: int in int$from_to(0, size) do
+        row: array[bigint] := array[bigint]$fill(0, n + 1, zero)
+        row[n] := bigint$i2bi(1)
+        for k: int in int$from_to(1, n - 1) do
+            row[k] := t[n - 1][k - 1] + bigint$i2bi(n - 1 + k) * t[n - 1][k]
+            end
+        array[array[bigint]]$addh(t, row)
+        end
+    return (t)
+    end lah_triangle
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    t: array[array[bigint]] := lah_triangle(100)
+    stream$putl(po, "Show the unsigned Lah numbers up to n = 12:")
+    for n: int in int$from_to(0, 12) do
+        line: string := pad(int$unparse(n), 5)
+        for k: int in int$from_to(0, n) do line := line || pad(bigint$unparse(t[n][k]), 12) end
+        stream$putl(po, line)
+        end
+    stream$putl(po, "")
+    stream$putl(po, "Show the maximum value of L(100, k):")
+    best: bigint := t[100][0]
+    for v: bigint in array[bigint]$elements(t[100]) do
+        if v > best then best := v end
+        end
+    stream$putl(po, bigint$unparse(best))
+    end start_up

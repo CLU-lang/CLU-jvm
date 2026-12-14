@@ -1,0 +1,3 @@
+case	expected	marked lines	oracle line	oracle message
+equates/large_constants.clu	accept	-	-	-
+folding/wider.clu	accept	-	-	-

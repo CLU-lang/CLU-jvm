@@ -1,0 +1,18 @@
+
+The following is a function that multiplies two integers and ignores any error conditions
+(as most examples do).
+<syntaxhighlight lang="clu">multiply = proc (a, b: int) returns (int)
+    return(a * b)
+end multiply</syntaxhighlight>
+
+The following is a type-parameterized function that wraps the built-in multiplication operator
+faithfully, rethrows any exceptions, and works for any type that supports multiplication.
+It also shows the complete syntax of a function definition (type parameterization,
+signals, and a <code>where</code> clause).   
+<syntaxhighlight lang="clu">multiply = proc [T: type] (a, b: T) returns (T) 
+           signals (overflow, underflow)
+           where T has mul: proctype (T, T) returns (T)
+                            signals (overflow, underflow)
+    return(a * b) resignal overflow, underflow
+end multiply</syntaxhighlight>
+

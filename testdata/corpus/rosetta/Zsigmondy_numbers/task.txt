@@ -1,0 +1,2 @@
+Zsigmondy numbers
+https://rosettacode.org/wiki/Zsigmondy_numbers

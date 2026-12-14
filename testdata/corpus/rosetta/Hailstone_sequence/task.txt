@@ -1,0 +1,2 @@
+Hailstone sequence
+https://rosettacode.org/wiki/Hailstone_sequence

@@ -1,0 +1,27 @@
+parse "0" -> 0
+parse "-0" -> 0
+parse "+0" -> 0
+parse "+5" -> 5
+parse "-5" -> -5
+parse "007" -> 7
+parse "2147483647" -> 2147483647
+parse "2147483648" -> 2147483648
+parse "-2147483649" -> -2147483649
+parse "9223372036854775807" -> 9223372036854775807
+parse "+9223372036854775807" -> 9223372036854775807
+parse "9223372036854775808" -> overflow
+parse "-9223372036854775808" -> -9223372036854775808
+parse "-9223372036854775809" -> overflow
+parse "+9223372036854775808" -> overflow
+parse "18446744073709551616" -> overflow
+parse "99999999999999999999" -> overflow
+parse "" -> bad_format
+parse "-" -> bad_format
+parse "+" -> bad_format
+parse "12a" -> bad_format
+parse " 1" -> bad_format
+parse "1 " -> bad_format
+parse "--1" -> bad_format
+parse "1e3" -> bad_format
+unparse least -> -9223372036854775808
+unparse max -> 9223372036854775807

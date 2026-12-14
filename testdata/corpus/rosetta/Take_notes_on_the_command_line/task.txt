@@ -1,0 +1,2 @@
+Take notes on the command line
+https://rosettacode.org/wiki/Take_notes_on_the_command_line

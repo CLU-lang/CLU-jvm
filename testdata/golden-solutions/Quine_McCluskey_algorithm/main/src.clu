@@ -1,0 +1,201 @@
+% Rosetta Code: Quine-McCluskey algorithm
+% https://rosettacode.org/wiki/Quine%E2%80%93McCluskey_algorithm
+% Minterms and don't-cares are written as bit strings and grouped by
+% their number of ones; terms of neighboring groups that differ in one bit
+% merge into a term with an X there, round after round, and the terms that
+% never merge are the prime implicants. The smallest set of prime
+% implicants covering all minterms is then found by trying every subset,
+% in the order of the Java solution, which gives the same result for its
+% example. A second example is the textbook function of four variables.
+
+strings = array[string]
+
+add_new = proc (s: strings, x: string)
+    for y: string in strings$elements(s) do
+        if y = x then return end
+        end
+    strings$addh(s, x)
+    end add_new
+
+member = proc (s: strings, x: string) returns (bool)
+    for y: string in strings$elements(s) do
+        if y = x then return (true) end
+        end
+    return (false)
+    end member
+
+bits = proc (v, n: int) returns (string)
+    s: string := ""
+    for k: int in int$from_to(1, n) do
+        s := int$unparse(v // 2) || s
+        v := v / 2
+        end
+    return (s)
+    end bits
+
+ones_in = proc (s: string) returns (int)
+    n: int := 0
+    for c: char in string$chars(s) do
+        if c = '1' then n := n + 1 end
+        end
+    return (n)
+    end ones_in
+
+% The merge of two terms differing in exactly one bit, or "".
+merge = proc (a, b: string) returns (string)
+    s: string := ""
+    diff: int := 0
+    for k: int in int$from_to(1, string$size(a)) do
+        x: char := a[k]
+        y: char := b[k]
+        if x = 'X' cor y = 'X' then
+            if x ~= y then return ("") end
+            s := s || "X"
+        elseif x ~= y then
+            diff := diff + 1
+            if diff > 1 then return ("") end
+            s := s || "X"
+        else
+            s := s || string$c2s(x)
+        end
+        end
+    return (s)
+    end merge
+
+prime_implicants = proc (cubes: strings, vars: int) returns (strings)
+    sigma: array[strings] := array[strings]$new()
+    count: int := 0
+    for j: int in int$from_to(0, vars) do
+        g: strings := strings$new()
+        for c: string in strings$elements(cubes) do
+            if ones_in(c) = j then add_new(g, c) end
+            end
+        array[strings]$addh(sigma, g)
+        if ~strings$empty(g) then count := j + 1 end
+        end
+    primes: strings := strings$new()
+    while count > 0 do
+        next: array[strings] := array[strings]$new()
+        used: strings := strings$new()
+        for i: int in int$from_to(1, count - 1) do
+            nc: strings := strings$new()
+            for a: string in strings$elements(sigma[i]) do
+                for b: string in strings$elements(sigma[i + 1]) do
+                    m: string := merge(a, b)
+                    if ~string$empty(m) then
+                        add_new(nc, m)
+                        add_new(used, a)
+                        add_new(used, b)
+                        end
+                    end
+                end
+            array[strings]$addh(next, nc)
+            end
+        for i: int in int$from_to(1, count) do
+            for c: string in strings$elements(sigma[i]) do
+                if ~member(used, c) then add_new(primes, c) end
+                end
+            end
+        count := count - 1
+        sigma := next
+        end
+    return (primes)
+    end prime_implicants
+
+covers = proc (p, m: string) returns (bool)
+    for k: int in int$from_to(1, string$size(p)) do
+        if p[k] ~= 'X' cand p[k] ~= m[k] then return (false) end
+        end
+    return (true)
+    end covers
+
+% The smallest subset of primes that covers all minterms; subsets are
+% numbers whose highest bit stands for the first prime.
+cover = proc (primes, minterms: strings) returns (strings)
+    n: int := strings$size(primes)
+    best: strings := strings$new()
+    best_count: int := n + 1
+    for sel: int in int$from_to(0, 2 ** n - 1) do
+        chosen: strings := strings$new()
+        for i: int in int$from_to(1, n) do
+            if sel / 2 ** (n - i) // 2 = 1 then strings$addh(chosen, primes[i]) end
+            end
+        if strings$size(chosen) < best_count then
+            ok: bool := true
+            for m: string in strings$elements(minterms) do
+                hit: bool := false
+                for p: string in strings$elements(chosen) do
+                    if covers(p, m) then
+                        hit := true
+                        break
+                        end
+                    end
+                if ~hit then
+                    ok := false
+                    break
+                    end
+                end
+            if ok then
+                best := chosen
+                best_count := strings$size(chosen)
+                end
+            end
+        end
+    return (best)
+    end cover
+
+qm = proc (ones, dc: sequence[int]) returns (strings)
+    max: int := 0
+    for v: int in sequence[int]$elements(ones) do max := int$max(max, v) end
+    for v: int in sequence[int]$elements(dc) do max := int$max(max, v) end
+    vars: int := 0
+    while max > 0 do
+        vars := vars + 1
+        max := max / 2
+        end
+    if vars = 0 then vars := 1 end
+    minterms: strings := strings$new()
+    for v: int in sequence[int]$elements(ones) do add_new(minterms, bits(v, vars)) end
+    cubes: strings := strings$copy(minterms)
+    for v: int in sequence[int]$elements(dc) do add_new(cubes, bits(v, vars)) end
+    return (cover(prime_implicants(cubes, vars), minterms))
+    end qm
+
+% A term as a product of variables A, B, ... (' for negation).
+product = proc (t: string) returns (string)
+    s: string := ""
+    for k: int in int$from_to(1, string$size(t)) do
+        v: string := string$c2s(char$i2c(char$c2i('A') + k - 1))
+        if t[k] = '1' then s := s || v
+        elseif t[k] = '0' then s := s || v || "'"
+        end
+        end
+    if string$empty(s) then s := "1" end
+    return (s)
+    end product
+
+show = proc (po: stream, ones, dc: sequence[int])
+    result: strings := qm(ones, dc)
+    terms: string := ""
+    expr: string := ""
+    for i: int in strings$indexes(result) do
+        if i > 1 then
+            terms := terms || " "
+            expr := expr || " + "
+            end
+        terms := terms || result[i]
+        expr := expr || product(result[i])
+        end
+    stream$putl(po, terms)
+    stream$putl(po, "  = " || expr)
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "Minterms 1, 2, 5 with don't-cares 0, 7:")
+    show(po, sequence[int]$[1, 2, 5], sequence[int]$[0, 7])
+    stream$putl(po, "Minterms 4, 8, 10, 11, 12, 15 with don't-cares 9, 14:")
+    show(po, sequence[int]$[4, 8, 10, 11, 12, 15], sequence[int]$[9, 14])
+    stream$putl(po, "Minterms 0, 1, 2, 5, 6, 7 (no don't-cares):")
+    show(po, sequence[int]$[0, 1, 2, 5, 6, 7], sequence[int]$[])
+    end start_up

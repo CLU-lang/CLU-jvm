@@ -1,0 +1,12 @@
+a very heavy orange book: true
+  (NP (Det a) (Nom (AP (Adv very) (A heavy)) (Nom (AP orange) (Nom book))))
+a tall extremely muscular man: true
+  (NP (Det a) (Nom (AP tall) (Nom (AP (Adv extremely) (A muscular)) (Nom man))))
+a book: true
+  (NP (Det a) (Nom book))
+a orange orange: true
+  (NP (Det a) (Nom (AP orange) (Nom orange)))
+a very very heavy man: false
+very heavy book: false
+a heavy: false
+a man a man: false

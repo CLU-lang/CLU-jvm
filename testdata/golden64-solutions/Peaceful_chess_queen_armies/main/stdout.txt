@@ -1,0 +1,75 @@
+
+Size 5 board, 4 queens:
+    W o W o . 
+    o . o . B 
+    W o W o . 
+    o . o . B 
+    . B . B . 
+
+Size 8 board, 8 queens:
+    W W W W . o . o 
+    o W W W o . o . 
+    . o . o . o B B 
+    o . o W o . o . 
+    . o . o . o . o 
+    o . o . B . o . 
+    . o . o B B . o 
+    o . o . B B B . 
+
+Size 8 board, 9 queens:
+    W W W o . o . o 
+    W W W W o . o . 
+    . o . o . B B B 
+    o . o . o . B B 
+    . o . o . o . B 
+    W W o . o . o . 
+    . o . o B o . o 
+    o . o . B B o . 
+
+Size 8 board, 10 queens: No solution.
+
+Size 9 board, 9 queens:
+    W W W W W o . o . 
+    o W W W W . o . o 
+    . o . o . o . B B 
+    o . o . o . o . B 
+    . o . o . o . o . 
+    o . o . o . o . o 
+    . o . o . B . o . 
+    o . o . o B B . o 
+    . o . o . B B B . 
+
+Size 9 board, 10 queens:
+    W W W W W o . o . 
+    o . o . o . B B B 
+    . o W W W o . o . 
+    o . o . o . o . B 
+    W o . o . o . o . 
+    W . o . o . o . o 
+    . o . o . B . o . 
+    o . o . o B B . o 
+    . o . o . B B B . 
+
+Size 9 board, 11 queens:
+    W W W W . o . W . 
+    o W W W o . o W o 
+    . o W W . o . o . 
+    o . o . o . o . B 
+    . o . o . o . o B 
+    o . o . B . o . o 
+    . o . o B B . o . 
+    o . o . B B B . o 
+    . o . o B B B o . 
+
+Size 9 board, 12 queens:
+    W o W o W o W o . 
+    o . o . o . o . B 
+    W o W o W o W o . 
+    o . o . o . o . B 
+    W o W o W o W o . 
+    o . o . o . o . B 
+    . B . B . B . B . 
+    o . o . o . o . B 
+    . B . B . B . B . 
+
+Size 9 board, 13 queens: No solution.

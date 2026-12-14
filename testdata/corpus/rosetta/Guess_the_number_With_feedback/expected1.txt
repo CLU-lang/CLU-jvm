@@ -1,0 +1,19 @@
+Guess the number
+----- --- ------
+
+Lower limit? 1
+Upper limit? 100
+Guess? 50
+Too high!
+Guess? 25
+Too high!
+Guess? 12
+Too low!
+Guess? 18
+Too low!
+Guess? 22
+Too high!
+Guess? 20
+Too low!
+Guess? 21
+Correct! You got it in 7 tries.

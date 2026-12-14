@@ -1,0 +1,2 @@
+Abundant, deficient and perfect number classifications
+https://rosettacode.org/wiki/Abundant%2C_deficient_and_perfect_number_classifications

@@ -1,0 +1,9 @@
+{
+ "task": "P-Adic numbers, basic",
+ "url": "https://rosettacode.org/wiki/P-Adic_numbers%2C_basic",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
+ "exit_status": 0,
+ "seconds": 0.59
+}

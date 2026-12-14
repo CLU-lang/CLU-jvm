@@ -1,0 +1,78 @@
+% Rosetta Code: N-smooth numbers
+% https://rosettacode.org/wiki/N-smooth_numbers
+% The n-smooth numbers in order, generated as the Hamming numbers are:
+% each prime up to n has a pointer into the list, the next number is the
+% least of the products prime * list[pointer], and every pointer that gave
+% it moves on. The numbers outgrow 32 bits, so they are bigints. Output
+% as in the Java solution.
+
+big = bigint
+
+primes_upto = proc (n: int) returns (array[int])
+    ps: array[int] := array[int]$new()
+    for i: int in int$from_to(2, n) do
+        prime: bool := true
+        for p: int in array[int]$elements(ps) do
+            if p * p > i then break end
+            if i // p = 0 then
+                prime := false
+                break
+                end
+            end
+        if prime then array[int]$addh(ps, i) end
+        end
+    return (ps)
+    end primes_upto
+
+% The first count n-smooth numbers.
+smooth = proc (n, count: int) returns (array[big])
+    ps: array[int] := primes_upto(n)
+    k: int := array[int]$size(ps)
+    bp: array[big] := array[big]$new()
+    for p: int in array[int]$elements(ps) do array[big]$addh(bp, big$i2bi(p)) end
+    s: array[big] := array[big]$[big$i2bi(1)]
+    index: array[int] := array[int]$fill(1, k, 1)
+    next: array[big] := array[big]$copy(bp)
+    while array[big]$size(s) < count do
+        m: big := next[1]
+        for i: int in int$from_to(2, k) do
+            if next[i] < m then m := next[i] end
+            end
+        array[big]$addh(s, m)
+        for i: int in int$from_to(1, k) do
+            if next[i] = m then
+                index[i] := index[i] + 1
+                next[i] := bp[i] * s[index[i]]
+                end
+            end
+        end
+    return (s)
+    end smooth
+
+show = proc (po: stream, title: string, s: array[big], from, to: int)
+    stream$putl(po, title)
+    line: string := ""
+    for i: int in int$from_to(from, to) do line := line || big$unparse(s[i]) || " " end
+    stream$putl(po, line)
+    stream$putl(po, "")
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "show the first 25 n-smooth numbers for n = 2 through n = 29")
+    for n: int in array[int]$elements(primes_upto(29)) do
+        show(po, "The first 25 " || int$unparse(n) || "-smooth numbers:", smooth(n, 25), 1, 25)
+        end
+    stream$putl(po, "show three numbers starting with 3,000 for n-smooth numbers for n = 3 through n = 29")
+    for n: int in array[int]$elements(primes_upto(29)) do
+        if n > 2 then
+            show(po, "The 3000 through 3002 " || int$unparse(n) || "-smooth numbers:",
+                 smooth(n, 3002), 3000, 3002)
+            end
+        end
+    stream$putl(po, "Show twenty numbers starting with 30,000 n-smooth numbers for n=503 through n=521")
+    for n: int in sequence[int]$elements(sequence[int]$[503, 509, 521]) do
+        show(po, "The 30000 through 30019 " || int$unparse(n) || "-smooth numbers:",
+             smooth(n, 30019), 30000, 30019)
+        end
+    end start_up

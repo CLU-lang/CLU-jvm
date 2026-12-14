@@ -1,0 +1,25 @@
+Token Action                            Output                    Stack
+3     add 3 to the output               3
++     push + on the stack               3                         +
+4     add 4 to the output               3 4                       +
+*     push * on the stack               3 4                       + *
+2     add 2 to the output               3 4 2                     + *
+/     pop * to the output               3 4 2 *                   +
+/     push / on the stack               3 4 2 *                   + /
+(     push ( on the stack               3 4 2 *                   + / (
+1     add 1 to the output               3 4 2 * 1                 + / (
+-     push - on the stack               3 4 2 * 1                 + / ( -
+5     add 5 to the output               3 4 2 * 1 5               + / ( -
+)     pop the stack to the output       3 4 2 * 1 5 -             + / (
+)     pop ( and discard it              3 4 2 * 1 5 -             + /
+^     push ^ on the stack               3 4 2 * 1 5 -             + / ^
+2     add 2 to the output               3 4 2 * 1 5 - 2           + / ^
+^     push ^ on the stack               3 4 2 * 1 5 - 2           + / ^ ^
+3     add 3 to the output               3 4 2 * 1 5 - 2 3         + / ^ ^
+      pop ^ to the output               3 4 2 * 1 5 - 2 3 ^       + / ^
+      pop ^ to the output               3 4 2 * 1 5 - 2 3 ^ ^     + /
+      pop / to the output               3 4 2 * 1 5 - 2 3 ^ ^ /   +
+      pop + to the output               3 4 2 * 1 5 - 2 3 ^ ^ / +
+
+infix:   3 + 4 * 2 / ( 1 - 5 ) ^ 2 ^ 3
+postfix: 3 4 2 * 1 5 - 2 3 ^ ^ / +

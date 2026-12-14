@@ -1,0 +1,15 @@
+1899 is not a leap year.
+1900 is not a leap year.
+1901 is not a leap year.
+1902 is not a leap year.
+1903 is not a leap year.
+1904 is a leap year.
+1905 is not a leap year.
+1999 is not a leap year.
+2000 is a leap year.
+2001 is not a leap year.
+2002 is not a leap year.
+2003 is not a leap year.
+2004 is a leap year.
+2021 is not a leap year.
+2022 is not a leap year.

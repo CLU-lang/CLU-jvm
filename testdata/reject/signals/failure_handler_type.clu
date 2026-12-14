@@ -1,0 +1,10 @@
+% The value of failure is a string (manual 12.2).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(f(1)))
+       except when failure (n: int): end   % error
+    end start_up
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f

@@ -1,0 +1,40 @@
+
+<syntaxhighlight lang="clu">% Count factors
+factors = proc (n: int) returns (int)
+    if n<2 then return(1) end
+    count: int := 2
+    for i: int in int$from_to(2, n/2) do
+        if n//i = 0 then count := count + 1 end
+    end
+    return(count)
+end factors
+
+% Generate antiprimes
+antiprimes = iter () yields (int)
+    max: int := 0
+    n: int := 1
+    while true do
+        f: int := factors(n)
+        if f > max then
+            yield(n)
+            max := f
+        end
+        n := n + 1
+    end
+end antiprimes
+
+% Show the first 20 antiprimes
+start_up = proc ()
+    max = 20
+    po: stream := stream$primary_output()
+    count: int := 0
+    
+    for i: int in antiprimes() do
+        stream$puts(po, int$unparse(i) || " ")
+        count := count + 1
+        if count = max then break end
+    end
+end start_up</syntaxhighlight>
+{{out}}
+<pre>1 2 4 6 12 24 36 48 60 120 180 240 360 720 840 1260 1680 2520 5040 7560</pre>
+

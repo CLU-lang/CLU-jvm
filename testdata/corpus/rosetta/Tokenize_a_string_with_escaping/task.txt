@@ -1,0 +1,2 @@
+Tokenize a string with escaping
+https://rosettacode.org/wiki/Tokenize_a_string_with_escaping

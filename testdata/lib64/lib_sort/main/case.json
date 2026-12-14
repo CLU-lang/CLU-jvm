@@ -1,0 +1,6 @@
+{
+ "test": "lib_sort",
+ "source": "oracle64-jon (scripts/make_lib_tests.py)",
+ "note": "QuickSort, LQSort, SISort, quick_sort, heap",
+ "exit_status": 0
+}

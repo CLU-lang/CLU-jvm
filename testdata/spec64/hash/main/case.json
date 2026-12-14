@@ -1,0 +1,6 @@
+{
+ "test": "hash",
+ "source": "docs/pclu-notes.md, section Bit operations",
+ "note": "hash and hash_int, including negative and zero sizes",
+ "exit_status": 0
+}

@@ -1,0 +1,37 @@
+Cards dealt: 4
+  three open red squiggles
+  three solid purple diamonds
+  one solid red squiggle
+  one striped purple diamond
+Sets found:
+  none
+
+Cards dealt: 8
+  two open purple ovals
+  one open green diamond
+  two solid purple diamonds
+  one striped purple oval
+  two striped purple ovals
+  two open purple diamonds
+  three solid red ovals
+  two solid green ovals
+Sets found:
+  none
+
+Cards dealt: 12
+  one striped purple diamond
+  two open green diamonds
+  one open green diamond
+  one striped green squiggle
+  three solid green squiggles
+  three open green diamonds
+  three solid purple diamonds
+  one open red oval
+  three open purple diamonds
+  one open red diamond
+  two solid red squiggles
+  two open red squiggles
+Sets found:
+  two open green diamonds, one open green diamond, three open green diamonds
+  two open green diamonds, three open purple diamonds, one open red diamond
+

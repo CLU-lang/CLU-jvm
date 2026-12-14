@@ -1,0 +1,242 @@
+% Rosetta Code: Latin Squares in reduced form/Randomizing using Jacobson and
+% Matthews' technique
+% After the Java solution. The random numbers come from the "minimal
+% standard" generator of Park and Miller, so the output is the same on every
+% run. Part 4 asks only for the time taken and is left out.
+
+random = cluster is create, next_below
+    rep = record[seed: int]
+    a = 16807
+    m = 2147483647
+    q = 127773   % m / a
+    r = 2836     % m // a
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+        end create
+
+    % A number in [0, n).
+    next_below = proc (g: cvt, n: int) returns (int)
+        s: int := a * (g.seed // q) - r * (g.seed / q)
+        if s <= 0 then s := s + m end
+        g.seed := s
+        return (s // n)
+        end next_below
+    end random
+
+matrix = array[array[int]]
+plane = array[array[int]]
+cube = array[plane]
+
+new_matrix = proc (n: int) returns (matrix)
+    mx: matrix := matrix$predict(0, n)
+    for i: int in int$from_to(0, n - 1) do matrix$addh(mx, array[int]$fill(0, n, 0)) end
+    return (mx)
+    end new_matrix
+
+% The incidence cube of a latin square (0-based symbols): c[x][y][z] = 1
+% when cell (x, y) holds z. With no square given, the cyclic square.
+make_cube = proc (sq: matrix, n: int) returns (cube)
+    c: cube := cube$predict(0, n)
+    for i: int in int$from_to(0, n - 1) do
+        p: plane := plane$predict(0, n)
+        for j: int in int$from_to(0, n - 1) do
+            row: array[int] := array[int]$fill(0, n, 0)
+            if matrix$size(sq) = 0 then row[(i + j) // n] := 1 else row[sq[i][j]] := 1 end
+            plane$addh(p, row)
+            end
+        cube$addh(c, p)
+        end
+    return (c)
+    end make_cube
+
+to_matrix = proc (c: cube) returns (matrix)
+    n: int := cube$size(c)
+    mx: matrix := new_matrix(n)
+    for i: int in int$from_to(0, n - 1) do
+        for j: int in int$from_to(0, n - 1) do
+            for k: int in int$from_to(0, n - 1) do
+                if c[i][j][k] ~= 0 then
+                    mx[i][j] := k
+                    break
+                    end
+                end
+            end
+        end
+    return (mx)
+    end to_matrix
+
+% One step of Jacobson and Matthews: from a proper square through improper
+% ones until the cube is proper again.
+shuffle = proc (c: cube, g: random)
+    n: int := cube$size(c)
+    rx, ry, rz: int
+    while true do
+        rx := random$next_below(g, n)
+        ry := random$next_below(g, n)
+        rz := random$next_below(g, n)
+        if c[rx][ry][rz] = 0 then break end
+        end
+    proper: bool := true
+    while true do
+        ox: int := 0
+        oy: int := 0
+        oz: int := 0
+        while c[ox][ry][rz] ~= 1 do ox := ox + 1 end
+        while c[rx][oy][rz] ~= 1 do oy := oy + 1 end
+        while c[rx][ry][oz] ~= 1 do oz := oz + 1 end
+        if ~proper then
+            % in an improper cube there are two candidates: pick one at random
+            if random$next_below(g, 2) = 0 then
+                ox := ox + 1
+                while c[ox][ry][rz] ~= 1 do ox := ox + 1 end
+                end
+            if random$next_below(g, 2) = 0 then
+                oy := oy + 1
+                while c[rx][oy][rz] ~= 1 do oy := oy + 1 end
+                end
+            if random$next_below(g, 2) = 0 then
+                oz := oz + 1
+                while c[rx][ry][oz] ~= 1 do oz := oz + 1 end
+                end
+            end
+        c[rx][ry][rz] := c[rx][ry][rz] + 1
+        c[rx][oy][oz] := c[rx][oy][oz] + 1
+        c[ox][ry][oz] := c[ox][ry][oz] + 1
+        c[ox][oy][rz] := c[ox][oy][rz] + 1
+        c[rx][ry][oz] := c[rx][ry][oz] - 1
+        c[rx][oy][rz] := c[rx][oy][rz] - 1
+        c[ox][ry][rz] := c[ox][ry][rz] - 1
+        c[ox][oy][oz] := c[ox][oy][oz] - 1
+        if c[ox][oy][oz] >= 0 then return end
+        rx, ry, rz := ox, oy, oz
+        proper := false
+        end
+    end shuffle
+
+% Permute columns, then rows, so that the first row and column are 0 1 2 ...
+reduce = proc (mx: matrix)
+    n: int := matrix$size(mx)
+    for j: int in int$from_to(0, n - 2) do
+        if mx[0][j] ~= j then
+            for k: int in int$from_to(j + 1, n - 1) do
+                if mx[0][k] = j then
+                    for i: int in int$from_to(0, n - 1) do
+                        v: int := mx[i][j]
+                        mx[i][j] := mx[i][k]
+                        mx[i][k] := v
+                        end
+                    break
+                    end
+                end
+            end
+        end
+    for i: int in int$from_to(1, n - 2) do
+        if mx[i][0] ~= i then
+            for k: int in int$from_to(i + 1, n - 1) do
+                if mx[k][0] = i then
+                    row: array[int] := mx[i]
+                    mx[i] := mx[k]
+                    mx[k] := row
+                    break
+                    end
+                end
+            end
+        end
+    end reduce
+
+% One-based, as [[1, 2, 3, 4], [2, 1, 4, 3], ...]
+show = proc (mx: matrix) returns (string)
+    s: string := "["
+    for i: int in matrix$indexes(mx) do
+        if i > 0 then s := s || ", " end
+        s := s || "["
+        for j: int in array[int]$indexes(mx[i]) do
+            if j > 0 then s := s || ", " end
+            s := s || int$unparse(mx[i][j] + 1)
+            end
+        s := s || "]"
+        end
+    return (s || "]")
+    end show
+
+tally = record[squares: array[string], counts: array[int]]
+
+% Shuffle the cube count times and count the reduced squares, in order of
+% first appearance.
+frequencies = proc (c: cube, count: int, g: random) returns (tally)
+    t: tally := tally${squares: array[string]$[], counts: array[int]$[]}
+    for i: int in int$from_to(1, count) do
+        shuffle(c, g)
+        mx: matrix := to_matrix(c)
+        reduce(mx)
+        key: string := show(mx)
+        found: bool := false
+        for k: int in array[string]$indexes(t.squares) do
+            if t.squares[k] = key then
+                t.counts[k] := t.counts[k] + 1
+                found := true
+                break
+                end
+            end
+        if ~found then
+            array[string]$addh(t.squares, key)
+            array[int]$addh(t.counts, 1)
+            end
+        end
+    return (t)
+    end frequencies
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: random := random$create(20261214)
+
+    stream$putl(po, "PART 1: 10,000 latin squares of order 4 in reduced form:")
+    stream$putl(po, "")
+    rows4: sequence[sequence[int]] := sequence[sequence[int]]$[
+        sequence[int]$[0, 1, 2, 3], sequence[int]$[1, 0, 3, 2],
+        sequence[int]$[2, 3, 0, 1], sequence[int]$[3, 2, 1, 0]]
+    sq4: matrix := new_matrix(4)
+    for i: int in int$from_to(0, 3) do
+        for j: int in int$from_to(0, 3) do sq4[i][j] := rows4[i + 1][j + 1] end
+        end
+    t: tally := frequencies(make_cube(sq4, 4), 10000, g)
+    for k: int in array[string]$indexes(t.squares) do
+        stream$putl(po, t.squares[k] || " occurs " || int$unparse(t.counts[k]) || " times")
+        end
+
+    stream$putl(po, "")
+    stream$putl(po, "PART 2: 10,000 latin squares of order 5 in reduced form:")
+    sq5: matrix := new_matrix(5)
+    for i: int in int$from_to(0, 4) do
+        for j: int in int$from_to(0, 4) do sq5[i][j] := (i + j) // 5 end
+        end
+    t := frequencies(make_cube(sq5, 5), 10000, g)
+    for k: int in array[int]$indexes(t.counts) do
+        if k // 8 = 1 then stream$putl(po, "") end
+        stream$puts(po, pad(int$unparse(k), 2) || "(" || pad(int$unparse(t.counts[k]), 3) || ")")
+        if k < array[int]$size(t.counts) then stream$puts(po, ", ") end
+        end
+    stream$putl(po, "")
+    stream$putl(po, "All " || int$unparse(array[string]$size(t.squares))
+                    || " reduced latin squares of order 5 were produced.")
+
+    stream$putl(po, "")
+    stream$putl(po, "PART 3: 750 latin squares of order 42, showing the last one:")
+    stream$putl(po, "")
+    c: cube := make_cube(matrix$[], 42)
+    for i: int in int$from_to(1, 750) do shuffle(c, g) end
+    for row: array[int] in matrix$elements(to_matrix(c)) do
+        s: string := "["
+        for j: int in array[int]$indexes(row) do
+            if j > 0 then s := s || ", " end
+            s := s || int$unparse(row[j] + 1)
+            end
+        stream$putl(po, s || "]")
+        end
+    end start_up

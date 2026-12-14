@@ -1,0 +1,11 @@
+% The actual type must have the operations of the where clause (manual 13.4).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: any := biggest[any](1, 2)   % error
+    end start_up
+
+biggest = proc [t: type] (a, b: t) returns (t)
+            where t has lt: proctype (t, t) returns (bool)
+    if a < b then return(b) end
+    return(a)
+    end biggest

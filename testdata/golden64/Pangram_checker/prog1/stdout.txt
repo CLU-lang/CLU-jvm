@@ -1,0 +1,3 @@
+"The quick brown fox jumps over the lazy dog." is a pangram.
+"The five boxing wizards dump quickly." is not a pangram.
+"abcdefghijklmnopqrstuvwxyz" is a pangram.

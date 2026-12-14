@@ -1,0 +1,5 @@
+% continue must be inside a loop (manual 11.5).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    continue   % error
+    end start_up

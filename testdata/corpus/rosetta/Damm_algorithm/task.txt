@@ -1,0 +1,2 @@
+Damm algorithm
+https://rosettacode.org/wiki/Damm_algorithm

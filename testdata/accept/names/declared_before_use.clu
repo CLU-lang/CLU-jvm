@@ -1,0 +1,10 @@
+% A local variable may have the name of a routine if it comes first (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    f: int := 2
+    stream$putl(po, int$unparse(f))
+    end start_up
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f

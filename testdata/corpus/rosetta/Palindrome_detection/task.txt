@@ -1,0 +1,2 @@
+Palindrome detection
+https://rosettacode.org/wiki/Palindrome_detection

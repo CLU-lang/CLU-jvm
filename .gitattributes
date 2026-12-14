@@ -1,0 +1,5 @@
+# Test data is compared byte for byte: never convert line endings.
+testdata/** -text
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf

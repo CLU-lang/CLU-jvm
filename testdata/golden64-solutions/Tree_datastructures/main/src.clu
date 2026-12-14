@@ -1,0 +1,119 @@
+% Rosetta Code: Tree datastructures
+% https://rosettacode.org/wiki/Tree_datastructures
+% The nest form is a cluster of nodes, each a name and a list of child
+% nodes, written as name(child, child, ...). The indent form is a list of
+% (level, name) pairs in preorder. Converting nest to indent is a preorder
+% walk; indent to nest keeps the path of open nodes, one per level. The
+% example tree goes round the trip and is compared with the original.
+
+tree = cluster is make, add_child, name, children, equal, unparse
+    rep = record[name: string, kids: array[tree]]
+
+    make = proc (label: string) returns (cvt)
+        return (rep${name: label, kids: array[tree]$new()})
+        end make
+
+    add_child = proc (t: cvt, c: tree)
+        array[tree]$addh(t.kids, c)
+        end add_child
+
+    name = proc (t: cvt) returns (string)
+        return (t.name)
+        end name
+
+    children = iter (t: cvt) yields (tree)
+        for c: tree in array[tree]$elements(t.kids) do yield (c) end
+        end children
+
+    equal = proc (a, b: cvt) returns (bool)
+        if a.name ~= b.name cor array[tree]$size(a.kids) ~= array[tree]$size(b.kids) then
+            return (false)
+            end
+        for i: int in array[tree]$indexes(a.kids) do
+            if ~(a.kids[i] = b.kids[i]) then return (false) end
+            end
+        return (true)
+        end equal
+
+    unparse = proc (t: cvt) returns (string)
+        s: string := t.name
+        if array[tree]$empty(t.kids) then return (s) end
+        s := s || "("
+        for i: int in array[tree]$indexes(t.kids) do
+            if i > 1 then s := s || ", " end
+            s := s || unparse(t.kids[i])
+            end
+        return (s || ")")
+        end unparse
+    end tree
+
+line = struct[level: int, name: string]
+indented = array[line]
+
+to_indent = proc (t: tree) returns (indented)
+    out: indented := indented$new()
+    walk(t, 0, out)
+    return (out)
+    end to_indent
+
+walk = proc (t: tree, level: int, out: indented)
+    indented$addh(out, line${level: level, name: tree$name(t)})
+    for c: tree in tree$children(t) do walk(c, level + 1, out) end
+    end walk
+
+to_nest = proc (lines: indented) returns (tree) signals (bad_levels)
+    if indented$empty(lines) cor lines[1].level ~= 0 then signal bad_levels end
+    root: tree := tree$make(lines[1].name)
+    path: array[tree] := array[tree]$[root]       % path[k + 1] is open at level k
+    for i: int in int$from_to(2, indented$size(lines)) do
+        l: line := lines[i]
+        if l.level < 1 cor l.level > array[tree]$size(path) then signal bad_levels end
+        while array[tree]$size(path) > l.level do array[tree]$remh(path) end
+        n: tree := tree$make(l.name)
+        tree$add_child(array[tree]$top(path), n)
+        array[tree]$addh(path, n)
+        end
+    return (root)
+    end to_nest
+
+show_indent = proc (po: stream, lines: indented)
+    for l: line in indented$elements(lines) do
+        stream$putl(po, int$unparse(l.level) || " " || l.name)
+        end
+    end show_indent
+
+% The nest form drawn with four spaces per level.
+show_nest = proc (po: stream, t: tree, level: int)
+    stream$putl(po, string$substr("                                ", 1, 4 * level) || tree$name(t))
+    for c: tree in tree$children(t) do show_nest(po, c, level + 1) end
+    end show_nest
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    rocks: tree := tree$make("rocks")
+    for n: string in sequence[string]$elements(sequence[string]$["code", "comparison", "wiki"]) do
+        tree$add_child(rocks, tree$make(n))
+        end
+    mocks: tree := tree$make("mocks")
+    tree$add_child(mocks, tree$make("trolling"))
+    initial: tree := tree$make("RosettaCode")
+    tree$add_child(initial, rocks)
+    tree$add_child(initial, mocks)
+
+    stream$putl(po, "Initial nest form:")
+    stream$putl(po, tree$unparse(initial))
+    show_nest(po, initial, 0)
+    stream$putl(po, "")
+    lines: indented := to_indent(initial)
+    stream$putl(po, "Indent form:")
+    show_indent(po, lines)
+    stream$putl(po, "")
+    final: tree := to_nest(lines)
+    stream$putl(po, "Final nest form:")
+    stream$putl(po, tree$unparse(final))
+    show_nest(po, final, 0)
+    stream$putl(po, "")
+    if initial = final then stream$putl(po, "The initial and final nest forms are equal.")
+    else stream$putl(po, "The initial and final nest forms differ.")
+    end
+    end start_up

@@ -1,0 +1,2 @@
+Convert seconds to compound duration
+https://rosettacode.org/wiki/Convert_seconds_to_compound_duration

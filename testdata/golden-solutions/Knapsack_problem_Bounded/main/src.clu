@@ -1,0 +1,85 @@
+% Rosetta Code: Knapsack problem/Bounded
+% https://rosettacode.org/wiki/Knapsack_problem/Bounded
+% Dynamic programming over the weight (in dag, up to 400): best[i][w] is
+% the largest value from the first i items, each taken up to its number of
+% pieces, within weight w. The units taken are read back from the table.
+
+item = struct[name: string, weight, value, pieces: int]
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := s || " " end
+    return (s)
+    end pad
+
+start_up = proc ()
+    capacity = 400
+    po: stream := stream$primary_output()
+    items: sequence[item] := sequence[item]$[
+        item${name: "map", weight: 9, value: 150, pieces: 1},
+        item${name: "compass", weight: 13, value: 35, pieces: 1},
+        item${name: "water", weight: 153, value: 200, pieces: 2},
+        item${name: "sandwich", weight: 50, value: 60, pieces: 2},
+        item${name: "glucose", weight: 15, value: 60, pieces: 2},
+        item${name: "tin", weight: 68, value: 45, pieces: 3},
+        item${name: "banana", weight: 27, value: 60, pieces: 3},
+        item${name: "apple", weight: 39, value: 40, pieces: 3},
+        item${name: "cheese", weight: 23, value: 30, pieces: 1},
+        item${name: "beer", weight: 52, value: 10, pieces: 3},
+        item${name: "suntan cream", weight: 11, value: 70, pieces: 1},
+        item${name: "camera", weight: 32, value: 30, pieces: 1},
+        item${name: "T-shirt", weight: 24, value: 15, pieces: 2},
+        item${name: "trousers", weight: 48, value: 10, pieces: 2},
+        item${name: "umbrella", weight: 73, value: 40, pieces: 1},
+        item${name: "waterproof trousers", weight: 42, value: 70, pieces: 1},
+        item${name: "waterproof overclothes", weight: 43, value: 75, pieces: 1},
+        item${name: "note-case", weight: 22, value: 80, pieces: 1},
+        item${name: "sunglasses", weight: 7, value: 20, pieces: 1},
+        item${name: "towel", weight: 18, value: 12, pieces: 2},
+        item${name: "socks", weight: 4, value: 50, pieces: 1},
+        item${name: "book", weight: 30, value: 10, pieces: 2}]
+    n: int := sequence[item]$size(items)
+    best: array[array[int]] := array[array[int]]$new()
+    array[array[int]]$set_low(best, 0)
+    array[array[int]]$addh(best, array[int]$fill(0, capacity + 1, 0))
+    for i: int in int$from_to(1, n) do
+        it: item := items[i]
+        prev: array[int] := best[i - 1]
+        row: array[int] := array[int]$copy(prev)
+        for w: int in int$from_to(0, capacity) do
+            for k: int in int$from_to(1, it.pieces) do
+                if k * it.weight > w then break end
+                v: int := prev[w - k * it.weight] + k * it.value
+                if v > row[w] then row[w] := v end
+                end
+            end
+        array[array[int]]$addh(best, row)
+        end
+    % read the units back: for item i, the k that explains best[i][w]
+    units: array[int] := array[int]$fill(1, n, 0)
+    w: int := capacity
+    for i: int in int$from_to_by(n, 1, -1) do
+        it: item := items[i]
+        for k: int in int$from_to(0, it.pieces) do
+            if k * it.weight <= w cand best[i - 1][w - k * it.weight] + k * it.value = best[i][w] then
+                units[i] := k
+                w := w - k * it.weight
+                break
+                end
+            end
+        end
+    total: int := 0
+    for i: int in int$from_to(1, n) do total := total + units[i] * items[i].weight end
+    stream$putl(po, "Maximal weight           = " || int$unparse(capacity) || " dag")
+    stream$putl(po, "Total weight of solution = " || int$unparse(total) || " dag")
+    stream$putl(po, "Total value              = " || int$unparse(best[n][capacity]))
+    stream$putl(po, "")
+    stream$putl(po, "You can carry the following items in the knapsack:")
+    for i: int in int$from_to(1, n) do
+        if units[i] > 0 then
+            it: item := items[i]
+            stream$putl(po, int$unparse(units[i]) || " unit(s)  " || pad(it.name, 24)
+                            || pad(int$unparse(it.weight), 4) || "dag   (value = "
+                            || int$unparse(it.value) || ")")
+            end
+        end
+    end start_up

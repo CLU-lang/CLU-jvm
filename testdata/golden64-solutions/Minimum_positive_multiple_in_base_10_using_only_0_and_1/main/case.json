@@ -1,0 +1,9 @@
+{
+ "task": "Minimum positive multiple in base 10 using only 0 and 1",
+ "url": "https://rosettacode.org/wiki/Minimum_positive_multiple_in_base_10_using_only_0_and_1",
+ "unit": "main",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "256db4d75cd45e5e70a5f08b74754f60900f1296",
+ "exit_status": 0,
+ "seconds": 0.67
+}

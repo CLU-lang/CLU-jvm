@@ -1,0 +1,55 @@
+% Rosetta Code: Pi
+% https://rosettacode.org/wiki/Pi
+% Gibbons' unbounded spigot algorithm (as in the Java solution) as a CLU
+% iterator that yields the decimal digits of pi one after the other,
+% forever. The caller decides how many it takes; here the first 500,
+% fifty to a line.
+
+big = bigint
+
+pi_digits = iter () yields (int)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    three: big := big$i2bi(3)
+    four: big := big$i2bi(4)
+    seven: big := big$i2bi(7)
+    ten: big := big$i2bi(10)
+    q: big := one
+    r: big := big$i2bi(0)
+    t: big := one
+    k: big := one
+    n: big := three
+    l: big := three
+    while true do
+        if four * q + r - t < n * t then
+            yield (big$bi2i(n))
+            nr: big := ten * (r - n * t)
+            n := ten * (three * q + r) / t - ten * n
+            q := q * ten
+            r := nr
+        else
+            nr: big := (two * q + r) * l
+            nn: big := (q * seven * k + two + r * l) / (t * l)
+            q := q * k
+            t := t * l
+            l := l + two
+            k := k + one
+            n := nn
+            r := nr
+        end
+        end
+    end pi_digits
+
+start_up = proc ()
+    count = 500
+    po: stream := stream$primary_output()
+    i: int := 0
+    for d: int in pi_digits() do
+        stream$puts(po, int$unparse(d))
+        if i = 0 then stream$puts(po, ".") end
+        if i > 0 cand i // 50 = 0 then stream$putl(po, "") end
+        i := i + 1
+        if i > count then break end
+        end
+    stream$putl(po, "")
+    end start_up

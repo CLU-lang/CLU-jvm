@@ -1,0 +1,28 @@
+
+CLU has two types of compound datatypes: ''struct''s, which are immutable, and ''record''s, which are mutable. 
+Aside from this, they work the same way. 
+
+<syntaxhighlight lang="clu">% Definitions
+point = struct[x, y: int]
+mutable_point = record[x, y: int]
+
+% Initialization
+p: point := point${x: 10, y: 20}
+mp: mutable_point := mutable_point${x: 10, y: 20}</syntaxhighlight>
+
+The fields can be accessed using the <code>.</code> syntax:
+<syntaxhighlight lang="clu">foo := p.x
+bar := p.y</syntaxhighlight>
+
+''Record''s, but not ''struct''s, allow updating the fields in the same way.
+<syntaxhighlight lang="clu">mp.x := 30
+mp.y := 40</syntaxhighlight>
+
+It should be noted that the special forms <code>p.x</code> and <code>mp.x := value</code>
+are really only syntactic sugar, they are equivalent to the following method calls:
+<syntaxhighlight lang="clu">foo := point$get_x(p)
+bar := point$get_y(p)</syntaxhighlight>
+
+<syntaxhighlight lang="clu">mutable_point$set_x(mp, 30)
+mutable_point$set_y(mp, 40)</syntaxhighlight>
+

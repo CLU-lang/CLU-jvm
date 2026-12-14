@@ -1,0 +1,2 @@
+Exactly three adjacent 3 in lists
+https://rosettacode.org/wiki/Exactly_three_adjacent_3_in_lists

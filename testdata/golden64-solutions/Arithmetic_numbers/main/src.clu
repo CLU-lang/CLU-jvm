@@ -1,0 +1,45 @@
+% Rosetta Code: Arithmetic numbers
+% https://rosettacode.org/wiki/Arithmetic_numbers
+% Same output as the Java solution, up to the millionth arithmetic number
+% (a stretch goal). A sieve adds each d to the divisor sum and the divisor
+% count of its multiples; n is arithmetic if the count divides the sum.
+
+pad = proc (s: string, width: int) returns (string)
+    while string$size(s) < width do s := " " || s end
+    return (s)
+    end pad
+
+start_up = proc ()
+    limit = 1230000
+    po: stream := stream$primary_output()
+    sum: array[int] := array[int]$fill(1, limit, 0)
+    count: array[int] := array[int]$fill(1, limit, 0)
+    for d: int in int$from_to(1, limit) do
+        for m: int in int$from_to_by(d, limit, d) do
+            sum[m] := sum[m] + d
+            count[m] := count[m] + 1
+            end
+        end
+    found: int := 0
+    composite: int := 0
+    next: int := 1000
+    for n: int in int$from_to(1, limit) do
+        if sum[n] // count[n] = 0 then
+            found := found + 1
+            if count[n] > 2 then composite := composite + 1 end
+            if found <= 100 then
+                stream$puts(po, pad(int$unparse(n), 3))
+                if found // 10 = 0 then stream$putl(po, "") else stream$puts(po, " ") end
+                if found = 100 then stream$putl(po, "") end
+                end
+            if found = next then
+                stream$putl(po, int$unparse(found) || "th arithmetic number is " || int$unparse(n))
+                stream$putl(po, "Number of composite arithmetic numbers <= " || int$unparse(n) || ": "
+                                || int$unparse(composite))
+                if next = 1000000 then break end
+                stream$putl(po, "")
+                next := next * 10
+                end
+            end
+        end
+    end start_up

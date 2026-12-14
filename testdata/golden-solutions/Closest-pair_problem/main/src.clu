@@ -1,0 +1,156 @@
+% Rosetta Code: Closest-pair problem
+% https://rosettacode.org/wiki/Closest-pair_problem
+% The brute-force algorithm and the divide-and-conquer algorithm of the
+% task, on 5000 points with integer coordinates from 0 to 30000 (from the
+% "minimal standard" generator of Park and Miller, so every run is the
+% same). Squared distances stay below 2^31, so both algorithms compare
+% exact integers; only the distance shown at the end is a real.
+
+random = cluster is create, next_below
+    rep = record[seed: int]
+    a = 16807
+    m = 2147483647
+    q = 127773   % m / a
+    r = 2836     % m // a
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+        end create
+
+    next_below = proc (g: cvt, n: int) returns (int)
+        s: int := a * (g.seed // q) - r * (g.seed / q)
+        if s <= 0 then s := s + m end
+        g.seed := s
+        return (s // n)
+        end next_below
+    end random
+
+point = struct[x, y: int]
+pair = struct[p, q: point, d2: int]
+
+dist2 = proc (p, q: point) returns (int)
+    return ((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y))
+    end dist2
+
+brute_force = proc (ps: array[point]) returns (pair)
+    best: pair := pair${p: ps[1], q: ps[2], d2: dist2(ps[1], ps[2])}
+    for i: int in array[point]$indexes(ps) do
+        for j: int in int$from_to(i + 1, array[point]$high(ps)) do
+            d: int := dist2(ps[i], ps[j])
+            if d < best.d2 then best := pair${p: ps[i], q: ps[j], d2: d} end
+            end
+        end
+    return (best)
+    end brute_force
+
+sort_by = proc (a: array[point], by_x: bool)
+    if array[point]$size(a) < 2 then return end
+    n: int := array[point]$size(a)
+    lo: int := array[point]$low(a)
+    src: array[point] := array[point]$copy(a)
+    dst: array[point] := array[point]$copy(a)
+    array[point]$set_low(src, 0)
+    array[point]$set_low(dst, 0)
+    width: int := 1
+    while width < n do
+        i: int := 0
+        while i < n do
+            mid: int := int$min(i + width, n)
+            hi: int := int$min(i + 2 * width, n)
+            l: int := i
+            r: int := mid
+            for k: int in int$from_to(i, hi - 1) do
+                take_left: bool := r >= hi
+                if ~take_left cand l < mid then
+                    if by_x then take_left := src[l].x <= src[r].x
+                    else take_left := src[l].y <= src[r].y
+                    end
+                    end
+                if take_left then
+                    dst[k] := src[l]
+                    l := l + 1
+                else
+                    dst[k] := src[r]
+                    r := r + 1
+                    end
+                end
+            i := hi
+            end
+        src, dst := dst, src
+        width := 2 * width
+        end
+    for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
+    end sort_by
+
+% xs sorted by x, ys the same points sorted by y.
+closest = proc (xs, ys: array[point]) returns (pair)
+    n: int := array[point]$size(xs)
+    if n <= 3 then return (brute_force(xs)) end
+    half: int := n / 2
+    mid: point := xs[half]
+    left_x: array[point] := array[point]$new()
+    right_x: array[point] := array[point]$new()
+    for i: int in int$from_to(1, n) do
+        if i <= half then array[point]$addh(left_x, xs[i]) else array[point]$addh(right_x, xs[i]) end
+        end
+    % split ys the same way (by x, ties by position in xs)
+    left_y: array[point] := array[point]$new()
+    right_y: array[point] := array[point]$new()
+    left_count: int := 0    % points with x = mid.x that belong to the left half
+    for i: int in int$from_to(1, half) do
+        if xs[i].x = mid.x then left_count := left_count + 1 end
+        end
+    for p: point in array[point]$elements(ys) do
+        if p.x < mid.x cor (p.x = mid.x cand left_count > 0) then
+            if p.x = mid.x then left_count := left_count - 1 end
+            array[point]$addh(left_y, p)
+        else
+            array[point]$addh(right_y, p)
+            end
+        end
+    best: pair := closest(left_x, left_y)
+    other: pair := closest(right_x, right_y)
+    if other.d2 < best.d2 then best := other end
+    % the strip around the dividing line, in y order
+    strip: array[point] := array[point]$new()
+    for p: point in array[point]$elements(ys) do
+        if (p.x - mid.x) * (p.x - mid.x) < best.d2 then array[point]$addh(strip, p) end
+        end
+    for i: int in array[point]$indexes(strip) do
+        j: int := i + 1
+        while j <= array[point]$high(strip)
+              cand (strip[j].y - strip[i].y) * (strip[j].y - strip[i].y) < best.d2 do
+            d: int := dist2(strip[i], strip[j])
+            if d < best.d2 then best := pair${p: strip[i], q: strip[j], d2: d} end
+            j := j + 1
+            end
+        end
+    return (best)
+    end closest
+
+show = proc (b: pair) returns (string)
+    return ("(" || int$unparse(b.p.x) || ", " || int$unparse(b.p.y) || ")-(" || int$unparse(b.q.x)
+            || ", " || int$unparse(b.q.y) || "): squared distance " || int$unparse(b.d2)
+            || ", distance " || f_form(sqrt(real$i2r(b.d2)), 1, 4))
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: random := random$create(20261214)
+    ps: array[point] := array[point]$new()
+    for i: int in int$from_to(1, 5000) do
+        array[point]$addh(ps, point${x: random$next_below(g, 30001), y: random$next_below(g, 30001)})
+        end
+    stream$putl(po, "Generated " || int$unparse(array[point]$size(ps)) || " random points")
+    b: pair := brute_force(ps)
+    stream$putl(po, "Brute force:        " || show(b))
+    xs: array[point] := array[point]$copy(ps)
+    ys: array[point] := array[point]$copy(ps)
+    sort_by(xs, true)
+    sort_by(ys, false)
+    d: pair := closest(xs, ys)
+    stream$putl(po, "Divide and conquer: " || show(d))
+    if b.d2 = d.d2 then stream$putl(po, "Both find the same distance.")
+    else stream$putl(po, "The results differ!")
+    end
+    end start_up

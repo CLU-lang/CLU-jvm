@@ -1,0 +1,107 @@
+% Rosetta Code: Dijkstra's algorithm
+% https://rosettacode.org/wiki/Dijkstra%27s_algorithm
+% Dijkstra's algorithm with a binary heap of (distance, vertex) entries;
+% an entry that is out of date when it comes off the heap is skipped. The
+% result is the shortest path tree as a list of edges (predecessor,
+% vertex, distance), which a second routine reads to give the path to a
+% vertex. The graph is the directed graph of the task.
+
+edge = struct[from, to, cost: int]
+entry = struct[dist, v: int]
+
+heap_push = proc (h: array[entry], e: entry)
+    array[entry]$addh(h, e)
+    i: int := array[entry]$high(h)
+    while i > 1 cand h[i / 2].dist > e.dist do
+        h[i] := h[i / 2]
+        i := i / 2
+        end
+    h[i] := e
+    end heap_push
+
+heap_pop = proc (h: array[entry]) returns (entry)
+    top: entry := h[1]
+    last: entry := array[entry]$remh(h)
+    n: int := array[entry]$size(h)
+    if n = 0 then return (top) end
+    i: int := 1
+    while 2 * i <= n do
+        c: int := 2 * i
+        if c < n cand h[c + 1].dist < h[c].dist then c := c + 1 end
+        if h[c].dist >= last.dist then break end
+        h[i] := h[c]
+        i := c
+        end
+    h[i] := last
+    return (top)
+    end heap_pop
+
+% The shortest path tree from source: an edge (predecessor, v, distance)
+% for every reachable vertex v other than the source.
+dijkstra = proc (n: int, edges: sequence[edge], source: int) returns (array[edge])
+    dist: array[int] := array[int]$fill(1, n, -1)
+    pred: array[int] := array[int]$fill(1, n, 0)
+    done: array[bool] := array[bool]$fill(1, n, false)
+    h: array[entry] := array[entry]$new()
+    dist[source] := 0
+    heap_push(h, entry${dist: 0, v: source})
+    while ~array[entry]$empty(h) do
+        e: entry := heap_pop(h)
+        if done[e.v] then continue end
+        done[e.v] := true
+        for x: edge in sequence[edge]$elements(edges) do
+            if x.from = e.v then
+                d: int := e.dist + x.cost
+                if dist[x.to] < 0 cor d < dist[x.to] then
+                    dist[x.to] := d
+                    pred[x.to] := e.v
+                    heap_push(h, entry${dist: d, v: x.to})
+                    end
+                end
+            end
+        end
+    tree: array[edge] := array[edge]$new()
+    for v: int in int$from_to(1, n) do
+        if v ~= source cand dist[v] >= 0 then
+            array[edge]$addh(tree, edge${from: pred[v], to: v, cost: dist[v]})
+            end
+        end
+    return (tree)
+    end dijkstra
+
+% The path to v from the tree: the edges back to the source.
+path = proc (tree: array[edge], names: string, v: int) returns (string)
+    s: string := ""
+    while true do
+        found: bool := false
+        for e: edge in array[edge]$elements(tree) do
+            if e.to = v then
+                s := " -> " || string$c2s(names[v]) || "(" || int$unparse(e.cost) || ")" || s
+                v := e.from
+                found := true
+                break
+                end
+            end
+        if ~found then return (string$c2s(names[v]) || s) end
+        end
+    end path
+
+start_up = proc ()
+    names = "abcdef"
+    po: stream := stream$primary_output()
+    edges: sequence[edge] := sequence[edge]$[
+        edge${from: 1, to: 2, cost: 7}, edge${from: 1, to: 3, cost: 9},
+        edge${from: 1, to: 6, cost: 14}, edge${from: 2, to: 3, cost: 10},
+        edge${from: 2, to: 4, cost: 15}, edge${from: 3, to: 4, cost: 11},
+        edge${from: 3, to: 6, cost: 2}, edge${from: 4, to: 5, cost: 6},
+        edge${from: 5, to: 6, cost: 9}]
+    tree: array[edge] := dijkstra(6, edges, 1)
+    stream$putl(po, "Shortest path tree from a (edge and distance):")
+    for e: edge in array[edge]$elements(tree) do
+        stream$putl(po, "  " || string$c2s(names[e.from]) || " -> " || string$c2s(names[e.to]) ||
+                        "  " || int$unparse(e.cost))
+        end
+    stream$putl(po, "")
+    stream$putl(po, path(tree, names, 5))
+    stream$putl(po, path(tree, names, 6))
+    end start_up

@@ -1,0 +1,103 @@
+% Rosetta Code: Jaro-Winkler distance
+% https://rosettacode.org/wiki/Jaro-Winkler_distance
+% Lists the words of unixdict.txt (read from the current directory) closest
+% to each misspelled word, nearest first, with the Jaro-Winkler distance.
+% The distance is a fraction num/den computed exactly in integers, so the
+% comparisons are exact and the rounding to four places is correct; ties
+% keep the order of the dictionary. Follows the Wren solution.
+
+frac = struct[num, den: int]
+
+% Jaro similarity of s1 and s2 as (2 m^2 (n1 + n2) + (2m - t) n1 n2) /
+% (6 m n1 n2), with m matching characters and t of them out of place;
+% returns m = 0 when there are no matches.
+jaro = proc (s1, s2: string) returns (int, int, int)
+    n1: int := string$size(s1)
+    n2: int := string$size(s2)
+    if n1 = 0 cor n2 = 0 then return (0, 0, 1) end
+    window: int := int$max(n1, n2) / 2 - 1
+    used1: array[bool] := array[bool]$fill(1, n1, false)
+    used2: array[bool] := array[bool]$fill(1, n2, false)
+    m: int := 0
+    for i: int in int$from_to(1, n1) do
+        for k: int in int$from_to(int$max(1, i - window), int$min(n2, i + window)) do
+            if ~used2[k] cand s1[i] = s2[k] then
+                used1[i] := true
+                used2[k] := true
+                m := m + 1
+                break
+                end
+            end
+        end
+    if m = 0 then return (0, 0, 1) end
+    t: int := 0
+    k: int := 1
+    for i: int in int$from_to(1, n1) do
+        if used1[i] then
+            while ~used2[k] do k := k + 1 end
+            if s1[i] ~= s2[k] then t := t + 1 end
+            k := k + 1
+            end
+        end
+    return (m, 2 * m * m * (n1 + n2) + (2 * m - t) * n1 * n2, 6 * m * n1 * n2)
+    end jaro
+
+% 1 - (j + l/10 (1 - j)) = (10 - l)(1 - j) / 10 for the Jaro similarity j,
+% with l the number of equal characters among the first four.
+distance = proc (s, t: string) returns (frac)
+    l: int := 0
+    for i: int in int$from_to(1, int$min(4, int$min(string$size(s), string$size(t)))) do
+        if s[i] = t[i] then l := l + 1 end
+        end
+    m, n, d: int := jaro(s, t)
+    if m = 0 then return (frac${num: 10 - l, den: 10}) end
+    return (frac${num: (10 - l) * (d - n), den: 10 * d})
+    end distance
+
+less = proc (a, b: frac) returns (bool)
+    return (bigint$i2bi(a.num) * bigint$i2bi(b.den) < bigint$i2bi(b.num) * bigint$i2bi(a.den))
+    end less
+
+% The fraction rounded to four decimal places, half up.
+four_places = proc (f: frac) returns (string)
+    q: int := (2 * 10000 * f.num + f.den) / (2 * f.den)
+    s: string := int$unparse(q // 10000 + 10000)
+    return (int$unparse(q / 10000) || "." || string$rest(s, 2))
+    end four_places
+
+candidate = record[word: string, dist: frac]
+
+start_up = proc ()
+    misspelt = sequence[string]$["accomodate", "definately", "goverment", "occured",
+                                 "publically", "recieve", "seperate", "untill", "wich"]
+    po: stream := stream$primary_output()
+    words: array[string] := array[string]$new()
+    dict: stream := stream$open(file_name$parse("unixdict.txt"), "read")
+    while true do
+        w: string := stream$getl(dict)
+        if ~string$empty(w) then array[string]$addh(words, w) end
+        end except when end_of_file: end
+    stream$close(dict)
+    for ms: string in sequence[string]$elements(misspelt) do
+        close: array[candidate] := array[candidate]$new()
+        for w: string in array[string]$elements(words) do
+            d: frac := distance(ms, w)
+            if 20 * d.num < 3 * d.den then          % d < 0.15
+                % insertion in order; equal distances stay in dictionary order
+                c: candidate := candidate${word: w, dist: d}
+                array[candidate]$addh(close, c)
+                i: int := array[candidate]$high(close)
+                while i > 1 cand less(d, close[i - 1].dist) do
+                    close[i] := close[i - 1]
+                    i := i - 1
+                    end
+                close[i] := c
+                end
+            end
+        stream$putl(po, "Misspelt word: " || ms || ":")
+        for i: int in int$from_to(1, int$min(6, array[candidate]$size(close))) do
+            stream$putl(po, four_places(close[i].dist) || " " || close[i].word)
+            end
+        stream$putl(po, "")
+        end
+    end start_up

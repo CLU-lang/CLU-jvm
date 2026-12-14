@@ -1,0 +1,127 @@
+% Rosetta Code: SHA-1
+% https://rosettacode.org/wiki/SHA-1
+% SHA-1 (FIPS 180-4) from scratch. A 32-bit word is kept as two 16-bit
+% halves, so the additions modulo 2^32 never overflow an int and the
+% program gives the same results with 32-bit and with 64-bit integers.
+% The bit operations come from useful.lib.
+
+word = struct[hi, lo: int]
+
+mask = 65535
+
+w = proc (hi, lo: int) returns (word)
+    return (word${hi: hi, lo: lo})
+    end w
+
+add = proc (a, b: word) returns (word)
+    lo: int := a.lo + b.lo
+    hi: int := (a.hi + b.hi + lo / 65536) // 65536
+    return (w(hi, lo // 65536))
+    end add
+
+band = proc (a, b: word) returns (word)
+    return (w(i_and(a.hi, b.hi), i_and(a.lo, b.lo)))
+    end band
+
+bor = proc (a, b: word) returns (word)
+    return (w(i_or(a.hi, b.hi), i_or(a.lo, b.lo)))
+    end bor
+
+bxor = proc (a, b: word) returns (word)
+    return (w(i_xor(a.hi, b.hi), i_xor(a.lo, b.lo)))
+    end bxor
+
+bnot = proc (a: word) returns (word)
+    return (w(i_and(i_not(a.hi), mask), i_and(i_not(a.lo), mask)))
+    end bnot
+
+% Rotate left by n bits, 0 <= n < 32.
+rotl = proc (a: word, n: int) returns (word)
+    hi: int := a.hi
+    lo: int := a.lo
+    if n >= 16 then
+        hi, lo := lo, hi
+        n := n - 16
+        end
+    if n = 0 then return (w(hi, lo)) end
+    return (w((hi * 2 ** n) // 65536 + lo / 2 ** (16 - n),
+              (lo * 2 ** n) // 65536 + hi / 2 ** (16 - n)))
+    end rotl
+
+hex = proc (a: word) returns (string)
+    digits: string := "0123456789abcdef"
+    s: string := ""
+    for h: int in sequence[int]$elements(sequence[int]$[a.hi, a.lo]) do
+        for k: int in int$from_to_by(3, 0, -1) do
+            s := s || string$c2s(digits[(h / 16 ** k) // 16 + 1])
+            end
+        end
+    return (s)
+    end hex
+
+sha1 = proc (message: string) returns (string)
+    % the message bytes, a 1 bit, zeros, and the bit length (64 bits)
+    bytes: array[int] := array[int]$new()
+    for c: char in string$chars(message) do array[int]$addh(bytes, char$c2i(c)) end
+    bits: int := 8 * array[int]$size(bytes)
+    array[int]$addh(bytes, 128)
+    while array[int]$size(bytes) // 64 ~= 56 do array[int]$addh(bytes, 0) end
+    for k: int in int$from_to_by(7, 0, -1) do
+        if k >= 4 then array[int]$addh(bytes, 0)
+        else array[int]$addh(bytes, (bits / 256 ** k) // 256)
+        end
+        end
+    h: array[word] := array[word]$[w(26437, 8961), w(61389, 43913), w(39098, 56574),
+                                   w(4146, 21622), w(50130, 57840)]
+    k: sequence[word] := sequence[word]$[w(23170, 31129), w(28377, 60321),
+                                         w(36635, 48348), w(51810, 49622)]
+    for block: int in int$from_to_by(1, array[int]$size(bytes), 64) do
+        ws: array[word] := array[word]$new()
+        for t: int in int$from_to(0, 15) do
+            i: int := block + 4 * t
+            array[word]$addh(ws, w(256 * bytes[i] + bytes[i + 1], 256 * bytes[i + 2] + bytes[i + 3]))
+            end
+        for t: int in int$from_to(16, 79) do
+            array[word]$addh(ws, rotl(bxor(bxor(ws[t - 2], ws[t - 7]), bxor(ws[t - 13], ws[t - 15])), 1))
+            end
+        a: word := h[1]
+        b: word := h[2]
+        c: word := h[3]
+        d: word := h[4]
+        e: word := h[5]
+        for t: int in int$from_to(0, 79) do
+            f: word
+            if t < 20 then f := bor(band(b, c), band(bnot(b), d))
+            elseif t < 40 then f := bxor(bxor(b, c), d)
+            elseif t < 60 then f := bor(bor(band(b, c), band(b, d)), band(c, d))
+            else f := bxor(bxor(b, c), d)
+            end
+            temp: word := add(add(add(rotl(a, 5), f), add(e, k[t / 20 + 1])), ws[t + 1])
+            e := d
+            d := c
+            c := rotl(b, 30)
+            b := a
+            a := temp
+            end
+        h[1] := add(h[1], a)
+        h[2] := add(h[2], b)
+        h[3] := add(h[3], c)
+        h[4] := add(h[4], d)
+        h[5] := add(h[5], e)
+        end
+    digest: string := ""
+    for x: word in array[word]$elements(h) do digest := digest || hex(x) end
+    return (digest)
+    end sha1
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a1000: string := ""
+    for i: int in int$from_to(1, 1000) do a1000 := a1000 || "a" end
+    for s: string in sequence[string]$elements(sequence[string]$["Rosetta Code", "", "abc",
+            "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", a1000]) do
+        shown: string := s
+        if string$size(s) > 60 then shown := "a" || " x 1000" end
+        stream$putl(po, sha1(s) || "  \"" || shown || "\"")
+        end
+    end start_up

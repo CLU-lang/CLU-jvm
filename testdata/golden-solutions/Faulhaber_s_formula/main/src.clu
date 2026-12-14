@@ -1,0 +1,84 @@
+% Rosetta Code: Faulhaber's formula
+% https://rosettacode.org/wiki/Faulhaber%27s_formula
+% Same output as the Java solution. With the Bernoulli numbers B(j)
+% (B(1) = -1/2, from the Akiyama-Tanigawa algorithm),
+%     1^p + ... + n^p = 1/(p+1) * sum (-1)^j C(p+1, j) B(j) n^(p+1-j)
+% for j = 0 .. p, computed with exact fractions.
+
+frac = struct[n, d: int]    % d > 0, in lowest terms
+
+gcd = proc (a, b: int) returns (int)
+    a := int$abs(a)
+    b := int$abs(b)
+    while b ~= 0 do a, b := b, a // b end
+    return (a)
+    end gcd
+
+make = proc (n, d: int) returns (frac)
+    if d < 0 then n, d := -n, -d end
+    g: int := gcd(n, d)
+    if g = 0 then g := 1 end
+    return (frac${n: n / g, d: d / g})
+    end make
+
+sub = proc (a, b: frac) returns (frac)
+    return (make(a.n * b.d - b.n * a.d, a.d * b.d))
+    end sub
+
+mul = proc (a, b: frac) returns (frac)
+    return (make(a.n * b.n, a.d * b.d))
+    end mul
+
+% B(0) .. B(n) by the Akiyama-Tanigawa algorithm (it gives B(1) = +1/2).
+bernoulli = proc (n: int) returns (array[frac])
+    b: array[frac] := array[frac]$new()
+    array[frac]$set_low(b, 0)
+    a: array[frac] := array[frac]$new()
+    array[frac]$set_low(a, 0)
+    for m: int in int$from_to(0, n) do
+        array[frac]$addh(a, make(1, m + 1))
+        for j: int in int$from_to_by(m, 1, -1) do
+            a[j - 1] := mul(make(j, 1), sub(a[j - 1], a[j]))
+            end
+        array[frac]$addh(b, a[0])
+        end
+    if n >= 1 then b[1] := make(-1, 2) end
+    return (b)
+    end bernoulli
+
+binomial = proc (n, k: int) returns (int)
+    r: int := 1
+    for i: int in int$from_to(1, k) do r := r * (n - k + i) / i end
+    return (r)
+    end binomial
+
+faulhaber = proc (p: int, b: array[frac]) returns (string)
+    s: string := ""
+    for j: int in int$from_to(0, p) do
+        c: frac := mul(make(binomial(p + 1, j), p + 1), b[j])
+        if j // 2 = 1 then c := make(-c.n, c.d) end
+        if c.n = 0 then continue end
+        power: int := p + 1 - j
+        if string$empty(s) then
+            if c.n < 0 then s := "-" end
+        elseif c.n < 0 then s := s || " - "
+        else s := s || " + "
+        end
+        m: int := int$abs(c.n)
+        if m ~= 1 cor c.d ~= 1 then
+            s := s || int$unparse(m)
+            if c.d ~= 1 then s := s || "/" || int$unparse(c.d) end
+            end
+        s := s || "n"
+        if power > 1 then s := s || "^" || int$unparse(power) end
+        end
+    return (s)
+    end faulhaber
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    b: array[frac] := bernoulli(9)
+    for p: int in int$from_to(0, 9) do
+        stream$putl(po, int$unparse(p) || " : " || faulhaber(p, b))
+        end
+    end start_up

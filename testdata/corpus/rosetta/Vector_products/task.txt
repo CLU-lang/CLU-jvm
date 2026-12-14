@@ -1,0 +1,2 @@
+Vector products
+https://rosettacode.org/wiki/Vector_products

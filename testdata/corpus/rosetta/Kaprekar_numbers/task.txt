@@ -1,0 +1,2 @@
+Kaprekar numbers
+https://rosettacode.org/wiki/Kaprekar_numbers

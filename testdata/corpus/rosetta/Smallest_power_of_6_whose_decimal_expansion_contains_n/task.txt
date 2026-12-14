@@ -1,0 +1,2 @@
+Smallest power of 6 whose decimal expansion contains n
+https://rosettacode.org/wiki/Smallest_power_of_6_whose_decimal_expansion_contains_n

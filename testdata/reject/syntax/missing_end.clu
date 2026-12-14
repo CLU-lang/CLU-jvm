@@ -1,0 +1,4 @@
+% Every routine ends with end (appendix I).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "hi")   % error

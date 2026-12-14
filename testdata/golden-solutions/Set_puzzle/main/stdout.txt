@@ -1,0 +1,71 @@
+DEALT 9 CARDS (deal 75):
+
+green, three, diamond, striped
+green, three, squiggle, striped
+purple, one, diamond, striped
+purple, one, squiggle, open
+purple, two, diamond, open
+purple, two, squiggle, open
+red, one, oval, solid
+red, two, squiggle, solid
+red, three, diamond, solid
+
+CONTAINING 4 SETS:
+
+green, three, diamond, striped
+purple, two, squiggle, open
+red, one, oval, solid
+
+green, three, squiggle, striped
+purple, one, squiggle, open
+red, two, squiggle, solid
+
+green, three, squiggle, striped
+purple, two, diamond, open
+red, one, oval, solid
+
+red, one, oval, solid
+red, two, squiggle, solid
+red, three, diamond, solid
+
+DEALT 12 CARDS (deal 43):
+
+green, one, squiggle, open
+green, three, diamond, open
+purple, one, squiggle, solid
+purple, one, oval, solid
+purple, two, diamond, open
+purple, two, oval, open
+purple, two, squiggle, open
+purple, three, squiggle, open
+purple, three, diamond, striped
+purple, three, squiggle, striped
+red, two, squiggle, striped
+red, three, squiggle, solid
+
+CONTAINING 6 SETS:
+
+green, three, diamond, open
+purple, one, oval, solid
+red, two, squiggle, striped
+
+purple, one, squiggle, solid
+purple, two, oval, open
+purple, three, diamond, striped
+
+purple, one, squiggle, solid
+purple, two, squiggle, open
+purple, three, squiggle, striped
+
+purple, one, oval, solid
+purple, two, diamond, open
+purple, three, squiggle, striped
+
+purple, one, oval, solid
+purple, two, squiggle, open
+purple, three, diamond, striped
+
+purple, two, diamond, open
+purple, two, oval, open
+purple, two, squiggle, open
+

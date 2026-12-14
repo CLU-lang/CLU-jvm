@@ -1,0 +1,100 @@
+% Rosetta Code: Peaceful chess queen armies
+% https://rosettacode.org/wiki/Peaceful_chess_queen_armies
+% Same output as the Java solution, the same search. White queens are
+% placed one square after the other; board[p] counts the white queens that
+% attack square p (a white queen is -1 - count), so the free squares left
+% for the black army are known at every step, and a branch stops as soon as
+% fewer than nq remain. The black queens go on the first free squares.
+
+peaceful = cluster is create, place, show
+    rep = record[w: int, attacks: array[array[int]], board: array[int]]
+
+    % attacks[p]: p and every square a queen on p attacks
+    create = proc (w: int) returns (cvt)
+        attacks: array[array[int]] := array[array[int]]$new()
+        array[array[int]]$set_low(attacks, 0)
+        for p: int in int$from_to(0, w * w - 1) do
+            row: int := p / w
+            col: int := p // w
+            a: array[int] := array[int]$[p]
+            for di: int in int$from_to(-1, 1) do
+                for dj: int in int$from_to(-1, 1) do
+                    if di = 0 cand dj = 0 then continue end
+                    l: int := 1
+                    while true do
+                        i: int := row + l * di
+                        j: int := col + l * dj
+                        if i < 0 cor i >= w cor j < 0 cor j >= w then break end
+                        array[int]$addh(a, i * w + j)
+                        l := l + 1
+                        end
+                    end
+                end
+            array[array[int]]$addh(attacks, a)
+            end
+        return (rep${w: w, attacks: attacks, board: array[int]$fill(0, w * w, 0)})
+        end create
+
+    place = proc (q: cvt, nq: int) returns (bool)
+        return (place_from(q, nq, 0, 0, q.w * q.w))
+        end place
+
+    place_from = proc (q: rep, nq, depth, pos, available: int) returns (bool)
+        if depth = nq then return (true) end
+        for p: int in int$from_to(pos, q.w * q.w - 1) do
+            attacked: int := 0
+            for v: int in array[int]$elements(q.attacks[p]) do
+                if q.board[v] >= 0 then
+                    if q.board[v] = 0 then attacked := attacked + 1 end
+                    q.board[v] := q.board[v] + 1
+                    end
+                end
+            if available - attacked >= nq then
+                q.board[p] := -1 - q.board[p]
+                if place_from(q, nq, depth + 1, p + 1, available - attacked) then return (true) end
+                q.board[p] := -1 - q.board[p]
+                end
+            for v: int in array[int]$elements(q.attacks[p]) do
+                if q.board[v] > 0 then q.board[v] := q.board[v] - 1 end
+                end
+            end
+        return (false)
+        end place_from
+
+    show = proc (q: cvt, nq: int, po: stream)
+        black: int := 0
+        w: int := q.w
+        for i: int in int$from_to(0, w * w - 1) do
+            if i // w = 0 then stream$puts(po, "\n    ") end
+            b: int := q.board[i]
+            if b < 0 then stream$puts(po, "W ")
+            elseif b = 0 cand black < nq then
+                stream$puts(po, "B ")
+                black := black + 1
+            elseif (i / w + i // w) // 2 ~= 0 then stream$puts(po, "o ")
+            else stream$puts(po, ". ")
+            end
+            end
+        stream$putl(po, "")
+        end show
+    end peaceful
+
+make_board = proc (po: stream, w, nq: int) returns (bool)
+    stream$puts(po, "\nSize " || int$unparse(w) || " board, " || int$unparse(nq) || " queens:")
+    q: peaceful := peaceful$create(w)
+    if peaceful$place(q, nq) then
+        peaceful$show(q, nq, po)
+        return (true)
+        end
+    stream$putl(po, " No solution.")
+    return (false)
+    end make_board
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    make_board(po, 5, 4)
+    for size: int in int$from_to(8, 9) do
+        nq: int := size
+        while make_board(po, size, nq) do nq := nq + 1 end
+        end
+    end start_up

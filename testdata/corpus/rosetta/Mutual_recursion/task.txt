@@ -1,0 +1,2 @@
+Mutual recursion
+https://rosettacode.org/wiki/Mutual_recursion

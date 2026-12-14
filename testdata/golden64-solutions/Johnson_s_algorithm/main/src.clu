@@ -1,0 +1,86 @@
+% Rosetta Code: Johnson's algorithm
+% https://rosettacode.org/wiki/Johnson%27s_algorithm
+% Johnson's algorithm on the test graph of the Python solution: a new
+% vertex with zero-weight edges to all others, Bellman-Ford from it for the
+% potentials h, reweighting w'(u, v) = w(u, v) + h(u) - h(v) >= 0, and
+% Dijkstra from every vertex (with a simple O(V^2) selection, which suits
+% small graphs).
+
+edge = struct[u, v, w: int]
+
+inf = 1000000000
+
+bellman_ford = proc (n: int, edges: array[edge], source: int) returns (array[int])
+               signals (negative_cycle)
+    dist: array[int] := array[int]$fill(0, n, inf)
+    dist[source] := 0
+    for k: int in int$from_to(1, n - 1) do
+        for e: edge in array[edge]$elements(edges) do
+            if dist[e.u] < inf cand dist[e.u] + e.w < dist[e.v] then dist[e.v] := dist[e.u] + e.w end
+            end
+        end
+    for e: edge in array[edge]$elements(edges) do
+        if dist[e.u] < inf cand dist[e.u] + e.w < dist[e.v] then signal negative_cycle end
+        end
+    return (dist)
+    end bellman_ford
+
+dijkstra = proc (n: int, adj: array[array[edge]], source: int) returns (array[int])
+    dist: array[int] := array[int]$fill(0, n, inf)
+    done: array[bool] := array[bool]$fill(0, n, false)
+    dist[source] := 0
+    for k: int in int$from_to(1, n) do
+        u: int := -1
+        for i: int in int$from_to(0, n - 1) do
+            if ~done[i] cand dist[i] < inf cand (u < 0 cor dist[i] < dist[u]) then u := i end
+            end
+        if u < 0 then break end
+        done[u] := true
+        for e: edge in array[edge]$elements(adj[u]) do
+            if dist[u] + e.w < dist[e.v] then dist[e.v] := dist[u] + e.w end
+            end
+        end
+    return (dist)
+    end dijkstra
+
+johnson = proc (n: int, edges: array[edge]) returns (array[array[int]]) signals (negative_cycle)
+    augmented: array[edge] := array[edge]$copy(edges)
+    for v: int in int$from_to(0, n - 1) do array[edge]$addh(augmented, edge${u: n, v: v, w: 0}) end
+    h: array[int] := bellman_ford(n + 1, augmented, n) resignal negative_cycle
+    adj: array[array[edge]] := array[array[edge]]$new()
+    array[array[edge]]$set_low(adj, 0)
+    for v: int in int$from_to(0, n - 1) do array[array[edge]]$addh(adj, array[edge]$new()) end
+    for e: edge in array[edge]$elements(edges) do
+        array[edge]$addh(adj[e.u], edge${u: e.u, v: e.v, w: e.w + h[e.u] - h[e.v]})
+        end
+    d: array[array[int]] := array[array[int]]$new()
+    for u: int in int$from_to(0, n - 1) do
+        row: array[int] := dijkstra(n, adj, u)
+        for v: int in int$from_to(0, n - 1) do
+            if row[v] < inf then row[v] := row[v] - h[u] + h[v] end
+            end
+        array[array[int]]$addh(d, row)
+        end
+    return (d)
+    end johnson
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    edges: array[edge] := array[edge]$[edge${u: 0, v: 1, w: -5}, edge${u: 0, v: 2, w: 2},
+                                       edge${u: 0, v: 3, w: 3}, edge${u: 1, v: 2, w: 4},
+                                       edge${u: 2, v: 3, w: 1}]
+    stream$putl(po, "All-pairs shortest paths:")
+    for row: array[int] in array[array[int]]$elements(johnson(4, edges)) do
+        line: string := "["
+        for v: int in array[int]$indexes(row) do
+            if v > 0 then line := line || ", " end
+            if row[v] >= inf then line := line || "'INF'" else line := line || int$unparse(row[v]) end
+            end
+        stream$putl(po, line || "]")
+        end
+    stream$putl(po, "")
+    stream$putl(po, "With a negative cycle (2 -> 3 -> 2):")
+    array[edge]$addh(edges, edge${u: 3, v: 2, w: -2})
+    johnson(4, edges)
+       except when negative_cycle: stream$putl(po, "The graph has a negative cycle.") end
+    end start_up

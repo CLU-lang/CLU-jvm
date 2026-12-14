@@ -1,0 +1,83 @@
+% Bit operations and hashes of useful.lib with a 64-bit int: i_and, i_or,
+% i_xor, i_not, i_shift, i_rotate, i_get, i_set, i_get1, i_set1, i_first1,
+% i_last1, hash_int.
+
+start_up = proc ()
+    ai = array[int]
+    po: stream := stream$primary_output()
+    least: int := -9223372036854775807 - 1
+    vals: ai := ai$[0, 1, -1, 2, 3, 5, 12, 255, -256, 1000, -1000, 65535,
+                    1073741824, 2147483647, -2147483648, 2147483648,
+                    4294967295, 4294967296, 1099511627776, -1099511627776,
+                    6148914691236517205, -6148914691236517206,
+                    9223372036854775807, least, 1431655765, -1431655766]
+    counts: ai := ai$[-40, -33, -32, -31, -16, -5, -1, 0, 1, 5, 16, 30, 31,
+                      32, 33, 40, 63, 64, 65]
+    for i: int in ai$elements(vals) do
+        stream$putl(po, "i = " || int$unparse(i))
+        stream$puts(po, "  not " || int$unparse(i_not(i)))
+        stream$puts(po, " first1 " || first1(i) || " last1 " || last1(i))
+        stream$putl(po, "")
+        for j: int in ai$elements(vals) do
+            stream$putl(po, "  j " || int$unparse(j) || ": and " ||
+                        int$unparse(i_and(i, j)) || " or " ||
+                        int$unparse(i_or(i, j)) || " xor " ||
+                        int$unparse(i_xor(i, j)) || " hash_int " ||
+                        hashi(i, j))
+            end
+        for c: int in ai$elements(counts) do
+            stream$putl(po, "  c " || int$unparse(c) || ": shift " ||
+                        shift(i, c) || " rotate " ||
+                        int$unparse(i_rotate(i, c)) || " get1 " || get1(i, c) ||
+                        " set1 " || set1(i, c, true) || " " || set1(i, c, false))
+            end
+        for b: int in ai$elements(ai$[-1, 0, 1, 3, 7, 15, 30, 31, 32]) do
+            for n: int in ai$elements(ai$[-1, 0, 1, 2, 4, 8, 31, 32, 33]) do
+                stream$putl(po, "  b " || int$unparse(b) || " n " ||
+                            int$unparse(n) || ": get " || get(i, b, n) ||
+                            " set " || set(i, b, n, 1431655765) || " " ||
+                            set(i, b, n, -1))
+                end
+            end
+        end
+    end start_up
+
+first1 = proc (i: int) returns (string)
+    return(int$unparse(i_first1(i)))
+       except others (s: string): return("!" || s) end
+    end first1
+
+last1 = proc (i: int) returns (string)
+    return(int$unparse(i_last1(i)))
+       except others (s: string): return("!" || s) end
+    end last1
+
+hashi = proc (i, j: int) returns (string)
+    return(int$unparse(hash_int(i, j)))
+       except others (s: string): return("!" || s) end
+    end hashi
+
+shift = proc (i, c: int) returns (string)
+    return(int$unparse(i_shift(i, c)))
+       except others (s: string): return("!" || s) end
+    end shift
+
+get1 = proc (i, c: int) returns (string)
+    if i_get1(i, c) then return("t") else return("f") end
+       except others (s: string): return("!" || s) end
+    end get1
+
+set1 = proc (i, c: int, b: bool) returns (string)
+    return(int$unparse(i_set1(i, c, b)))
+       except others (s: string): return("!" || s) end
+    end set1
+
+get = proc (i, b, n: int) returns (string)
+    return(int$unparse(i_get(i, b, n)))
+       except others (s: string): return("!" || s) end
+    end get
+
+set = proc (i, b, n, v: int) returns (string)
+    return(int$unparse(i_set(i, b, n, v)))
+       except others (s: string): return("!" || s) end
+    end set

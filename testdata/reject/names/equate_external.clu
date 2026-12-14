@@ -1,0 +1,13 @@
+% An equate cannot have the name of a routine used earlier in the module (PCLU).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(f(1)))
+    begin
+        f = 3   % error
+        stream$putl(po, int$unparse(f))
+        end
+    end start_up
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f

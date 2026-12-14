@@ -1,0 +1,2 @@
+Bulls and cows
+https://rosettacode.org/wiki/Bulls_and_cows

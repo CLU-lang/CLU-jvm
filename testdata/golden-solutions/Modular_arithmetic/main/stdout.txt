@@ -1,0 +1,13 @@
+f(x) = x^100 + x + 1
+
+On modular integers:
+f(ModInt(10, 13)) = ModInt(1, 13)
+f(ModInt(2, 7)) = ModInt(5, 7)
+f(ModInt(3, 1000)) = ModInt(5, 1000)
+f(ModInt(12345, 32749)) = ModInt(30449, 32749)
+
+The same function on int:
+f(0) = 1
+f(1) = 3
+f(-1) = 1
+f(10) = overflow

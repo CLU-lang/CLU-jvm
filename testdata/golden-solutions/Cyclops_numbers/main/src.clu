@@ -1,0 +1,119 @@
+% Rosetta Code: Cyclops numbers
+% https://rosettacode.org/wiki/Cyclops_numbers
+% A cyclops number has k nonzero digits, a zero, and k nonzero digits. The
+% numbers are generated in order from their two halves instead of testing
+% every number; primes are tested by trial division by the primes up to
+% the square root. Output as in the Java solution.
+
+% The k-digit numbers without a zero digit, in increasing order.
+zero_free = iter (k: int) yields (int)
+    if k = 0 then
+        yield (0)
+        return
+        end
+    d: array[int] := array[int]$fill(1, k, 1)
+    while true do
+        n: int := 0
+        for x: int in array[int]$elements(d) do n := n * 10 + x end
+        yield (n)
+        i: int := k
+        while i > 0 cand d[i] = 9 do
+            d[i] := 1
+            i := i - 1
+            end
+        if i = 0 then return end
+        d[i] := d[i] + 1
+        end
+    end zero_free
+
+% The cyclops numbers in increasing order, with their halves.
+cyclops = iter () yields (int, int, int, int)
+    k: int := 0
+    while true do
+        scale: int := 10 ** k
+        for left: int in zero_free(k) do
+            for right: int in zero_free(k) do
+                yield (left * scale * 10 + right, left, right, scale)
+                end
+            end
+        k := k + 1
+        end
+    end cyclops
+
+primes_upto = proc (n: int) returns (array[int])
+    composite: array[bool] := array[bool]$fill(0, n + 1, false)
+    ps: array[int] := array[int]$new()
+    for i: int in int$from_to(2, n) do
+        if ~composite[i] then
+            array[int]$addh(ps, i)
+            for j: int in int$from_to_by(i * i, n, i) do composite[j] := true end
+            end
+        end
+    return (ps)
+    end primes_upto
+
+is_prime = proc (n: int, ps: array[int]) returns (bool)
+    if n < 2 then return (false) end
+    for p: int in array[int]$elements(ps) do
+        if p * p > n then return (true) end
+        if n // p = 0 then return (n = p) end
+        end
+    return (true)
+    end is_prime
+
+reverse = proc (n: int) returns (int)
+    r: int := 0
+    while n > 0 do
+        r := r * 10 + n // 10
+        n := n / 10
+        end
+    return (r)
+    end reverse
+
+% Collects the first 50 numbers of a kind and the first one beyond ten
+% million, with its zero-based index.
+kind = record[first: array[int], count: int, beyond: int, index: int]
+
+note = proc (k: kind, n: int)
+    if array[int]$size(k.first) < 50 then array[int]$addh(k.first, n) end
+    if k.beyond = 0 cand n > 10000000 then
+        k.beyond := n
+        k.index := k.count
+        end
+    k.count := k.count + 1
+    end note
+
+show = proc (po: stream, title, name: string, k: kind, width: int)
+    stream$putl(po, "The first 50 " || title || ":")
+    for i: int in int$from_to(1, 50) do
+        s: string := int$unparse(k.first[i])
+        stream$puts(po, string$substr("         ", 1, width - string$size(s)) || s)
+        if i // 10 = 0 then stream$putl(po, "") end
+        end
+    stream$putl(po, "")
+    stream$putl(po, "The first " || name || " greater than ten million is " ||
+                    int$unparse(k.beyond) || " at zero based index " || int$unparse(k.index))
+    stream$putl(po, "")
+    end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    ps: array[int] := primes_upto(11000)
+    plain: kind := kind${first: array[int]$new(), count: 0, beyond: 0, index: 0}
+    prime: kind := kind${first: array[int]$new(), count: 0, beyond: 0, index: 0}
+    blind: kind := kind${first: array[int]$new(), count: 0, beyond: 0, index: 0}
+    palin: kind := kind${first: array[int]$new(), count: 0, beyond: 0, index: 0}
+    for n, left, right, scale: int in cyclops() do
+        note(plain, n)
+        if is_prime(n, ps) then
+            note(prime, n)
+            if is_prime(left * scale + right, ps) then note(blind, n) end
+            if reverse(left) = right then note(palin, n) end
+            end
+        if palin.beyond > 0 cand blind.beyond > 0 cand prime.beyond > 0 then break end
+        end
+    show(po, "Cyclops numbers", "cyclops number", plain, 6)
+    show(po, "prime Cyclops numbers", "prime cyclops number", prime, 7)
+    show(po, "blind prime Cyclops numbers", "blind prime cyclops number", blind, 7)
+    show(po, "palindromic prime Cyclops numbers", "palindromic prime cyclops number", palin, 9)
+    end start_up

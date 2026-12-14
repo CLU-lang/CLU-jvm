@@ -1,0 +1,6 @@
+{
+ "test": "lib64_print",
+ "source": "oracle64-jon (scripts/make_lib_tests.py)",
+ "note": "int$print with a 64-bit int",
+ "exit_status": 0
+}

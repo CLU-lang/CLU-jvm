@@ -1,0 +1,163 @@
+
+<syntaxhighlight lang="clu">% If a word has no repeated consonants, return the amount
+% of consonants. If it does have repeated consonants, return
+% -1.
+consonants = proc (word: string) returns (int)
+    own vowels: string := "aeiou" % shorter than listing all consonants
+    letters: array[int] := array[int]$fill(0,26,0)
+    
+    for c: char in string$chars(word) do
+        if string$indexc(c,vowels) ~= 0 then continue end
+        if c<'a' cor c>'z' then continue end
+        i: int := char$c2i(c) - char$c2i('a')
+        letters[i] := letters[i] + 1
+    end
+    
+    total: int := 0
+    for i: int in array[int]$elements(letters) do
+        if i>1 then return(-1) end
+        total := total + i
+    end
+    return(total)
+end consonants
+
+start_up = proc ()
+    dictfile: file_name := file_name$parse("unixdict.txt")
+    dict: stream := stream$open(dictfile, "read")
+
+    words: array[array[string]] := 
+        array[array[string]]$fill_copy(0,10,array[string]$[])
+    
+    while true do
+        word: string := stream$getl(dict)
+        if string$size(word) <= 10 then continue end
+        n: int := consonants(word)
+        array[string]$addh(words[n], word)
+        except when bounds: end 
+    end
+    except when end_of_file: 
+        stream$close(dict)
+    end
+    
+    po: stream := stream$primary_output()
+    for word_list: array[string] in array[array[string]]$elements(words) do
+        if array[string]$empty(word_list) then continue end
+        size: int := array[string]$size(word_list)
+        cons: int := consonants(array[string]$bottom(word_list))
+        stream$putl(po, int$unparse(cons) || " consonants - " 
+                || int$unparse(size) || " words:")
+        col: int := 0
+        for word: string in array[string]$elements(word_list) do
+            stream$putleft(po, word, 20)
+            col := col + 1
+            if col = 4 then
+                stream$putl(po, "")
+                col := 0
+            end
+        end
+        if col ~= 0 then stream$putl(po, "") end
+        stream$putl(po, "") 
+    end
+end start_up</syntaxhighlight>
+{{out}}
+<pre style='height:100ex;'>4 consonants - 3 words:
+audiovisual         bourgeoisie         onomatopoeia
+
+5 consonants - 22 words:
+acquisition         acquisitive         acrimonious         ceremonious
+deleterious         diatomaceous        egalitarian         equilibrate
+equilibrium         equinoctial         expeditious         hereinabove
+homogeneous         inequitable         injudicious         inoperative
+inquisitive         interviewee         leeuwenhoek         onomatopoeic
+radioactive         requisition
+
+6 consonants - 152 words:
+aboveground         advantageous        adventurous         aerodynamic
+anglophobia         anisotropic         archipelago         automorphic
+baltimorean         beneficiary         borosilicate        cabinetmake
+californium         codetermine         coextensive         comparative
+compilation         composition         confabulate         confederate
+considerate         consolidate         counterpoise        countervail
+decisionmake        declamation         declaration         declarative
+deemphasize         deformation         deliverance         demountable
+denumerable         deoxyribose         depreciable         deprivation
+destabilize         diagnosable         diamagnetic         dichotomize
+dichotomous         disambiguate        eigenvector         elizabethan
+encapsulate         enforceable         ephemerides         epidemiology
+evolutionary        exceptional         exclamation         exercisable
+exhaustible         exoskeleton         expenditure         experiential
+exploration         fluorescein         geometrician        hemosiderin
+hereinbelow         hermeneutic         heterogamous        heterogeneous
+heterosexual        hexadecimal         hexafluoride        homebuilder
+homogeneity         housebroken         icosahedral         icosahedron
+impersonate         imprecision         improvisate         inadvisable
+increasable         incredulous         indivisible         indomitable
+ineradicable        inescapable         inestimable         inexcusable
+infelicitous        informatica         informative         inseparable
+insuperable         ionospheric         justiciable         kaleidescope
+kaleidoscope        legerdemain         liquefaction        loudspeaker
+machinelike         magisterial         maladaptive         mantlepiece
+manufacture         masterpiece         meetinghouse        meteorology
+minesweeper         ministerial         multifarious        musculature
+observation         patrimonial         peasanthood         pediatrician
+persecution         pertinacious        picturesque         planetarium
+pleistocene         pomegranate         predominate         prejudicial
+prohibition         prohibitive         prolegomena         prosecution
+provisional         provocation         publication         quasiperiodic
+reclamation         religiosity         renegotiable        residential
+rooseveltian        safekeeping         saloonkeeper        serviceable
+speedometer         subrogation         sulfonamide         superficial
+superlative         teaspoonful         trapezoidal         tridiagonal
+troublesome         vainglorious        valediction         venturesome
+vermiculite         vocabularian        warehouseman        wisenheimer
+
+7 consonants - 130 words:
+acknowledge         algorithmic         alphanumeric        ambidextrous
+amphibology         anchoritism         atmospheric         autobiography
+bakersfield         bartholomew         bidirectional       bloodstream
+boardinghouse       cartilaginous       centrifugal         chamberlain
+charlemagne         clairvoyant         combinatorial       compensable
+complaisant         conflagrate         conglomerate        conquistador
+consumptive         convertible         cosmopolitan        counterflow
+countryside         countrywide         declamatory         decomposable
+decomposition       deliquescent        description         descriptive
+dilogarithm         discernible         discriminate        disturbance
+documentary         earthmoving         encephalitis        endothermic
+epistemology        everlasting         exchangeable        exclamatory
+exclusionary        exculpatory         explanatory         extemporaneous
+extravaganza        filamentary         fluorescent         galvanometer
+geophysical         glycerinate         groundskeep         herpetology
+heterozygous        homebuilding        honeysuckle         hydrogenate
+hyperboloid         impenetrable        imperceivable       imperishable
+imponderable        impregnable         improvident         improvisation
+incomparable        incompatible        incomputable        incredulity
+indefatigable       indigestible        indisputable        inexhaustible
+inextricable        inhospitable        inscrutable         jurisdiction
+lawbreaking         leatherback         leatherneck         leavenworth
+logarithmic         loudspeaking        maidservant         malnourished
+marketplace         merchandise         methodology         misanthrope
+mitochondria        molybdenite         nearsighted         obfuscatory
+oceanography        palindromic         paradigmatic        paramagnetic
+perfectible         phraseology         politicking         predicament
+presidential        problematic         proclamation        promiscuity
+providential        purchasable         pythagorean         quasiparticle
+quicksilver         radiotelephone      sedimentary         selfadjoint
+serendipity         sovereignty         subjunctive         superfluity
+terminology         valedictorian       valedictory         verisimilitude
+vigilantism         voluntarism
+
+8 consonants - 39 words:
+administrable       anthropology        blameworthy         bluestocking
+boustrophedon       bricklaying         chemisorption       christendom
+claustrophobia      compensatory        comprehensive       counterexample
+demonstrable        disciplinary        discriminable       geochemistry
+hypertensive        indecipherable      indecomposable      indiscoverable
+lexicography        manslaughter        misanthropic        mockingbird
+monkeyflower        neuropathology      paralinguistic      pharmacology
+pitchblende         playwriting         shipbuilding        shortcoming
+springfield         stenography         stockholder         switchblade
+switchboard         switzerland         thunderclap
+
+9 consonants - 1 words:
+comprehensible</pre>
+

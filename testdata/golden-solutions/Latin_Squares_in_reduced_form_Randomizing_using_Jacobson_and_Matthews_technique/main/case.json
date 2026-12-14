@@ -1,0 +1,9 @@
+{
+ "task": "Latin Squares in reduced form/Randomizing using Jacobson and Matthews' technique",
+ "url": "https://rosettacode.org/wiki/Latin_Squares_in_reduced_form/Randomizing_using_Jacobson_and_Matthews%27_technique",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "009c7064c7044fc3edfd0ae5ac84307356230e75",
+ "exit_status": 0,
+ "seconds": 1.03
+}

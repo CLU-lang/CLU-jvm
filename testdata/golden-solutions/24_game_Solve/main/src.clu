@@ -1,0 +1,116 @@
+% Rosetta Code: 24 game/Solve
+% https://rosettacode.org/wiki/24_game/Solve
+% Tries every order of the four digits, every choice of three operators
+% and the five ways to place the brackets, with exact rational arithmetic,
+% and shows the first expression that gives 24.
+
+rat = struct[n, d: int]    % d > 0; d = 0 means undefined (division by zero)
+
+gcd = proc (a, b: int) returns (int)
+    a := int$abs(a)
+    b := int$abs(b)
+    while b ~= 0 do a, b := b, a // b end
+    return (a)
+    end gcd
+
+make = proc (n, d: int) returns (rat)
+    if d = 0 then return (rat${n: 0, d: 0}) end
+    if d < 0 then n, d := -n, -d end
+    g: int := gcd(n, d)
+    if g = 0 then g := 1 end
+    return (rat${n: n / g, d: d / g})
+    end make
+
+apply = proc (op: char, x, y: rat) returns (rat)
+    if x.d = 0 cor y.d = 0 then return (rat${n: 0, d: 0}) end
+    if op = '+' then return (make(x.n * y.d + y.n * x.d, x.d * y.d))
+    elseif op = '-' then return (make(x.n * y.d - y.n * x.d, x.d * y.d))
+    elseif op = '*' then return (make(x.n * y.n, x.d * y.d))
+    else return (make(x.n * y.d, x.d * y.n))
+    end
+    end apply
+
+% The expression for one bracket pattern, and its value.
+pattern = proc (k: int, a, b, c, d: int, o1, o2, o3: char) returns (string, rat)
+    ra: rat := make(a, 1)
+    rb: rat := make(b, 1)
+    rc: rat := make(c, 1)
+    rd: rat := make(d, 1)
+    sa: string := int$unparse(a)
+    sb: string := int$unparse(b)
+    sc: string := int$unparse(c)
+    sd: string := int$unparse(d)
+    p: string := " " || string$c2s(o1) || " "
+    q: string := " " || string$c2s(o2) || " "
+    r: string := " " || string$c2s(o3) || " "
+    if k = 1 then        % ((a o b) o c) o d
+        return ("((" || sa || p || sb || ")" || q || sc || ")" || r || sd,
+                apply(o3, apply(o2, apply(o1, ra, rb), rc), rd))
+    elseif k = 2 then    % (a o (b o c)) o d
+        return ("(" || sa || p || "(" || sb || q || sc || "))" || r || sd,
+                apply(o3, apply(o1, ra, apply(o2, rb, rc)), rd))
+    elseif k = 3 then    % (a o b) o (c o d)
+        return ("(" || sa || p || sb || ")" || q || "(" || sc || r || sd || ")",
+                apply(o2, apply(o1, ra, rb), apply(o3, rc, rd)))
+    elseif k = 4 then    % a o ((b o c) o d)
+        return (sa || p || "((" || sb || q || sc || ")" || r || sd || ")",
+                apply(o1, ra, apply(o3, apply(o2, rb, rc), rd)))
+    else                 % a o (b o (c o d))
+        return (sa || p || "(" || sb || q || "(" || sc || r || sd || "))",
+                apply(o1, ra, apply(o2, rb, apply(o3, rc, rd))))
+    end
+    end pattern
+
+swap = proc (a: array[int], i, j: int)
+    t: int := a[i]
+    a[i] := a[j]
+    a[j] := t
+    end swap
+
+permutations = iter (a: array[int], k: int) yields (array[int])
+    if k > array[int]$high(a) then
+        yield (a)
+        return
+        end
+    for i: int in int$from_to(k, array[int]$high(a)) do
+        swap(a, k, i)
+        for p: array[int] in permutations(a, k + 1) do yield (p) end
+        swap(a, k, i)
+        end
+    end permutations
+
+solve = proc (digits: sequence[int]) returns (string) signals (none)
+    ops: string := "+-*/"
+    a: array[int] := sequence[int]$s2a(digits)
+    for p: array[int] in permutations(a, 1) do
+        for o1: char in string$chars(ops) do
+            for o2: char in string$chars(ops) do
+                for o3: char in string$chars(ops) do
+                    for k: int in int$from_to(1, 5) do
+                        s: string
+                        v: rat
+                        s, v := pattern(k, p[1], p[2], p[3], p[4], o1, o2, o3)
+                        if v.d = 1 cand v.n = 24 then return (s) end
+                        end
+                    end
+                end
+            end
+        end
+    signal none
+    end solve
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for ds: sequence[int] in sequence[sequence[int]]$elements(sequence[sequence[int]]$[
+            sequence[int]$[8, 5, 7, 1], sequence[int]$[3, 9, 2, 9], sequence[int]$[4, 4, 8, 5],
+            sequence[int]$[2, 5, 9, 1], sequence[int]$[8, 4, 3, 1], sequence[int]$[9, 4, 5, 6],
+            sequence[int]$[3, 3, 8, 8], sequence[int]$[1, 5, 5, 5], sequence[int]$[1, 1, 1, 1]]) do
+        line: string := "["
+        for i: int in sequence[int]$indexes(ds) do
+            if i > 1 then line := line || ", " end
+            line := line || int$unparse(ds[i])
+            end
+        stream$putl(po, line || "]: " || solve(ds) || " = 24")
+           except when none: stream$putl(po, line || "]: no solution") end
+        end
+    end start_up

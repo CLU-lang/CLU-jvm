@@ -1,0 +1,2 @@
+Pernicious numbers
+https://rosettacode.org/wiki/Pernicious_numbers

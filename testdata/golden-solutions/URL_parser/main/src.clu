@@ -1,0 +1,129 @@
+% Rosetta Code: URL parser
+% https://rosettacode.org/wiki/URL_parser
+% Splits a URL as RFC 3986 does: scheme ":" ["//" authority] path ["?"
+% query] ["#" fragment], where the authority is [userinfo "@"] host
+% [":" port] and the host may be an IP literal in brackets. Only the parts
+% that are present are shown. Malformed URLs are rejected with the
+% reason.
+
+url = record[scheme, userinfo, host, port, path, query, fragment: string,
+             has_authority, has_userinfo, has_port, has_query, has_fragment: bool]
+
+is_alpha = proc (c: char) returns (bool)
+    return ((c >= 'a' cand c <= 'z') cor (c >= 'A' cand c <= 'Z'))
+    end is_alpha
+
+is_digit = proc (c: char) returns (bool)
+    return (c >= '0' cand c <= '9')
+    end is_digit
+
+% The position of the first of the characters in stops, at or after from,
+% or one past the end.
+find_any = proc (s, stops: string, from: int) returns (int)
+    for i: int in int$from_to(from, string$size(s)) do
+        if string$indexc(s[i], stops) > 0 then return (i) end
+        end
+    return (string$size(s) + 1)
+    end find_any
+
+parse = proc (s: string) returns (url) signals (bad_url(string))
+    u: url := url${scheme: "", userinfo: "", host: "", port: "", path: "", query: "",
+                   fragment: "", has_authority: false, has_userinfo: false, has_port: false,
+                   has_query: false, has_fragment: false}
+    colon: int := string$indexc(':', s)
+    if colon < 2 cor ~is_alpha(s[1]) then signal bad_url("no scheme") end
+    for i: int in int$from_to(2, colon - 1) do
+        c: char := s[i]
+        if ~(is_alpha(c) cor is_digit(c) cor c = '+' cor c = '-' cor c = '.') then
+            signal bad_url("bad character '" || string$c2s(c) || "' in the scheme")
+            end
+        end
+    u.scheme := string$substr(s, 1, colon - 1)
+    rest: string := string$rest(s, colon + 1)
+    % fragment and query
+    h: int := string$indexc('#', rest)
+    if h > 0 then
+        u.has_fragment := true
+        u.fragment := string$rest(rest, h + 1)
+        rest := string$substr(rest, 1, h - 1)
+        end
+    q: int := string$indexc('?', rest)
+    if q > 0 then
+        u.has_query := true
+        u.query := string$rest(rest, q + 1)
+        rest := string$substr(rest, 1, q - 1)
+        end
+    % authority
+    if string$size(rest) >= 2 cand string$substr(rest, 1, 2) = "//" then
+        u.has_authority := true
+        e: int := find_any(rest, "/", 3)
+        auth: string := string$substr(rest, 3, e - 3)
+        rest := string$rest(rest, e)
+        at: int := 0
+        for i: int in int$from_to(1, string$size(auth)) do
+            if auth[i] = '@' then at := i end
+            end
+        if at > 0 then
+            u.has_userinfo := true
+            u.userinfo := string$substr(auth, 1, at - 1)
+            auth := string$rest(auth, at + 1)
+            end
+        hostport: string := auth
+        if ~string$empty(auth) cand auth[1] = '[' then
+            close: int := string$indexc(']', auth)
+            if close = 0 then signal bad_url("unclosed '[' in the host") end
+            u.host := string$substr(auth, 1, close)
+            hostport := string$rest(auth, close + 1)
+            if ~string$empty(hostport) cand hostport[1] ~= ':' then
+                signal bad_url("unexpected text after the IP literal")
+                end
+        else
+            c2: int := string$indexc(':', auth)
+            if c2 = 0 then c2 := string$size(auth) + 1 end
+            u.host := string$substr(auth, 1, c2 - 1)
+            hostport := string$rest(auth, c2)
+        end
+        if ~string$empty(hostport) then
+            u.has_port := true
+            u.port := string$rest(hostport, 2)
+            for c: char in string$chars(u.port) do
+                if ~is_digit(c) then signal bad_url("bad port \"" || u.port || "\"") end
+                end
+            end
+        end
+    u.path := rest
+    return (u)
+    end parse
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for s: string in sequence[string]$elements(sequence[string]$[
+            "foo://example.com:8042/over/there?name=ferret#nose",
+            "urn:example:animal:ferret:nose",
+            "jdbc:mysql://test_user:ouupppssss@localhost:3306/sakila?profileSQL=true",
+            "ftp://ftp.is.co.za/rfc/rfc1808.txt",
+            "http://www.ietf.org/rfc/rfc2396.txt#header1",
+            "ldap://[2001:db8::7]/c=GB?objectClass=one&objectClass=two",
+            "mailto:John.Doe@example.com",
+            "news:comp.infosystems.www.servers.unix",
+            "tel:+1-816-555-1212",
+            "telnet://192.0.2.16:80/",
+            "urn:oasis:names:specification:docbook:dtd:xml:4.1.2",
+            "https://bob:pa55w0rd@www.example.com:8080/menu.php?dish=fish#order",
+            "1http://example.com/",
+            "http://[2001:db8::7/x",
+            "http://example.com:80a/"]) do
+        stream$putl(po, s)
+        begin
+            u: url := parse(s)
+            stream$putl(po, "  scheme = " || u.scheme)
+            if u.has_userinfo then stream$putl(po, "  userinfo = " || u.userinfo) end
+            if u.has_authority then stream$putl(po, "  domain = " || u.host) end
+            if u.has_port then stream$putl(po, "  port = " || u.port) end
+            if ~string$empty(u.path) then stream$putl(po, "  path = " || u.path) end
+            if u.has_query then stream$putl(po, "  query = " || u.query) end
+            if u.has_fragment then stream$putl(po, "  fragment = " || u.fragment) end
+            end except when bad_url (why: string): stream$putl(po, "  invalid: " || why) end
+        stream$putl(po, "")
+        end
+    end start_up

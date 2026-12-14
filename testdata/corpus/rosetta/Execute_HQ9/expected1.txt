@@ -1,0 +1,16 @@
+$ cat test.hq
+HQ+hq+
+qh+QH+
+$ ./hq9+ test.hq
+Hello, world!
+HQ+hq+
+qh+QH+
+Hello, world!
+HQ+hq+
+qh+QH+
+HQ+hq+
+qh+QH+
+Hello, world!
+HQ+hq+
+qh+QH+
+Hello, world!

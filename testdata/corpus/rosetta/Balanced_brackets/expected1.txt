@@ -1,0 +1,11 @@
+"": balanced
+"[]": balanced
+"[][]": balanced
+"[[]][]": balanced
+"[[]][[]]": balanced
+"][[]][][[]": not balanced
+"[][][]][]][[": not balanced
+"][]][]]][][[[[": not balanced
+"[][[]][][][[[]]]": balanced
+"][[][][]][[]][][[]": not balanced
+"]]]][[[[]][][][[][[]": not balanced

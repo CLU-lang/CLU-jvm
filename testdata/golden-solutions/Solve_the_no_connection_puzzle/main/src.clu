@@ -1,0 +1,54 @@
+% Rosetta Code: Solve the no connection puzzle
+% https://rosettacode.org/wiki/Solve_the_no_connection_puzzle
+% A depth-first search that places the pegs 1 to 8 in the holes A to H in
+% turn and backs up as soon as two connected holes hold consecutive
+% numbers. The first solution found is drawn as in the task.
+
+% the 15 lines between the holes A..H (1..8)
+links = sequence[sequence[int]]$[sequence[int]$[1, 3], sequence[int]$[1, 4], sequence[int]$[1, 5],
+                                 sequence[int]$[2, 4], sequence[int]$[2, 5], sequence[int]$[2, 6],
+                                 sequence[int]$[3, 4], sequence[int]$[4, 5], sequence[int]$[5, 6],
+                                 sequence[int]$[7, 3], sequence[int]$[7, 4], sequence[int]$[7, 5],
+                                 sequence[int]$[8, 4], sequence[int]$[8, 5], sequence[int]$[8, 6]]
+
+% Can hole h take a peg, given the pegs in holes 1..h-1?
+fits = proc (pegs: array[int], h: int) returns (bool)
+    for l: sequence[int] in sequence[sequence[int]]$elements(links) do
+        a: int := l[1]
+        b: int := l[2]
+        if (a = h cand b < h) cor (b = h cand a < h) then
+            if int$abs(pegs[a] - pegs[b]) = 1 then return (false) end
+            end
+        end
+    return (true)
+    end fits
+
+place = proc (pegs: array[int], used: array[bool], h: int) returns (bool)
+    if h > 8 then return (true) end
+    for p: int in int$from_to(1, 8) do
+        if ~used[p] then
+            pegs[h] := p
+            used[p] := true
+            if fits(pegs, h) cand place(pegs, used, h + 1) then return (true) end
+            used[p] := false
+            end
+        end
+    return (false)
+    end place
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    pegs: array[int] := array[int]$fill(1, 8, 0)
+    place(pegs, array[bool]$fill(1, 8, false), 1)
+    d: array[string] := array[string]$new()
+    for p: int in array[int]$elements(pegs) do array[string]$addh(d, int$unparse(p)) end
+    stream$putl(po, "        " || d[1] || "   " || d[2])
+    stream$putl(po, "       /|\\ /|\\")
+    stream$putl(po, "      / | X | \\")
+    stream$putl(po, "     /  |/ \\|  \\")
+    stream$putl(po, "    " || d[3] || "---" || d[4] || "---" || d[5] || "---" || d[6])
+    stream$putl(po, "     \\  |\\ /|  /")
+    stream$putl(po, "      \\ | X | /")
+    stream$putl(po, "       \\|/ \\|/")
+    stream$putl(po, "        " || d[7] || "   " || d[8])
+    end start_up

@@ -1,0 +1,173 @@
+% Rosetta Code: Fraction reduction
+% https://rosettacode.org/wiki/Fraction_reduction
+% Same output as the Java solution, found another way: crossing digit c out
+% of n/d is valid when n/n' = d/d', where n' and d' are n and d without c.
+% So every candidate x and digit c of x gets the key (c, x/x' in lowest
+% terms); after sorting by key, each pair x < y with the same key is a
+% solution. This avoids comparing all pairs, which for five digits would be
+% more than 100 million.
+
+gcd = proc (a, b: int) returns (int)
+    while b ~= 0 do a, b := b, a // b end
+    return (a)
+    end gcd
+
+% Stable bottom-up merge sort.
+sort = proc [t: type] (a: array[t], less: proctype (t, t) returns (bool))
+    n: int := array[t]$size(a)
+    if n < 2 then return end
+    lo: int := array[t]$low(a)
+    src: array[t] := array[t]$copy1(a)
+    dst: array[t] := array[t]$copy1(a)
+    array[t]$set_low(src, 0)
+    array[t]$set_low(dst, 0)
+    width: int := 1
+    while width < n do
+        i: int := 0
+        while i < n do
+            mid: int := int$min(i + width, n)
+            hi: int := int$min(i + 2 * width, n)
+            l: int := i
+            r: int := mid
+            k: int := i
+            while l < mid cor r < hi do
+                if r >= hi cor (l < mid cand ~less(src[r], src[l])) then
+                    dst[k] := src[l]
+                    l := l + 1
+                else
+                    dst[k] := src[r]
+                    r := r + 1
+                    end
+                k := k + 1
+                end
+            i := hi
+            end
+        src, dst := dst, src
+        width := 2 * width
+        end
+    for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
+    end sort
+
+% No zero digit, no digit twice.
+is_valid = proc (x: int) returns (bool)
+    seen: array[bool] := array[bool]$fill(0, 10, false)
+    while x > 0 do
+        r: int := x // 10
+        if r = 0 cor seen[r] then return (false) end
+        seen[r] := true
+        x := x / 10
+        end
+    return (true)
+    end is_valid
+
+remove_digit = proc (x, c: int) returns (int)
+    m: int := 0
+    p: int := 1
+    while x > 0 do
+        r: int := x // 10
+        if r ~= c then
+            m := m + r * p
+            p := p * 10
+            end
+        x := x / 10
+        end
+    return (m)
+    end remove_digit
+
+% Position of digit c in x, counted from the right.
+position = proc (x, c: int) returns (int)
+    p: int := 1
+    while x // 10 ~= c do
+        x := x / 10
+        p := p + 1
+        end
+    return (p)
+    end position
+
+candidate = struct[c, num, den, x, xr: int]   % (num/den) = x/xr in lowest terms
+solution = struct[n, d, c, nr, dr, pos: int]
+
+cand_less = proc (a, b: candidate) returns (bool)
+    if a.c ~= b.c then return (a.c < b.c) end
+    if a.num ~= b.num then return (a.num < b.num) end
+    if a.den ~= b.den then return (a.den < b.den) end
+    return (a.x < b.x)
+    end cand_less
+
+same_key = proc (a, b: candidate) returns (bool)
+    return (a.c = b.c cand a.num = b.num cand a.den = b.den)
+    end same_key
+
+% The order of the Java solution: by numerator, denominator, and digit
+% position in the denominator from the right.
+sol_less = proc (a, b: solution) returns (bool)
+    if a.n ~= b.n then return (a.n < b.n) end
+    if a.d ~= b.d then return (a.d < b.d) end
+    return (a.pos < b.pos)
+    end sol_less
+
+reduce = proc (po: stream, digits: int)
+    stream$putl(po, "Fractions with digits of length " || int$unparse(digits)
+                    || " where cancellation is valid.  Examples:")
+    lo: int := 10 ** (digits - 1)
+    cands: array[candidate] := array[candidate]$[]
+    for x: int in int$from_to(lo, 10 * lo - 1) do
+        if is_valid(x) then
+            y: int := x
+            while y > 0 do
+                c: int := y // 10
+                xr: int := remove_digit(x, c)
+                g: int := gcd(x, xr)
+                array[candidate]$addh(cands, candidate${c: c, num: x / g, den: xr / g, x: x, xr: xr})
+                y := y / 10
+                end
+            end
+        end
+    sort[candidate](cands, cand_less)
+
+    sols: array[solution] := array[solution]$[]
+    i: int := array[candidate]$low(cands)
+    last: int := array[candidate]$high(cands)
+    while i <= last do
+        j: int := i
+        while j < last cand same_key(cands[j + 1], cands[i]) do j := j + 1 end
+        for a: int in int$from_to(i, j - 1) do
+            for b: int in int$from_to(a + 1, j) do
+                n: candidate := cands[a]
+                d: candidate := cands[b]
+                array[solution]$addh(sols, solution${n: n.x, d: d.x, c: n.c, nr: n.xr,
+                                                     dr: d.xr, pos: position(d.x, n.c)})
+                end
+            end
+        i := j + 1
+        end
+    sort[solution](sols, sol_less)
+
+    removed: array[int] := array[int]$fill(0, 10, 0)
+    shown: int := 0
+    for s: solution in array[solution]$elements(sols) do
+        removed[s.c] := removed[s.c] + 1
+        if shown < 12 then
+            stream$putl(po, "    When " || int$unparse(s.c) || " is removed, "
+                            || int$unparse(s.n) || "/" || int$unparse(s.d) || " = "
+                            || int$unparse(s.nr) || "/" || int$unparse(s.dr))
+            shown := shown + 1
+            end
+        end
+    stream$putl(po, "Number of fractions where cancellation is valid = "
+                    || int$unparse(array[solution]$size(sols)) || ".")
+    for c: int in int$from_to(1, 9) do
+        if removed[c] > 0 then
+            stream$putl(po, "    The digit " || int$unparse(c) || " was removed "
+                            || int$unparse(removed[c]) || " times.")
+            end
+        end
+    stream$putl(po, "")
+    end reduce
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for digits: int in int$from_to(2, 5) do
+        reduce(po, digits)
+        end
+    end start_up

@@ -1,0 +1,11 @@
+% A for statement needs an iterator (manual 11.5).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for i: int in f(3) do   % error
+        stream$putl(po, int$unparse(i))
+        end
+    end start_up
+
+f = proc (n: int) returns (int)
+    return(n + 1)
+    end f

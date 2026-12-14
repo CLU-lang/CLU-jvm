@@ -1,0 +1,12 @@
+{
+ "task": "I before E except after C",
+ "url": "https://rosettacode.org/wiki/I_before_E_except_after_C",
+ "unit": "prog1",
+ "oracle": "oracle32",
+ "oracle_commit": "8aafef9e55fee5d8f3a04fab25e8cda60e3b32fb",
+ "pclu_flags": [],
+ "exit_status": 0,
+ "seconds": 0.02,
+ "page_output": "exact",
+ "oracle64_jon": "same"
+}

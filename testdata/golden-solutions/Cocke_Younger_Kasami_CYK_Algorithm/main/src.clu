@@ -1,0 +1,119 @@
+% Rosetta Code: Cocke-Younger-Kasami (CYK) Algorithm
+% https://rosettacode.org/wiki/Cocke%E2%80%93Younger%E2%80%93Kasami_(CYK)_Algorithm
+% The CYK recognizer for the noun phrase grammar of the task. Cell (i, j)
+% of the table holds the nonterminals that derive words i..j; each entry
+% also keeps how it was first derived (the split point and the two
+% nonterminals, or the word), so that a parse tree can be shown for each
+% accepted phrase.
+
+% A rule A -> B C (word empty) or A -> word.
+rule = struct[lhs, left, right, word: string]
+
+% A table entry: the nonterminal, and the split point k (0 for a word).
+item = struct[sym: string, k: int, left, right: string]
+
+cell = array[item]
+
+find = proc (c: cell, sym: string) returns (item) signals (not_found)
+    for x: item in cell$elements(c) do
+        if x.sym = sym then return (x) end
+        end
+    signal not_found
+    end find
+
+grammar = proc () returns (array[rule])
+    binary = sequence[string]$["NP Det Nom", "Nom AP Nom", "AP Adv A"]
+    lexical = sequence[string]$["Nom book", "Nom orange", "Nom man",
+                                "AP heavy", "AP orange", "AP tall",
+                                "Det a", "Adv very", "Adv extremely",
+                                "A heavy", "A orange", "A tall", "A muscular"]
+    g: array[rule] := array[rule]$new()
+    for s: string in sequence[string]$elements(binary) do
+        w: array[string] := split(s)
+        array[rule]$addh(g, rule${lhs: w[1], left: w[2], right: w[3], word: ""})
+        end
+    for s: string in sequence[string]$elements(lexical) do
+        w: array[string] := split(s)
+        array[rule]$addh(g, rule${lhs: w[1], left: "", right: "", word: w[2]})
+        end
+    return (g)
+    end grammar
+
+split = proc (s: string) returns (array[string])
+    ws: array[string] := array[string]$new()
+    start: int := 1
+    for i: int in int$from_to(1, string$size(s) + 1) do
+        if i > string$size(s) cor s[i] = ' ' then
+            if i > start then array[string]$addh(ws, string$substr(s, start, i - start)) end
+            start := i + 1
+            end
+        end
+    return (ws)
+    end split
+
+% The CYK table: t[i][j] for 1 <= i <= j <= n.
+cyk = proc (g: array[rule], w: array[string]) returns (array[array[cell]])
+    n: int := array[string]$size(w)
+    t: array[array[cell]] := array[array[cell]]$new()
+    for i: int in int$from_to(1, n) do
+        row: array[cell] := array[cell]$new()
+        for j: int in int$from_to(1, n) do array[cell]$addh(row, cell$new()) end
+        array[array[cell]]$addh(t, row)
+        end
+    for i: int in int$from_to(1, n) do
+        for r: rule in array[rule]$elements(g) do
+            if r.word = w[i] then
+                cell$addh(t[i][i], item${sym: r.lhs, k: 0, left: r.word, right: ""})
+                end
+            end
+        end
+    for l: int in int$from_to(2, n) do
+        for i: int in int$from_to(1, n - l + 1) do
+            j: int := i + l - 1
+            for k: int in int$from_to(i, j - 1) do
+                for r: rule in array[rule]$elements(g) do
+                    if ~string$empty(r.word) then continue end
+                    begin
+                        find(t[i][j], r.lhs)        % already derived
+                        end except when not_found:
+                                       begin
+                                           find(t[i][k], r.left)
+                                           find(t[k + 1][j], r.right)
+                                           cell$addh(t[i][j], item${sym: r.lhs, k: k,
+                                                                    left: r.left,
+                                                                    right: r.right})
+                                           end except when not_found: end
+                                   end
+                    end
+                end
+            end
+        end
+    return (t)
+    end cyk
+
+% The parse tree of sym over words i..j, in brackets.
+tree = proc (t: array[array[cell]], sym: string, i, j: int) returns (string)
+    x: item := find(t[i][j], sym)
+        except when not_found: signal failure("no derivation") end
+    if x.k = 0 then return ("(" || sym || " " || x.left || ")") end
+    return ("(" || sym || " " || tree(t, x.left, i, x.k) || " " ||
+            tree(t, x.right, x.k + 1, j) || ")")
+    end tree
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: array[rule] := grammar()
+    for phrase: string in sequence[string]$elements(sequence[string]$[
+            "a very heavy orange book", "a tall extremely muscular man", "a book",
+            "a orange orange", "a very very heavy man", "very heavy book",
+            "a heavy", "a man a man"]) do
+        w: array[string] := split(phrase)
+        t: array[array[cell]] := cyk(g, w)
+        n: int := array[string]$size(w)
+        begin
+            find(t[1][n], "NP")
+            stream$putl(po, phrase || ": true")
+            stream$putl(po, "  " || tree(t, "NP", 1, n))
+            end except when not_found: stream$putl(po, phrase || ": false") end
+        end
+    end start_up

@@ -1,0 +1,2 @@
+Greatest element of a list
+https://rosettacode.org/wiki/Greatest_element_of_a_list

@@ -1,0 +1,483 @@
+% Rosetta Code: JSON
+% https://rosettacode.org/wiki/JSON
+% CLU has no JSON library, so this defines a json cluster: a parser by
+% recursive descent with error positions, a compact and an indented
+% serializer, and operations to build and inspect values. Numbers keep
+% their text, so that no precision is lost; \u escapes become UTF-8
+% bytes (with surrogate pairs combined), and strings are written back as
+% UTF-8. The example data are those of the Java and Python solutions.
+
+json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
+                  get, fetch, size, kind, value_int, value_text, unparse, pretty
+
+    member = record[key: string, value: json]
+    rep = oneof[null_: null, bool_: bool, number: string, text: string,
+                list: array[json], object: array[member]]
+
+    % The parser's input and position.
+    input = record[s: string, pos: int]
+
+    % ---------------------------------------------------------- building
+
+    null_ = proc () returns (cvt)
+        return (rep$make_null_(nil))
+        end null_
+
+    bool_ = proc (b: bool) returns (cvt)
+        return (rep$make_bool_(b))
+        end bool_
+
+    number = proc (i: int) returns (cvt)
+        return (rep$make_number(int$unparse(i)))
+        end number
+
+    text = proc (s: string) returns (cvt)
+        return (rep$make_text(s))
+        end text
+
+    list = proc () returns (cvt)
+        return (rep$make_list(array[json]$new()))
+        end list
+
+    object = proc () returns (cvt)
+        return (rep$make_object(array[member]$new()))
+        end object
+
+    addh = proc (j: cvt, v: json) signals (wrong_kind)
+        array[json]$addh(rep$value_list(j), v)
+            except when wrong_tag: signal wrong_kind end
+        end addh
+
+    % Sets the member key of an object, replacing an earlier value.
+    put = proc (j: cvt, key: string, v: json) signals (wrong_kind)
+        ms: array[member] := rep$value_object(j)
+            except when wrong_tag: signal wrong_kind end
+        for m: member in array[member]$elements(ms) do
+            if m.key = key then
+                m.value := v
+                return
+                end
+            end
+        array[member]$addh(ms, member${key: key, value: v})
+        end put
+
+    % ---------------------------------------------------------- inspecting
+
+    get = proc (j: cvt, key: string) returns (json) signals (wrong_kind, not_found)
+        ms: array[member] := rep$value_object(j)
+            except when wrong_tag: signal wrong_kind end
+        for m: member in array[member]$elements(ms) do
+            if m.key = key then return (m.value) end
+            end
+        signal not_found
+        end get
+
+    % Element i of a list, counting from 1.
+    fetch = proc (j: cvt, i: int) returns (json) signals (wrong_kind, bounds)
+        return (rep$value_list(j)[i])
+            except when wrong_tag: signal wrong_kind
+                   when bounds: signal bounds
+            end
+        end fetch
+
+    size = proc (j: cvt) returns (int) signals (wrong_kind)
+        tagcase j
+            tag list (a: array[json]): return (array[json]$size(a))
+            tag object (ms: array[member]): return (array[member]$size(ms))
+            others: signal wrong_kind
+            end
+        end size
+
+    kind = proc (j: cvt) returns (string)
+        tagcase j
+            tag null_: return ("null")
+            tag bool_: return ("boolean")
+            tag number: return ("number")
+            tag text: return ("string")
+            tag list: return ("array")
+            tag object: return ("object")
+            end
+        end kind
+
+    value_int = proc (j: cvt) returns (int) signals (wrong_kind)
+        return (int$parse(rep$value_number(j)))
+            except when wrong_tag, bad_format, overflow: signal wrong_kind end
+        end value_int
+
+    value_text = proc (j: cvt) returns (string) signals (wrong_kind)
+        return (rep$value_text(j))
+            except when wrong_tag: signal wrong_kind end
+        end value_text
+
+    % ---------------------------------------------------------- parsing
+
+    parse = proc (s: string) returns (json) signals (bad_json(string))
+        begin
+            inp: input := input${s: s, pos: 1}
+            v: json := parse_value(inp)
+            skip(inp)
+            if inp.pos <= string$size(s) then fail(inp, "unexpected text after the value") end
+            return (v)
+            end resignal bad_json
+        end parse
+
+    fail = proc (inp: input, why: string) signals (bad_json(string))
+        signal bad_json(why || " at position " || int$unparse(inp.pos))
+        end fail
+
+    skip = proc (inp: input)
+        while inp.pos <= string$size(inp.s) do
+            c: char := inp.s[inp.pos]
+            if c ~= ' ' cand c ~= '\t' cand c ~= '\n' cand c ~= '\r' then return end
+            inp.pos := inp.pos + 1
+            end
+        end skip
+
+    % The current character; char 0 at the end of the input.
+    peek = proc (inp: input) returns (char)
+        if inp.pos > string$size(inp.s) then return (char$i2c(0)) end
+        return (inp.s[inp.pos])
+        end peek
+
+    expect = proc (inp: input, c: char) signals (bad_json(string))
+        if peek(inp) ~= c then
+            fail(inp, "expected '" || string$c2s(c) || "'") resignal bad_json
+            end
+        inp.pos := inp.pos + 1
+        end expect
+
+    parse_value = proc (inp: input) returns (json) signals (bad_json(string))
+        begin
+            skip(inp)
+            c: char := peek(inp)
+            if c = '{' then return (parse_object(inp))
+            elseif c = '[' then return (parse_list(inp))
+            elseif c = '"' then return (up(rep$make_text(parse_string(inp))))
+            elseif c = '-' cor (c >= '0' cand c <= '9') then return (parse_number(inp))
+            elseif word(inp, "true") then return (up(rep$make_bool_(true)))
+            elseif word(inp, "false") then return (up(rep$make_bool_(false)))
+            elseif word(inp, "null") then return (up(rep$make_null_(nil)))
+            elseif c = char$i2c(0) then fail(inp, "unexpected end of input")
+            else fail(inp, "unexpected character '" || string$c2s(c) || "'")
+            end
+            end resignal bad_json
+        end parse_value
+
+    % Consumes w if it comes next.
+    word = proc (inp: input, w: string) returns (bool)
+        n: int := string$size(w)
+        if string$substr(inp.s, inp.pos, n) ~= w then return (false) end
+        inp.pos := inp.pos + n
+        return (true)
+        end word
+
+    parse_object = proc (inp: input) returns (json) signals (bad_json(string))
+        begin
+            ms: array[member] := array[member]$new()
+            inp.pos := inp.pos + 1
+            skip(inp)
+            if peek(inp) = '}' then
+                inp.pos := inp.pos + 1
+                return (up(rep$make_object(ms)))
+                end
+            while true do
+                skip(inp)
+                if peek(inp) ~= '"' then fail(inp, "expected a string as key") end
+                key: string := parse_string(inp)
+                skip(inp)
+                expect(inp, ':')
+                v: json := parse_value(inp)
+                for m: member in array[member]$elements(ms) do
+                    if m.key = key then fail(inp, "duplicate key \"" || key || "\"") end
+                    end
+                array[member]$addh(ms, member${key: key, value: v})
+                skip(inp)
+                if peek(inp) = '}' then
+                    inp.pos := inp.pos + 1
+                    return (up(rep$make_object(ms)))
+                    end
+                expect(inp, ',')
+                end
+            end resignal bad_json
+        end parse_object
+
+    parse_list = proc (inp: input) returns (json) signals (bad_json(string))
+        begin
+            a: array[json] := array[json]$new()
+            inp.pos := inp.pos + 1
+            skip(inp)
+            if peek(inp) = ']' then
+                inp.pos := inp.pos + 1
+                return (up(rep$make_list(a)))
+                end
+            while true do
+                array[json]$addh(a, parse_value(inp))
+                skip(inp)
+                if peek(inp) = ']' then
+                    inp.pos := inp.pos + 1
+                    return (up(rep$make_list(a)))
+                    end
+                expect(inp, ',')
+                end
+            end resignal bad_json
+        end parse_list
+
+    digits = proc (inp: input) returns (int)
+        n: int := 0
+        while peek(inp) >= '0' cand peek(inp) <= '9' do
+            inp.pos := inp.pos + 1
+            n := n + 1
+            end
+        return (n)
+        end digits
+
+    % -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?
+    parse_number = proc (inp: input) returns (json) signals (bad_json(string))
+        begin
+            start: int := inp.pos
+            if peek(inp) = '-' then inp.pos := inp.pos + 1 end
+            if peek(inp) = '0' then
+                inp.pos := inp.pos + 1
+                if peek(inp) >= '0' cand peek(inp) <= '9' then fail(inp, "leading zero") end
+            elseif digits(inp) = 0 then
+                fail(inp, "expected a digit")
+            end
+            if peek(inp) = '.' then
+                inp.pos := inp.pos + 1
+                if digits(inp) = 0 then fail(inp, "expected a digit") end
+                end
+            if peek(inp) = 'e' cor peek(inp) = 'E' then
+                inp.pos := inp.pos + 1
+                if peek(inp) = '+' cor peek(inp) = '-' then inp.pos := inp.pos + 1 end
+                if digits(inp) = 0 then fail(inp, "expected a digit") end
+                end
+            return (up(rep$make_number(string$substr(inp.s, start, inp.pos - start))))
+            end resignal bad_json
+        end parse_number
+
+    hex4 = proc (inp: input) returns (int) signals (bad_json(string))
+        begin
+            n: int := 0
+            for i: int in int$from_to(1, 4) do
+                c: char := peek(inp)
+                d: int
+                if c >= '0' cand c <= '9' then d := char$c2i(c) - char$c2i('0')
+                elseif c >= 'a' cand c <= 'f' then d := char$c2i(c) - char$c2i('a') + 10
+                elseif c >= 'A' cand c <= 'F' then d := char$c2i(c) - char$c2i('A') + 10
+                else fail(inp, "expected a hex digit")
+                end
+                n := n * 16 + d
+                inp.pos := inp.pos + 1
+                end
+            return (n)
+            end resignal bad_json
+        end hex4
+
+    % The UTF-8 bytes of a code point.
+    utf8 = proc (a: array[char], cp: int)
+        if cp < 128 then
+            array[char]$addh(a, char$i2c(cp))
+        elseif cp < 2048 then
+            array[char]$addh(a, char$i2c(192 + cp / 64))
+            array[char]$addh(a, char$i2c(128 + cp // 64))
+        elseif cp < 65536 then
+            array[char]$addh(a, char$i2c(224 + cp / 4096))
+            array[char]$addh(a, char$i2c(128 + cp / 64 // 64))
+            array[char]$addh(a, char$i2c(128 + cp // 64))
+        else
+            array[char]$addh(a, char$i2c(240 + cp / 262144))
+            array[char]$addh(a, char$i2c(128 + cp / 4096 // 64))
+            array[char]$addh(a, char$i2c(128 + cp / 64 // 64))
+            array[char]$addh(a, char$i2c(128 + cp // 64))
+        end
+        end utf8
+
+    parse_string = proc (inp: input) returns (string) signals (bad_json(string))
+        begin
+            a: array[char] := array[char]$new()
+            inp.pos := inp.pos + 1
+            while true do
+                c: char := peek(inp)
+                if c = '"' then
+                    inp.pos := inp.pos + 1
+                    return (string$ac2s(a))
+                elseif c = char$i2c(0) cand inp.pos > string$size(inp.s) then
+                    fail(inp, "unterminated string")
+                elseif char$c2i(c) < 32 then
+                    fail(inp, "control character in string")
+                elseif c = '\\' then
+                    inp.pos := inp.pos + 1
+                    e: char := peek(inp)
+                    inp.pos := inp.pos + 1
+                    if e = '"' cor e = '\\' cor e = '/' then array[char]$addh(a, e)
+                    elseif e = 'b' then array[char]$addh(a, char$i2c(8))
+                    elseif e = 'f' then array[char]$addh(a, char$i2c(12))
+                    elseif e = 'n' then array[char]$addh(a, '\n')
+                    elseif e = 'r' then array[char]$addh(a, '\r')
+                    elseif e = 't' then array[char]$addh(a, '\t')
+                    elseif e = 'u' then
+                        cp: int := hex4(inp)
+                        if cp >= 55296 cand cp < 56320 then        % a high surrogate
+                            if ~word(inp, "\\u") then fail(inp, "expected a low surrogate") end
+                            lo: int := hex4(inp)
+                            if lo < 56320 cor lo >= 57344 then fail(inp, "expected a low surrogate") end
+                            cp := 65536 + (cp - 55296) * 1024 + (lo - 56320)
+                            end
+                        utf8(a, cp)
+                    else
+                        inp.pos := inp.pos - 1
+                        fail(inp, "bad escape")
+                    end
+                else
+                    array[char]$addh(a, c)
+                    inp.pos := inp.pos + 1
+                end
+                end
+            end resignal bad_json
+        end parse_string
+
+    % ---------------------------------------------------------- writing
+
+    quote = proc (s: string) returns (string)
+        hex = "0123456789abcdef"
+        a: array[char] := array[char]$['"']
+        for c: char in string$chars(s) do
+            n: int := char$c2i(c)
+            if c = '"' cor c = '\\' then
+                array[char]$addh(a, '\\')
+                array[char]$addh(a, c)
+            elseif c = '\n' then
+                array[char]$addh(a, '\\')
+                array[char]$addh(a, 'n')
+            elseif c = '\t' then
+                array[char]$addh(a, '\\')
+                array[char]$addh(a, 't')
+            elseif c = '\r' then
+                array[char]$addh(a, '\\')
+                array[char]$addh(a, 'r')
+            elseif n < 32 then
+                for d: char in string$chars("\\u00") do array[char]$addh(a, d) end
+                array[char]$addh(a, hex[n / 16 + 1])
+                array[char]$addh(a, hex[n // 16 + 1])
+            else
+                array[char]$addh(a, c)
+            end
+            end
+        array[char]$addh(a, '"')
+        return (string$ac2s(a))
+        end quote
+
+    unparse = proc (j: cvt) returns (string)
+        tagcase j
+            tag null_: return ("null")
+            tag bool_ (b: bool): if b then return ("true") else return ("false") end
+            tag number (s: string): return (s)
+            tag text (s: string): return (quote(s))
+            tag list (a: array[json]):
+                s: string := "["
+                for i: int in array[json]$indexes(a) do
+                    if i > 1 then s := s || "," end
+                    s := s || unparse(a[i])
+                    end
+                return (s || "]")
+            tag object (ms: array[member]):
+                s: string := "{"
+                for i: int in array[member]$indexes(ms) do
+                    if i > 1 then s := s || "," end
+                    s := s || quote(ms[i].key) || ":" || unparse(ms[i].value)
+                    end
+                return (s || "}")
+            end
+        end unparse
+
+    % Indented by two spaces per level; empty arrays and objects stay on
+    % one line.
+    pretty = proc (j: cvt) returns (string)
+        return (indent(up(j), ""))
+        end pretty
+
+    indent = proc (j: json, margin: string) returns (string)
+        inner: string := margin || "  "
+        tagcase down(j)
+            tag list (a: array[json]):
+                if array[json]$empty(a) then return ("[]") end
+                s: string := "[\n"
+                for i: int in array[json]$indexes(a) do
+                    s := s || inner || indent(a[i], inner)
+                    if i < array[json]$high(a) then s := s || "," end
+                    s := s || "\n"
+                    end
+                return (s || margin || "]")
+            tag object (ms: array[member]):
+                if array[member]$empty(ms) then return ("{}") end
+                s: string := "{\n"
+                for i: int in array[member]$indexes(ms) do
+                    s := s || inner || quote(ms[i].key) || ": " || indent(ms[i].value, inner)
+                    if i < array[member]$high(ms) then s := s || "," end
+                    s := s || "\n"
+                    end
+                return (s || margin || "}")
+            others:
+                return (unparse(j))
+            end
+        end indent
+
+    end json
+
+start_up = proc ()
+    bad = sequence[string]$["{\"a\": 1,}", "[1 2]", "\"open", "{\"a\" 1}", "01",
+                            "[1, 2] x", "{\"a\": 1, \"a\": 2}", "[tru]", "-", "\"\\x\""]
+    po: stream := stream$primary_output()
+
+    stream$putl(po, "Loading a JSON string:")
+    src: string := "{ \"foo\": 1, \"bar\": [10, \"apples\"] }"
+    stream$putl(po, "  " || src)
+    data: json := json$parse(src)
+    stream$putl(po, "foo = " || int$unparse(json$value_int(json$get(data, "foo"))))
+    bar: json := json$get(data, "bar")
+    for i: int in int$from_to(1, json$size(bar)) do
+        e: json := json$fetch(bar, i)
+        stream$putl(po, "bar[" || int$unparse(i) || "] is a " || json$kind(e) ||
+                        ": " || json$unparse(e))
+        end
+    stream$putl(po, "written back: " || json$unparse(data))
+    stream$putl(po, "")
+
+    stream$putl(po, "A larger document, indented:")
+    src := "{\"name\": \"Widget \\\"Pro\\\"\", \"price\": 12.5e-1, \"tags\": [\"a/b\", \"tab\\there\"], " ||
+           "\"stock\": {\"left\": 3, \"right\": null, \"backorder\": false}, \"empty\": [], " ||
+           "\"caf\\u00e9\": true, \"note\": \"line 1\\nline 2\"}"
+    stream$putl(po, json$pretty(json$parse(src)))
+    stream$putl(po, "")
+
+    stream$putl(po, "Creating a new data structure and writing it as JSON:")
+    sample: json := json$object()
+    blue: json := json$list()
+    json$addh(blue, json$number(1))
+    json$addh(blue, json$number(2))
+    json$put(sample, "blue", blue)
+    json$put(sample, "ocean", json$text("water"))
+    stream$putl(po, json$unparse(sample))
+    obj: json := json$object()
+    json$put(obj, "foo", json$number(2))
+    pair: json := json$list()
+    json$addh(pair, json$text("20"))
+    json$addh(pair, json$text("oranges"))
+    json$put(obj, "bar", pair)
+    json$put(obj, "nested", sample)
+    json$put(obj, "ok", json$bool_(true))
+    json$put(obj, "nothing", json$null_())
+    stream$putl(po, json$unparse(obj))
+    stream$putl(po, "and read back, it is the same: " ||
+                    json$unparse(json$parse(json$pretty(obj))))
+    stream$putl(po, "")
+
+    stream$putl(po, "Invalid JSON:")
+    for s: string in sequence[string]$elements(bad) do
+        stream$puts(po, "  " || s || "  -->  ")
+        begin
+            json$parse(s)
+            stream$putl(po, "accepted")
+            end except when bad_json (why: string): stream$putl(po, why) end
+        end
+    end start_up

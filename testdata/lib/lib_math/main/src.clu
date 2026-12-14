@@ -1,0 +1,46 @@
+% sqrt, exp, sin, cos, tan and log on a grid of arguments.
+% Each result is shown with real$unparse and exactly, as exponent and the
+% 24-bit integer mantissa, so that a difference in the last bit shows.
+
+bits = proc (x: real) returns (string)
+    if x = 0.0 then return ("0") end
+    e: int := real$exponent(x)
+    m: int := real$r2i(real$mantissa(x) * 16777216.0)
+    return (int$unparse(m) || "p" || int$unparse(e))
+    end bits
+
+show = proc (po: stream, name: string, x: real, r: real)
+    stream$putl(po, name || "(" || real$unparse(x) || ") = " || real$unparse(r) || " " || bits(r))
+    end show
+
+apply = proc (po: stream, x: real)
+    show(po, "sqrt", x, sqrt(x))
+       except when complex_result: stream$putl(po, "sqrt(" || real$unparse(x) || ") signals complex_result") end
+    show(po, "exp", x, exp(x))
+       except when overflow: stream$putl(po, "exp(" || real$unparse(x) || ") signals overflow")
+              when underflow: stream$putl(po, "exp(" || real$unparse(x) || ") signals underflow")
+       end
+    show(po, "sin", x, sin(x))
+    show(po, "cos", x, cos(x))
+    show(po, "tan", x, tan(x))
+       except when overflow: stream$putl(po, "tan(" || real$unparse(x) || ") signals overflow") end
+    show(po, "log", x, log(x))
+       except when undefined: stream$putl(po, "log(" || real$unparse(x) || ") signals undefined") end
+    end apply
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for i: int in int$from_to(-160, 160) do
+        apply(po, real$i2r(i) / 16.0)
+        end
+    for i: int in int$from_to(1, 40) do
+        apply(po, real$i2r(i * i * i) * 0.37)
+        apply(po, 1.0 / (real$i2r(i) * 1000.0))
+        end
+    special: sequence[real] := sequence[real]$[1.0e-38, 1.0e-30, 1.0e10, 1.0e30, 3.0e38,
+                                               -1.0e30, 88.72, 88.73, -87.3, -103.0, -104.0,
+                                               1.5707964, 3.1415927, 6.2831855]
+    for x: real in sequence[real]$elements(special) do
+        apply(po, x)
+        end
+    end start_up

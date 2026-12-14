@@ -1,0 +1,9 @@
+{
+ "task": "Primes - allocate descendants to their ancestors",
+ "url": "https://rosettacode.org/wiki/Primes_-_allocate_descendants_to_their_ancestors",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
+ "exit_status": 0,
+ "seconds": 0.96
+}

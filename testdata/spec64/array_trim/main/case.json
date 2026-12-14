@@ -1,0 +1,6 @@
+{
+ "test": "array_trim",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), Appendix II, arrays",
+ "note": "array$trim, including bounds and negative_size",
+ "exit_status": 0
+}

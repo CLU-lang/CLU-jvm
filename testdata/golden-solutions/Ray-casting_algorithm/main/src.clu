@@ -1,0 +1,63 @@
+% Rosetta Code: Ray-casting algorithm
+% https://rosettacode.org/wiki/Ray-casting_algorithm
+% Same polygons, test points and output as the Java solution. As there, a
+% point that lies at the height of a vertex is moved up by 0.0001 (and
+% stays moved for the following polygons).
+
+point = record[x, y: real]
+corner = struct[x, y: int]
+
+intersects = proc (a, b: corner, p: point) returns (bool)
+    if a.y > b.y then return (intersects(b, a, p)) end
+    if p.y = real$i2r(a.y) cor p.y = real$i2r(b.y) then p.y := p.y + 0.0001 end
+    if p.y > real$i2r(b.y) cor p.y < real$i2r(a.y) cor p.x >= real$i2r(int$max(a.x, b.x)) then
+        return (false)
+        end
+    if p.x < real$i2r(int$min(a.x, b.x)) then return (true) end
+    % straight above or below a: the slope of a-p is infinite (CLU signals
+    % zero_divide where Java gets an infinity)
+    if p.x = real$i2r(a.x) then return (p.y > real$i2r(a.y)) end
+    red: real := (p.y - real$i2r(a.y)) / (p.x - real$i2r(a.x))
+    blue: real := real$i2r(b.y - a.y) / real$i2r(b.x - a.x)
+    return (red >= blue)
+    end intersects
+
+contains = proc (shape: sequence[corner], p: point) returns (bool)
+    inside: bool := false
+    n: int := sequence[corner]$size(shape)
+    for i: int in int$from_to(1, n) do
+        if intersects(shape[i], shape[i // n + 1], p) then inside := ~inside end
+        end
+    return (inside)
+    end contains
+
+polygon = proc (xy: sequence[int]) returns (sequence[corner])
+    cs: array[corner] := array[corner]$new()
+    for i: int in int$from_to_by(1, sequence[int]$size(xy), 2) do
+        array[corner]$addh(cs, corner${x: xy[i], y: xy[i + 1]})
+        end
+    return (sequence[corner]$a2s(cs))
+    end polygon
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    points: array[point] := array[point]$new()
+    coords: sequence[int] := sequence[int]$[10, 10, 10, 16, -20, 10, 0, 10, 20, 10, 16, 10, 20, 20]
+    for i: int in int$from_to_by(1, 13, 2) do
+        array[point]$addh(points, point${x: real$i2r(coords[i]), y: real$i2r(coords[i + 1])})
+        end
+    shapes: sequence[sequence[corner]] := sequence[sequence[corner]]$[
+        polygon(sequence[int]$[0, 0, 20, 0, 20, 20, 0, 20]),
+        polygon(sequence[int]$[0, 0, 20, 0, 20, 20, 0, 20, 5, 5, 15, 5, 15, 15, 5, 15]),
+        polygon(sequence[int]$[0, 0, 5, 5, 0, 20, 5, 15, 15, 15, 20, 20, 20, 0]),
+        polygon(sequence[int]$[6, 0, 14, 0, 20, 10, 14, 20, 6, 20, 0, 10])]
+    for shape: sequence[corner] in sequence[sequence[corner]]$elements(shapes) do
+        for p: point in array[point]$elements(points) do
+            s: string := "false"
+            if contains(shape, p) then s := "true" end
+            while string$size(s) < 7 do s := " " || s end
+            stream$puts(po, s || " ")
+            end
+        stream$putl(po, "")
+        end
+    end start_up

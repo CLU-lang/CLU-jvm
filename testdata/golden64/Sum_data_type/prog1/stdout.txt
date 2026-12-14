@@ -1,0 +1,6 @@
+int: 20
+real: 3.14
+int: 42
+char: F
+char: U
+real: 2.72

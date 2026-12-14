@@ -1,0 +1,9 @@
+{
+ "task": "Earliest difference between prime gaps",
+ "url": "https://rosettacode.org/wiki/Earliest_difference_between_prime_gaps",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
+ "exit_status": 0,
+ "seconds": 3.21
+}

@@ -1,0 +1,6 @@
+% A record has only the selectors of its type (manual 10.5).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    r: record[a: int] := record[a: int]${a: 1}
+    stream$putl(po, int$unparse(r.b))   % error
+    end start_up

@@ -1,0 +1,9 @@
+% A returned value must have the declared type (manual 11.7).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(one()))
+    end start_up
+
+one = proc () returns (int)
+    return("one")   % error
+    end one

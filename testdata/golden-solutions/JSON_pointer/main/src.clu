@@ -1,0 +1,200 @@
+% Rosetta Code: JSON pointer
+% https://rosettacode.org/wiki/JSON_pointer
+% A small JSON reader and writer and RFC 6901 pointers: each token is
+% decoded (~1 is /, ~0 is ~), then selects an array element by its index
+% (digits, no leading zero) or an object member by its name.
+
+json = cluster is parse, unparse, resolve
+    member = struct[name: string, value: json]
+    rep = oneof[object: array[member], list: array[json], str: string, atom: string]
+
+    parse = proc (s: string) returns (cvt) signals (bad_json(string))
+        v: json
+        i: int
+        v, i := value(s, skip(s, 1)) resignal bad_json
+        if skip(s, i) <= string$size(s) then signal bad_json("text after the value") end
+        return (down(v))
+        end parse
+
+    skip = proc (s: string, i: int) returns (int)
+        while i <= string$size(s) cand (s[i] = ' ' cor s[i] = '\n' cor s[i] = '\t' cor s[i] = '\r') do
+            i := i + 1
+            end
+        return (i)
+        end skip
+
+    expect = proc (s: string, i: int, c: char) returns (int) signals (bad_json(string))
+        i := skip(s, i)
+        if i > string$size(s) cor s[i] ~= c then
+            signal bad_json("expected " || string$c2s(c) || " at " || int$unparse(i))
+            end
+        return (i + 1)
+        end expect
+
+    % A string literal at s[i] (the opening quote): its text and the index after it.
+    str_lit = proc (s: string, i: int) returns (string, int) signals (bad_json(string))
+        out: array[char] := array[char]$new()
+        i := i + 1
+        while true do
+            if i > string$size(s) then signal bad_json("unterminated string") end
+            c: char := s[i]
+            if c = '"' then break end
+            if c = '\\' then
+                i := i + 1
+                c := s[i]
+                if c = 'n' then c := '\n' elseif c = 't' then c := '\t' end
+                end
+            array[char]$addh(out, c)
+            i := i + 1
+            end
+        return (string$ac2s(out), i + 1)
+        end str_lit
+
+    value = proc (s: string, i: int) returns (json, int) signals (bad_json(string))
+        if i > string$size(s) then signal bad_json("unexpected end") end
+        c: char := s[i]
+        if c = '{' then
+            members: array[member] := array[member]$new()
+            i := skip(s, i + 1)
+            if s[i] = '}' then return (up(rep$make_object(members)), i + 1) end
+            while true do
+                if s[i] ~= '"' then signal bad_json("expected a member name at " || int$unparse(i)) end
+                name: string
+                name, i := str_lit(s, i) resignal bad_json
+                i := expect(s, i, ':') resignal bad_json
+                v: json
+                v, i := value(s, skip(s, i)) resignal bad_json
+                array[member]$addh(members, member${name: name, value: v})
+                i := skip(s, i)
+                if s[i] = '}' then return (up(rep$make_object(members)), i + 1) end
+                i := skip(s, expect(s, i, ',')) resignal bad_json
+                end
+        elseif c = '[' then
+            items: array[json] := array[json]$new()
+            i := skip(s, i + 1)
+            if s[i] = ']' then return (up(rep$make_list(items)), i + 1) end
+            while true do
+                v: json
+                v, i := value(s, i) resignal bad_json
+                array[json]$addh(items, v)
+                i := skip(s, i)
+                if s[i] = ']' then return (up(rep$make_list(items)), i + 1) end
+                i := skip(s, expect(s, i, ',')) resignal bad_json
+                end
+        elseif c = '"' then
+            t: string
+            t, i := str_lit(s, i) resignal bad_json
+            return (up(rep$make_str(t)), i)
+            end
+        j: int := i
+        while j <= string$size(s) cand string$indexc(s[j], " \n\t\r,]}") = 0 do j := j + 1 end
+        if j = i then signal bad_json("unexpected " || string$c2s(c)) end
+        return (up(rep$make_atom(string$substr(s, i, j - i))), j)
+        end value
+
+    unparse = proc (v: cvt) returns (string)
+        tagcase v
+            tag object (members: array[member]):
+                s: string := "{"
+                for k: int in array[member]$indexes(members) do
+                    if k > 1 then s := s || ", " end
+                    s := s || quote(members[k].name) || ": " || unparse(members[k].value)
+                    end
+                return (s || "}")
+            tag list (items: array[json]):
+                s: string := "["
+                for k: int in array[json]$indexes(items) do
+                    if k > 1 then s := s || ", " end
+                    s := s || unparse(items[k])
+                    end
+                return (s || "]")
+            tag str (t: string): return (quote(t))
+            tag atom (t: string): return (t)
+            end
+        end unparse
+
+    quote = proc (t: string) returns (string)
+        s: string := "\""
+        for c: char in string$chars(t) do
+            if c = '"' cor c = '\\' then s := s || "\\" end
+            s := s || string$c2s(c)
+            end
+        return (s || "\"")
+        end quote
+
+    % RFC 6901: the value the pointer p selects in v.
+    resolve = proc (v: cvt, p: string) returns (cvt) signals (no_value(string))
+        if string$empty(p) then return (v) end
+        if p[1] ~= '/' then signal no_value("a non-empty pointer must begin with /") end
+        for token: string in tokens(string$rest(p, 2)) do
+            tagcase v
+                tag list (items: array[json]):
+                    n: int := index(token)
+                       except when not_index: signal no_value("\"" || token || "\" is not an array index") end
+                    if n >= array[json]$size(items) then
+                        signal no_value("index " || token || " is out of range")
+                        end
+                    v := down(items[n + 1])
+                tag object (members: array[member]):
+                    found: bool := false
+                    for m: member in array[member]$elements(members) do
+                        if m.name = token then
+                            v := down(m.value)
+                            found := true
+                            break
+                            end
+                        end
+                    if ~found then signal no_value("no member \"" || token || "\"") end
+                others:
+                    signal no_value("\"" || token || "\" selects inside a value that is not an object or array")
+                end
+            end
+        return (v)
+        end resolve
+
+    % The decoded tokens of the pointer (after its first /).
+    tokens = iter (p: string) yields (string)
+        t: array[char] := array[char]$new()
+        i: int := 1
+        while i <= string$size(p) + 1 do
+            if i > string$size(p) cor p[i] = '/' then
+                yield (string$ac2s(t))
+                t := array[char]$new()
+            elseif p[i] = '~' cand i < string$size(p) cand p[i + 1] = '1' then
+                array[char]$addh(t, '/')
+                i := i + 1
+            elseif p[i] = '~' cand i < string$size(p) cand p[i + 1] = '0' then
+                array[char]$addh(t, '~')
+                i := i + 1
+            else
+                array[char]$addh(t, p[i])
+                end
+            i := i + 1
+            end
+        end tokens
+
+    index = proc (t: string) returns (int) signals (not_index)
+        if string$empty(t) cor (string$size(t) > 1 cand t[1] = '0') then signal not_index end
+        for c: char in string$chars(t) do
+            if c < '0' cor c > '9' then signal not_index end
+            end
+        return (int$parse(t)) except when overflow: signal not_index end
+        end index
+    end json
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    doc: json := json$parse("{\n  \"wiki\": {\n    \"links\": [\n"
+        || "      \"https://rosettacode.org/wiki/Rosetta_Code\",\n"
+        || "      \"https://discord.com/channels/1011262808001880065\"\n    ]\n  },\n"
+        || "  \"\": \"Rosetta\",\n  \" \": \"Code\",\n  \"g/h\": \"chrestomathy\",\n"
+        || "  \"i~j\": \"site\",\n  \"abc\": [\"is\", \"a\"],\n  \"def\": { \"\": \"programming\" }\n}")
+    for p: string in sequence[string]$elements(sequence[string]$["", "/", "/ ", "/abc", "/def/",
+            "/g~1h", "/i~0j", "/wiki/links/0", "/wiki/links/1", "/wiki/links/2", "/wiki/name",
+            "/no/such/thing", "bad/pointer"]) do
+        stream$putl(po, "\"" || p || "\" -> " || json$unparse(json$resolve(doc, p)))
+           except when no_value (why: string):
+               stream$putl(po, "\"" || p || "\" -> error: " || why)
+           end
+        end
+    end start_up
