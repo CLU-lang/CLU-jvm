@@ -199,6 +199,46 @@ class PrimOpsTest {
         assertNoDifferences();
     }
 
+    /**
+     * The exceptions of the operations, handled inside the program: each operation is in a
+     * routine of its own that returns its result or {@code !} and the name of the exception, so
+     * one program covers all values.
+     */
+    @Test
+    void handledExceptions() {
+        String[][] ops = {
+                { "add", "int$unparse(a + b)" }, { "sub", "int$unparse(a - b)" }, { "mul", "int$unparse(a * b)" },
+                { "div", "int$unparse(a / b)" }, { "mod", "int$unparse(a // b)" }, { "pow", "int$unparse(a ** b)" },
+                { "neg", "int$unparse(-a)" }, { "abs", "int$unparse(int$abs(a))" },
+                { "chr", "string$c2s(char$i2c(a))" }, { "parse", "int$unparse(int$parse(int$unparse(a) || \"0\"))" },
+                { "fetch", "string$c2s(\"hello\"[b])" }, { "rest", "string$rest(\"hello\", b)" },
+                { "substr", "string$substr(\"hello\", b, a)" }, { "real", "int$unparse(real$r2i(real$i2r(a) * 1.0e30))" },
+                { "rdiv", "real$unparse(real$i2r(a) / real$i2r(b))" } };
+        for (int bits : new int[] { 32, 64 }) {
+            StringBuilder p = new StringBuilder();
+            StringBuilder show = new StringBuilder(
+                    "show = proc (po: stream, a, b: int)\n    stream$puts(po, int$unparse(a) || \" \" || int$unparse(b))\n");
+            for (String[] op : ops) {
+                p.append("op_").append(op[0]).append(" = proc (a, b: int) returns (string)\n");
+                p.append("    return (").append(op[1]).append(")\n");
+                p.append("        except others (nm: string): return (\"!\" || nm) end\n");
+                p.append("end op_").append(op[0]).append("\n\n");
+                show.append("    stream$puts(po, \" \" || op_").append(op[0]).append("(a, b))\n");
+            }
+            show.append("    stream$putl(po, \"\")\nend show\n\n");
+            p.append(show).append("start_up = proc ()\n    po: stream := stream$primary_output()\n");
+            List<String> values = bits == 32 ? INTS32 : INTS64;
+            for (String x : values) {
+                for (String y : values) {
+                    p.append("    show(po, ").append(x).append(", ").append(y).append(")\n");
+                }
+            }
+            p.append("end start_up\n");
+            compare(p.toString(), bits);
+        }
+        assertNoDifferences();
+    }
+
     @Test
     void charOperations() {
         for (int bits : new int[] { 32, 64 }) {

@@ -334,6 +334,34 @@ ordinary control flow (`not_found`, `bounds`, `bad_format`), so this matters.
   status ABI. Checks of inlined operations (bounds, `zero_divide`) branch
   directly to the handler or to the failure path.
 
+**As implemented (M2).** The ABI differs from the plan above in its details:
+- The pending exception is an object: the static field `pending` of the class
+  `clu.Sig`, which the loader of each program generates, holds the
+  `CluSignal` (stackless) with the name and the values, boxed the way the
+  interpreter boxes them; `null` means none. There are no signal numbers and
+  no typed value fields. The allocation happens only on the path of a signal,
+  and the same object serves exceptions of the runtime and `failure`.
+- Inside a method an exception travels as a thrown `CluSignal` to the handler
+  of the innermost `except` or `resignal` statement around it, through the
+  exception table, so the operand stack at the place where it arises does not
+  matter. After invoking a routine that can signal, the caller tests `pending`
+  (`getstatic`, `ifnonnull`); if it is set, it clears it and throws it. `exit`
+  throws. The handler compares the name with the names of its arms. Throw and
+  handler are in the same method, so C2 compiles the throw as a jump.
+- `signal` sets `pending` and returns a zero value; it is never seen by the
+  handlers of its own routine. `signal failure(...)` throws from a place
+  outside all handlers of the routine. `resignal` catches, compares the name,
+  sets `pending` and returns.
+- What no handler of a routine handles reaches the handler around the whole
+  body, which turns it into `failure(name)`; a failure passes on as it is.
+- Operations of the runtime throw their exceptions as `CluSignal` instead of
+  setting `pending`: the runtime is shared by all programs and has no state.
+  Small ones are inlined by C2, which makes their throw a jump as well.
+- Measured (interleaved, median of 5 runs of a whole program with 40 million
+  invocations, half of them signalling to a handler in the caller): 1035 ms
+  against 818 ms when the routine returns instead of signalling, about 11 ns
+  per handled signal, JVM start included in both.
+
 **Overflow** (A.3):
 
 | Check on `s := s + a[i]` | `int` | `long` |
@@ -345,7 +373,9 @@ ordinary control flow (`not_found`, `bounds`, `bad_format`), so this matters.
 
 - Addition, subtraction and multiplication use the `*Exact` intrinsics of the
   width in use (`int` or `long`). One `ArithmeticException` handler per
-  routine or protected region leads to the `overflow` handler or to failure.
+  routine or protected region leads to the `overflow` handler or to failure:
+  each `except` and `resignal` statement has one that replaces the exception
+  by the CLU exception `overflow`.
 - A constant operand turns the check into one compare (Mirfak's `Edge`), and
   loop-counter range facts remove it.
 - `div` and `mod` test the divisor for 0 (`zero_divide`) and the pair
@@ -518,12 +548,11 @@ The interpreter invokes the same methods, so each operation has one
 implementation. `copy` of these types is the value itself; `bool$not` is
 `Ir.Not`; `for c: char in string$chars(s)` is a counted loop (`Ir.ForChars`).
 
-Until signals have their ABI (M2), an operation that signals throws the
-exception object of the interpreter (`CluSignal`), and the exact arithmetic
-throws `ArithmeticException`; the routine turns either into `failure` as the
-interpreter does with an exception that is not handled. `PrimOpsTest` compares
-both back ends on every one of these operations with values at the edges of
-its domain, on 32 and 64 bits.
+Operations that signal throw a `CluSignal`, and the exact arithmetic throws
+`ArithmeticException`; both reach the handlers of section 8. `PrimOpsTest`
+compares both back ends on every one of these operations with values at the
+edges of its domain, on 32 and 64 bits, also with the exceptions handled
+inside the program.
 
 **Before the program starts**, the routine instances that can be reached
 from `start_up` are translated to the IR and checked, so a construct the
@@ -586,12 +615,15 @@ back ends; the bytecode back end has pass lists of its own
 (`golden-jvm-pass.txt` and so on) and reports what keeps the other cases
 from running.
 
-**Status:** M1 done. With the operations of the interpreter behind it, the
-back end runs 56 of 210 corpus cases, 11 of 194 solutions and 2 of 14
+**Status:** M2 done. With the operations of the interpreter behind it, the
+back end runs 65 of 210 corpus cases, 12 of 194 solutions and 3 of 14
 programs of several units, on 32 and 64 bits; no case gives a wrong result.
-The rest wait for signals, arrays, records and iterators (M2 to M4).
+Most of the rest wait for arrays, records and iterators (M3, M4).
 `SpecTest` runs the conformance tests on both back ends and skips those the
-bytecode back end does not support yet.
+bytecode back end does not support yet; the tests of exceptions
+(`spec/signals`, `signal_unhandled`, `signal_failure`, `spec64/signals`) run
+on both. The tests of `int` arithmetic need array constructors (M3);
+`PrimOpsTest` covers that arithmetic and its exceptions until then.
 
 A first measurement, interleaved, median of three runs of the whole program
 (`Amicable_pairs`, which runs entirely in generated code since M1):

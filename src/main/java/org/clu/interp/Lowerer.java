@@ -310,10 +310,10 @@ final class Lowerer {
             }
             case Stmt.Signal g -> {
                 Type.Signal declared = current == null ? null : current.signature().signal(g.name().text());
-                return signal(g.name().text(), g.arguments(), declared);
+                return signal(g.name().text(), g.arguments(), declared, false);
             }
             case Stmt.Exit x -> {
-                return signal(x.name().text(), x.arguments(), null);
+                return signal(x.name().text(), x.arguments(), null, true);
             }
             case Stmt.Break b -> {
                 return Nodes.BREAK_S;
@@ -358,13 +358,13 @@ final class Lowerer {
     /** The routine whose body is being translated; {@code null} for a cluster's own variables. */
     private Symbol.Routine current;
 
-    private S signal(String name, List<Expr> arguments, Type.Signal declared) {
+    private S signal(String name, List<Expr> arguments, Type.Signal declared, boolean exit) {
         E[] args = new E[arguments.size()];
         for (int i = 0; i < args.length; i++) {
             args[i] = declared != null && i < declared.types().size()
                     ? coerce(arguments.get(i), declared.types().get(i)) : expr(arguments.get(i));
         }
-        return new Nodes.Signal(name, args);
+        return new Nodes.Signal(name, args, exit);
     }
 
     private S returnStatement(Stmt.Return r) {

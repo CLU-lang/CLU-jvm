@@ -1,0 +1,15 @@
+% signal failure ends the program when no caller handles it; a handler of the
+% routine itself does not handle it.
+
+stop = proc (why: string)
+    begin
+        signal failure(why)
+        end except others: stream$putl(stream$primary_output(), "not reached") end
+    end stop
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "before")
+    stop("the end")
+    stream$putl(po, "not reached")
+    end start_up

@@ -116,6 +116,35 @@ public final class IrVerifier {
                     expect(function.results().get(i), r.values().get(i), "returned value " + (i + 1));
                 }
             }
+            case Ir.Signal g -> g.values().forEach(this::expr);
+            case Ir.Exit x -> x.values().forEach(this::expr);
+            case Ir.Except x -> {
+                stmt(x.body());
+                for (Ir.Handler h : x.handlers()) {
+                    if (h.names().isEmpty()) {
+                        throw error("a handler without names");
+                    }
+                    if (h.anyArguments() && !h.variables().isEmpty()) {
+                        throw error("a handler with (*) and variables");
+                    }
+                    stmt(h.body());
+                }
+                if (x.othersVar() != null && x.othersVar().kind() != Ir.Kind.REF) {
+                    throw error("the variable of an others arm is " + x.othersVar().kind());
+                }
+                if (x.othersVar() != null && x.others() == null) {
+                    throw error("a variable for an others arm that does not exist");
+                }
+                if (x.others() != null) {
+                    stmt(x.others());
+                }
+            }
+            case Ir.Resignal r -> {
+                if (r.names().isEmpty()) {
+                    throw error("resignal without names");
+                }
+                stmt(r.body());
+            }
             case Ir.Break b -> {
                 if (loops == 0) {
                     throw error("break outside a loop");

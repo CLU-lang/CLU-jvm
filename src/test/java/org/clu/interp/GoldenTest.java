@@ -147,7 +147,7 @@ class GoldenTest {
     }
 
     /** A number from the {@code case.json} of a case. */
-    private static double number(Path dir, String key) throws IOException {
+    static double number(Path dir, String key) throws IOException {
         for (String line : Files.readAllLines(dir.resolve("case.json"))) {
             String t = line.trim();
             if (t.startsWith("\"" + key + "\":")) {

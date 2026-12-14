@@ -1,0 +1,6 @@
+{
+ "test": "signal_unhandled",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), exception handling",
+ "note": "an exception that no handler handles ends the program with failure",
+ "exit_status": 255
+}

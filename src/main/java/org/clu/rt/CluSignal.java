@@ -32,6 +32,18 @@ public final class CluSignal extends RuntimeException {
         return new CluSignal("failure", message);
     }
 
+    /**
+     * The exception results for a handler that declares {@code expected} variables.
+     *
+     * @throws CluSignal {@code failure} if the exception has a different number of results
+     */
+    public Object[] results(int expected) {
+        if (args.length != expected) {
+            throw failure("exception " + name + " has " + args.length + " results, the handler expects " + expected);
+        }
+        return args;
+    }
+
     public boolean isFailure() {
         return name.equals("failure");
     }

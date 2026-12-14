@@ -1,0 +1,191 @@
+% Exceptions: signal, exit, except, resignal, others and failure.
+
+many = proc (k: int) returns (int) signals (none, one(int), two(string, bool), three(char, real, int))
+    if k = 0 then signal none
+    elseif k = 1 then signal one(41)
+    elseif k = 2 then signal two("two", true)
+    elseif k = 3 then signal three('c', 2.5, -7)
+    end
+    return(k * 10)
+    end many
+
+show_many = proc (po: stream, k: int)
+    stream$putl(po, "many " || int$unparse(many(k)))
+       except when none: stream$putl(po, "none")
+              when one (i: int): stream$putl(po, "one " || int$unparse(i))
+              when two (s: string, b: bool):
+                  if b then stream$putl(po, "two " || s || " true")
+                     else stream$putl(po, "two " || s || " false") end
+              when three (c: char, r: real, i: int):
+                  stream$putl(po, "three " || string$c2s(c) || " " || f_form(r, 1, 2) || " " || int$unparse(i))
+       end
+    end show_many
+
+own_signal = proc (x: int) returns (int) signals (neg(int))
+    begin
+        if x < 0 then signal neg(x) end
+        return(x)
+        end except when neg (y: int): return(100 + y)
+                   others: return(-1)
+               end
+    end own_signal
+
+inner = proc (x: int) signals (foo(int), bar)
+    if x = 1 then signal foo(x) elseif x = 2 then signal bar end
+    end inner
+
+pass_on = proc (x: int) signals (foo(int), bar)
+    po: stream := stream$primary_output()
+    begin
+        inner(x) resignal foo, bar
+        end except when foo (y: int): stream$putl(po, "pass_on handled foo")
+                   others: stream$putl(po, "pass_on others")
+               end
+    stream$putl(po, "pass_on returns")
+    end pass_on
+
+first_vowel = proc (s: string) returns (int)
+    i: int := 0
+    begin
+        for c: char in string$chars(s) do
+            i := i + 1
+            if c = 'a' cor c = 'e' cor c = 'i' cor c = 'o' cor c = 'u' then exit found(i) end
+            end
+        return(0)
+        end except when found (k: int): return(k) end
+    end first_vowel
+
+parse_or = proc (s: string, d: int) returns (int)
+    return(int$parse(s))
+       except when bad_format: return(d)
+              when overflow: return(-d)
+       end
+    end parse_or
+
+strict_parse = proc (s: string) returns (int) signals (bad_format)
+    return(int$parse(s)) resignal bad_format
+    end strict_parse
+
+fails = proc (k: int) returns (int)
+    if k > 0 then signal failure("bad k " || int$unparse(k)) end
+    return(k)
+    end fails
+
+fail_inside = proc ()
+    begin
+        signal failure("from fail_inside")
+        end except others: stream$putl(stream$primary_output(), "fail_inside caught it") end
+    end fail_inside
+
+no_handler = proc ()
+    inner(1)
+    end no_handler
+
+divmod = proc (a, b: int) returns (int, int) signals (zero)
+    if b = 0 then signal zero end
+    return(a / b, a // b)
+    end divmod
+
+countdown = proc (n: int) signals (done(int))
+    if n = 0 then signal done(0) end
+    countdown(n - 1)
+       except when done (d: int): signal done(d + 1) end
+    end countdown
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for k: int in int$from_to(0, 4) do show_many(po, k) end
+    stream$putl(po, "own_signal " || int$unparse(own_signal(5)))
+    stream$putl(po, "own_signal " || int$unparse(own_signal(-5)))
+       except when neg (y: int): stream$putl(po, "start_up got neg " || int$unparse(y)) end
+    for k: int in int$from_to(0, 2) do
+        pass_on(k)
+           except when foo (y: int): stream$putl(po, "start_up got foo " || int$unparse(y))
+                  when bar: stream$putl(po, "start_up got bar")
+           end
+        end
+    stream$putl(po, "first_vowel " || int$unparse(first_vowel("xyzzy")) || " "
+                    || int$unparse(first_vowel("crwth")) || " " || int$unparse(first_vowel("strength")))
+    stream$putl(po, "parse_or " || int$unparse(parse_or("12", 7)) || " " || int$unparse(parse_or("1x", 7))
+                    || " " || int$unparse(parse_or("99999999999999999999", 7)))
+    stream$putl(po, "strict_parse " || int$unparse(strict_parse("-3")))
+    strict_parse("x3")
+       except when bad_format: stream$putl(po, "strict_parse bad_format") end
+    strict_parse("99999999999999999999")
+       except when failure (m: string): stream$putl(po, "strict_parse failure: " || m) end
+    big: int := 2147483647
+    least: int := -2147483647 - 1
+    x: int := 5
+    x := big + 1
+       except when overflow: stream$putl(po, "overflow, x is still " || int$unparse(x)) end
+    x := least - 1
+       except when overflow: stream$putl(po, "overflow, x is still " || int$unparse(x)) end
+    x := big * 2
+       except when overflow: stream$putl(po, "overflow, x is still " || int$unparse(x)) end
+    x := -least
+       except when overflow: stream$putl(po, "overflow, x is still " || int$unparse(x)) end
+    x := int$abs(least)
+       except when overflow: stream$putl(po, "overflow, x is still " || int$unparse(x)) end
+    x := least / -1
+       except when overflow: stream$putl(po, "overflow, x is still " || int$unparse(x)) end
+    x := x / 0
+       except when zero_divide: stream$putl(po, "zero_divide, x is still " || int$unparse(x)) end
+    x := x // 0
+       except when zero_divide: stream$putl(po, "zero_divide, x is still " || int$unparse(x)) end
+    s: string := "abc"
+    c: char := 'z'
+    c := s[5]
+       except when bounds: stream$putl(po, "bounds, c is still " || string$c2s(c)) end
+    x := x + many(1)
+       except when one (i: int): stream$putl(po, "x is still " || int$unparse(x) || ", one " || int$unparse(i)) end
+    begin
+        begin
+            inner(1)
+            end except when bar: stream$putl(po, "inner bar") end
+        end except when foo (i: int): stream$putl(po, "outer foo " || int$unparse(i)) end
+    begin
+        inner(2)
+           except when bar: inner(1) end
+        end except when foo (i: int): stream$putl(po, "from the arm: foo " || int$unparse(i)) end
+    inner(1)
+       except others (nm: string): stream$putl(po, "others " || nm) end
+    inner(2)
+       except others (nm: string): stream$putl(po, "others " || nm) end
+    inner(1)
+       except when foo (*): stream$putl(po, "foo (*)") end
+    x := fails(3)
+       except when failure (m: string): stream$putl(po, "failure " || m) end
+    fail_inside()
+       except when failure (m: string): stream$putl(po, "fail_inside: failure " || m) end
+    no_handler()
+       except when failure (m: string): stream$putl(po, "no_handler: failure " || m) end
+    n: int := 0
+    while true do
+        n := n + 1
+        if n = 3 then inner(2) end
+           except when bar: break end
+        end
+    stream$putl(po, "left the loop at " || int$unparse(n))
+    for i: int in int$from_to(1, 6) do
+        if i // 2 = 0 then inner(1) end
+           except when foo (*): continue end
+        stream$puts(po, int$unparse(i) || " ")
+        end
+    stream$putl(po, "")
+    q: int := 7
+    r: int := 8
+    q, r := divmod(9, 0)
+       except when zero: stream$putl(po, "zero, q and r are still " || int$unparse(q) || " " || int$unparse(r)) end
+    q, r := divmod(9, 4)
+    stream$putl(po, "divmod " || int$unparse(q) || " " || int$unparse(r))
+    k: int := 4
+    begin
+        while many(k) > 0 do k := k - 1 end
+        end except when three (c3: char, r3: real, i3: int): stream$putl(po, "while test: three at k = " || int$unparse(k)) end
+    countdown(10)
+       except when done (d: int): stream$putl(po, "countdown done " || int$unparse(d)) end
+    begin
+        exit oops("y")
+        end except when oops (v: string): stream$putl(po, "exit oops " || v) end
+    stream$putl(po, "end")
+    end start_up

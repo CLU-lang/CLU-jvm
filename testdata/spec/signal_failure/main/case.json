@@ -1,0 +1,6 @@
+{
+ "test": "signal_failure",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), exception handling",
+ "note": "signal failure is not handled by a handler of the routine itself",
+ "exit_status": 255
+}

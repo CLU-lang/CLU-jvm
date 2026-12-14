@@ -1,0 +1,41 @@
+none
+one 41
+two two true
+three c 2.50 -7
+many 40
+own_signal 5
+start_up got neg -5
+pass_on returns
+start_up got foo 1
+start_up got bar
+first_vowel 0 0 4
+parse_or 12 7 -7
+strict_parse -3
+strict_parse bad_format
+strict_parse failure: overflow
+overflow, x is still 5
+overflow, x is still 5
+overflow, x is still 5
+overflow, x is still 5
+overflow, x is still 5
+overflow, x is still 5
+zero_divide, x is still 5
+zero_divide, x is still 5
+bounds, c is still z
+x is still 5, one 41
+outer foo 1
+from the arm: foo 1
+others foo
+others bar
+foo (*)
+failure bad k 3
+fail_inside: failure from fail_inside
+no_handler: failure foo
+left the loop at 3
+1 3 5 
+zero, q and r are still 7 8
+divmod 2 1
+while test: three at k = 3
+countdown done 10
+exit oops y
+end

@@ -1,0 +1,19 @@
+% An exception that no handler handles ends the program with failure.
+
+inner = proc (x: int) signals (foo(int))
+    if x = 1 then signal foo(x) end
+    end inner
+
+middle = proc (x: int)
+    inner(x)
+    stream$putl(stream$primary_output(), "not reached")
+    end middle
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "before")
+    middle(0)
+    stream$putl(po, "middle(0) returned")
+    middle(1)
+    stream$putl(po, "not reached")
+    end start_up

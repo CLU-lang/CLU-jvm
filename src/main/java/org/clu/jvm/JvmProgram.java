@@ -198,6 +198,9 @@ public final class JvmProgram {
 
     /** Generates the class with the given name, or returns {@code null} if there is none. */
     byte[] generate(String className) {
+        if (className.equals(Gen.SIG_CLASS)) {
+            return Gen.signalClass();
+        }
         Ir.Instance inst = instances.get(className);
         if (inst == null) {
             return null;

@@ -61,6 +61,6 @@ class SpecTest {
         assertEquals("", r.status() == -1 ? r.errText() : "", "compile errors");
         assertEquals(Files.readString(dir.resolve("stdout.txt"), StandardCharsets.ISO_8859_1), r.outText());
         assertEquals(Files.readString(dir.resolve("stderr.txt"), StandardCharsets.ISO_8859_1), r.errText());
-        assertEquals(0, r.status());
+        assertEquals((int) GoldenTest.number(dir, "exit_status"), r.status());
     }
 }

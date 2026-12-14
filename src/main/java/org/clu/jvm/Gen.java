@@ -35,6 +35,13 @@ import org.clu.sema.Type;
  * class, which the caller reads right after the invocation. Operations implemented in Java that
  * the generator does not translate inline are invoked through the interpreter's objects for them,
  * which the class fetches from its loader when it is initialized.
+ *
+ * <p>Signals: a routine that signals stores the exception in the static field {@code pending}
+ * of the program's class {@code clu.Sig} and returns; after invoking a routine that can signal,
+ * the caller tests that field. Inside a method, an exception travels as a thrown
+ * {@link org.clu.rt.CluSignal} from where it arises to the handler of the innermost except or
+ * resignal statement around it, through the exception table; the JIT compiler turns such a
+ * throw into a jump. Operations implemented in Java throw their exceptions the same way.
  */
 final class Gen {
 
@@ -55,6 +62,9 @@ final class Gen {
     static final ClassDesc CD_STREAM = ClassDesc.of("org.clu.rt.CluStream");
     static final ClassDesc CD_CLASS = ClassDesc.of("java.lang.Class");
     static final ClassDesc CD_CLASS_LOADER = ClassDesc.of("java.lang.ClassLoader");
+    /** The class of a program that holds its pending exception. */
+    static final String SIG_CLASS = "clu.Sig";
+    static final ClassDesc CD_SIG = ClassDesc.of(SIG_CLASS);
 
     /**
      * The class-file context. The stack maps need the class hierarchy of the runtime classes,
@@ -72,6 +82,11 @@ final class Gen {
     private final Map<Ir.Var, Integer> slots = new IdentityHashMap<>();
     /** The targets of {@code break} and {@code continue} of the enclosing loops, innermost first. */
     private final Deque<Label[]> loops = new ArrayDeque<>();
+    /**
+     * Where {@code signal failure(...)} throws the pending exception: outside every handler of
+     * the routine, which must not handle it; {@code null} until it is needed.
+     */
+    private Label failureExit;
     private CodeBuilder cb;
 
     Gen(JvmProgram program, Ir.Function function, String className) {
@@ -100,6 +115,14 @@ final class Gen {
             case REAL -> TypeKind.FLOAT;
             case REF -> TypeKind.REFERENCE;
         };
+    }
+
+    /** The class {@code clu.Sig} of a program: one static field {@code pending}. */
+    static byte[] signalClass() {
+        return CLASS_FILE.build(CD_SIG, clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
+            clb.withField("pending", CD_SIGNAL, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
+        });
     }
 
     /** The method type of a routine with these argument and result kinds. */
@@ -217,6 +240,11 @@ final class Gen {
         cb.exceptionCatch(start, end, signal, CD_SIGNAL);
         cb.exceptionCatch(start, end, overflow, CD_STACK_OVERFLOW);
         cb.exceptionCatch(start, end, arithmetic, CD_ARITHMETIC);
+        if (failureExit != null) {
+            cb.labelBinding(failureExit);
+            takePending();
+            cb.athrow();
+        }
         for (var e : slots.entrySet()) {
             cb.localVariable(e.getValue(), e.getKey().name(), desc(e.getKey().kind()), start, end);
         }
@@ -249,6 +277,26 @@ final class Gen {
             case Ir.ForChars f -> {
                 out.add(f.var());
                 collect(f.body(), out);
+            }
+            case Ir.Except x -> {
+                collect(x.body(), out);
+                for (Ir.Handler h : x.handlers()) {
+                    out.addAll(h.variables());
+                    collect(h.body(), out);
+                }
+                if (x.othersVar() != null) {
+                    out.add(x.othersVar());
+                }
+                if (x.others() != null) {
+                    collect(x.others(), out);
+                }
+            }
+            case Ir.Resignal r -> collect(r.body(), out);
+            case Ir.Signal g -> {
+                // assigns nothing
+            }
+            case Ir.Exit x -> {
+                // assigns nothing
             }
             case Ir.Eval e -> {
                 // assigns nothing
@@ -336,7 +384,181 @@ final class Gen {
                 line(c);
                 cb.goto_(loops.peek()[1]);
             }
+            case Ir.Signal g -> {
+                line(g);
+                signal(g);
+            }
+            case Ir.Exit x -> {
+                line(x);
+                // the exception goes to the handler of the innermost statement around it that
+                // handles its name
+                newSignal(x.name(), x.values());
+                cb.athrow();
+            }
+            case Ir.Except x -> {
+                line(x);
+                except(x);
+            }
+            case Ir.Resignal r -> {
+                line(r);
+                resignal(r);
+            }
         }
+    }
+
+    // ---------------------------------------------------------------- signals
+
+    /** Creates a {@code CluSignal} with the given name and boxed values and leaves it on the stack. */
+    private void newSignal(String name, List<Ir.Expr> values) {
+        cb.new_(CD_SIGNAL);
+        cb.dup();
+        cb.loadConstant(name);
+        cb.loadConstant(values.size());
+        cb.anewarray(CD_Object);
+        for (int i = 0; i < values.size(); i++) {
+            cb.dup();
+            cb.loadConstant(i);
+            expr(values.get(i));
+            box(values.get(i).kind());
+            cb.aastore();
+        }
+        cb.invokespecial(CD_SIGNAL, "<init>", MethodTypeDesc.of(CD_void, CD_STRING, CD_Object.arrayType()));
+    }
+
+    /** Leaves the pending exception on the stack and clears it. */
+    private void takePending() {
+        cb.getstatic(CD_SIG, "pending", CD_SIGNAL);
+        cb.aconst_null();
+        cb.putstatic(CD_SIG, "pending", CD_SIGNAL);
+    }
+
+    /** Ends the routine with the exception on the stack: it becomes the pending exception. */
+    private void returnSignal() {
+        cb.putstatic(CD_SIG, "pending", CD_SIGNAL);
+        if (function.results().isEmpty()) {
+            cb.return_();
+        } else {
+            Ir.Kind k = function.results().get(0);
+            zero(k);
+            cb.return_(typeKind(k));
+        }
+    }
+
+    /**
+     * {@code signal name(values)}. A failure is a real Java exception, thrown outside the
+     * handlers of the routine; any other exception becomes pending and the routine returns.
+     */
+    private void signal(Ir.Signal g) {
+        newSignal(g.name(), g.values());
+        if (g.name().equals("failure")) {
+            cb.putstatic(CD_SIG, "pending", CD_SIGNAL);
+            if (failureExit == null) {
+                failureExit = cb.newLabel();
+            }
+            cb.goto_(failureExit);
+        } else {
+            returnSignal();
+        }
+    }
+
+    /**
+     * Generates a statement protected by a handler. The handler code starts with the exception
+     * on the stack; an overflow of the exact arithmetic arrives as an {@code ArithmeticException}
+     * and is replaced by the exception {@code overflow}. Handlers of statements inside the body
+     * come first in the exception table, because their statements are generated first.
+     *
+     * @return the label of the code after the statement, not yet bound; the handler code
+     *         continues at the current position
+     */
+    private Label protect(Ir.Stmt body) {
+        Label start = cb.newBoundLabel();
+        // an empty range is not allowed in the exception table
+        cb.nop();
+        stmt(body);
+        Label end = cb.newBoundLabel();
+        Label join = cb.newLabel();
+        cb.goto_(join);
+        Label arithmetic = cb.newBoundLabel();
+        cb.pop();
+        cb.new_(CD_SIGNAL);
+        cb.dup();
+        cb.loadConstant("overflow");
+        cb.invokespecial(CD_SIGNAL, "<init>", MethodTypeDesc.of(CD_void, CD_STRING));
+        Label handler = cb.newBoundLabel();
+        cb.exceptionCatch(start, end, handler, CD_SIGNAL);
+        cb.exceptionCatch(start, end, arithmetic, CD_ARITHMETIC);
+        return join;
+    }
+
+    /** Jumps to {@code target} if the exception in the local {@code slot} has the name {@code name}. */
+    private void ifName(int slot, String name, Label target) {
+        cb.aload(slot);
+        cb.getfield(CD_SIGNAL, "name", CD_STRING);
+        cb.loadConstant(name);
+        cb.invokevirtual(CD_STRING, "equals", MethodTypeDesc.of(CD_boolean, CD_Object));
+        cb.ifne(target);
+    }
+
+    private void except(Ir.Except x) {
+        Label join = protect(x.body());
+        int exception = cb.allocateLocal(TypeKind.REFERENCE);
+        cb.astore(exception);
+        Label[] arms = new Label[x.handlers().size()];
+        for (int i = 0; i < arms.length; i++) {
+            arms[i] = cb.newLabel();
+            for (String name : x.handlers().get(i).names()) {
+                ifName(exception, name, arms[i]);
+            }
+        }
+        if (x.others() != null) {
+            if (x.othersVar() != null) {
+                cb.aload(exception);
+                cb.getfield(CD_SIGNAL, "name", CD_STRING);
+                store(x.othersVar());
+            }
+            stmt(x.others());
+            cb.goto_(join);
+        } else {
+            cb.aload(exception);
+            cb.athrow();
+        }
+        for (int i = 0; i < arms.length; i++) {
+            Ir.Handler h = x.handlers().get(i);
+            cb.labelBinding(arms[i]);
+            if (!h.anyArguments()) {
+                List<Ir.Var> vars = h.variables();
+                cb.aload(exception);
+                cb.loadConstant(vars.size());
+                cb.invokevirtual(CD_SIGNAL, "results", MethodTypeDesc.of(CD_Object.arrayType(), CD_int));
+                for (int k = 0; k < vars.size(); k++) {
+                    cb.dup();
+                    cb.loadConstant(k);
+                    cb.aaload();
+                    unbox(vars.get(k).kind());
+                    store(vars.get(k));
+                }
+                cb.pop();
+            }
+            stmt(h.body());
+            cb.goto_(join);
+        }
+        cb.labelBinding(join);
+    }
+
+    private void resignal(Ir.Resignal r) {
+        Label join = protect(r.body());
+        int exception = cb.allocateLocal(TypeKind.REFERENCE);
+        cb.astore(exception);
+        Label match = cb.newLabel();
+        for (String name : r.names()) {
+            ifName(exception, name, match);
+        }
+        cb.aload(exception);
+        cb.athrow();
+        cb.labelBinding(match);
+        cb.aload(exception);
+        returnSignal();
+        cb.labelBinding(join);
     }
 
     private void cancelCheck() {
@@ -1105,6 +1327,15 @@ final class Gen {
         }
         String owner = program.classFor(c.callee());
         cb.invokestatic(ClassDesc.of(owner), c.callee().routine().name(), methodType(params, results));
+        if (!signature.signals().isEmpty()) {
+            // the callee may have signalled: throw its exception to the handler around the call
+            Label ok = cb.newLabel();
+            cb.getstatic(CD_SIG, "pending", CD_SIGNAL);
+            cb.ifnull(ok);
+            takePending();
+            cb.athrow();
+            cb.labelBinding(ok);
+        }
     }
 
     private static List<Ir.Kind> argKinds(List<Ir.Expr> args) {

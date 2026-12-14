@@ -809,14 +809,20 @@ final class Nodes {
         }
     }
 
-    /** {@code signal name(args)} and {@code exit name(args)}. */
+    /**
+     * {@code signal name(args)} and {@code exit name(args)}. A signal belongs to the routine
+     * activation and leaves it: no handler of the routine itself handles it. An exit is handled
+     * by a handler of the routine.
+     */
     static final class Signal extends S {
         private final String name;
         private final E[] args;
+        private final boolean exit;
 
-        Signal(String name, E[] args) {
+        Signal(String name, E[] args, boolean exit) {
             this.name = name;
             this.args = args;
+            this.exit = exit;
         }
 
         @Override
@@ -826,7 +832,9 @@ final class Nodes {
                 a[i] = args[i].exec(f);
             }
             CluSignal s = new CluSignal(name, a);
-            s.owner = f;
+            if (!exit) {
+                s.owner = f;
+            }
             throw s;
         }
     }
@@ -856,17 +864,18 @@ final class Nodes {
             try {
                 return statement.exec(f);
             } catch (CluSignal s) {
+                if (s.owner == f) {
+                    // signalled or resignalled by this activation: it leaves the routine
+                    throw s;
+                }
                 for (Handler h : handlers) {
                     for (String name : h.names()) {
                         if (name.equals(s.name)) {
                             if (!h.anyArguments()) {
                                 Target[] v = h.variables();
-                                if (v.length != s.args.length) {
-                                    throw CluSignal.failure("exception " + s.name + " has " + s.args.length
-                                            + " results, the handler expects " + v.length);
-                                }
+                                Object[] results = s.results(v.length);
                                 for (int i = 0; i < v.length; i++) {
-                                    v[i].storeBoxed(f, s.args[i]);
+                                    v[i].storeBoxed(f, results[i]);
                                 }
                             }
                             return h.body().exec(f);

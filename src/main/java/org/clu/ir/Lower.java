@@ -301,12 +301,56 @@ public final class Lower {
             }
             case Stmt.TagCase t -> throw new Unsupported("tagcase");
             case Stmt.Yield y -> throw new Unsupported("yield");
-            case Stmt.Signal g -> throw new Unsupported("signal");
-            case Stmt.Exit x -> throw new Unsupported("exit");
-            case Stmt.Except x -> throw new Unsupported("except");
-            case Stmt.Resignal r -> throw new Unsupported("resignal");
+            case Stmt.Signal g -> {
+                Type.Signal declared = signature.signal(g.name().text());
+                List<Ir.Expr> values = new ArrayList<>();
+                for (int i = 0; i < g.arguments().size(); i++) {
+                    values.add(declared != null && i < declared.types().size()
+                            ? coerce(g.arguments().get(i), declared.types().get(i)) : expr(g.arguments().get(i)));
+                }
+                return new Ir.Signal(g.name().text(), values, origin(g.span()));
+            }
+            case Stmt.Exit x -> {
+                List<Ir.Expr> values = new ArrayList<>();
+                for (Expr a : x.arguments()) {
+                    values.add(expr(a));
+                }
+                return new Ir.Exit(x.name().text(), values, origin(x.span()));
+            }
+            case Stmt.Except x -> {
+                return except(x);
+            }
+            case Stmt.Resignal r -> {
+                return new Ir.Resignal(statement(r.statement()), r.names().stream().map(Name::text).toList(),
+                        origin(r.span()));
+            }
             case Stmt.Bad b -> throw new IllegalStateException("the program has syntax errors");
         }
+    }
+
+    private Ir.Stmt except(Stmt.Except x) {
+        Ir.Stmt body = statement(x.statement());
+        List<Ir.Handler> handlers = new ArrayList<>();
+        for (Stmt.Handler h : x.handlers()) {
+            List<Ir.Var> vars = new ArrayList<>();
+            for (Symbol.Variable v : declared(h.decls())) {
+                if (conc(v.type()) == Type.ANY) {
+                    throw new Unsupported("conversion to any");
+                }
+                vars.add(var(v));
+            }
+            handlers.add(new Ir.Handler(h.names().stream().map(Name::text).toList(), h.anyArguments(), vars,
+                    body(h.body(), h.span())));
+        }
+        Ir.Var othersVar = null;
+        Ir.Stmt others = null;
+        if (x.others() != null) {
+            if (x.others().variable() != null) {
+                othersVar = var(x.others().variable().names().get(0));
+            }
+            others = body(x.others().body(), x.others().span());
+        }
+        return new Ir.Except(body, handlers, othersVar, others, origin(x.span()));
     }
 
     private Ir.Stmt forStatement(Stmt.For f) {

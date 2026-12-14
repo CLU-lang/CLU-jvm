@@ -1,0 +1,6 @@
+{
+ "test": "signals",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), exception handling",
+ "note": "signal, exit, except, resignal, others, failure; built-in exceptions",
+ "exit_status": 0
+}

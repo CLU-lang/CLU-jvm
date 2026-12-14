@@ -8,5 +8,6 @@ Duffinian_numbers/main
 Elementary_cellular_automaton_Infinite_length/main
 Fermat_pseudoprimes/main
 Legendre_prime_counting_function/main
+Pisano_period/main
 Sphenic_numbers/main
 Super-Poulet_numbers/main

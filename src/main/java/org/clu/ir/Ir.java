@@ -316,6 +316,63 @@ public final class Ir {
     public record Break(Origin origin) implements Stmt {
     }
 
+    /**
+     * {@code signal name(values)}: the routine ends with the exception. No handler of the routine
+     * itself handles it.
+     */
+    public record Signal(String name, List<Expr> values, Origin origin) implements Stmt {
+
+        public Signal {
+            values = List.copyOf(values);
+        }
+    }
+
+    /** {@code exit name(values)}: the exception goes to a handler of the routine. */
+    public record Exit(String name, List<Expr> values, Origin origin) implements Stmt {
+
+        public Exit {
+            values = List.copyOf(values);
+        }
+    }
+
+    /**
+     * One arm of an except statement: {@code when names (variables): body}.
+     *
+     * @param anyArguments whether the arm was written with {@code (*)}: the exception results
+     *                     are ignored
+     * @param variables    the variables that receive the exception results
+     */
+    public record Handler(List<String> names, boolean anyArguments, List<Var> variables, Stmt body) {
+
+        public Handler {
+            names = List.copyOf(names);
+            variables = List.copyOf(variables);
+        }
+    }
+
+    /**
+     * {@code body except when ... others (othersVar): others end}.
+     *
+     * @param othersVar the variable of the others arm that receives the exception name, or
+     *                  {@code null}
+     * @param others    the body of the others arm, or {@code null} if there is none
+     */
+    public record Except(Stmt body, List<Handler> handlers, Var othersVar, Stmt others, Origin origin)
+            implements Stmt {
+
+        public Except {
+            handlers = List.copyOf(handlers);
+        }
+    }
+
+    /** {@code body resignal names}: the named exceptions become exceptions of the routine. */
+    public record Resignal(Stmt body, List<String> names, Origin origin) implements Stmt {
+
+        public Resignal {
+            names = List.copyOf(names);
+        }
+    }
+
     public record Continue(Origin origin) implements Stmt {
     }
 
