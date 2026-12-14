@@ -8,6 +8,9 @@ mvnw text eol=lf
 #*.spc linguist-language=Ada linguist-detectable=false
 #*.spc linguist-language=Ruby linguist-vendored
 #*.spc linguist-language=MATLAB -linguist-vendored
-*.spc linguist-language=Pascal -linguist-vendored
+*.spc linguist-language=Nim -linguist-vendored linguist-documentation
+#*.spc linguist-language=SystemVerilog -linguist-vendored
+#*.spc linguist-language=Tcl -linguist-vendored
+#*.spc linguist-language=Pascal -linguist-vendored
 #*.spc linguist-language=Lua -linguist-vendored
 #*.spc linguist-language=Erlang -linguist-vendored
