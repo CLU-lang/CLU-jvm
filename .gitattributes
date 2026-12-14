@@ -5,4 +5,5 @@ mvnw text eol=lf
 *.cmd text eol=crlf
 
 #*.spc linguist-language=Modula-2
-*.spc linguist-language=Ada linguist-detectable=false
+#*.spc linguist-language=Ada linguist-detectable=false
+*.spc linguist-language=Ruby linguist-vendored
