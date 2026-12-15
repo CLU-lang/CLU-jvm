@@ -4,12 +4,7 @@ testdata/** -text
 mvnw text eol=lf
 *.cmd text eol=crlf
 
+*.tex linguist-documentation
 # '-linguist-vendored' for files under /lib
 *.spc linguist-language=Nim -linguist-vendored linguist-documentation
 *.clu linguist-language=Nim -linguist-vendored linguist-documentation
-
-#*.spc linguist-language=SystemVerilog -linguist-vendored
-#*.spc linguist-language=Tcl -linguist-vendored
-#*.spc linguist-language=Pascal -linguist-vendored
-#*.spc linguist-language=Lua -linguist-vendored
-#*.spc linguist-language=Erlang -linguist-vendored

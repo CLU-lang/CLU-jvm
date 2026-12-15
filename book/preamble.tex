@@ -157,5 +157,28 @@
 % A note on the implementations (clu-jvm and PCLU).
 \newenvironment{implnote}{\begin{quote}\small\textbf{Implementation note.}\ }{\end{quote}}
 
+% Appendix B: the heading of a routine of the library, in a listing of style
+% heading, followed by its description in an opdesc environment.
+\lstdefinestyle{heading}{
+  language=CLU,
+  basicstyle=\ttfamily\small,
+  backgroundcolor={},
+  frame=t,
+  framerule=0.3pt,
+  rulecolor=\color{CluFrame},
+  framesep=3pt,
+  xleftmargin=0pt,
+  xrightmargin=0pt,
+  framexleftmargin=0pt,
+  breaklines=true,
+  breakatwhitespace=true,
+  breakindent=4em,
+  aboveskip=0.7\baselineskip,
+  belowskip=0.2\baselineskip,
+}
+\newenvironment{opdesc}{\begin{list}{}{\setlength{\leftmargin}{1.5em}%
+  \setlength{\topsep}{0pt}\setlength{\parsep}{0.4\baselineskip}%
+  \setlength{\itemsep}{0pt}}\item[]}{\end{list}}
+
 % Room for three-digit page numbers in the table of contents
 \DeclareTOCStyleEntries[pagenumberwidth=2.2em]{tocline}{chapter,section}

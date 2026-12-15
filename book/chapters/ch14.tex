@@ -432,7 +432,9 @@ it is redirected into a file.
 
 A \code|date| is an immutable calendar date with a time of day.
 \code|date$create(day, month, year, hour, minute, second)| makes one and
-signals \code|bad_format| if the arguments do not denote a valid date.
+signals \code|bad_format| if a part is outside its range, such as month 13
+or hour 24; it does not check the length of the month, so 31 February
+passes.
 \code|get_day|, \code|get_month|, \code|get_year|, \code|get_hour|,
 \code|get_minute| and \code|get_second| return the parts, and
 \code|get_all| all six at once in the order of \code|create|.  Three
@@ -443,10 +445,12 @@ current date and time:
 
 \example{ch14/dates}
 
-\noindent There is no arithmetic on dates.  To compute the number of days
-between two dates, a program converts them to day numbers itself.  PCLU's
-library has a type \code|time| for durations, with addition and
-subtraction; Appendix~\ref{app-library} describes it.
+\noindent The type \code|date| has no arithmetic.  PCLU's library adds a
+procedure \code|date_sub|, which moves a date by days, months and years,
+but it gets leap years wrong (Section~\ref{app-lib-dateroutines}); to
+compute with dates reliably, a program converts them to day numbers itself.
+The library also has a type \code|time| for durations, with addition and
+subtraction (Section~\ref{app-lib-time}).
 
 \section{Example: a sales report}
 \label{sec-io-example}

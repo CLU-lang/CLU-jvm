@@ -1,0 +1,65 @@
+% A table counts words, a heap finds the most frequent ones,
+% and a maybe returns the longest word, if there is one.
+
+counts = table[string, int]
+entry = struct[word: string, n: int]
+eh = heap[entry]
+ms = maybe[string]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    text: string := "the cat and the dog and the bird saw the cat"
+    t: counts := counts$create(13, hash, string$equal)
+    for w: string in array[string]$elements(parse_line(text)) do
+        counts$alter(t, w, counts$mlookup(t, w, 0) + 1)
+    end
+    stream$putl(po, int$unparse(counts$count(t)) || " different words")
+    h: eh := eh$create(more)
+    for w: string, n: int in counts$elements(t) do
+        eh$insert(h, entry${word: w, n: n})
+    end
+    for i: int in int$from_to(1, 3) do
+        e: entry := eh$remove(h)
+        stream$putl(po, e.word || " " || int$unparse(e.n))
+    end
+    counts$cond_flush(t, once)
+    stream$putl(po, "more than once: " || int$unparse(counts$count(t)))
+    counts$pcond_flush[int](t, fewer, 3)
+    stream$putl(po, "at least 3 times: " || int$unparse(counts$count(t)))
+    n: int := counts$lookup(t, "bird")
+       except when not_found: stream$putl(po, "bird: not_found") end
+    show(po, longest(array[string]$["ox", "zebra", "emu"]))
+    show(po, longest(array[string]$[]))
+end start_up
+
+% begin excerpt helpers
+more = proc (a, b: entry) returns (bool)
+    return (a.n > b.n cor (a.n = b.n cand a.word < b.word))
+end more
+
+once = proc (n: int) returns (bool)
+    return (n = 1)
+end once
+
+fewer = proc (n, limit: int) returns (bool)
+    return (n < limit)
+end fewer
+
+longest = proc (words: array[string]) returns (ms)
+    best: ms := ms$none()
+    for w: string in array[string]$elements(words) do
+        if ~ms$exists(best) cor string$size(w) > string$size(ms$value(best)) then
+            best := ms$make(w)
+        end
+    end
+    return (best)
+end longest
+% end excerpt
+
+show = proc (po: stream, m: ms)
+    if ms$exists(m) then
+        stream$putl(po, "longest: " || ms$value(m))
+    else
+        stream$putl(po, "no words")
+    end
+end show

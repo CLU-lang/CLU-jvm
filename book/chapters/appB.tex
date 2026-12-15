@@ -1,4 +1,2486 @@
 \chapter{The Library}
 \label{app-library}
 
-\emph{This chapter is not written yet.  It will describe every type and every operation of the built-in types and of the library.}
+This appendix describes every type and every routine that a CLU program
+can use without writing it itself: the built-in types of the language, the
+types and routines of the library that both implementations bundle, and the
+routines that give access to the operating system.  The chapters introduce
+most of them with examples; this appendix is the reference.  It gives the
+heading of each operation, its signals, and what it does, including the
+cases at the edges.  Where clu-jvm and PCLU behave alike but differ from the
+Reference Manual, an implementation note says so.
+
+%% generic example
+\section{How to read this appendix}
+\label{app-lib-reading}
+
+Each operation appears with its heading, written as a CLU routine heading,
+followed by a description.  For the operations of a type, the heading is
+that of the operation inside its cluster, so \code|add| of \code|int| is
+written
+
+\begin{lstlisting}[style=heading]
+add = proc (x, y: int) returns (int) signals (overflow)
+\end{lstlisting}
+\begin{opdesc}
+and called as \code|int$add(x, y)|, or with its operator \code|x + y|.
+\end{opdesc}
+
+\noindent The names of the arguments are chosen for the description; a
+call does not use them.  For a parameterized type such as
+\code|array[T]|, the headings use the parameter \code|T|, and an operation
+that needs more of \code|T| than every type offers has a \code|where|
+clause (Section~\ref{sec-parameterized-where}).  Every routine can also
+signal \code|failure(string)|; the headings do not list it
+(Section~\ref{sec-exceptions-failure}).
+
+Operators and other syntax are abbreviations for operation calls
+(Section~\ref{sec-basics-operators}).  The description of an operation
+names the syntax that calls it, for instance ``\code|a[i]|'' for
+\code|array[T]$fetch(a, i)|.
+
+\subsection*{Operations that most types have}
+
+Six operations recur in almost every type.  Their meaning is the same
+everywhere, so the sections below describe them only where a type adds
+something.
+
+\begin{description}
+\item[\code|equal|] (\code|x = y|) tells whether two objects are the
+  same object or, for immutable types, have the same value.  For a mutable
+  type it is identity: two distinct arrays with the same elements are not
+  equal.
+\item[\code|similar|] tells whether two objects have the same state,
+  compared with \code|similar| of the components, now.  For immutable types
+  it is the same as \code|equal|.
+\item[\code|copy|] returns an object with the same state as its argument
+  that shares nothing mutable with it: the components are copied with their
+  own \code|copy|.  For immutable types with immutable components it may
+  return its argument.
+\item[\code|print|] writes a readable form of the object to a
+  \code|pstream| (Section~\ref{app-lib-pstream}).  Debuggers and the
+  \code|print| operations of other types use it.
+\item[\code|encode|] writes the object to an \code|istream|, a binary file,
+  and \code|decode| reads it back (Section~\ref{app-lib-istream}).
+\end{description}
+
+\noindent Chapter~\ref{ch-objects} explains \code|equal|, \code|similar| and
+\code|copy| (Section~\ref{sec-objects-equal}).  The library names sets of
+types by the operations they have, and the headings below use these
+names in their \code|where| clauses:
+
+\begin{lstlisting}
+equal_set = {t | t has equal: proctype (t, t) returns (bool)}
+similar_set = {t | t has similar: proctype (t, t) returns (bool)}
+copy_set = {t | t has copy: proctype (t) returns (t)}
+print_set = {t | t has print: proctype (t, pstream)}
+encode_set = {t | t has encode: proctype (t, istream)
+                                  signals (not_possible(string))}
+decode_set = {t | t has decode: proctype (istream) returns (t)
+                                  signals (end_of_file, not_possible(string))}
+\end{lstlisting}
+
+\noindent The sections follow the order of the chapters: the basic types,
+strings and sequences, arrays, the types with selectors, procedures and
+iterators, input and output, and then the rest of the library.
+
+%% type null
+\section{\texorpdfstring{\texttt{null}}{null}}
+\label{app-lib-null}
+
+\code|null| has one object, written \code|nil|.  It is the type of a
+component that carries no information, such as a tag of a \code|oneof|
+without a value (Section~\ref{sec-records-oneof}).
+
+\begin{lstlisting}[style=heading]
+equal = proc (x, y: null) returns (bool)
+similar = proc (x, y: null) returns (bool)
+copy = proc (x: null) returns (null)
+print = proc (x: null, ps: pstream)
+encode = proc (x: null, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (null) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+\code|equal| and \code|similar| always return \code|true|; \code|copy|
+returns \code|nil|; \code|print| writes \code|nil|.
+\end{opdesc}
+
+%% type bool
+\section{\texorpdfstring{\texttt{bool}}{bool}}
+\label{app-lib-bool}
+
+The two objects \code|true| and \code|false|
+(Section~\ref{sec-basics-bool}).  The operators \code|cand| and
+\code|cor| are not operations: they evaluate their second operand only
+when needed.
+
+\begin{lstlisting}[style=heading]
+and = proc (a, b: bool) returns (bool)
+or = proc (a, b: bool) returns (bool)
+not = proc (a: bool) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+Conjunction (\code|a & b|), disjunction (\code!a | b!) and negation
+(\code|~a|).  Both operands of \code|&| and \code!|! are evaluated, unlike
+those of \code|cand| and \code|cor|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+equal = proc (a, b: bool) returns (bool)
+similar = proc (a, b: bool) returns (bool)
+copy = proc (a: bool) returns (bool)
+print = proc (a: bool, ps: pstream)
+encode = proc (a: bool, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (bool) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+\code|a = b| and \code|a ~= b| compare truth values; \code|print| writes
+\code|true| or \code|false|.  There is no \code|unparse| or \code|parse|
+for \code|bool|: a program that wants to write a truth value converts it
+itself, for instance with an \code|if|.
+\end{opdesc}
+
+%% type int
+\section{\texorpdfstring{\texttt{int}}{int}}
+\label{app-lib-int}
+
+Integers of 32 bits, or 64 bits with the option \texttt{--int-bits 64} of
+clu-jvm and in the 64-bit PCLU (Section~\ref{sec-basics-int}).  The
+smallest integer is $-2^{31}$, the largest $2^{31}-1$; a result outside
+this range signals \code|overflow|.  Integer literals are decimal; for
+other bases, see the routines in Section~\ref{app-lib-introutines}.
+
+\begin{lstlisting}[style=heading]
+add = proc (x, y: int) returns (int) signals (overflow)
+sub = proc (x, y: int) returns (int) signals (overflow)
+mul = proc (x, y: int) returns (int) signals (overflow)
+minus = proc (x: int) returns (int) signals (overflow)
+\end{lstlisting}
+\begin{opdesc}
+Sum (\code|x + y|), difference (\code|x - y|), product (\code|x * y|)
+and negation (\code|-x|).  \code|minus| of the smallest integer
+overflows, because its negation is one more than the largest.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+div = proc (x, y: int) returns (int) signals (zero_divide, overflow)
+mod = proc (x, y: int) returns (int) signals (zero_divide, overflow)
+\end{lstlisting}
+\begin{opdesc}
+The quotient \code|x / y| and the remainder \code|x // y|.  The remainder
+is never negative: $0 \le r < |y|$, and $x = q \cdot y + r$.  So the
+quotient is rounded toward minus infinity when \code|y| is positive and
+toward plus infinity when it is negative:
+\code|-7 / 3| is $-3$ and \code|-7 // 3| is 2; \code|7 / -3| is $-2$ and
+\code|7 // -3| is 1.  A zero divisor signals \code|zero_divide|; the
+quotient of the smallest integer and $-1$ overflows.
+Section~\ref{sec-basics-int} compares this with other languages.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+power = proc (x, n: int) returns (int) signals (negative_exponent, overflow)
+\end{lstlisting}
+\begin{opdesc}
+$x^n$ (\code|x ** n|); \code|x ** 0| is 1 for every \code|x|.  A negative
+exponent signals \code|negative_exponent|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+abs = proc (x: int) returns (int) signals (overflow)
+min = proc (x, y: int) returns (int)
+max = proc (x, y: int) returns (int)
+\end{lstlisting}
+\begin{opdesc}
+The absolute value, the smaller and the larger of two integers.
+\code|abs| of the smallest integer overflows.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+from_to = iter (from, to: int) yields (int)
+from_to_by = iter (from, to, by: int) yields (int)
+\end{lstlisting}
+\begin{opdesc}
+\code|from_to| yields \code|from|, \code|from + 1|, \dots, up to and
+including \code|to|; nothing if \code|from > to|.
+\code|from_to_by| steps by \code|by|: upward while the value is at most
+\code|to| if \code|by| is positive, downward while it is at least
+\code|to| if \code|by| is negative.  With \code|by| zero it yields
+\code|from| forever.  The bounds are evaluated once, when the loop starts
+(Section~\ref{sec-statements-for}).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+parse = proc (s: string) returns (int) signals (bad_format, overflow)
+unparse = proc (x: int) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+\code|parse| reads an optional sign, \code|+| or \code|-|, and one or more
+decimal digits, nothing else: no spaces, no underscores.  Leading zeros are
+allowed, so \code|"007"| is 7.  Any other string, including the empty
+one, signals \code|bad_format|; a number out of range signals
+\code|overflow|.  \code|unparse| writes the decimal digits, with a minus
+sign for a negative number and without leading zeros or plus sign.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lt = proc (x, y: int) returns (bool)
+le = proc (x, y: int) returns (bool)
+ge = proc (x, y: int) returns (bool)
+gt = proc (x, y: int) returns (bool)
+equal = proc (x, y: int) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+The comparisons \code|x < y|, \code|x <= y|, \code|x >= y|,
+\code|x > y| and \code|x = y|.  \code|x ~= y| is \code|~(x = y)|, and
+likewise for the negated forms of the others (\code|x ~< y|, \dots).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+similar = proc (x, y: int) returns (bool)
+copy = proc (x: int) returns (int)
+print = proc (x: int, ps: pstream)
+encode = proc (x: int, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (int) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+\code|similar| is \code|equal|, \code|copy| returns its argument, and
+\code|print| writes the decimal form.
+\end{opdesc}
+
+%% type real
+\section{\texorpdfstring{\texttt{real}}{real}}
+\label{app-lib-real}
+
+Floating-point numbers.  Both implementations represent a \code|real| as a
+32-bit IEEE number with about seven significant digits; see
+Chapter~\ref{ch-basics} for literals and precision.  The mathematical
+functions on reals are routines, not operations; they follow this section.
+
+\begin{lstlisting}[style=heading]
+add = proc (x, y: real) returns (real) signals (overflow, underflow)
+sub = proc (x, y: real) returns (real) signals (overflow, underflow)
+mul = proc (x, y: real) returns (real) signals (overflow, underflow)
+div = proc (x, y: real) returns (real) signals (zero_divide, overflow, underflow)
+minus = proc (x: real) returns (real)
+\end{lstlisting}
+\begin{opdesc}
+\code|x + y|, \code|x - y|, \code|x * y|, \code|x / y| and \code|-x|.
+Division by zero signals \code|zero_divide|.
+\end{opdesc}
+
+\begin{implnote}
+  The headings list \code|overflow| and \code|underflow|, as the Reference
+  Manual does, but neither implementation signals them: a result too large
+  for a \code|real| is infinite, and \code|unparse| writes it as
+  \code|inf|; a result too small is 0.  The same holds for \code|parse| and
+  for \code|power|.  A program that must detect overflow compares the
+  result with a bound itself.
+\end{implnote}
+
+\begin{lstlisting}[style=heading]
+power = proc (x, y: real) returns (real) signals (zero_divide, complex_result, overflow, underflow)
+\end{lstlisting}
+\begin{opdesc}
+$x^y$ (\code|x ** y|); \code|0.0 ** 0.0| is 1.0.
+\end{opdesc}
+
+\begin{implnote}
+  For a negative \code|x| and a \code|y| that is not a whole number, the
+  Reference Manual specifies \code|complex_result|; both implementations
+  signal \code|overflow| instead.  \code|0.0 ** -1.0| is infinite rather
+  than \code|zero_divide|.
+\end{implnote}
+
+\begin{lstlisting}[style=heading]
+abs = proc (x: real) returns (real)
+min = proc (x, y: real) returns (real)
+max = proc (x, y: real) returns (real)
+\end{lstlisting}
+\begin{opdesc}
+The absolute value, the smaller and the larger of two reals.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+i2r = proc (n: int) returns (real) signals (overflow)
+r2i = proc (x: real) returns (int) signals (overflow)
+trunc = proc (x: real) returns (int) signals (overflow)
+\end{lstlisting}
+\begin{opdesc}
+\code|i2r| converts an integer to the nearest real; with seven digits, a
+large integer loses its last digits.  \code|trunc| drops the fraction,
+toward zero: \code|trunc(-2.7)| is $-2$; a result outside the range of
+\code|int| signals \code|overflow|.  \code|r2i| should round to the nearest
+integer but truncates like \code|trunc| in both implementations (see the
+note in Chapter~\ref{ch-basics}).
+\end{opdesc}
+
+\begin{implnote}
+  The specification of \code|r2i| in both implementations misspells its
+  signal as \code|oveflow|, and \code|r2i| never signals it: a real
+  outside the range of \code|int| gives the smallest integer.  Use
+  \code|trunc|, which signals \code|overflow|.
+\end{implnote}
+
+\begin{lstlisting}[style=heading]
+parse = proc (s: string) returns (real) signals (bad_format, overflow, underflow)
+unparse = proc (x: real) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+\code|parse| reads a real number in the form of a literal, an integer, or
+either with a sign: \code|"1.5e3"|, \code|"-.25"|, \code|"5."|,
+\code|"+1.5"| and \code|"7"| are all accepted.  A string that does not begin
+with a number, such as \code|""|, \code|"abc"| or \code|"e5"|, signals
+\code|bad_format|.  \code|unparse| writes the number in exponent form with
+seven significant digits, like C's \texttt{\%e}: \code|1.500000e+03|.
+For other formats see \code|e_form|, \code|f_form| and \code|g_form| in
+Section~\ref{app-lib-mathroutines}.
+\end{opdesc}
+
+\begin{implnote}
+  \code|parse| ignores what follows a number: \code|real$parse("1.5x")|
+  is 1.5 in both implementations, where the Reference Manual expects
+  \code|bad_format|.  To reject such strings, check the characters before
+  parsing.
+\end{implnote}
+
+\begin{lstlisting}[style=heading]
+exponent = proc (x: real) returns (int) signals (undefined)
+mantissa = proc (x: real) returns (real)
+\end{lstlisting}
+\begin{opdesc}
+The decimal exponent and mantissa of \code|x|, such that $x$ is
+approximately $m \cdot 10^e$ with $1 \le |m| < 10$: for 0.01 the exponent
+is $-3$ and the mantissa \code|-9.999999| for $-0.01$, which shows that the
+split is computed in floating point and can land just beside a power of
+ten (\code|exponent(1000.0)| is 2, with mantissa 10.0).  \code|exponent(0.0)|
+signals \code|undefined|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lt = proc (x, y: real) returns (bool)
+le = proc (x, y: real) returns (bool)
+ge = proc (x, y: real) returns (bool)
+gt = proc (x, y: real) returns (bool)
+equal = proc (x, y: real) returns (bool)
+similar = proc (x, y: real) returns (bool)
+copy = proc (x: real) returns (real)
+print = proc (x: real, ps: pstream)
+encode = proc (x: real, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (real) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+The comparisons, and the common operations; \code|print| writes the form
+of \code|unparse|.  Comparing reals for equality has the usual problems of
+floating point: \code|0.1 + 0.2 = 0.3| need not be true.
+\end{opdesc}
+
+%% routines
+\subsection{Routines on reals}
+\label{app-lib-mathroutines}
+
+\begin{lstlisting}[style=heading]
+sqrt = proc (x: real) returns (real) signals (complex_result)
+exp = proc (x: real) returns (real) signals (overflow, underflow)
+log = proc (x: real) returns (real) signals (undefined)
+sin = proc (x: real) returns (real)
+cos = proc (x: real) returns (real)
+tan = proc (x: real) returns (real) signals (overflow, underflow)
+\end{lstlisting}
+\begin{opdesc}
+The square root, $e^x$, the natural logarithm, and the trigonometric
+functions of an angle in radians.  \code|sqrt| of a negative number signals
+\code|complex_result|, \code|log| of a number that is not positive
+\code|undefined|, and \code|exp| of a large argument \code|overflow|.
+In PCLU these routines are in the library \texttt{misc} or \texttt{useful},
+which a program names when it is compiled (Appendix~\ref{app-tools}).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+e_form = proc (x: real, i, f: int) returns (string) signals (illegal_field_width)
+f_form = proc (x: real, i, f: int) returns (string) signals (illegal_field_width, insufficient_field_width)
+g_form = proc (x: real, i, f: int) returns (string) signals (illegal_field_width, insufficient_field_width)
+\end{lstlisting}
+\begin{opdesc}
+Formatted reals, rounded as needed.  \code|f_form(x, i, f)| writes
+\code|x| without exponent, with \code|f| digits after the point and at most
+\code|i| before it; leading zeros are left out, but if \code|i| is greater
+than 0 there is at least one digit.  If the integer part needs more than
+\code|i| digits, it signals \code|insufficient_field_width|.
+\code|e_form(x, i, f)| writes \code|i| digits before the point, \code|f|
+after it, and an exponent; with \code|f| zero the point is left out.
+\code|g_form| uses the form of \code|f_form| if the number fits and is not
+too small, and \code|e_form| with one digit before the point otherwise.
+All three signal \code|illegal_field_width| if a width is negative or both
+are 0, and none pads its result to a fixed width; \code|stream$putright|
+does that.  Section~\ref{sec-io-numbers} shows examples.
+\end{opdesc}
+
+%% type char
+\section{\texorpdfstring{\texttt{char}}{char}}
+\label{app-lib-char}
+
+Characters, written \code|'a'|, with the escapes of
+Section~\ref{sec-basics-char}.  Both implementations have 256 characters,
+numbered 0 to 255; the first 128 are those of ASCII.
+
+\begin{lstlisting}[style=heading]
+i2c = proc (n: int) returns (char) signals (illegal_char)
+c2i = proc (c: char) returns (int)
+\end{lstlisting}
+\begin{opdesc}
+The character with code \code|n|, and the code of a character.
+\code|i2c| signals \code|illegal_char| for a code outside 0 to 255.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lt = proc (c, d: char) returns (bool)
+le = proc (c, d: char) returns (bool)
+ge = proc (c, d: char) returns (bool)
+gt = proc (c, d: char) returns (bool)
+equal = proc (c, d: char) returns (bool)
+similar = proc (c, d: char) returns (bool)
+copy = proc (c: char) returns (char)
+print = proc (c: char, ps: pstream)
+encode = proc (c: char, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (char) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Characters compare by their codes: \code|'A' < 'a'|, and \code|'9' < 'A'|.
+\code|print| writes the character as a literal, with quotes and escapes:
+\code|'\t'|.  Converting case is left to routines
+(Section~\ref{app-lib-stringroutines}).
+\end{opdesc}
+
+%% type string
+\section{\texorpdfstring{\texttt{string}}{string}}
+\label{app-lib-string}
+
+Immutable sequences of characters, indexed from 1
+(Chapter~\ref{ch-strings}).  An operation that ``changes'' a string
+returns a new one.  For a string of size $n$, an index is valid for
+\code|fetch| if it is between 1 and $n$, and for \code|substr| and
+\code|rest| if it is between 1 and $n + 1$
+(Section~\ref{sec-strings-bounds}).  More string routines follow in
+Section~\ref{app-lib-stringroutines}.
+
+\begin{lstlisting}[style=heading]
+size = proc (s: string) returns (int)
+empty = proc (s: string) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+The number of characters, and whether it is 0.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+fetch = proc (s: string, i: int) returns (char) signals (bounds)
+\end{lstlisting}
+\begin{opdesc}
+The character at index \code|i| (\code|s[i]|).  Signals \code|bounds|
+unless $1 \le i \le n$.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+substr = proc (s: string, start, length: int) returns (string) signals (bounds, negative_size)
+rest = proc (s: string, start: int) returns (string) signals (bounds)
+\end{lstlisting}
+\begin{opdesc}
+\code|substr| returns the characters from index \code|start| on, at most
+\code|length| of them: a length that reaches beyond the end is shortened.
+\code|rest| returns all characters from \code|start| to the end.  Both
+signal \code|bounds| unless $1 \le \mathit{start} \le n + 1$, and
+\code|substr| signals \code|negative_size| for a negative length.  At
+$\mathit{start} = n + 1$ the result is the empty string.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+indexs = proc (find, s: string) returns (int)
+indexc = proc (c: char, s: string) returns (int)
+\end{lstlisting}
+\begin{opdesc}
+The index of the first occurrence of the string \code|find|, or of the
+character \code|c|, in \code|s|; 0 if there is none.  Note the order of
+the arguments: the thing to find comes first.  \code|indexs("", s)| is 1.
+To find the last occurrence, use \code|string_lindexs|
+(Section~\ref{app-lib-stringroutines}).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+c2s = proc (c: char) returns (string)
+concat = proc (s, t: string) returns (string)
+append = proc (s: string, c: char) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+The string of one character; the characters of \code|s| followed by those
+of \code|t| (\code!s || t!); and \code|s| with \code|c| added at the end.
+Each returns a new string, so building a long string with them, one piece
+at a time, takes quadratic time; an \code|array[char]| converted once with
+\code|ac2s| does not (Section~\ref{sec-strings-building}).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+s2ac = proc (s: string) returns (array[char])
+ac2s = proc (a: array[char]) returns (string)
+s2sc = proc (s: string) returns (sequence[char])
+sc2s = proc (q: sequence[char]) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+Conversions to and from arrays and sequences of characters.  \code|s2ac|
+returns a new array with low bound 1; \code|ac2s| takes the elements of the
+array from its low bound to its high bound, whatever the low bound is.
+Every conversion copies the characters.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+chars = iter (s: string) yields (char)
+\end{lstlisting}
+\begin{opdesc}
+Yields the characters of \code|s| from the first to the last.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lt = proc (s, t: string) returns (bool)
+le = proc (s, t: string) returns (bool)
+ge = proc (s, t: string) returns (bool)
+gt = proc (s, t: string) returns (bool)
+equal = proc (s, t: string) returns (bool)
+similar = proc (s, t: string) returns (bool)
+copy = proc (s: string) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+Strings are ordered lexicographically by the codes of their characters; a
+proper prefix is smaller than the longer string.  So \code|"Zebra" < "apple"|
+and \code|"10" < "9"|.  \code|equal| and \code|similar| compare the
+characters; \code|copy| returns its argument.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+print = proc (s: string, ps: pstream)
+encode = proc (s: string, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (string) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+\code|print| writes the string as a literal, in quotes and with escapes:
+the string \code|a"b| followed by a newline prints as
+\code|"a\"b\n"|.
+\end{opdesc}
+
+%% type sequence
+\section{\texorpdfstring{\texttt{sequence[T]}}{sequence[T]}}
+\label{app-lib-sequence}
+
+Immutable sequences of objects of type \code|T|, indexed from 1
+(Section~\ref{sec-strings-sequences}).  The constructor
+\code|sequence[T]$[x, y, z]| creates a sequence with the given elements.
+Every operation that would change an array returns a new sequence and
+leaves its argument alone.
+
+\begin{lstlisting}[style=heading]
+new = proc () returns (sequence[T])
+e2s = proc (x: T) returns (sequence[T])
+fill = proc (n: int, x: T) returns (sequence[T]) signals (negative_size)
+fill_copy = proc (n: int, x: T) returns (sequence[T]) signals (negative_size) where T in copy_set
+cons = proc (q: sequence[T]) returns (sequence[T])
+\end{lstlisting}
+\begin{opdesc}
+The empty sequence; the sequence of one element; \code|n| elements that
+are all the object \code|x|; \code|n| elements, each a copy of \code|x|
+made with \code|T$copy|.  A negative \code|n| signals
+\code|negative_size|.  \code|cons| returns a sequence with the elements of
+\code|q|; compilers use it for constructors, and programs have no need for
+it.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+size = proc (q: sequence[T]) returns (int)
+empty = proc (q: sequence[T]) returns (bool)
+fetch = proc (q: sequence[T], i: int) returns (T) signals (bounds)
+bottom = proc (q: sequence[T]) returns (T) signals (bounds)
+top = proc (q: sequence[T]) returns (T) signals (bounds)
+\end{lstlisting}
+\begin{opdesc}
+The number of elements and whether it is 0; the element at index
+\code|i| (\code|q[i]|); the first and the last element.  They signal
+\code|bounds| for an index outside 1 to the size, and \code|bottom| and
+\code|top| for an empty sequence.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+replace = proc (q: sequence[T], i: int, x: T) returns (sequence[T]) signals (bounds)
+addh = proc (q: sequence[T], x: T) returns (sequence[T])
+addl = proc (q: sequence[T], x: T) returns (sequence[T])
+remh = proc (q: sequence[T]) returns (sequence[T]) signals (bounds)
+reml = proc (q: sequence[T]) returns (sequence[T]) signals (bounds)
+\end{lstlisting}
+\begin{opdesc}
+New sequences: \code|q| with element \code|i| replaced by \code|x|; with
+\code|x| added at the high or the low end; without its last or its first
+element.  \code|replace| signals \code|bounds| for a bad index,
+\code|remh| and \code|reml| for an empty sequence.  Each copies the whole
+sequence.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+subseq = proc (q: sequence[T], start, length: int) returns (sequence[T]) signals (bounds, negative_size)
+concat = proc (q, r: sequence[T]) returns (sequence[T])
+\end{lstlisting}
+\begin{opdesc}
+\code|subseq| is to sequences what \code|substr| is to strings, with the
+same rules for \code|start| and \code|length|.  \code|concat|
+(\code!q || r!) returns the elements of \code|q| followed by those of
+\code|r|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+a2s = proc (a: array[T]) returns (sequence[T])
+s2a = proc (q: sequence[T]) returns (array[T])
+\end{lstlisting}
+\begin{opdesc}
+A new sequence with the current elements of an array, from its low bound to
+its high bound; and a new array with low bound 1 and the elements of a
+sequence.  The elements themselves are shared, not copied.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+elements = iter (q: sequence[T]) yields (T)
+indexes = iter (q: sequence[T]) yields (int)
+\end{lstlisting}
+\begin{opdesc}
+The elements from the first to the last, and the indexes from 1 to the
+size.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+equal = proc (q, r: sequence[T]) returns (bool) where T in equal_set
+similar = proc (q, r: sequence[T]) returns (bool) where T in similar_set
+copy = proc (q: sequence[T]) returns (sequence[T]) where T in copy_set
+print = proc (q: sequence[T], ps: pstream) where T in print_set
+encode = proc (q: sequence[T], ist: istream) signals (not_possible(string)) where T in encode_set
+decode = proc (ist: istream) returns (sequence[T]) signals (end_of_file, not_possible(string)) where T in decode_set
+\end{lstlisting}
+\begin{opdesc}
+Two sequences are equal if they have the same size and their elements are
+pairwise equal by \code|T$equal|; \code|similar| compares with
+\code|T$similar|.  \code|copy| returns a sequence of copies of the elements.
+\code|print| writes the elements in brackets, separated by commas:
+\code|["x", "y"]|.
+\end{opdesc}
+
+%% type array
+\section{\texorpdfstring{\texttt{array[T]}}{array[T]}}
+\label{app-lib-array}
+
+Mutable arrays of objects of type \code|T| (Chapter~\ref{ch-arrays}).  An
+array has a low bound, a size, and the elements at the indexes from the
+low bound to the high bound, $\mathit{low} + \mathit{size} - 1$.  It grows
+and shrinks at both ends.  The constructor \code|array[T]$[x, y]| creates
+an array with low bound 1; \code|array[T]$[0: x, y]| one with low bound 0.
+
+\begin{lstlisting}[style=heading]
+new = proc () returns (array[T])
+create = proc (low: int) returns (array[T])
+predict = proc (low, size: int) returns (array[T])
+\end{lstlisting}
+\begin{opdesc}
+An empty array, with low bound 1 for \code|new| and \code|low| for
+\code|create| and \code|predict|.  \code|predict| tells the
+implementation that the array will grow to about \code|size| elements, so
+it can reserve the room at once; the array is still empty.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+fill = proc (low, size: int, x: T) returns (array[T]) signals (negative_size)
+fill_copy = proc (low, size: int, x: T) returns (array[T]) signals (negative_size) where T in copy_set
+\end{lstlisting}
+\begin{opdesc}
+An array with low bound \code|low| and \code|size| elements, all the one
+object \code|x| for \code|fill|, and each a copy of \code|x| for
+\code|fill_copy|.  The difference matters for a mutable \code|T|:
+\code|fill(1, 3, array[int]$new())| holds the same array three times
+(Section~\ref{sec-arrays-nested}).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+cons = proc (q: sequence[T]) returns (array[T])
+cons2 = proc (low: int, q: sequence[T]) returns (array[T])
+\end{lstlisting}
+\begin{opdesc}
+A new array with the elements of \code|q|, and low bound 1 for
+\code|cons| or \code|low| for \code|cons2|.  Compilers use them for the
+constructors; a program writes the constructor instead.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+low = proc (a: array[T]) returns (int)
+high = proc (a: array[T]) returns (int)
+size = proc (a: array[T]) returns (int)
+empty = proc (a: array[T]) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+The low bound, the high bound ($\mathit{low} + \mathit{size} - 1$, so
+$\mathit{low} - 1$ for an empty array), the number of elements, and
+whether it is 0.  Their names do not begin with \code|get_|, so the
+field syntax \code|a.low| does not apply to them; they are called as
+\code|array[T]$low(a)|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+set_low = proc (a: array[T], low: int)
+\end{lstlisting}
+\begin{opdesc}
+Changes the low bound and with it the indexes of all elements; the
+elements and the size stay.  After \code|set_low(a, 5)| on an array with
+three elements, they are at 5, 6 and 7.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+trim = proc (a: array[T], low, size: int) signals (bounds, negative_size)
+\end{lstlisting}
+\begin{opdesc}
+Keeps the elements from index \code|low| on, at most \code|size| of them,
+and makes \code|low| the new low bound; the others are removed.
+\code|low| must be between the low bound and the high bound plus 1,
+otherwise \code|bounds| is signaled; a negative size signals
+\code|negative_size|.  Trimming at the low bound with size 0 empties the
+array and keeps its low bound:
+\code|array[T]$trim(a, array[T]$low(a), 0)|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+fetch = proc (a: array[T], i: int) returns (T) signals (bounds)
+store = proc (a: array[T], i: int, x: T) signals (bounds)
+bottom = proc (a: array[T]) returns (T) signals (bounds)
+top = proc (a: array[T]) returns (T) signals (bounds)
+\end{lstlisting}
+\begin{opdesc}
+\code|a[i]|, the assignment \code|a[i] := x|, and the elements at the low
+and the high bound.  An index outside the bounds signals \code|bounds|;
+\code|store| cannot grow an array, \code|addh| and \code|addl| do that.
+\code|bottom| and \code|top| signal \code|bounds| for an empty array.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+addh = proc (a: array[T], x: T)
+addl = proc (a: array[T], x: T)
+remh = proc (a: array[T]) returns (T) signals (bounds)
+reml = proc (a: array[T]) returns (T) signals (bounds)
+\end{lstlisting}
+\begin{opdesc}
+\code|addh| adds \code|x| after the high end; the low bound stays.
+\code|addl| adds it before the low end and lowers the low bound by one, so
+that the other elements keep their indexes.  \code|remh| and \code|reml|
+remove the element at the high or the low end and return it; \code|reml|
+raises the low bound by one.  Both signal \code|bounds| on an empty
+array.  All four take constant time on average, so an array serves as a
+stack and as a queue (Section~\ref{sec-arrays-stackqueue}).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+elements = iter (a: array[T]) yields (T)
+indexes = iter (a: array[T]) yields (int)
+\end{lstlisting}
+\begin{opdesc}
+The elements from the low bound to the high bound, and their indexes.
+Both read the bounds once, when the loop starts: elements added during the
+loop are not visited.  \code|elements| fetches each element when it
+yields it, so it sees elements that the loop body stores; if the body
+removes elements, the loop fails with
+\code|failure("array bounds exception")| when it reaches an index that no
+longer exists (Section~\ref{sec-iterators-changes}).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+equal = proc (a, b: array[T]) returns (bool)
+similar = proc (a, b: array[T]) returns (bool) where T in similar_set
+similar1 = proc (a, b: array[T]) returns (bool) where T in equal_set
+copy = proc (a: array[T]) returns (array[T]) where T in copy_set
+copy1 = proc (a: array[T]) returns (array[T])
+\end{lstlisting}
+\begin{opdesc}
+\code|equal| is identity: \code|a = b| only if \code|a| and \code|b| are
+the same array.  \code|similar| is true if both have the same low bound
+and size and their elements are pairwise similar by \code|T$similar|;
+\code|similar1| compares the elements with \code|T$equal| instead.
+\code|copy| makes a new array with copies of the elements (a deep copy);
+\code|copy1| a new array with the same elements (a shallow copy).
+Section~\ref{sec-arrays-identity} shows the differences.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+print = proc (a: array[T], ps: pstream) where T in print_set
+encode = proc (a: array[T], ist: istream) signals (not_possible(string)) where T in encode_set
+decode = proc (ist: istream) returns (array[T]) signals (end_of_file, not_possible(string)) where T in decode_set
+\end{lstlisting}
+\begin{opdesc}
+\code|print| writes the low bound and the elements: \code|[1: 1, 2, 3]|.
+When the \code|pstream| shows only part of the elements, it writes the
+bounds instead, as in \code|[1..10: 1, 2, 3, 4, ...]|
+(Section~\ref{app-lib-pstream}).
+\end{opdesc}
+
+%% generic record
+\section{Records and structs}
+\label{app-lib-records}
+
+For every list of fields there is a record type
+\code|record[f: F, ...]| (mutable) and a struct type
+\code|struct[f: F, ...]| (immutable), with the operations below
+(Chapter~\ref{ch-records}).  The constructor
+\code|R${f: x, g: y}| creates an object and must name every field once.
+The headings show one field \code|f| of type \code|F|; there is one such
+operation for every field.  The fields of a type are put in alphabetical
+order: \code|record[y, x: int]| is the same type as
+\code|record[x, y: int]|.
+
+\begin{lstlisting}[style=heading]
+get_f = proc (r: R) returns (F)
+set_f = proc (r: R, x: F)
+\end{lstlisting}
+\begin{opdesc}
+For a record type \code|R|: the component \code|f| (\code|r.f|), and its
+assignment (\code|r.f := x|), which changes the record.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+r_gets_r = proc (r, s: R)
+r_gets_s = proc (r: R, s: S)
+\end{lstlisting}
+\begin{opdesc}
+Assign all components at once: \code|r_gets_r| sets each component of the
+record \code|r| to that of the record \code|s|; \code|r_gets_s| does the
+same from a struct \code|S| with the same fields.  Afterwards \code|r| and
+\code|s| are similar but still different objects.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_f = proc (s: S) returns (F)
+replace_f = proc (s: S, x: F) returns (S)
+\end{lstlisting}
+\begin{opdesc}
+For a struct type \code|S|: the component \code|f| (\code|s.f|), and a new
+struct that equals \code|s| except that its component \code|f| is
+\code|x|.  A struct has no \code|set_f|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+s2r = proc (s: S) returns (R)
+r2s = proc (r: R) returns (S)
+\end{lstlisting}
+\begin{opdesc}
+Operations of the struct type: a new record with the components of a
+struct, and a struct with the current components of a record of the same
+fields.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+equal = proc (a, b: R) returns (bool)
+similar = proc (a, b: R) returns (bool)
+similar1 = proc (a, b: R) returns (bool)
+copy = proc (a: R) returns (R)
+copy1 = proc (a: R) returns (R)
+print = proc (a: R, ps: pstream)
+encode = proc (a: R, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (R) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+For records, \code|equal| is identity; \code|similar| compares the
+components with their \code|similar|, \code|similar1| with their
+\code|equal|; \code|copy| copies the components, \code|copy1| shares them.
+For structs, \code|equal| compares the components with their \code|equal|,
+\code|similar| with their \code|similar|, and \code|copy| copies them;
+structs have no \code|similar1| and \code|copy1|.  Each of these
+operations exists only if the component types have the operations it uses.
+\code|print| writes the fields in braces, in alphabetical order:
+\code|{x: 1, y: 2}|.
+\end{opdesc}
+
+%% generic oneof
+\section{Oneofs and variants}
+\label{app-lib-oneofs}
+
+For every list of tags there is a oneof type \code|oneof[t: T, ...]|
+(immutable) and a variant type \code|variant[t: T, ...]| (mutable),
+with the operations below (Sections~\ref{sec-records-oneof}
+and~\ref{sec-records-variant}).  The headings show one tag \code|t| with a
+value of type \code|T|; there is one such operation for every tag.  The
+\code|tagcase| statement tests the tag and extracts the value in one step
+(Section~\ref{sec-records-tagcase}).
+
+\begin{lstlisting}[style=heading]
+make_t = proc (x: T) returns (O)
+is_t = proc (o: O) returns (bool)
+value_t = proc (o: O) returns (T) signals (wrong_tag)
+\end{lstlisting}
+\begin{opdesc}
+For a oneof or variant type \code|O|: an object with tag \code|t| and value
+\code|x|; whether an object has tag \code|t|; and its value, which signals
+\code|wrong_tag| if the tag is another one.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+change_t = proc (v: V, x: T)
+v_gets_v = proc (v, w: V)
+\end{lstlisting}
+\begin{opdesc}
+Only for a variant type \code|V|: \code|change_t| gives the variant the tag
+\code|t| and the value \code|x|; \code|v_gets_v| gives \code|v| the tag
+and the value of \code|w|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+o2v = proc (o: O) returns (V)
+v2o = proc (v: V) returns (O)
+\end{lstlisting}
+\begin{opdesc}
+A new variant with the tag and value of a oneof with the same tags, and a
+oneof with the current tag and value of a variant.  Following the
+Reference Manual, \code|o2v| is an operation of the variant type and
+\code|v2o| of the oneof type.
+\end{opdesc}
+
+\begin{implnote}
+  clu-jvm offers \code|v2o| as an operation of the variant type instead
+  (Section~\ref{sec-records-variant}).
+\end{implnote}
+
+\begin{lstlisting}[style=heading]
+equal = proc (a, b: O) returns (bool)
+similar = proc (a, b: O) returns (bool)
+similar1 = proc (a, b: V) returns (bool)
+copy = proc (a: O) returns (O)
+copy1 = proc (a: V) returns (V)
+print = proc (a: O, ps: pstream)
+encode = proc (a: O, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (O) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Two oneofs are equal if they have the same tag and equal values;
+\code|similar| compares the values with \code|similar|, and \code|copy|
+copies the value.  For variants, \code|equal| is identity, \code|similar|
+and \code|similar1| compare tags and values (with \code|similar| or
+\code|equal|), and \code|copy| and \code|copy1| make a new variant with a
+copied or the same value.  \code|print| writes the tag and the value in
+angle brackets: \code|<s: "hi">|.
+\end{opdesc}
+
+%% generic proctype
+\section{Procedure and iterator types}
+\label{app-lib-proctypes}
+
+A \code|proctype| or \code|itertype| type is the type of routines with
+the given arguments, results and signals (Section~\ref{sec-procedures-objects}).
+Routines are immutable objects with three operations:
+
+\begin{lstlisting}[style=heading]
+equal = proc (p, q: P) returns (bool)
+similar = proc (p, q: P) returns (bool)
+copy = proc (p: P) returns (P)
+\end{lstlisting}
+\begin{opdesc}
+Two routines are equal if they are the same routine, with the same
+parameters for a parameterized one: \code|int$lt = int$lt| is true.
+\code|similar| is \code|equal|, and \code|copy| returns its argument.
+Routines have no \code|print|, \code|encode| or \code|decode|.
+\end{opdesc}
+
+\section{\texorpdfstring{\texttt{any}}{any} and \texorpdfstring{\texttt{type}}{type}}
+\label{app-lib-any}
+
+The type \code|any| has no operations at all.  An object of any type can be
+used where an \code|any| is expected, and \code|force[T]| gets it back as
+a \code|T| (Chapter~\ref{ch-any}):
+
+\begin{lstlisting}[style=heading]
+force[T] = proc (x: any) returns (T) signals (wrong_type)
+\end{lstlisting}
+\begin{opdesc}
+Returns \code|x| as an object of type \code|T| if it is one, and signals
+\code|wrong_type| otherwise.
+\end{opdesc}
+
+\noindent \code|type| is the type of type parameters; it has no objects a
+program can compute with, and no operations.
+
+%% type stream
+\section{\texorpdfstring{\texttt{stream}}{stream}}
+\label{app-lib-stream}
+
+Streams read and write text: files, the standard input and output, and
+strings (Chapter~\ref{ch-io}).  Streams are mutable; \code|equal| compares
+them by identity.  An operation that cannot be performed, because the
+stream is closed, cannot be read or written, or the operating system
+refuses, signals \code|not_possible| with a message for people.  The
+Reference Manual describes the core of the type; PCLU added operations for
+terminals and scripts, which clu-jvm offers as well, some of them with
+reduced effect, as noted.
+
+\subsection*{Making and closing streams}
+
+\begin{lstlisting}[style=heading]
+primary_input = proc () returns (stream)
+primary_output = proc () returns (stream)
+error_output = proc () returns (stream)
+\end{lstlisting}
+\begin{opdesc}
+The standard input, output and error streams.  Each call returns the same
+object.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+open = proc (fn: file_name, mode: string) returns (stream) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Opens the file \code|fn| with the mode \code|"read"| (the file must
+exist), \code|"write"| (creates it or overwrites it) or \code|"append"|
+(writes at its end, creating it if necessary).  Signals
+\code|not_possible| if the file cannot be opened, with the reason, such as
+\code|No such file or directory|.  The routines \code|open_read|,
+\code|open_write| and \code|open_append| (Section~\ref{app-lib-fileroutines})
+take the name as a string.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+create_input = proc (s: string) returns (stream)
+create_output = proc () returns (stream)
+get_contents = proc (st: stream) returns (string) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+String streams (Section~\ref{sec-io-strings}): a stream that reads the
+characters of \code|s|, a stream that collects its output, and the
+characters written to such a stream so far.  \code|get_contents| signals
+\code|not_possible| for other streams.  \code|create_input| should add a
+newline to a nonempty string that does not end with one; clu-jvm does not
+(see the note in Section~\ref{sec-io-strings}).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+close = proc (st: stream) signals (not_possible(string))
+abort = proc (st: stream)
+is_closed = proc (st: stream) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+\code|close| writes out buffered output and ends the connection;
+\code|abort| ends it without signals, and output still in the buffer may
+be lost.  Afterwards \code|is_closed| is true, and every operation on the
+stream that can signal \code|not_possible| does so.
+\end{opdesc}
+
+\subsection*{Reading}
+
+\begin{lstlisting}[style=heading]
+getc = proc (st: stream) returns (char) signals (end_of_file, not_possible(string))
+peekc = proc (st: stream) returns (char) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+The next character, removed from the stream (\code|getc|) or left in it
+(\code|peekc|).  Both signal \code|end_of_file| when nothing is left.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+getl = proc (st: stream) returns (string) signals (end_of_file, not_possible(string))
+gets = proc (st: stream, term: string) returns (string) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+\code|getl| returns the rest of the current line without its newline, and
+removes the newline.  \code|gets| returns the characters up to, not
+including, the first one that occurs in \code|term|, and leaves that
+character in the stream.  Both signal \code|end_of_file| only if no
+character is left at all; a last line without a newline is returned like
+any other.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+empty = proc (st: stream) returns (bool) signals (not_possible(string))
+pending = proc (st: stream) returns (bool) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+\code|empty| is true if no characters are left to read; on a terminal it
+may wait for the user.  \code|pending| is true if characters can be read
+without waiting; for files and strings it is the opposite of
+\code|empty|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+getc_image = proc (st: stream) returns (char) signals (end_of_file, not_possible(string))
+gets_image = proc (st: stream, term: string) returns (string) signals (end_of_file, not_possible(string))
+getbuf = proc (st: stream, term: string) returns (string) signals (not_possible(string), end_of_file)
+\end{lstlisting}
+\begin{opdesc}
+In PCLU, the \code|_image| operations read characters exactly as they
+are, where the plain ones may translate them on some systems; on Unix
+there is no difference, and clu-jvm treats them as \code|getc| and
+\code|gets|.  \code|getbuf| is \code|gets_image| under another name.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_lineno = proc (st: stream) returns (int) signals (not_possible(string))
+set_lineno = proc (st: stream, n: int) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+\code|get_lineno| returns the number of the line being read, counting
+from 1 (\code|st.lineno|).  \code|set_lineno| sets the counter in PCLU; in
+clu-jvm it has no effect.
+\end{opdesc}
+
+\subsection*{Writing}
+
+\begin{lstlisting}[style=heading]
+putc = proc (st: stream, c: char) signals (not_possible(string))
+puts = proc (st: stream, s: string) signals (not_possible(string))
+putl = proc (st: stream, s: string) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Write a character, a string, and a string followed by a newline.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+putleft = proc (st: stream, s: string, width: int) signals (not_possible(string), negative_field_width)
+putright = proc (st: stream, s: string, width: int) signals (not_possible(string), negative_field_width)
+putzero = proc (st: stream, s: string, width: int) signals (not_possible(string), negative_field_width)
+putspace = proc (st: stream, n: int) signals (not_possible(string), negative_field_width)
+\end{lstlisting}
+\begin{opdesc}
+Write \code|s| padded with blanks on the right (\code|putleft|) or on the
+left (\code|putright|) to \code|width| characters, or with zeros inserted
+before the first digit, after a sign (\code|putzero|); and \code|n| blanks.
+A string longer than the width is written in full.  A negative width
+signals \code|negative_field_width|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+putc_image = proc (st: stream, c: char) signals (not_possible(string))
+puts_image = proc (st: stream, s: string) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Write characters exactly as they are; on Unix the same as \code|putc| and
+\code|puts|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+flush = proc (st: stream) signals (not_possible(string))
+get_output_buffered = proc (st: stream) returns (bool)
+set_output_buffered = proc (st: stream, b: bool)
+get_input_buffered = proc (st: stream) returns (bool)
+set_input_buffered = proc (st: stream, b: bool)
+\end{lstlisting}
+\begin{opdesc}
+\code|flush| writes out what the stream holds in its buffer.  The other
+operations ask and set whether output and input are buffered.  Turning off
+output buffering makes every write go to the file at once.  clu-jvm
+buffers output to files until \code|flush| or \code|close|, which PCLU
+does not (Section~\ref{sec-io-files}); it always buffers input, and
+\code|set_input_buffered(st, false)| signals \code|not_possible|.
+\end{opdesc}
+
+\subsection*{The state of a stream}
+
+\begin{lstlisting}[style=heading]
+can_read = proc (st: stream) returns (bool)
+can_write = proc (st: stream) returns (bool)
+is_terminal = proc (st: stream) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+Whether the stream can be read, can be written, and is connected to a
+terminal.  clu-jvm always reports \code|false| for \code|is_terminal|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+reset = proc (st: stream) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Starts the stream over: reading begins again at the first character, and
+the line number at 1.  In clu-jvm, \code|reset| works on string streams
+but not on files (Section~\ref{sec-io-files}).
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_name = proc (st: stream) returns (file_name) signals (not_possible(string))
+get_date = proc (st: stream) returns (date) signals (not_possible(string))
+set_date = proc (st: stream, d: date) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+The name of the file, and its date of last change.  String streams have
+neither and signal \code|not_possible|.  \code|set_date| is meant to change
+the date of the file; neither implementation can do it, and both signal
+\code|not_possible|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_line_length = proc (st: stream) returns (int) signals (no_limit)
+get_page_length = proc (st: stream) returns (int) signals (no_limit)
+\end{lstlisting}
+\begin{opdesc}
+The width and height of the device, for output that adapts to a terminal.
+Both signal \code|no_limit| if there is no limit, which is always the case
+in clu-jvm and for files and pipes in PCLU.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_eof_flag = proc (st: stream) returns (bool)
+set_eof_flag = proc (st: stream, b: bool) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Whether reading at the end of the input signals \code|end_of_file|.  It is
+true for streams that can be read; on a terminal, PCLU lets a program turn
+it off to keep reading after the user typed the end-of-file character.
+clu-jvm signals \code|not_possible| for any change.
+\end{opdesc}
+
+\subsection*{Scripts}
+
+\begin{lstlisting}[style=heading]
+add_script = proc (st, script: stream) signals (script_failed)
+rem_script = proc (st, script: stream)
+unscript = proc (st: stream)
+scripts = iter (st: stream) yields (stream)
+\end{lstlisting}
+\begin{opdesc}
+A \term{script} of a stream receives a copy of everything written to it:
+after \code|add_script(out, log)|, text written to \code|out| goes to
+\code|log| as well.  \code|rem_script| removes one script, \code|unscript|
+all; \code|scripts| yields the scripts of a stream.  A transcript of a
+session is the classic use.
+\end{opdesc}
+
+\subsection*{Terminals}
+
+\begin{lstlisting}[style=heading]
+display = proc (st: stream, s: string) returns (bool) signals (not_possible(string))
+modify_display = proc (st: stream, term: string) signals (not_possible(string))
+get_prompt = proc (st: stream) returns (string)
+set_prompt = proc (st: stream, prompt: string)
+get_rescan = proc (st: stream) returns (string)
+set_rescan = proc (st: stream, s: string) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Operations for interactive terminals in PCLU: \code|display| writes a
+string to a terminal and returns whether the stream is one; the prompt is
+written before a line is read from a terminal; the rescan string is read
+again before the following input, as if the user had typed it.  clu-jvm
+treats every stream as a non-terminal: \code|display| returns
+\code|false|, the prompt and the rescan string are empty, and
+\code|modify_display| and \code|set_rescan| signal \code|not_possible|.
+\end{opdesc}
+
+\subsection*{All streams}
+
+\begin{lstlisting}[style=heading]
+_open_streams = iter () yields (stream)
+_close_all = proc ()
+_reset = proc ()
+\end{lstlisting}
+\begin{opdesc}
+Operations for the run-time system, which programs rarely need:
+\code|_open_streams| yields the streams that are open, and
+\code|_close_all| closes them all.  \code|_reset| prepares the primary
+streams for a new run in PCLU's debugger; in clu-jvm it does nothing.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+equal = proc (st1, st2: stream) returns (bool)
+similar = proc (st1, st2: stream) returns (bool)
+copy = proc (st: stream) returns (stream)
+print = proc (st: stream, ps: pstream)
+\end{lstlisting}
+\begin{opdesc}
+\code|equal| and \code|similar| are identity, and \code|copy| returns its
+argument: a stream cannot be duplicated.  \code|print| writes a short
+description such as \code|stream[W /dev/p]|.  Streams have no
+\code|encode| and \code|decode|.
+\end{opdesc}
+
+%% type istream
+\section{\texorpdfstring{\texttt{istream}}{istream}}
+\label{app-lib-istream}
+
+Image files, which hold objects in binary form
+(Section~\ref{sec-io-istreams}).  An istream has no operations to read or
+write; the types of the objects have \code|encode| and \code|decode| for
+that.  A file must be read with the same sequence of \code|decode|
+operations as the \code|encode| operations that wrote it.
+
+\begin{lstlisting}[style=heading]
+open = proc (fn: file_name, mode: string) returns (istream) signals (not_possible(string))
+close = proc (ist: istream) signals (not_possible(string))
+abort = proc (ist: istream)
+is_closed = proc (ist: istream) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+Open an image file with the modes of \code|stream$open|, and close it.
+What is written stays in a buffer until \code|flush| or \code|close|; a
+program that ends without closing an istream loses it.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+can_read = proc (ist: istream) returns (bool)
+can_write = proc (ist: istream) returns (bool)
+empty = proc (ist: istream) returns (bool) signals (not_possible(string))
+reset = proc (ist: istream) signals (not_possible(string))
+flush = proc (ist: istream) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+As for streams: the direction, whether nothing is left to read, starting
+over, and writing out the buffer.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_name = proc (ist: istream) returns (file_name) signals (not_possible(string))
+get_date = proc (ist: istream) returns (date) signals (not_possible(string))
+set_date = proc (ist: istream) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+The name and the date of the file; \code|set_date| signals
+\code|not_possible| in both implementations.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+equal = proc (ist1, ist2: istream) returns (bool)
+similar = proc (ist1, ist2: istream) returns (bool)
+copy = proc (ist: istream) returns (istream)
+\end{lstlisting}
+\begin{opdesc}
+Identity, and \code|copy| returns its argument.
+\end{opdesc}
+
+\noindent Both implementations write the same format, a sequence of
+8-byte words, so a file written by a program under PCLU can be read by a
+program run with clu-jvm, and the other way round.
+
+%% type file_name
+\section{\texorpdfstring{\texttt{file\_name}}{file\_name}}
+\label{app-lib-filename}
+
+Immutable names of files, in four parts: directory, name, suffix and
+other (Section~\ref{sec-io-filenames}).  On Unix, \code|parse| takes the
+directory up to the last slash, the name up to the first dot after it, the
+suffix up to the next dot, and leaves the rest as other: in
+\code|/home/ann/notes.v2.txt|, the directory is \code|/home/ann|, the
+name \code|notes|, the suffix \code|v2| and the other part \code|txt|.
+
+\begin{lstlisting}[style=heading]
+create = proc (dir, name, suffix, other: string) returns (file_name) signals (bad_format)
+parse = proc (s: string) returns (file_name) signals (bad_format)
+unparse = proc (fn: file_name) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+Make a file name from its parts or from a string, and turn it into a
+string.  \code|create| signals \code|bad_format| if the name, suffix or
+other part contains a slash, if the name or the suffix contains a dot
+followed by a character other than a dot, if the suffix begins with a
+dot, or if a part contains the character with code 0, which \code|parse|
+also rejects.  Double slashes in
+a directory are reduced to one, and a slash at its end is removed.
+\code|unparse| puts the parts together with the slash and the dots.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_dir = proc (fn: file_name) returns (string)
+get_name = proc (fn: file_name) returns (string)
+get_suffix = proc (fn: file_name) returns (string)
+get_other = proc (fn: file_name) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+The parts: \code|fn.dir|, \code|fn.name|, \code|fn.suffix| and
+\code|fn.other|.  An empty directory means the working directory.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+make_output = proc (fn: file_name, suffix: string) returns (file_name) signals (bad_format)
+\end{lstlisting}
+\begin{opdesc}
+The name of an output file derived from \code|fn|: the same directory,
+name and other part, with the given suffix; if the name is empty, it
+becomes \code|output|.  A suffix with a slash or a dot signals
+\code|bad_format|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+equal = proc (fn1, fn2: file_name) returns (bool)
+similar = proc (fn1, fn2: file_name) returns (bool)
+copy = proc (fn: file_name) returns (file_name)
+print = proc (fn: file_name, ps: pstream)
+encode = proc (fn: file_name, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (file_name) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Two file names are equal if their parts are equal; \code|print| writes
+the unparsed name; \code|encode| writes it as a string.
+\end{opdesc}
+
+%% type file_spec
+\section{\texorpdfstring{\texttt{file\_spec}}{file\_spec}}
+\label{app-lib-filespec}
+
+An older form of \code|file_name| that PCLU keeps for old programs.  It has
+the operations of \code|file_name| except \code|make_output|, with the same
+meaning; \code|parse| does not reject the character with code 0.  New
+programs use \code|file_name|.
+
+\begin{lstlisting}[style=heading]
+create = proc (dir, name, suffix, other: string) returns (file_spec) signals (bad_format)
+parse = proc (s: string) returns (file_spec) signals (bad_format)
+unparse = proc (fs: file_spec) returns (string)
+get_dir = proc (fs: file_spec) returns (string)
+get_name = proc (fs: file_spec) returns (string)
+get_suffix = proc (fs: file_spec) returns (string)
+get_other = proc (fs: file_spec) returns (string)
+equal = proc (fs1, fs2: file_spec) returns (bool)
+similar = proc (fs1, fs2: file_spec) returns (bool)
+copy = proc (fs: file_spec) returns (file_spec)
+print = proc (fs: file_spec, ps: pstream)
+encode = proc (fs: file_spec, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (file_spec) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+
+%% routines
+\section{Files and directories}
+\label{app-lib-fileroutines}
+
+Routines that work on files by name.  Most of them come from PCLU's
+library and are not in the Reference Manual; they signal
+\code|not_possible| with the message of the operating system when it
+refuses.
+
+\begin{lstlisting}[style=heading]
+open_read = proc (name: string) returns (stream) signals (bad_format, not_possible(string))
+open_write = proc (name: string) returns (stream) signals (bad_format, not_possible(string))
+open_append = proc (name: string) returns (stream) signals (bad_format, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+\code|stream$open(file_name$parse(name), mode)| with the mode in the
+routine's name: a shorthand that saves parsing the file name.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+file_exists = proc (fn: file_name) returns (bool) signals (not_possible(string))
+delete_file = proc (fn: file_name) signals (not_possible(string))
+rename_file = proc (from, to: file_name) signals (not_possible(string))
+file_date = proc (fn: file_name, read: bool) returns (date) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Whether a file or directory of that name exists; deleting a file;
+renaming it, which also moves it to another directory; and the date of its
+last access, if \code|read| is true, or of its last change.
+\code|delete_file| of a file that does not exist signals
+\code|not_possible|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+create_directory = proc (fn: file_name, mode: int) signals (not_possible(string))
+delete_directory = proc (fn: file_name) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Create a directory with the Unix permission bits \code|mode|, such as 493
+(octal 755); and delete an empty directory.  clu-jvm ignores the mode.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+link_file = proc (old, new: file_name) signals (not_possible(string))
+symlink_file = proc (old, new: file_name) signals (not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Make \code|new| a second name of the file \code|old| (a hard link), or a
+symbolic link that refers to it.
+\end{opdesc}
+
+\begin{implnote}
+  In PCLU both routines always signal \code|not_possible("No such file or directory")|,
+  because they pass the file names to the operating system in a wrong form.
+  clu-jvm makes the links.
+\end{implnote}
+
+\begin{lstlisting}[style=heading]
+working_dir = proc () returns (string)
+set_working_dir = proc (dir: string) signals (bad_format)
+connected_dir = proc () returns (string)
+set_connected_dir = proc (dir: string) signals (bad_format, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+The \term{connected directory} is the current directory of the process;
+\code|connected_dir| returns it with a slash at the end, and
+\code|set_connected_dir| changes it, signaling \code|not_possible| if the
+directory does not exist.  The \term{working directory} is where a file
+name without a directory is looked up; \code|set_working_dir| sets it, and
+afterwards \code|stream$open(file_name$parse("w.txt"), "write")| creates
+the file there.  \code|working_dir| returns the directory if it was set to
+an absolute path, with a slash at the end, and the empty string otherwise,
+in particular before any call of \code|set_working_dir|.
+\end{opdesc}
+
+\begin{implnote}
+  clu-jvm does not signal \code|not_possible| from
+  \code|set_connected_dir| for a directory that does not exist.
+\end{implnote}
+
+\begin{lstlisting}[style=heading]
+_file_exists = proc (name: string, ftype: int) returns (bool) signals (not_possible(string))
+_file_facts = proc (fn: file_name) returns (int, int) signals (not_possible(string))
+_home_dir = proc (user: string) returns (string) signals (not_found)
+\end{lstlisting}
+\begin{opdesc}
+Low-level routines.  \code|_file_exists| tells whether a file of the Unix
+file type \code|ftype| exists: 4 for a directory, 8 for a regular file.
+\code|_file_facts| returns the number of links to a file and its Unix mode,
+the type and permission bits (octal 100644 for an ordinary file that only
+its owner can write).  \code|_home_dir| returns the home directory of a
+user.  PCLU keeps these routines in its library \texttt{lowlev}, which a
+program that uses them names when it is compiled (Appendix~\ref{app-tools}).
+\end{opdesc}
+
+%% type date
+\section{\texorpdfstring{\texttt{date}}{date}}
+\label{app-lib-date}
+
+Immutable calendar dates with a time of day, to the second
+(Section~\ref{sec-io-dates}).
+
+\begin{lstlisting}[style=heading]
+create = proc (day, month, year, hour, minute, second: int) returns (date) signals (bad_format)
+\end{lstlisting}
+\begin{opdesc}
+A date from its parts.  Signals \code|bad_format| if a part is outside its
+range: day 1 to 31, month 1 to 12, year at least 1, hour 0 to 23, minute
+and second 0 to 59.  It does not check the length of the month, so
+\code|create(31, 2, 2023, 0, 0, 0)| is accepted.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_day = proc (d: date) returns (int)
+get_month = proc (d: date) returns (int)
+get_year = proc (d: date) returns (int)
+get_hour = proc (d: date) returns (int)
+get_minute = proc (d: date) returns (int)
+get_second = proc (d: date) returns (int)
+get_all = proc (d: date) returns (int, int, int, int, int, int)
+\end{lstlisting}
+\begin{opdesc}
+The parts (\code|d.day|, \code|d.month|, \dots), and all six at once in the
+order of \code|create|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+unparse = proc (d: date) returns (string)
+unparse_date = proc (d: date) returns (string)
+unparse_time = proc (d: date) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+The date and time as \code|29 February 2024 13:05:09|, the date alone as
+\code|29 February 2024|, and the time alone as \code|13:05:09|.  For the
+reverse, see \code|date_parse| below.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lt = proc (d1, d2: date) returns (bool)
+le = proc (d1, d2: date) returns (bool)
+gt = proc (d1, d2: date) returns (bool)
+ge = proc (d1, d2: date) returns (bool)
+equal = proc (d1, d2: date) returns (bool)
+similar = proc (d1, d2: date) returns (bool)
+copy = proc (d: date) returns (date)
+print = proc (d: date, ps: pstream)
+encode = proc (d: date, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (date) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Dates compare chronologically; \code|print| writes the form of
+\code|unparse|.
+\end{opdesc}
+
+%% routines
+\subsection{Routines for dates}
+\label{app-lib-dateroutines}
+
+\begin{lstlisting}[style=heading]
+now = proc () returns (date)
+\end{lstlisting}
+\begin{opdesc}
+The current local date and time.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+date_parse = proc (s: string) returns (date) signals (invalid_format)
+\end{lstlisting}
+\begin{opdesc}
+Reads a date, a time, or both, in that order.  A date may be written as
+\code|7 August 1985|, \code|August 7, 1985|, \code|7-Aug-1985| or
+\code|8/7/1985| (month first); month names may be abbreviated to three
+letters, and a missing year is the current one.  A time is written
+\code|hours:minutes| or \code|hours:minutes:seconds| on a 24-hour clock;
+a missing date is today, a missing time midnight.  Anything else signals
+\code|invalid_format|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+date_sub = proc (d: date, days, months, years: int) returns (date) signals (year_too_small, overflow)
+ago = proc (days, months, years: int) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+\code|date_sub| goes back from \code|d| by the given numbers of days,
+months and years; negative numbers go forward.  \code|ago| returns the
+unparsed date that lies that far before \code|now()|.
+\end{opdesc}
+
+\begin{implnote}
+  \code|date_sub|, the same code in both implementations, gets leap years
+  wrong: it gives February 29 days in every year except those divisible
+  by 100, so one day before 1 March 2023 is ``29 February 2023''.
+  Subtracting months or years can also produce a day that the month does
+  not have.  Use it only where a day of error does not matter.
+\end{implnote}
+
+%% type time
+\section{\texorpdfstring{\texttt{time}}{time}}
+\label{app-lib-time}
+
+Immutable durations, to the microsecond, in days, hours, minutes,
+seconds, milliseconds and microseconds.  The type comes from PCLU's
+library, where it measures the running time of programs.
+
+\begin{lstlisting}[style=heading]
+create = proc (days, hours, minutes, seconds, millis, micros: int) returns (time) signals (bad_format, overflow)
+\end{lstlisting}
+\begin{opdesc}
+A duration from its parts.  The parts may exceed their usual ranges and
+are carried over: \code|create(0, 25, 61, 59, 1500, 2500)| is 1 day,
+2 hours, 2 minutes, 0 seconds, 502 milliseconds and 500 microseconds.  A
+negative part signals \code|bad_format|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_days = proc (t: time) returns (int)
+get_hours = proc (t: time) returns (int)
+get_minutes = proc (t: time) returns (int)
+get_seconds = proc (t: time) returns (int)
+get_millis = proc (t: time) returns (int)
+get_micros = proc (t: time) returns (int)
+get_all = proc (t: time) returns (int, int, int, int, int, int)
+\end{lstlisting}
+\begin{opdesc}
+The parts after carrying, and all six at once.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+add = proc (t1, t2: time) returns (time) signals (overflow)
+sub = proc (t1, t2: time) returns (time) signals (negative_time)
+mul = proc (t: time, n: int) returns (time) signals (overflow, negative_multiplier)
+div = proc (t: time, n: int) returns (time) signals (bad_divisor)
+average = proc (t: time, n: int) returns (time) signals (bad_divisor)
+\end{lstlisting}
+\begin{opdesc}
+\code|t1 + t2|, \code|t1 - t2| (\code|negative_time| if \code|t2| is the
+longer), \code|t * n| (\code|negative_multiplier| for a negative
+\code|n|), and \code|t / n|, the \code|n|th part of \code|t|, rounded to
+the microsecond; \code|average| is the same as \code|div|.  A divisor that
+is not positive signals \code|bad_divisor|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lt = proc (t1, t2: time) returns (bool)
+le = proc (t1, t2: time) returns (bool)
+ge = proc (t1, t2: time) returns (bool)
+gt = proc (t1, t2: time) returns (bool)
+equal = proc (t1, t2: time) returns (bool)
+similar = proc (t1, t2: time) returns (bool)
+copy = proc (t: time) returns (time)
+\end{lstlisting}
+\begin{opdesc}
+Comparisons of the durations.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+parse = proc (s: string) returns (time) signals (bad_format, overflow)
+unparse = proc (t: time) returns (string)
+format = proc (t: time, digits: int) returns (string)
+t2r = proc (t: time) returns (real) signals (overflow)
+\end{lstlisting}
+\begin{opdesc}
+\code|format| writes \code|days:hours:minutes:seconds|, leaving out the
+leading fields that are zero, and then a point and the first \code|digits|
+digits of the fraction of a second, truncated; with \code|digits| 0 or
+less there is no point.  \code|unparse| is \code|format(t, 6)|:
+\code|1:02:02:00.502500|, or \code|22.562500| for a time under a minute.
+\code|parse| reads that form, where the leading fields and the fraction may
+be missing: \code|parse("1:30.25")| is one minute and 30.25 seconds.
+\code|t2r| returns the duration in seconds as a real.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+print = proc (t: time, ps: pstream)
+encode = proc (t: time, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (time) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+\code|print| writes the form of \code|unparse|; \code|encode| writes it as
+a string.
+\end{opdesc}
+
+\noindent The following program adds and divides durations, and reads
+dates in several of the forms that \code|date_parse| accepts.  Like
+\code|date$create|, \code|date_parse| does not check the length of the
+month, so it accepts the 31st of June:
+
+\example{appB/durations}
+
+%% routines
+\subsection{Routines for time}
+\label{app-lib-timeroutines}
+
+\begin{lstlisting}[style=heading]
+run_time = proc () returns (time)
+_get_runtime = proc () returns (int, int, int)
+_real_time = proc () returns (int)
+\end{lstlisting}
+\begin{opdesc}
+\code|run_time| is the processor time the program has used so far, as a
+\code|time|; \code|_get_runtime| the same in seconds, milliseconds and
+microseconds.  The difference of two calls measures the cost of the
+code between them.  \code|_real_time| returns milliseconds of wall-clock
+time since an unspecified moment, wrapped into the range of \code|int|;
+only differences of its results mean something.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+sleep = proc (seconds: int)
+_sleep = proc (millis: int)
+\end{lstlisting}
+\begin{opdesc}
+Pause the program for whole seconds or for milliseconds.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+_local_time = proc (high, low: int) returns (date)
+\end{lstlisting}
+\begin{opdesc}
+The local date of the moment $\mathit{high} \cdot 2^{16} + \mathit{low}$
+seconds after 1 January 1970, 00:00 UTC, the Unix epoch.  The time is split
+in two numbers so that it fits into 32-bit integers.
+\end{opdesc}
+
+\begin{implnote}
+  PCLU specifies \code|_local_time|, but its libraries do not contain it,
+  so a program that calls it cannot be linked.
+\end{implnote}
+
+%% type pstream
+\section{\texorpdfstring{\texttt{pstream}}{pstream}}
+\label{app-lib-pstream}
+
+A \code|pstream|, a ``pretty-printing stream'', writes objects in a
+readable, indented form and limits how much it writes: how deep nested
+objects are shown and how many elements of each.  The \code|print|
+operations of all types write to a pstream, so it is the way to show an
+arbitrary data structure, for instance while debugging.  The printed forms
+of the built-in types appear in their sections above.
+
+A pstream counts \term{levels}: a \code|print| operation of a composite
+object calls \code|start| when it begins and \code|stop| when it ends, and
+\code|pause| between the elements.  When the depth exceeds the maximum
+depth, or a level has as many elements as the maximum width, the pstream
+writes \code|...| and suppresses further output on that level; the
+operations then return \code|false|, so a \code|print| operation can stop
+early.  An example below shows a cluster with its own \code|print|.
+
+\begin{lstlisting}[style=heading]
+create = proc (st: stream, max_depth, max_width: int) returns (pstream) signals (illegal_stream)
+primary_output = proc () returns (pstream)
+\end{lstlisting}
+\begin{opdesc}
+A pstream that writes to \code|st|, which must be writable
+(\code|illegal_stream| otherwise), and the pstream on the primary output,
+with maximum depth and width 4.  Initially a pstream is not flat, and it
+wraps long lines only if the stream has a line length.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+start = proc (ps: pstream, s: string) returns (bool)
+stop = proc (ps: pstream, s: string) returns (bool)
+pause = proc (ps: pstream, s: string) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+\code|start| writes \code|s| and begins a level, whose elements are
+indented to the column after \code|s|; if the level is too deep, it
+writes \code|...| and returns \code|false|.  \code|stop| writes \code|s|
+and ends the level.  \code|pause| writes \code|s| and separates two
+elements: by a newline and the indentation of the level, or by a blank if
+the pstream is flat; when the level has reached the maximum width, it
+writes \code|...| and returns \code|false|.  At depth 0, \code|pause|
+writes \code|s| and ends the line.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+text = proc (ps: pstream, s: string) returns (bool)
+textc = proc (ps: pstream, c: char) returns (bool)
+putleft = proc (ps: pstream, s: string, width: int) returns (bool) signals (negative_field_width)
+putright = proc (ps: pstream, s: string, width: int) returns (bool) signals (negative_field_width)
+putspace = proc (ps: pstream, n: int) returns (bool) signals (negative_field_width)
+\end{lstlisting}
+\begin{opdesc}
+Write text as the stream operations of the same names do.  They write
+nothing and return \code|false| while output is suppressed.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_depth = proc (ps: pstream) returns (int)
+get_hpos = proc (ps: pstream) returns (int)
+get_indent = proc (ps: pstream) returns (int)
+set_indent = proc (ps: pstream, n: int)
+\end{lstlisting}
+\begin{opdesc}
+The current depth, the current column, and the indentation of the current
+level, which \code|set_indent| changes.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+get_max_depth = proc (ps: pstream) returns (int)
+set_max_depth = proc (ps: pstream, n: int)
+get_max_width = proc (ps: pstream) returns (int)
+set_max_width = proc (ps: pstream, n: int)
+get_flat = proc (ps: pstream) returns (bool)
+set_flat = proc (ps: pstream, b: bool)
+get_wrap = proc (ps: pstream) returns (bool)
+set_wrap = proc (ps: pstream, b: bool)
+get_line_length = proc (ps: pstream) returns (int) signals (no_limit)
+get_page_length = proc (ps: pstream) returns (int) signals (no_limit)
+\end{lstlisting}
+\begin{opdesc}
+The limits and modes: maximum depth and width; whether \code|pause|
+separates elements by blanks (flat) or by newlines; whether long lines are
+wrapped at the line length of the stream; and that line and page length.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+reset = proc (ps: pstream)
+equal = proc (ps1, ps2: pstream) returns (bool)
+print = proc (ps1, ps2: pstream)
+\end{lstlisting}
+\begin{opdesc}
+\code|reset| returns to depth 0 and ends suppression, for instance after
+an exception interrupted a \code|print|.  \code|equal| is identity;
+\code|print| writes a description of a pstream to another.
+\end{opdesc}
+
+\noindent The following program gives a cluster \code|point| its own
+\code|print| and prints an array of points to the primary output and, flat
+and with a smaller width, to a string:
+
+\example{appB/pretty}
+
+\noindent The pstream of the primary output is not flat, so each
+\code|pause| starts a new line indented to its level, even the one between
+the two coordinates of a point.  It shows four points, its maximum width,
+and then \code|...|; because the array is not shown completely, its
+\code|print| writes both bounds, \code|1..6|.  The flat pstream separates
+the elements by blanks and stops after three.
+
+%% type bigint
+\section{\texorpdfstring{\texttt{bigint}}{bigint}}
+\label{app-lib-bigint}
+
+Immutable integers of any size, from PCLU's library.  They have the
+arithmetic of \code|int| without \code|overflow|; the operators work on
+them, but literals do not, so a \code|bigint| is made with \code|i2bi| or
+\code|parse|.
+
+\begin{lstlisting}[style=heading]
+i2bi = proc (n: int) returns (bigint)
+bi2i = proc (b: bigint) returns (int) signals (overflow)
+parse = proc (s: string) returns (bigint) signals (bad_format)
+unparse = proc (b: bigint) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+Conversions from and to \code|int| and \code|string|.  \code|bi2i| signals
+\code|overflow| if the number does not fit an \code|int|.  \code|parse|
+reads an optional minus sign and decimal digits; a plus sign, a blank or
+an empty string signals \code|bad_format|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+add = proc (a, b: bigint) returns (bigint)
+sub = proc (a, b: bigint) returns (bigint)
+mul = proc (a, b: bigint) returns (bigint)
+minus = proc (a: bigint) returns (bigint)
+div = proc (a, b: bigint) returns (bigint) signals (zero_divide)
+mod = proc (a, b: bigint) returns (bigint) signals (zero_divide)
+power = proc (a, b: bigint) returns (bigint) signals (negative_exponent)
+abs = proc (a: bigint) returns (bigint)
+max = proc (a, b: bigint) returns (bigint)
+min = proc (a, b: bigint) returns (bigint)
+\end{lstlisting}
+\begin{opdesc}
+The arithmetic of \code|int|, with the same rounding of \code|/| and
+\code|//|: \code|-17 / 5| is $-4$ and \code|-17 // 5| is 3.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lt = proc (a, b: bigint) returns (bool)
+le = proc (a, b: bigint) returns (bool)
+ge = proc (a, b: bigint) returns (bool)
+gt = proc (a, b: bigint) returns (bool)
+equal = proc (a, b: bigint) returns (bool)
+similar = proc (a, b: bigint) returns (bool)
+copy = proc (a: bigint) returns (bigint)
+encode = proc (a: bigint, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (bigint) signals (end_of_file, not_possible(string))
+\end{lstlisting}
+\begin{opdesc}
+Comparisons by value.  \code|bigint| has no \code|print|.
+\end{opdesc}
+
+\example{appB/bignum}
+
+%% type table
+\section{\texorpdfstring{\texttt{table[K, V]}}{table[K, V]}}
+\label{app-lib-table}
+
+Mutable hash tables that map keys of type \code|K| to values of type
+\code|V|, from PCLU's library.  A table does not require operations of
+\code|K|; it is given a hash procedure and an equality procedure when it is
+created.  For strings, the library's \code|hash| is a suitable hash
+procedure, and \code|string$equal| the equality; for integers,
+\code|hash_int| and \code|int$equal| (Section~\ref{app-lib-introutines}).
+
+\begin{lstlisting}[style=heading]
+create = proc (size: int, hasher: proctype (K, int) returns (int), equal: proctype (K, K) returns (bool)) returns (table[K, V]) signals (bad_size)
+\end{lstlisting}
+\begin{opdesc}
+An empty table with \code|size| buckets.  \code|hasher(k, size)| must
+return a number from 0 to $\mathit{size} - 1$, the same for equal keys.
+The table does not grow its number of buckets; for good performance,
+\code|size| should be about the number of keys expected, preferably a
+prime.  A size less than 1 signals \code|bad_size|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+bind = proc (t: table[K, V], k: K, v: V) signals (exists)
+alter = proc (t: table[K, V], k: K, v: V)
+mbind = proc (t: table[K, V], k: K, v: V) returns (V)
+\end{lstlisting}
+\begin{opdesc}
+\code|bind| adds the pair; if the key is already there it signals
+\code|exists| and changes nothing.  \code|alter| adds the pair or replaces
+the value of the key.  \code|mbind| returns the value of the key if it is
+there, and otherwise adds the pair and returns \code|v|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lookup = proc (t: table[K, V], k: K) returns (V) signals (not_found)
+mlookup = proc (t: table[K, V], k: K, default: V) returns (V)
+get_pair = proc (t: table[K, V], k: K) returns (K, V) signals (not_found)
+exists = proc (t: table[K, V], k: K) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+The value of a key, signaling \code|not_found| or returning a default if
+it is missing; the stored key and its value; and whether the key is there.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+remove = proc (t: table[K, V], k: K) returns (V) signals (not_found)
+delete = proc (t: table[K, V], k: K)
+flush = proc (t: table[K, V])
+cond_flush = proc (t: table[K, V], pred: proctype (V) returns (bool))
+pcond_flush = proc [U: type] (t: table[K, V], pred: proctype (V, U) returns (bool), x: U)
+\end{lstlisting}
+\begin{opdesc}
+\code|remove| removes a key and returns its value; \code|delete| removes it
+if it is there, without a signal.  \code|flush| removes all pairs.
+\code|cond_flush| removes the pairs whose value satisfies \code|pred|;
+\code|pcond_flush| does the same with a predicate that takes an extra
+argument, called as \code|table[K, V]$pcond_flush[U](t, pred, x)|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+elements = iter (t: table[K, V]) yields (K, V)
+count = proc (t: table[K, V]) returns (int)
+empty = proc (t: table[K, V]) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+The pairs, in an order that depends on the hash procedure, and their
+number.  The body of an \code|elements| loop must not add or remove pairs.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+rehash = proc (t: table[K, V], hasher: proctype (K, int) returns (int))
+sizes = proc (t: table[K, V]) returns (array[int])
+\end{lstlisting}
+\begin{opdesc}
+\code|rehash| distributes the pairs anew with another hash procedure;
+the number of buckets stays.  \code|sizes| shows how well the hash
+procedure works: element $i$ of the result, which has low bound 0, is the
+number of buckets that hold $i$ pairs.  Tables have no \code|equal|,
+\code|copy| or \code|print|.
+\end{opdesc}
+
+\example{appB/tables}
+
+%% type heap
+\section{\texorpdfstring{\texttt{heap[T]}}{heap[T]}}
+\label{app-lib-heap}
+
+Priority queues from PCLU's library: a heap holds objects of type \code|T|
+and returns the best of them first, according to an order it is created
+with.  Inserting and removing take time proportional to the logarithm of
+the number of elements.
+
+\begin{lstlisting}[style=heading]
+create = proc (better: proctype (T, T) returns (bool)) returns (heap[T])
+\end{lstlisting}
+\begin{opdesc}
+An empty heap.  \code|better(x, y)| is true if \code|x| should come out
+before \code|y|: with \code|int$lt|, the smallest number comes first; with
+\code|int$gt|, the largest.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+insert = proc (h: heap[T], x: T)
+top = proc (h: heap[T]) returns (T) signals (empty)
+remove = proc (h: heap[T]) returns (T) signals (empty)
+size = proc (h: heap[T]) returns (int)
+empty = proc (h: heap[T]) returns (bool)
+copy = proc (h: heap[T]) returns (heap[T])
+\end{lstlisting}
+\begin{opdesc}
+\code|insert| adds an element; \code|top| returns the best one,
+\code|remove| removes and returns it; both signal \code|empty| on an
+empty heap.  \code|copy| returns a new heap with the same elements, not
+copies of them, and the same order.  Equal elements come out in no
+particular order.  If elements are mutable and change while they are in
+the heap, the heap may return them in the wrong order.
+\end{opdesc}
+
+%% type maybe
+\section{\texorpdfstring{\texttt{maybe[T]}}{maybe[T]}}
+\label{app-lib-maybe}
+
+An optional object of type \code|T|: either nothing or one object, like
+\code|oneof[exists: T, none: null]| with fewer words, from PCLU's library.
+
+\begin{lstlisting}[style=heading]
+none = proc () returns (maybe[T])
+make = proc (x: T) returns (maybe[T])
+exists = proc (m: maybe[T]) returns (bool)
+value = proc (m: maybe[T]) returns (T) signals (wrong_tag)
+\end{lstlisting}
+\begin{opdesc}
+The empty maybe, a maybe that holds \code|x|, whether a maybe holds an
+object, and the object, which signals \code|wrong_tag| for the empty
+maybe.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+equal = proc (m1, m2: maybe[T]) returns (bool) where T in equal_set
+similar = proc (m1, m2: maybe[T]) returns (bool) where T in similar_set
+copy = proc (m: maybe[T]) returns (maybe[T]) where T in copy_set
+\end{lstlisting}
+\begin{opdesc}
+Two maybes are equal if both are empty or both hold equal objects.
+\end{opdesc}
+
+%% type xref
+\section{\texorpdfstring{\texttt{xref}}{xref}}
+\label{app-lib-xref}
+
+A cross-reference table from PCLU's library, which maps each key, a string,
+to a sorted set of users, also strings: names and the places that use
+them, for instance.  Its \code|output| has the form of the list of
+undefined names that the PCLU compiler prints.
+
+\begin{lstlisting}[style=heading]
+create = proc () returns (xref)
+add_ref = proc (x: xref, key, user: string)
+add_refs = proc (x: xref, key: string, users: array[string])
+rem_refs = proc (x: xref, key: string) returns (array[string])
+\end{lstlisting}
+\begin{opdesc}
+An empty table; adding one user or several to a key, ignoring users that
+are already there; and removing a key, which returns its users.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+elements = iter (x: xref) yields (string, string)
+keys = iter (x: xref) yields (string)
+\end{lstlisting}
+\begin{opdesc}
+All pairs of a key and a user, and all keys, in alphabetical order.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+output = proc (x: xref, lhead, rhead: string, st: stream) signals (not_possible(string))
+merge = proc (x, y: xref)
+flush = proc (x: xref)
+\end{lstlisting}
+\begin{opdesc}
+\code|output| writes the table to a stream: a line with the two headings,
+a line of underscores, and then each key with its users, wrapped at 70
+columns.  \code|merge| adds the pairs of \code|y| to \code|x|;
+\code|flush| empties \code|x|.
+\end{opdesc}
+
+%% type random
+\section{\texorpdfstring{\texttt{random}}{random}}
+\label{app-lib-random}
+
+A generator of pseudo-random numbers from PCLU's library.  The type has no
+objects; its operations work on one generator per program.  Both
+implementations produce the same sequence for the same seed.
+
+\begin{lstlisting}[style=heading]
+next = proc (n: int) returns (int)
+seed = proc (x: int)
+reset = proc ()
+\end{lstlisting}
+\begin{opdesc}
+\code|next(n)| returns a number from 0 to $n - 1$.  \code|seed| starts the
+sequence anew from the given seed, \code|reset| from the seed it has when
+a program starts, so a program without \code|seed| gets the same numbers
+on every run.
+\end{opdesc}
+
+%% routines
+\section{Routines on strings and characters}
+\label{app-lib-stringroutines}
+
+These routines from PCLU's library complement the operations of
+\code|string| and \code|char| (Section~\ref{sec-strings-library}).  They
+treat only the ASCII letters A to Z and a to z as letters, and only the
+blank and the tab as white space.
+
+\begin{lstlisting}[style=heading]
+padl = proc (s: string, width: int) returns (string)
+padr = proc (s: string, width: int) returns (string)
+padlc = proc (s: string, width: int, c: char) returns (string)
+padrc = proc (s: string, width: int, c: char) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+\code|s| padded on the left (\code|padl|) or on the right (\code|padr|) to
+\code|width| characters with blanks, or with the character \code|c|.  A
+string that is already as long is returned unchanged, never shortened.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+upper = proc (c: char) returns (char)
+lower = proc (c: char) returns (char)
+supper = proc (s: string) returns (string)
+slower = proc (s: string) returns (string)
+upper_case = proc (s: string) returns (string)
+lower_case = proc (s: string) returns (string)
+capitalize = proc (s: string) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+A letter or a string converted to capital or small letters; other
+characters stay.  \code|upper_case| and \code|lower_case| do the same as
+\code|supper| and \code|slower|.  \code|capitalize| makes the first
+character capital and the others small: \code|capitalize("hELLO")| is
+\code|"Hello"|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+trim_head = proc (s: string) returns (string)
+trim_tail = proc (s: string) returns (string)
+trim_both = proc (s: string) returns (string)
+remblank = proc (s: string) returns (string)
+unify_spacing = proc (s: string) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+\code|s| without leading, trailing, or leading and trailing blanks and
+tabs; \code|remblank| removes leading blanks only, not tabs.
+\code|unify_spacing| replaces each run of blanks and tabs by one blank and
+removes them at both ends.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+string_lindexs = proc (find, s: string) returns (int)
+verify = proc (s, chars: string) returns (bool)
+\end{lstlisting}
+\begin{opdesc}
+\code|string_lindexs| returns the index of the last occurrence of
+\code|find| in \code|s|, and the size of \code|s| plus 1, not 0, if there is
+none.  \code|verify| returns true if \code|s| contains a character that is
+\emph{not} in \code|chars|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+parse_line = proc (s: string) returns (array[string])
+split_line = proc (s: string, sep, quote: char) returns (array[string])
+\end{lstlisting}
+\begin{opdesc}
+\code|parse_line| returns the words of \code|s|, separated by blanks, tabs
+or commas; empty words are left out.  \code|split_line| splits at each
+\code|sep| character, so that empty fields remain; a \code|quote| character
+makes the following character, a separator too, part of the field, and
+stays in the field itself.  A trailing empty field after a last separator is
+not returned.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lex_scan = proc (s: string, seps, fills, beginq, endq: string, comment: char) returns (array[string]) signals (unterminated_quote(array[string], char))
+\end{lstlisting}
+\begin{opdesc}
+A small tokenizer.  The characters of \code|fills| separate tokens and are
+dropped, those of \code|seps| separate tokens and are tokens themselves,
+and \code|comment| ends the scan.  A character of \code|beginq| opens a
+quoted token, which runs to the character at the same position in
+\code|endq|; the quote characters are returned as tokens of their own,
+around the quoted text.  All other characters form the tokens.  If a quote
+is not closed, \code|unterminated_quote| returns the tokens so far and the
+missing closing character.  \code|beginq| and \code|endq| must have the same
+size.
+\end{opdesc}
+
+\example{appB/scan}
+
+%% routines
+\section{Routines on integers}
+\label{app-lib-introutines}
+
+Routines on the bits of integers and on other number bases, from PCLU's
+library.  The bits of an \code|int| are numbered from 0, the least
+significant, to 31 (63 with 64-bit integers), the sign bit; negative
+numbers are in two's complement.
+
+\begin{lstlisting}[style=heading]
+i_and = proc (i, j: int) returns (int) signals (overflow)
+i_or = proc (i, j: int) returns (int) signals (overflow)
+i_xor = proc (i, j: int) returns (int) signals (overflow)
+i_not = proc (i: int) returns (int) signals (overflow)
+\end{lstlisting}
+\begin{opdesc}
+Bitwise and, or, exclusive or, and complement; \code|i_not(0)| is $-1$.
+Despite the headings, they never signal.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+i_shift = proc (i, n: int) returns (int) signals (overflow)
+i_rotate = proc (i, n: int) returns (int) signals (overflow)
+\end{lstlisting}
+\begin{opdesc}
+\code|i_shift| shifts left by \code|n| bits, which is multiplication by
+$2^n$ and signals \code|overflow| if a bit, the sign included, would be
+lost; a negative \code|n| shifts right, which divides by $2^{-n}$ and
+rounds toward minus infinity: \code|i_shift(-20, -2)| is $-5$.
+\code|i_rotate| rotates the bits left by \code|n| (right for a negative
+\code|n|), all 32 or 64 of them, and never signals.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+i_get = proc (i, top, count: int) returns (int) signals (bounds, illegal_size, overflow)
+i_set = proc (i, top, count, x: int) returns (int) signals (bounds, illegal_size, overflow)
+i_get1 = proc (i, bit: int) returns (bool) signals (bounds)
+i_set1 = proc (i, bit: int, b: bool) returns (int) signals (bounds, overflow)
+\end{lstlisting}
+\begin{opdesc}
+A bit field is given by its highest bit \code|top| and its size
+\code|count|: bits $\mathit{top} - \mathit{count} + 1$ to \code|top|.
+\code|i_get| returns the field moved to bit 0; \code|i_set| returns
+\code|i| with the field replaced by the low bits of \code|x|.  A count less
+than 1 signals \code|illegal_size|, a field that does not fit between bit 0
+and the sign bit \code|bounds|.  \code|i_get1| and \code|i_set1| read and
+set a single bit.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+i_first1 = proc (i: int) returns (int) signals (none)
+i_last1 = proc (i: int) returns (int) signals (none)
+\end{lstlisting}
+\begin{opdesc}
+The number of the highest and of the lowest bit that is 1; for 40,
+binary 101000, they are 5 and 3.  A negative number's highest 1 is the
+sign bit.  Both signal \code|none| for 0.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+i_hparse = proc (s: string) returns (int) signals (bad_format, overflow)
+i_hunparse = proc (i: int) returns (string)
+i_oparse = proc (s: string) returns (int) signals (bad_format, overflow)
+i_ounparse = proc (i: int) returns (string)
+\end{lstlisting}
+\begin{opdesc}
+Integers in hexadecimal and octal: \code|int$parse| and \code|int$unparse|
+for base 16 and base 8.  The parse routines accept a sign and digits,
+for hexadecimal in either case; the unparse routines write capital
+letters and a minus sign, not two's complement: \code|i_hunparse(-431)|
+is \code|"-1AF"|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+isqrt = proc (i: int) returns (int) signals (complex_result)
+\end{lstlisting}
+\begin{opdesc}
+The integer square root, the largest number whose square is at most
+\code|i|: \code|isqrt(99)| is 9.  A negative argument signals
+\code|complex_result|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+hash = proc (s: string, size: int) returns (int)
+hash_int = proc (i, size: int) returns (int)
+\end{lstlisting}
+\begin{opdesc}
+Hash values from 0 to $|\mathit{size}| - 1$ for a string and for an
+integer, as \code|table| needs them; 0 if \code|size| is 0.  Both
+implementations compute the same values.
+\end{opdesc}
+
+\example{appB/bits}
+
+%% routines
+\section{Routines on arrays}
+\label{app-lib-arrayroutines}
+
+\begin{lstlisting}[style=heading]
+quicksort = proc [T: type] (a: array[T], low, high: int, less: proctype (T, T) returns (bool)) signals (bounds)
+\end{lstlisting}
+\begin{opdesc}
+Sorts the elements of \code|a| from index \code|low| to \code|high| in
+place, so that \code|less| holds between no element and the one before it
+(Section~\ref{sec-arrays-sorting}).  A range that does not lie within the
+bounds of the array signals \code|bounds|; \code|high = low - 1| is an
+empty range.  The sort is not stable.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+lqsort = proc [T: type] (a: array[T], low, high, size: int, less: proctype (T, T) returns (bool)) signals (bounds)
+sisort = proc [T: type] (a: array[T], low, high: int, less: proctype (T, T) returns (bool)) signals (bounds)
+\end{lstlisting}
+\begin{opdesc}
+The two halves of \code|quicksort|, which programs do not call directly:
+\code|lqsort| is the quicksort proper for ranges of more than ten elements,
+\code|sisort| the insertion sort that finishes small ranges.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+quick_sort = proc [T: type] (a: array[T], low, high: int, less, equal: proctype (T, T) returns (bool))
+\end{lstlisting}
+\begin{opdesc}
+An older sorting routine that also takes an equality procedure and groups
+equal elements in one pass.  It does not check the bounds; prefer
+\code|quicksort|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+array_replace = proc [T: type] (a: array[T], start, n: int, b: array[T], bstart, m: int) signals (bounds, negative_size)
+\end{lstlisting}
+\begin{opdesc}
+Replaces the \code|n| elements of \code|a| from index \code|start| by the
+\code|m| elements of \code|b| from index \code|bstart|; \code|a| grows or
+shrinks at its high end, and its low bound stays.  \code|start| must lie
+between the low bound of \code|a| and its high bound plus 1, and
+\code|bstart| likewise for \code|b|; otherwise \code|bounds| is
+signaled.  Counts that reach beyond the end of an array are shortened, and
+a negative count signals \code|negative_size|.  \code|a| and \code|b| may be the same array.  For
+\code|a = [1, 2, 3, 4, 5]|, \code|array_replace[int](a, 2, 2, array[int]$[10, 20, 30], 1, 3)|
+leaves \code|[1, 10, 20, 30, 4, 5]|.
+\end{opdesc}
+
+%% routines
+\section{The program and the system}
+\label{app-lib-system}
+
+Routines for the program's arguments and environment, and for ending it.
+The Reference Manual does not describe them; they come from PCLU.  Some of
+them, such as \code|_environ|, are only in PCLU's library \texttt{lowlev},
+which a program that uses them names when it is compiled
+(Appendix~\ref{app-tools}).
+
+\begin{lstlisting}[style=heading]
+get_argv = proc () returns (sequence[string])
+get_jcl = proc () returns (string)
+set_argv = proc (args: sequence[string])
+\end{lstlisting}
+\begin{opdesc}
+The arguments of the program, without its name, as a sequence and as one
+string (Section~\ref{sec-io-args}).  \code|set_argv| replaces the sequence
+that \code|get_argv| returns, so that a program can run a part of itself
+with other arguments.
+\end{opdesc}
+
+\begin{implnote}
+  After \code|set_argv|, clu-jvm's \code|get_jcl| returns the new arguments
+  as well, with a blank after each; PCLU's \code|get_jcl| still returns the
+  original command line.
+\end{implnote}
+
+\begin{lstlisting}[style=heading]
+_environ = proc (name: string) returns (string) signals (not_found)
+_environs = iter () yields (string)
+\end{lstlisting}
+\begin{opdesc}
+The value of an environment variable, and all entries of the environment
+in the form \code|name=value|.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+user_name = proc () returns (string)
+_host_name = proc () returns (string)
+_get_pid = proc () returns (int)
+host_address = proc (host: string) returns (int, int) signals (not_found, bad_address)
+_get_version = proc () returns (int)
+\end{lstlisting}
+\begin{opdesc}
+The name of the user who runs the program, the name of the computer, and
+the number of the process.  \code|host_address| returns the IPv4 address
+of a computer as two numbers of 16 bits each, the high and the low half.
+\code|_get_version| returns the version of the run-time system; both
+implementations return 0.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+unix_cmd = proc (command: string)
+\end{lstlisting}
+\begin{opdesc}
+Runs a command with the shell, \texttt{/bin/sh}, and waits for it to end.
+Its output goes to the program's standard output and error streams, after
+what the program has written there so far.  Whether the command succeeds is
+not reported.  clu-jvm uses \texttt{cmd} on Windows.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+_exit = proc (status: int)
+quit_ = proc ()
+\end{lstlisting}
+\begin{opdesc}
+End the program at once, with the given exit status or with status 0.
+Output that streams hold in their buffers is written first.  A program
+that ends normally, by returning from \code|start_up|, has status 0
+(Section~\ref{sec-procedures-startup}).
+\end{opdesc}
+
+\subsection*{The garbage collector}
+
+PCLU frees unused objects with a garbage collector, and these routines
+control it.  The Java virtual machine has its own collector, so in clu-jvm
+most of them do nothing or signal \code|not_applicable|.
+
+\begin{lstlisting}[style=heading]
+gc = proc () returns (int)
+_heap_size = proc () returns (int)
+\end{lstlisting}
+\begin{opdesc}
+\code|gc| runs a collection and returns the number of words freed, which
+clu-jvm does not know and reports as 0.  \code|_heap_size| returns the size
+of the heap in words.
+\end{opdesc}
+
+\begin{lstlisting}[style=heading]
+_gc_control = proc (add, mask: int) signals (illegal)
+_get_active_heap = proc () returns (int) signals (not_applicable)
+_get_max_heap = proc () returns (int) signals (not_applicable)
+_set_max_heap = proc (n: int) signals (not_applicable, illegal, illegal_size(int))
+_get_min_gc = proc () returns (int) signals (not_applicable)
+_set_min_gc = proc (n: int) signals (not_applicable, toobig, negative_size)
+_cluref_size = proc () returns (int) signals (not_applicable)
+\end{lstlisting}
+\begin{opdesc}
+Settings of PCLU's collector: when it runs, and how large the heap may
+grow.  In clu-jvm all of them except \code|_gc_control| signal
+\code|not_applicable|, as the specification of the library prescribes for
+implementations other than PCLU.
+\end{opdesc}
+
+%% type _gc
+\begin{lstlisting}[style=heading]
+count = proc () returns (int)
+gc = proc ()
+\end{lstlisting}
+\begin{opdesc}
+The operations of the type \code|_gc|: \code|_gc$count()| returns the
+number of collections so far, and \code|_gc$gc()| runs one.
+\end{opdesc}

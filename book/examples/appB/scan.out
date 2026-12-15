@@ -1,0 +1,5 @@
+[red][green][blue]
+[a][b\,c][][d]
+[total][:=][price][*][(][1][+][rate][)]
+[say]["][hello, world]["][twice]
+unterminated, " missing after [x][:=]["][open]

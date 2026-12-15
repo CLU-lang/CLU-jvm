@@ -42,8 +42,9 @@ import org.junit.jupiter.api.TestFactory;
  * output recorded next to it, which the book shows. The configuration of an example is read as
  * {@code book/tools/run_examples.py} reads it; that script also runs the examples with PCLU.
  * <li>Once the book has its appendix on the library ({@code book/chapters/appB.tex}, while it is not
- * written a placeholder that says so), every operation of every type of the bundled library is
- * described there.
+ * written a placeholder that says so), every exported operation of every type of the bundled
+ * library, and every routine of the library outside a type, has a heading there, and every heading
+ * there names one of them.
  * </ul>
  */
 class BookConsistencyTest {
@@ -236,20 +237,99 @@ class BookConsistencyTest {
         assertEquals(new String(Files.readAllBytes(recorded), StandardCharsets.ISO_8859_1), shown);
     }
 
+    /**
+     * The headings of the appendix on the library, by section: a section begins with a comment line
+     * {@code %% type NAME} (the operations of the type NAME), {@code %% routines} (routines that are
+     * not operations of a type) or {@code %% generic NAME} (a type the library does not specify,
+     * such as record, whose headings are not checked); the headings are the lines
+     * {@code name = proc ...} or {@code name = iter ...} of the listings of style heading.
+     */
+    private static Map<String, Set<String>> appendixHeadings(String text) {
+        Map<String, Set<String>> sections = new LinkedHashMap<>();
+        Pattern marker = Pattern.compile("^%% (type (\\S+)|routines|generic (\\S+))\\s*$");
+        Pattern heading = Pattern.compile("^\\s*([A-Za-z_][A-Za-z_0-9]*) = (proc|iter)\\b");
+        String section = null;
+        boolean inHeading = false;
+        for (String line : text.split("\n", -1)) {
+            Matcher m = marker.matcher(line);
+            if (m.matches()) {
+                section = m.group(2) != null ? "type " + m.group(2)
+                        : m.group(3) != null ? "generic " + m.group(3) : "routines";
+                sections.computeIfAbsent(section, k -> new TreeSet<>());
+                continue;
+            }
+            if (line.startsWith("\\begin{lstlisting}[style=heading")) {
+                inHeading = true;
+                continue;
+            }
+            if (line.startsWith("\\end{lstlisting}")) {
+                inHeading = false;
+                continue;
+            }
+            Matcher h = heading.matcher(line);
+            if (inHeading && h.find()) {
+                assertTrue(section != null, "heading before the first section marker: " + line);
+                sections.get(section).add(h.group(1).toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        return sections;
+    }
+
     @Test
     void libraryAppendixDescribesEveryOperation() throws IOException {
         Path appendix = BOOK.resolve("chapters").resolve("appB.tex");
         Assumptions.assumeTrue(Files.exists(appendix), "no library appendix yet");
         String text = Files.readString(appendix, StandardCharsets.UTF_8);
         Assumptions.assumeFalse(text.contains("This chapter is not written yet."), "library appendix not written yet");
+        Map<String, Set<String>> described = appendixHeadings(text);
+
+        // What the library offers: the exported operations of every type (int_ specifies int), and
+        // the routines outside clusters, except the helpers of the CLU sources whose names begin with
+        // an underscore.
+        Map<String, Set<String>> offered = new LinkedHashMap<>();
+        Set<String> routines = new TreeSet<>();
+        Library library = Library.get();
+        List<Analysis> specifications = library.specifications();
+        for (var units : List.of(specifications, library.sources())) {
+            boolean spec = units == specifications;
+            for (Analysis a : units) {
+                for (Symbol.Cluster c : a.clusters()) {
+                    String name = c.name().endsWith("_") ? c.name().substring(0, c.name().length() - 1) : c.name();
+                    Set<String> ops = offered.computeIfAbsent("type " + name, k -> new TreeSet<>());
+                    c.node().operations().forEach(n -> ops.add(n.text().toLowerCase(java.util.Locale.ROOT)));
+                }
+                for (Symbol.Routine r : a.routines()) {
+                    if (r.owner() == null && (spec || !r.name().startsWith("_"))) {
+                        routines.add(r.name().toLowerCase(java.util.Locale.ROOT));
+                    }
+                }
+            }
+        }
+        offered.put("routines", routines);
+
         Set<String> missing = new TreeSet<>();
-        for (Symbol.Cluster c : libraryTypes()) {
-            for (String op : c.routines().keySet()) {
-                if (!text.contains(c.name() + "$" + op)) {
-                    missing.add(c.name() + "$" + op);
+        Set<String> unknown = new TreeSet<>();
+        for (var e : offered.entrySet()) {
+            Set<String> have = described.getOrDefault(e.getKey(), Set.of());
+            for (String op : e.getValue()) {
+                if (!have.contains(op)) {
+                    missing.add(e.getKey() + ": " + op);
+                }
+            }
+        }
+        for (var e : described.entrySet()) {
+            if (e.getKey().startsWith("generic ")) {
+                continue;
+            }
+            Set<String> real = offered.get(e.getKey());
+            assertTrue(real != null, "the appendix describes a type the library does not have: " + e.getKey());
+            for (String op : e.getValue()) {
+                if (!real.contains(op)) {
+                    unknown.add(e.getKey() + ": " + op);
                 }
             }
         }
         assertEquals(Set.of(), missing, "library operations not described in " + appendix);
+        assertEquals(Set.of(), unknown, "headings in " + appendix + " that name no operation of the library");
     }
 }

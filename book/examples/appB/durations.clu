@@ -1,0 +1,25 @@
+% Durations with time, and dates read with date_parse.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    lap: time := time$parse("1:35.250")
+    total: time := time$create(0, 0, 0, 0, 0, 0)
+    for i: int in int$from_to(1, 4) do
+        total := total + lap
+    end
+    stream$putl(po, "4 laps: " || time$unparse(total)
+                    || ", formatted " || time$format(total, 1))
+    stream$putl(po, "average: " || time$unparse(total / 3)
+                    || ", in seconds " || real$unparse(time$t2r(total / 3)))
+    t: time := lap - total
+       except when negative_time: stream$putl(po, "negative_time") end
+    stream$putl(po, time$unparse(time$create(0, 25, 61, 59, 1500, 2500)))
+    for s: string in sequence[string]$elements(sequence[string]$[
+            "7 August 1985", "August 7, 1985 14:30", "7-Aug-1985 14:30:15",
+            "8/7/1985", "Feb 29 2024 23:59"]) do
+        stream$putl(po, date$unparse(date_parse(s)))
+    end
+    stream$putl(po, date$unparse(date_parse("31 June 2024")))
+    d: date := date_parse("next Tuesday")
+       except when invalid_format: stream$putl(po, "invalid_format") end
+end start_up

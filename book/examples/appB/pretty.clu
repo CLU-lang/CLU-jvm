@@ -1,0 +1,38 @@
+% A cluster with its own print operation, and pstreams with different limits.
+
+point = cluster is create, print
+    rep = record[x, y: int]
+
+    create = proc (x, y: int) returns (cvt)
+        return (rep${x: x, y: y})
+    end create
+
+    % begin excerpt print
+    print = proc (p: cvt, ps: pstream)
+        if ~pstream$start(ps, "(") then return end
+        int$print(p.x, ps)
+        if pstream$pause(ps, ",") then
+            int$print(p.y, ps)
+        end
+        pstream$stop(ps, ")")
+    end print
+    % end excerpt
+end point
+
+pa = array[point]
+
+start_up = proc ()
+    pts: pa := pa$new()
+    for i: int in int$from_to(1, 6) do
+        pa$addh(pts, point$create(i, i * i))
+    end
+    ps: pstream := pstream$primary_output()
+    pa$print(pts, ps)
+    pstream$pause(ps, "")
+    out: stream := stream$create_output()
+    flat: pstream := pstream$create(out, 3, 3)
+    pstream$set_flat(flat, true)
+    pa$print(pts, flat)
+    po: stream := stream$primary_output()
+    stream$putl(po, stream$get_contents(out))
+end start_up

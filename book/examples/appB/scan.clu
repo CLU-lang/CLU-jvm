@@ -1,0 +1,24 @@
+% Splitting text: parse_line, split_line and lex_scan.
+
+as = array[string]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    show(po, parse_line("  red, green\tblue,,  "))
+    show(po, split_line("a,b\\,c,,d,", ',', '\\'))
+    show(po, lex_scan("total := price*(1+rate) % tax", "*()+", " ", "", "", '%'))
+    show(po, lex_scan("say \"hello, world\" twice", ",", " ", "\"", "\"", '%'))
+    toks: as := lex_scan("x := \"open", "", " ", "\"", "\"", '%')
+       except when unterminated_quote (part: as, close: char):
+                   stream$puts(po, "unterminated, " || string$c2s(close)
+                                   || " missing after ")
+                   show(po, part)
+              end
+end start_up
+
+show = proc (po: stream, words: as)
+    for w: string in as$elements(words) do
+        stream$puts(po, "[" || w || "]")
+    end
+    stream$putl(po, "")
+end show

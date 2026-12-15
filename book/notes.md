@@ -33,6 +33,17 @@ reader (Appendix C collects those).
 | Ch. 3, 16 | top-level equate used by a module that stands before it in the file | works | rejected ("constructor has illegal type_spec", "Undefined ... Referencing Modules"); equates of one group may still refer to each other in any order | top-level equates are not described |
 | Ch. 16 | the stack of the program runs out (deep recursion) before any exception was signaled | `clu: internal error: java.lang.NoClassDefFoundError: Could not initialize class org.clu.rt.CluSignal` instead of `failure: stack overflow` | segmentation fault (already at about 100000 levels of a small recursive interpreter) | unspecified |
 | Ch. 16 | reserved word as a field name (`record[value: int, up: link_list]`) | "extra comma at end of field list" | "extra comma at end of fieldspec_list" | a syntax error; a message that names the reserved word would help in both |
+| App. B | `real$r2i(1.0e20)` | -2147483648, no signal (the library specification misspells the signal as `oveflow`) | the same (same misspelling in `basic.types`) | signals `overflow` |
+| App. B | `real$parse("1.5x")` | 1.5 | 1.5 | signals `bad_format` |
+| App. B | `real$power(-8.0, 0.5)`; `0.0 ** -1.0` | signals `overflow`; infinity | the same | `complex_result`; `zero_divide` |
+| App. B | `real$exponent(1000.0)`, `real$mantissa(1000.0)` | 2 and 10.0 | the same | 3 and 1.0 (mantissa between 1 and 10) |
+| App. B | `date_sub(date$create(1, 3, 2023, 0, 0, 0), 1, 0, 0)` | 29 February 2023 | the same (library code shared: the leap-year test in `dparse.clu` is inverted) | not in the manual |
+| App. B | `date$create(31, 2, 2023, 0, 0, 0)`, `date_parse("31 June 2024")` | accepted | accepted | — |
+| App. B | `link_file(old, new)`, `symlink_file(old, new)` | the link is made | always `not_possible("No such file or directory")` | not in the manual |
+| App. B | `set_connected_dir("nonexistent")` | no signal | `not_possible` | not in the manual |
+| App. B | `get_jcl()` after `set_argv(...)` | the new arguments, each followed by a blank | the original command line | not in the manual |
+| App. B | `stream$get_name` of a file opened as `file_name$parse("w.txt")` | `w.txt` | the full path | the name of the file |
+| App. B | `_local_time(0, 0)` | the date of the epoch | specified in `etc.spc` but in no library: the program cannot be linked | not in the manual |
 
 The row on uninitialized `string` variables is a fault of clu-jvm: an internal error is never the right
 answer. It should at least signal `failure("uninitialized variable")`, as the
@@ -112,3 +123,11 @@ ends with the internal error on clu-jvm (JVM backend, about 12 s). The class
 `CluSignal` is first initialized in the handler for `StackOverflowError`,
 with the stack still almost full, and its initialization fails. With
 `down(1000000)` clu-jvm prints 0; PCLU already crashes with `down(100000)`.
+
+The `link_file` row of App. B is a fault of PCLU: `code/libasm/Opt/link_file.c`
+(and `symlink_file.c`) pass `oname.ref`, the CLU string object, to `link(2)`
+where the characters of the string are needed. The `date_sub` row is a fault
+of the library procedure itself, which both implementations share: it uses
+29 days for February unless the year is divisible by 100
+(`if year//4 ~= 0 cor year//100 ~= 0 then adj := lm2d end`). The
+`set_connected_dir` row is a fault of clu-jvm.

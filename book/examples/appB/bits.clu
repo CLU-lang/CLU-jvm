@@ -1,0 +1,30 @@
+% Bit fields: packing a date into one integer, and other bases.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    % bits 0-4: day, 5-8: month, 9-22: year
+    packed: int := 0
+    packed := i_set(packed, 4, 5, 29)
+    packed := i_set(packed, 8, 4, 2)
+    packed := i_set(packed, 22, 14, 2024)
+    stream$putl(po, int$unparse(packed) || " = " || i_hunparse(packed)
+                    || " hex = " || i_ounparse(packed) || " octal")
+    stream$putl(po, int$unparse(i_get(packed, 4, 5)) || "."
+                    || int$unparse(i_get(packed, 8, 4)) || "."
+                    || int$unparse(i_get(packed, 22, 14)))
+    stream$putl(po, "highest bit " || int$unparse(i_first1(packed))
+                    || ", lowest bit " || int$unparse(i_last1(packed)))
+    stream$putl(po, int$unparse(i_shift(1, 10)) || " "
+                    || int$unparse(i_shift(-20, -2)) || " "
+                    || i_hunparse(i_rotate(1, -1)))
+    stream$putl(po, int$unparse(i_and(i_hparse("ff"), i_oparse("17"))) || " "
+                    || int$unparse(i_xor(12, 10)) || " "
+                    || int$unparse(i_not(0)))
+    n: int := i_shift(1, 31)
+       except when overflow: stream$putl(po, "i_shift(1, 31) overflows") end
+    n := i_get(packed, 40, 2)
+       except when bounds: stream$putl(po, "no bit 40") end
+    stream$putl(po, int$unparse(isqrt(99)) || " " || int$unparse(isqrt(100)))
+    stream$putl(po, int$unparse(hash("apple", 13)) || " "
+                    || int$unparse(hash_int(12345, 13)))
+end start_up

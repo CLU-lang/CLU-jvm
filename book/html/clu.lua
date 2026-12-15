@@ -68,7 +68,8 @@ function CodeBlock(el)
   if style == "output" or style == "shell" or (language and language ~= "CLU") then
     return pandoc.RawBlock("html", '<pre class="' .. (style or "other") .. '"><code>' .. esc(el.text) .. "</code></pre>")
   end
-  return pandoc.RawBlock("html", '<pre class="clu"><code>' .. clu(el.text) .. "</code></pre>")
+  local class = style == "heading" and "clu heading" or "clu"
+  return pandoc.RawBlock("html", '<pre class="' .. class .. '"><code>' .. clu(el.text) .. "</code></pre>")
 end
 
 function Code(el)
@@ -79,9 +80,26 @@ end
 -- the environments as blocks with their name as class.
 local box_title = {pitfall = "Pitfall.", comparison = "Other languages."}
 
+-- The description of a library operation (the opdesc environment of
+-- preamble.tex) is a list environment with one empty item label, which
+-- pandoc keeps as a Div of class list beginning with an empty paragraph.
+local function is_blank(block)
+  if block.t ~= "Para" and block.t ~= "Plain" then
+    return false
+  end
+  return pandoc.utils.stringify(block):match("^%s*$") ~= nil
+end
+
 function Div(el)
   if el.classes:includes("thebibliography") then
     return make_bibliography()
+  end
+  if el.classes:includes("list") then
+    if el.content[1] and is_blank(el.content[1]) then
+      el.content:remove(1)
+    end
+    el.classes = pandoc.List {"opdesc"}
+    return el
   end
   for class, title in pairs(box_title) do
     if el.classes:includes(class) then
@@ -101,21 +119,49 @@ end
 -- Appendices: the LaTeX source numbers them A, B, ... after \appendix,
 -- which pandoc ignores. Their chapter labels begin with "app-"; they are
 -- given the letters here and left out of the section numbering.
+-- The sections of an appendix are numbered B.1, B.2, ... and their
+-- numbered subsections B.1.1, ...; they are numbered here as well.
 local appendix = 0
 local appendix_letter = {}
+local current_letter = nil
+local section, subsection = 0, 0
 function Header(el)
-  if el.level == 1 and el.identifier:match("^app%-") then
-    appendix = appendix + 1
-    local letter = string.char(64 + appendix)
-    appendix_letter[el.identifier] = letter
-    el.classes:insert("unnumbered")
-    table.insert(el.content, 1, pandoc.Str("Appendix " .. letter .. ": "))
-    return el
+  if el.level == 1 then
+    current_letter = nil
+    if el.identifier:match("^app%-") then
+      appendix = appendix + 1
+      local letter = string.char(64 + appendix)
+      appendix_letter[el.identifier] = letter
+      current_letter = letter
+      section, subsection = 0, 0
+      el.classes:insert("unnumbered")
+      table.insert(el.content, 1, pandoc.Str("Appendix " .. letter .. ": "))
+      return el
+    end
+  elseif current_letter and not el.classes:includes("unnumbered") then
+    local number
+    if el.level == 2 then
+      section, subsection = section + 1, 0
+      number = current_letter .. "." .. section
+    elseif el.level == 3 then
+      subsection = subsection + 1
+      number = current_letter .. "." .. section .. "." .. subsection
+    end
+    if number then
+      if el.identifier ~= "" then
+        appendix_letter[el.identifier] = number
+      end
+      el.classes:insert("unnumbered")
+      table.insert(el.content, 1, pandoc.Space())
+      table.insert(el.content, 1, pandoc.Str(number))
+      return el
+    end
   end
 end
 
--- A reference to an appendix shows its letter, not the chapter number
--- that pandoc counts on through the appendices.
+-- A reference to an appendix, or to a section of one, shows its letter
+-- or number, not the chapter number that pandoc counts on through the
+-- appendices.
 function Pandoc(doc)
   return doc:walk {
     Link = function(el)
