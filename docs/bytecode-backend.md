@@ -577,7 +577,10 @@ ordinary control flow (`not_found`, `bounds`, `bad_format`), so this matters.
 - **Counted loops.** `for i: int in int$from_to(a, b)` becomes an `int` counter
   in the shape C2 recognizes. The loop leaves before the increment when
   `i = b`, so the counter cannot overflow even when `b` is the largest `int`
-  (the form a68j and Mirfak use). With 64-bit `int` the counter is `long`
+  (the form a68j and Mirfak use). The back edge goes to the test `i <= b` at
+  the top, which then always holds: the shape of a Java `for` loop with a
+  `break` at the end of its body. With the back edge after that test, C2 did
+  not take the loop as counted (M9b). With 64-bit `int` the counter is `long`
   unless both bounds are known to fit in `int`. Mirfak then emits an `int`
   version and a `long` fallback, which pays off for loops without an inner
   loop.
@@ -1021,7 +1024,9 @@ golden case and every conformance test runs on the bytecode back end; the
 golden sets also run with every statement cut. M9a done (see the end of
 this section): checks for an interrupt off by default, one comparison for
 the bounds of an array index, `int` constants computed when compiling,
-division by constants without a call. M6 done. M6b (see section 6, "The library compiled at build
+division by constants without a call. M9b done: counted loops in the shape
+C2 recognizes, increments of counters without the overflow check where they
+cannot overflow, runtime methods on the hot path small enough to inline. M6 done. M6b (see section 6, "The library compiled at build
 time"): the build compiles the library modules written in CLU; a program on
 the JVM is checked against their interfaces and takes their classes. M6a
 (see section 6, "Compiled units"): units are compiled
@@ -1134,14 +1139,111 @@ java -XX:AOTCacheOutput=clu.aot -jar clu-jvm.jar hello.clu    # once
 java -XX:AOTCache=clu.aot -jar clu-jvm.jar program.clu
 ```
 
-`Peaceful_chess_queen_armies` is the open case. Its time goes to array
-elements that it reaches through a record (`q.board[v]`): with the array in
-a local variable the program takes 37 s instead of 50 s. Java models of the
-generated code did not show the cause: a record class with typed fields
-instead of `CluRecord` gained nothing there, and neither did one cast of
-the record instead of one per access; a hand-written Java version takes
-11.6 s, the model of the generated code 34 s. This is left for the next
-round of M9.
+`Peaceful_chess_queen_armies` was the open case; M9b found the causes.
+
+**M9b, the second round.** Java models of the generated code had missed the
+cause of `Peaceful_chess_queen_armies` twice, so this round ran the generated
+class itself from a Java harness, next to a Java transcript of it over the
+same runtime classes: the generated class took 2.6 s, the transcript 1.6 s.
+Changing the transcript one feature at a time then found:
+
+- **The shape of the counted loop.** The generator emitted
+  `if i > b goto end; top: body; if i = b goto end; i := i + 1; goto top`,
+  with the back edge after the test at the top. C2 did not compile that as a
+  counted loop, and the inner loops of the routine suffered with it (the
+  transcript with that shape: 2.3 s instead of 1.6 s). The back edge now
+  goes to the test, as in a Java `for` loop; the test then always holds,
+  and the exit at `i = b` before the increment stays, so the counter still
+  cannot overflow. A `long` counter would have been as fast with 32-bit
+  `int`, but not with 64-bit `int`. The program went from 50 s to 28 s.
+- **Overflow checks of counters.** In
+  `if q.board[v] = 0 then attacked := attacked + 1 end` the JIT compiler
+  turns an unchecked increment into a conditional move, but the checked one
+  (`Math.addExact`) keeps the branch, which costs whenever the condition is
+  hard to predict: a plain Java version of the search took 11 s, with the
+  one increment checked 22 s. `org.clu.ir.Counters` finds the increments
+  that cannot overflow: the counter gets a constant k right before a loop
+  that runs at most T times (`elements` and `indexes` of an array or
+  sequence and `chars` of a string take the size once, T = 2^31 - 1;
+  `from_to(a, b)` with a constant a, T = maxint - a + 1), every assignment
+  to it in the body is `c := c + 1`, none in a nested loop, at most one on a
+  path through the body (an `except` counts its body and a handler
+  together), and k + T fits in `int`. The generator adds those without the
+  check. `CounterTest` checks which increments keep the check in 23 cases,
+  and runs each on both back ends with both widths, among them counters that
+  do overflow. The program went from 28 s to 23 s.
+- **Inlining of the runtime.** `CluArray.index32` was 36 bytes of bytecode,
+  one over the size up to which HotSpot inlines a method at every call site
+  (`MaxInlineSize`); a larger one is inlined only where the profile shows a
+  hot call, and the profile of a call inside a small runtime method is
+  shared by all its callers. The throw moved to a method of its own, as did
+  the rare cases of `div` and `mod` (a divisor of zero or below) and of the
+  checks of `bit` fields. For `Peaceful_chess_queen_armies` this changed
+  nothing measurable, since the calls were hot enough, but it does not
+  depend on the profile any more. `InlineSizeTest` keeps the runtime methods
+  on the hot path of the generated code, and every runtime method they call
+  outside a slow path, within the limit.
+
+Records were not the cause: a transcript that reached the board through
+`CluRecord` was as fast as one with the board in a field of its own, and so
+was one with the handlers of the routine.
+
+After M9b the benchmark set grew to every golden case for which the
+reference took a second or more when the golden output was made, and that
+needs no input file: 39 programs. Measured interleaved as before, median and
+range of 3 rounds (2 for the nine programs that run longer than 10 s), the
+bytecode back end timed around `java` with the start included, the
+reference with `-opt`; every output is equal to the golden output.
+`Anagrams` is left out (it reads a word list that the set does not have),
+and the programs are ordered by the time of the reference, which is much
+shorter for many of them than the time recorded with the golden output:
+
+| Program | Reference | Bytecode back end | Ratio |
+|---|---|---|---|
+| a program that prints one line | 0.01 s (0.01–0.01) | 0.37 s (0.36–0.39) | |
+| `JSON_pointer` | 0.01 s (0.01–0.02) | 0.48 s (0.47–0.49) | 60.00 |
+| `Schieber-Vishkin_algorithm` | 0.01 s (0.01–0.02) | 0.51 s (0.51–0.52) | 51.20 |
+| `Closest-pair_problem` | 0.13 s (0.12–0.14) | 0.68 s (0.65–0.70) | 5.33 |
+| `Latin_Squares_in_reduced_form_Randomizing_using_Jacobson_and_Matthews_technique` | 0.16 s (0.15–0.16) | 0.73 s (0.72–0.76) | 4.64 |
+| `Check_Machin-like_formulas` | 0.23 s (0.21–0.24) | 0.71 s (0.69–0.80) | 3.16 |
+| `N-smooth_numbers` | 0.34 s (0.33–0.36) | 0.72 s (0.71–0.76) | 2.16 |
+| `Anaprimes` | 0.39 s (0.36–0.41) | 0.86 s (0.81–0.86) | 2.21 |
+| `Legendre_prime_counting_function` | 0.42 s (0.41–0.45) | 0.57 s (0.56–0.57) | 1.36 |
+| `Extensible_prime_generator` | 0.43 s (0.43–0.47) | 0.73 s (0.72–0.73) | 1.68 |
+| `Fermat_pseudoprimes` | 0.44 s (0.42–0.46) | 0.52 s (0.52–0.55) | 1.18 |
+| `Lychrel_numbers` | 0.49 s (0.48–0.54) | 0.80 s (0.80–0.82) | 1.63 |
+| `Multiplicative_order` | 0.54 s (0.51–0.57) | 1.05 s (1.03–1.06) | 1.95 |
+| `Factorial_primes` | 0.63 s (0.62–0.78) | 0.88 s (0.87–0.98) | 1.40 |
+| `Minimum_multiple_of_m_where_digital_sum_equals_m` | 0.84 s (0.84–0.86) | 0.70 s (0.69–0.73) | 0.83 |
+| `Disarium_numbers` | 0.93 s (0.93–0.95) | 0.62 s (0.61–0.64) | 0.66 |
+| `Vampire_number` | 1.06 s (1.05–1.20) | 0.93 s (0.88–0.99) | 0.88 |
+| `Pseudo-random_numbers_Combined_recursive_generator_MRG32k3a` | 1.06 s (1.00–1.08) | 0.95 s (0.95–0.96) | 0.89 |
+| `Pierpont_primes` | 1.06 s (1.03–1.08) | 1.23 s (1.21–1.29) | 1.15 |
+| `Amicable_pairs` | 1.18 s (1.16–1.33) | 0.97 s (0.96–1.00) | 0.83 |
+| `Pancake_numbers` | 1.20 s (1.12–1.37) | 1.17 s (1.14–1.20) | 0.98 |
+| `Earliest_difference_between_prime_gaps` | 1.56 s (1.53–1.58) | 2.22 s (2.16–2.25) | 1.42 |
+| `Cut_a_rectangle` | 1.62 s (1.59–1.66) | 1.08 s (1.02–1.09) | 0.67 |
+| `Numbers_with_equal_rises_and_falls` | 1.83 s (1.77–1.91) | 1.10 s (1.09–1.22) | 0.60 |
+| `Composite_numbers_k_with_no_single_digit_factors_whose_factors_are_all_substrings_of_k` | 2.03 s (1.94–2.27) | 1.69 s (1.55–1.74) | 0.83 |
+| `Numbers_k_such_that_the_last_letter_of_k_is_the_same_as_the_first_letter_of_k_1` | 2.14 s (2.08–2.33) | 0.88 s (0.83–0.91) | 0.41 |
+| `Universal_Turing_machine` | 2.46 s (2.43–2.58) | 2.48 s (2.47–2.51) | 1.01 |
+| `Forbidden_numbers` | 2.75 s (2.70–2.92) | 1.01 s (1.00–1.03) | 0.37 |
+| `Paraffins` | 2.94 s (2.93–3.00) | 2.31 s (2.25–2.33) | 0.78 |
+| `Four_is_the_number_of_letters_in_the` | 3.01 s (3.00–3.17) | 1.93 s (1.84–1.97) | 0.64 |
+| `Aliquot_sequence_classifications` | 8.62 s (8.59–8.66) | 3.62 s (3.54–3.71) | 0.42 |
+| `Recaman_s_sequence` | 17.5 s (17.5–17.5) | 8.69 s (8.46–8.93) | 0.50 |
+| `Summarize_and_say_sequence` | 20.9 s (20.9–21.0) | 3.73 s (3.52–3.94) | 0.18 |
+| `Peaceful_chess_queen_armies` | 27.1 s (27.0–27.1) | 20.5 s (20.5–20.5) | 0.76 |
+| `Super-d_numbers` | 29.5 s (28.9–30.1) | 7.05 s (6.99–7.12) | 0.24 |
+| `Chowla_numbers` | 38.5 s (38.1–38.8) | 16.8 s (16.6–16.9) | 0.44 |
+| `Self-describing_numbers` | 50.7 s (50.7–50.8) | 5.84 s (5.75–5.93) | 0.12 |
+| `Radical_of_an_integer` | 58.9 s (54.6–63.1) | 50.0 s (49.6–50.4) | 0.85 |
+| `Arbitrary-precision_integers_included` | 69.2 s (66.8–71.6) | 42.9 s (42.7–43.1) | 0.62 |
+
+The geometric mean of the ratio is 1.10 over all 38 programs, and 0.59 over
+the 23 for which the reference takes a second or more; the back end is
+faster on 22 of the 38. Below a second the start of about 0.37 s decides:
+two programs that the reference finishes in 0.01 s take half a second.
 
 | Milestone | Content |
 |---|---|

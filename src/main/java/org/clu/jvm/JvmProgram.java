@@ -93,6 +93,11 @@ public final class JvmProgram {
             return new Options(language, cancellable, verify, dump, d, bundled, cutEvery);
         }
 
+        /** Writes the class files the program loads to {@code d} ({@code null}: none). */
+        public Options withDump(Path d) {
+            return new Options(language, cancellable, verify, d, decode, bundled, cutEvery);
+        }
+
         public Options withBundled(boolean b) {
             return new Options(language, cancellable, verify, dump, decode, b, cutEvery);
         }

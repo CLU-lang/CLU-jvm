@@ -92,6 +92,11 @@ public final class Ints {
 
     /** {@link #mod} with 32 bits. */
     public static int mod32(int a, int b) {
+        // the common case first, small enough for the JIT to inline anywhere (InlineSizeTest)
+        return b > 0 ? Math.floorMod(a, b) : mod32Slow(a, b);
+    }
+
+    private static int mod32Slow(int a, int b) {
         if (b == 0) {
             throw signal("zero_divide");
         }
@@ -104,6 +109,10 @@ public final class Ints {
 
     /** {@link #mod} with 64 bits. */
     public static long mod64(long a, long b) {
+        return b > 0 ? Math.floorMod(a, b) : mod64Slow(a, b);
+    }
+
+    private static long mod64Slow(long a, long b) {
         if (b == 0) {
             throw signal("zero_divide");
         }
@@ -115,6 +124,11 @@ public final class Ints {
 
     /** {@link #div} with 32 bits. */
     public static int div32(int a, int b) {
+        // with b > 0 the quotient is the floor of a / b
+        return b > 0 ? Math.floorDiv(a, b) : div32Slow(a, b);
+    }
+
+    private static int div32Slow(int a, int b) {
         if (b == 0) {
             throw signal("zero_divide");
         }
@@ -130,6 +144,10 @@ public final class Ints {
 
     /** {@link #div} with 64 bits. */
     public static long div64(long a, long b) {
+        return b > 0 ? Math.floorDiv(a, b) : div64Slow(a, b);
+    }
+
+    private static long div64Slow(long a, long b) {
         if (b == 0) {
             throw signal("zero_divide");
         }

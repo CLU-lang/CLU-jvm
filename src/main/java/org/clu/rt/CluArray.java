@@ -69,10 +69,17 @@ public final class CluArray {
      * both bounds.
      */
 
+    /*
+     * index, index32 and the fetch and store methods on top of them are on the hot path of the
+     * generated code. Each must stay within the JIT's size limit for inlining a method at any
+     * call site (35 bytes of bytecode), so the throw lives in a method of its own
+     * (InlineSizeTest).
+     */
+
     private int index(long i) {
         long k = i - low;
         if (Long.compareUnsigned(k, size) >= 0) {
-            throw new CluSignal("bounds");
+            throw bounds();
         }
         return off + (int) k;
     }
@@ -81,9 +88,13 @@ public final class CluArray {
     private int index32(int i) {
         int k = i - (int) low;
         if (Integer.compareUnsigned(k, size) >= 0) {
-            throw new CluSignal("bounds");
+            throw bounds();
         }
         return off + k;
+    }
+
+    private static CluSignal bounds() {
+        return new CluSignal("bounds");
     }
 
     /** {@link #fetchL(long)} for a program with 32-bit int. */
@@ -149,21 +160,21 @@ public final class CluArray {
         return prim ? (Object) p[off + position] : o[off + position];
     }
 
-    /** Makes room for one more element at the high end. */
+    /** Makes room for one more element at the high end (the reallocation is a slow path). */
     private void growHigh() {
         if (off + size == capacity()) {
-            reallocate(off, Math.max(MIN_CAPACITY, size));
+            reallocateSlow(off, Math.max(MIN_CAPACITY, size));
         }
     }
 
     private void growLow() {
         if (off == 0) {
-            reallocate(Math.max(MIN_CAPACITY, size), capacity() - size);
+            reallocateSlow(Math.max(MIN_CAPACITY, size), capacity() - size);
         }
     }
 
     /** Moves the elements to a new backing array with the given free space on both sides. */
-    private void reallocate(int before, int after) {
+    private void reallocateSlow(int before, int after) {
         int n = before + size + after;
         if (prim) {
             long[] np = new long[n];

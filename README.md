@@ -16,7 +16,7 @@ those of a PCLU build with a 64-bit `int`.
 | Parser and syntax tree (`org.clu.parse`, `org.clu.ast`) | done; parses the whole corpus |
 | Static analysis (`org.clu.sema`) | done; accepts every corpus program the reference compiler accepts |
 | Interpreter (`org.clu.interp`, `org.clu.rt`) | runs the golden cases; see below for what is missing |
-| Bytecode back end | the default since M8 of `docs/bytecode-backend.md`: runs every golden case and every conformance test without the interpreter; methods too large for the JVM are cut; units can be compiled ahead of time (`--compile`); the library modules written in CLU are compiled by the build; first round of performance work (M9a) done |
+| Bytecode back end | the default since M8 of `docs/bytecode-backend.md`: runs every golden case and every conformance test without the interpreter; methods too large for the JVM are cut; units can be compiled ahead of time (`--compile`); the library modules written in CLU are compiled by the build; two rounds of performance work (M9a, M9b) done |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
 `useful.lib` (string routines, sorting, `heap`, `table`, `maybe`, `time`,
@@ -272,9 +272,11 @@ little-endian words, the same for both widths of `int`
 
 Speed: the interpreter runs the golden cases about 3.5 to 5 times slower
 than the natively compiled reference programs. The bytecode back end needs
-about 0.3 s to start. Start included, it runs six of ten benchmark programs
-as fast as the reference or up to twice as fast, and the other four 1.1 to
-1.9 times slower (`docs/bytecode-backend.md`, section 14).
+about 0.4 s to start. On 38 benchmark programs (the golden cases that ran
+longest when the golden outputs were made), start included, the geometric mean of its
+time over the reference's is 1.10; over the 23 programs for which the
+reference takes a second or more it is 0.59, and the fastest run in an
+eighth of the reference's time (`docs/bytecode-backend.md`, section 14).
 
 A program on the command line is not checked for interrupts, which makes
 loops up to five times faster; the tests turn the checks on to stop

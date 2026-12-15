@@ -129,6 +129,15 @@ final class ProgramRunner {
     /** Runs a program with its library units on the given back end. */
     static Result run(SourceText source, List<SourceText> libraries, Path directory, LanguageOptions options,
             byte[] stdin, List<String> arguments, Backend backend) {
+        return run(source, libraries, directory, options, stdin, arguments, backend, null);
+    }
+
+    /**
+     * Runs a program with its library units on the given back end; on the JVM, writes the class
+     * files it loads to {@code dump} unless that is {@code null}.
+     */
+    static Result run(SourceText source, List<SourceText> libraries, Path directory, LanguageOptions options,
+            byte[] stdin, List<String> arguments, Backend backend, Path dump) {
         List<Sema.Unit> units = new java.util.ArrayList<>();
         units.add(new Sema.Unit(Parser.parse(source, options), Sema.Role.PROGRAM));
         for (SourceText library : libraries) {
@@ -166,6 +175,9 @@ final class ProgramRunner {
                     .withDecode(backend == Backend.JVM_KEYS)
                     .withBundled(backend != Backend.JVM_KEYS && backend != Backend.JVM_CUT)
                     .withCutEvery(backend == Backend.JVM_CUT);
+            if (dump != null) {
+                jvm = jvm.withDump(dump);
+            }
             try {
                 if (backend == Backend.JVM_LIBRARIES && units.size() > 1 || backend == Backend.JVM_COMPILED) {
                     status = runCompiled(units, backend == Backend.JVM_COMPILED, options, world, jvm);

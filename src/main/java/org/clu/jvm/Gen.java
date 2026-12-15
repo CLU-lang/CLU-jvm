@@ -21,7 +21,9 @@ import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import org.clu.ir.Counters;
 import org.clu.ir.Ir;
 import org.clu.ir.Lower;
 import org.clu.ir.Uses;
@@ -195,6 +197,8 @@ final class Gen {
     private int loopNest;
     /** How often each variable occurs in the statements of the method being generated. */
     private Map<Ir.Var, Integer> methodUses;
+    /** The increments of the routine that cannot overflow ({@link Counters}); computed on first use. */
+    private Set<Ir.Prim> safeIncrements;
 
     /** A generator for the class of a procedure instance. */
     Gen(Realm realm, Ir.Function function, String className) {
@@ -1722,12 +1726,15 @@ final class Gen {
         Label end = cb.newLabel();
         Label next = cb.newLabel();
         if (f.by() == null) {
-            // the loop leaves before the increment when the counter reaches the end, so the
-            // counter cannot overflow
+            // The loop leaves before the increment when the counter reaches the end, so the
+            // counter cannot overflow. The back edge goes to the test counter <= last at the
+            // top, which then always holds: the shape of a Java for loop, which C2 compiles as a
+            // counted loop. With the back edge after the test, C2 left the loop uncounted, and
+            // the inner loops of place_from in Peaceful_chess_queen_armies ran 1.5 times slower.
+            Label top = cb.newBoundLabel();
             cb.loadLocal(tk, counter);
             cb.loadLocal(tk, last);
             compareGreater(wide, end);
-            Label top = cb.newBoundLabel();
             cancelCheck();
             cb.loadLocal(tk, counter);
             store(f.var());
@@ -3060,6 +3067,15 @@ final class Gen {
         switch (p.op()) {
             case ADD, SUB, MUL, DIV, MOD, POWER, MIN, MAX -> {
                 expr(a.get(0));
+                if (p.op() == Ir.Op.ADD && isSafeIncrement(p)) {
+                    expr(a.get(1));
+                    if (k == Ir.Kind.LONG) {
+                        cb.ladd();
+                    } else {
+                        cb.iadd();
+                    }
+                    return;
+                }
                 if ((p.op() == Ir.Op.DIV || p.op() == Ir.Op.MOD) && positiveConstant(a.get(1)) > 0) {
                     byPositiveConstant(p.op(), k, positiveConstant(a.get(1)));
                     return;
@@ -3276,6 +3292,14 @@ final class Gen {
             cb.loadConstant((int) c);
         }
         invoke(CD_MATH, op == Ir.Op.DIV ? "floorDiv" : "floorMod", t, t, t);
+    }
+
+    /** Whether {@code p} is an increment of a counter that cannot overflow. */
+    private boolean isSafeIncrement(Ir.Prim p) {
+        if (safeIncrements == null) {
+            safeIncrements = Counters.safeIncrements(function.body());
+        }
+        return safeIncrements.contains(p);
     }
 
     /** An arithmetic operation of int (exact: overflow throws an {@code ArithmeticException}) or real. */

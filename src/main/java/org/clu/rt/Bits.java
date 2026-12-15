@@ -90,12 +90,14 @@ public final class Bits {
     }
 
     private static void checkField(long start, long cnt, int w) {
-        if (cnt <= 0) {
-            throw signal("illegal_size");
+        // 1 <= cnt <= start + 1 implies start >= 0; small enough to inline (InlineSizeTest)
+        if (cnt <= 0 || cnt > start + 1 || start >= w) {
+            throw fieldError(cnt);
         }
-        if (start < 0 || start >= w || cnt > start + 1) {
-            throw signal("bounds");
-        }
+    }
+
+    private static CluSignal fieldError(long cnt) {
+        return signal(cnt <= 0 ? "illegal_size" : "bounds");
     }
 
     public static long get(long i, long start, long cnt, boolean wide) {
