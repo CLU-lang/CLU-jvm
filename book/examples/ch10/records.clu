@@ -1,0 +1,26 @@
+% Records: constructors, selection, update and sharing.
+
+person = record[name: string, born, height: int]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    ada: person := person${name: "Ada", born: 1815, height: 165}
+    show(po, ada)
+    % The fields of a constructor may come in any order, and
+    % several fields can share one expression.
+    alan: person := person${born, height: 1912, name: "Alan"}
+    alan.height := 178            % person$set_height(alan, 178)
+    show(po, alan)
+    % Assignment shares the record: both names denote one object.
+    same: person := alan
+    same.born := 1913
+    show(po, alan)
+    % A record type with the fields in another order is the same type.
+    other: record[height, born: int, name: string] := ada
+    stream$putl(po, other.name || " " || int$unparse(person$get_born(other)))
+    end start_up
+
+show = proc (po: stream, p: person)
+    stream$putl(po, p.name || ", born " || int$unparse(p.born) ||
+                    ", " || int$unparse(p.height) || " cm")
+    end show

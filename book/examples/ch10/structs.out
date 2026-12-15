@@ -1,0 +1,3 @@
+p = q: yes
+p: (3, 4)  r: (10, 4)
+from the record: (3, -1)

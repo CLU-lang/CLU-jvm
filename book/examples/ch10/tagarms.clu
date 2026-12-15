@@ -1,0 +1,29 @@
+% tagcase: several tags in one arm, and others.
+
+token = oneof[number, count: int, word, quoted: string, newline, space: null]
+
+describe = proc (t: token) returns (string)
+    tagcase t
+        tag number, count (n: int):
+            return ("int " || int$unparse(n))
+        tag word, quoted (s: string):
+            return ("text " || s)
+        others:
+            return ("layout")
+        end
+    end describe
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for t: token in sample() do
+        stream$putl(po, describe(t))
+        end
+    end start_up
+
+sample = iter () yields (token)
+    yield (token$make_word("let"))
+    yield (token$make_space(nil))
+    yield (token$make_number(42))
+    yield (token$make_quoted("hi"))
+    yield (token$make_newline(nil))
+    end sample

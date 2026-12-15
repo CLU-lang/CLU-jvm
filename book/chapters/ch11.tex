@@ -1,4 +1,452 @@
 \chapter{Data Abstraction with Clusters}
 \label{ch-clusters}
 
-\emph{This chapter is not written yet.  It will describe \code|cluster|, \code|rep|, \code|cvt|, \code|up| and \code|down|; invariants and abstraction functions; mutable and immutable abstractions; operators for new types.}
+The previous chapters described the types that CLU provides.  This chapter
+describes how to make new ones.  It is the chapter that CLU was built for:
+the language was designed around the \term{data abstraction}, or abstract
+data type, and took its name from the construct that implements one, the
+cluster \cite{liskov-history}.
+
+\section{Data abstraction}
+\label{sec-clusters-abstraction}
+
+A data abstraction is a set of objects together with a set of operations on
+them.  A program that uses the abstraction knows the objects only through
+the operations.  It does not know how the objects are stored, and it cannot
+find out: the representation is hidden, and only the operations may look at
+it.  This is the idea that Liskov and Zilles put forward in 1974
+\cite{liskov-zilles}, and that CLU made into a language construct.  Its
+benefits are the familiar ones of encapsulation:
+
+\begin{itemize}
+\item The representation can be changed without changing the programs that
+  use the type, as long as the operations keep their meaning.
+\item The correctness of the type can be established by looking at the
+  cluster alone, since nothing else can touch the representation.
+\item The program that uses the type is written in terms of the problem
+  (rationals, queues, accounts) rather than in terms of arrays and
+  records.
+\end{itemize}
+
+\noindent A data abstraction in CLU is implemented by a \term{cluster}.  A
+cluster has three parts: a heading that names the type and lists the
+operations available to its users; the definition of the
+\term{representation}, the type that holds the state of the objects; and
+the routines that implement the operations, possibly with further routines
+for the cluster's own use.
+
+\section{A first cluster}
+\label{sec-clusters-first}
+
+The first cluster implements rational numbers, fractions of two integers.
+The type is immutable, like \code|int|: the operations compute new rationals
+and never change one.
+
+\example{ch11/rational}
+
+\noindent Here is the beginning of the cluster again:
+
+\programpart{ch11/rational}{cluster}
+
+\noindent The parts of a cluster are:
+
+\begin{description}
+\item[The heading] \code|rational = cluster is create, add, ...| names the
+  type and lists its operations.  Only the listed operations can be used
+  outside the cluster, in the form \code|rational$create(1, 2)|.  The cluster
+  ends with \code|end rational|.
+\item[The representation] \code|rep = struct[num, den: int]| defines
+  \code|rep| as an abbreviation for the representation type.  Every
+  rational is represented by an object of this type.  \code|rep| is an
+  equate, so other equates may stand before it, and the representation can
+  be any type, built-in or abstract.
+\item[The routines] \code|create|, \code|add| and the rest are ordinary
+  procedures, and iterators are allowed too.  Inside the cluster, they call
+  each other by their simple names: \code|add| calls \code|create|, not
+  \code|rational$create|.  The cluster also contains \code|gcd|, which the
+  heading does not list.  It is a \term{hidden routine}: it can be called
+  inside the cluster, but not outside.
+\end{description}
+
+\noindent A cluster is a module of its own, like a procedure, and can be
+placed anywhere in a file.  The type it defines is new: it is distinct from
+every other type, including its representation and every other cluster with
+the same representation.  Clusters are the only source of types that are
+compared by name rather than by structure
+(Section~\ref{sec-records-record}).
+
+\section{rep, cvt, up and down}
+\label{sec-clusters-cvt}
+
+Inside the cluster, an object of the new type can be seen in two ways: as an
+abstract \code|rational|, with only the operations of the heading, or as its
+representation, a \code|struct[num, den: int]|.  The two are different types,
+and a program must say which view it takes.  Two conversions change the
+view:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Expression & Meaning \\
+\midrule
+\code|down(r)| & the representation of the abstract object \code|r| \\
+\code|up(x)| & the abstract object represented by \code|x| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Neither creates or copies anything.  An object of an abstract type
+\emph{is} its representation object; \code|up| and \code|down| only tell
+the type checker which type to use.  They may appear only inside the
+cluster, and only for the cluster's own type.
+
+Most operations take abstract objects as arguments and want to see their
+representation, and most return abstract objects that they built from a
+representation.  For this case CLU has a shorthand: the type \code|cvt| in
+the heading of a routine.  For an argument, \code|cvt| means that the caller
+passes an abstract object and the routine sees it as \code|rep|; the
+argument is converted with \code|down|.  For a result, it means that the
+routine returns a \code|rep| and the caller receives an abstract object;
+the result is converted with \code|up|.  \code|cvt| may also be used in
+the \code|yields| of an iterator and in the results of an exception, but
+only at the top level of a type: \code|array[cvt]| is illegal.  The
+following cluster writes one operation with \code|cvt| and one with
+\code|up| and \code|down|:
+
+\example{ch11/updown}
+
+\noindent Seen from outside, both operations have abstract types:
+\code|meter$create| is a \code|proctype (int) returns (meter)|.  Writing
+\code|cvt| saves the conversions and the extra variables, and it shows at a
+glance which arguments the routine looks into.
+
+Within a routine, a \code|cvt| argument has the type \code|rep|.  If the
+routine wants to use another operation of its own cluster on it, the
+argument must be converted back.  \code|ilist| (Section~\ref{sec-clusters-recursive})
+uses \code|down| for the opposite reason: a component of the representation
+is abstract, and the routine wants to continue with its representation.
+
+\begin{pitfall}
+  An operation whose result is \code|cvt| must return a representation, not
+  an abstract object.  Calling another operation of the cluster that returns
+  the abstract type therefore needs a \code|down|:
+
+  \example{ch11/missingdown}
+
+  \code|create| returns a \code|box|, but \code|double| promises a
+  \code|rep|.  Either write \code|return (down(create(2 * b.n)))|, or
+  declare the result as \code|box| instead of \code|cvt|, as the operations
+  \code|add|, \code|sub| and \code|mul| of \code|rational| do.  The message
+  speaks of the representation type, \code|record[n: int]|, because inside
+  the routine \code|cvt| stands for it.
+\end{pitfall}
+
+\section{The wall around the representation}
+\label{sec-clusters-wall}
+
+The operations listed in the heading are all that the users of a type have.
+Outside the cluster, an abstract object has no other operations, even if
+its representation has them:
+
+\example{ch11/outside}
+
+\noindent A \code|meter| is represented by an \code|int|, but outside the
+cluster it is not one, and \code|m + 1| would need \code|meter$add|.  Hidden
+routines are invisible in the same way:
+
+\example{ch11/hidden}
+
+\noindent \code|bump| takes a \code|rep|, which only the cluster can supply,
+and is not in the heading.  The checks are made at compile time; there are
+no runtime checks of access, and no way around them.  A program cannot cast
+an abstract object to its representation, and \code|down| outside the
+cluster is an error.
+
+\begin{implnote}
+  PCLU does not enforce the last rule: it accepts \code|down(m)| outside
+  the cluster of \code|m| and returns the representation.  clu-jvm reports
+  ``down can only be used inside a cluster'', as the reference manual
+  requires.  A program that relies on PCLU's leniency is not a CLU program.
+\end{implnote}
+
+The protection is by type, not by object.  Any routine of the cluster can
+see the representation of any object of the type: \code|rational$add| looks
+into both of its arguments.  This is what makes binary operations such as
+\code|add| and \code|equal| easy to write.  Liskov contrasts it with
+languages that attach the operations to the objects, where an operation
+sees only the representation of its own object \cite{liskov-history}.
+
+\begin{comparison}
+  A cluster corresponds to a class with private fields, no inheritance and
+  static methods only.  CLU has no \texttt{this}: every operation names its
+  arguments, and \code|a + b| calls \code|add(a, b)| with both on an equal
+  footing.  Access control works as Java's and C\#'s \texttt{private}, which
+  also applies per class, not per object.  The closest relatives are the
+  abstract types of ML's module system (a structure sealed by a signature
+  with an opaque type), Haskell's modules that export a type without its
+  constructors, and Ada's private types.  Liskov names Ada, C++ and ML among
+  the languages that CLU influenced \cite{liskov-history}.  CLU has no inheritance and no subtyping.
+  Liskov later wrote that she would probably include subtype polymorphism
+  if she designed CLU again, but that she considered inheritance of
+  implementation undesirable in production programs \cite{liskov-history}.
+\end{comparison}
+
+\section{Operators for abstract types}
+\label{sec-clusters-operators}
+
+Chapter~\ref{ch-basics} described how CLU translates the operators into
+invocations: \code|a + b| into \code|T$add(a, b)|, where \code|T| is the type
+of \code|a|.  The translation does not care whether \code|T| is built in.
+To give a cluster an operator, it is enough to name an operation
+accordingly:
+
+\begin{center}
+\begin{tabular}{ll@{\qquad}ll}
+\toprule
+Form & Operation & Form & Operation \\
+\midrule
+\code|a + b| & \code|add| & \code|a = b| & \code|equal| \\
+\code|a - b| & \code|sub| & \code|a < b| & \code|lt| \\
+\code|a * b| & \code|mul| & \code|a <= b| & \code|le| \\
+\code|a / b| & \code|div| & \code|a > b| & \code|gt| \\
+\code|a // b| & \code|mod| & \code|a >= b| & \code|ge| \\
+\code|a ** b| & \code|power| & \code|a & b| & \code|and| \\
+\code+a || b+ & \code|concat| & \code+a | b+ & \code|or| \\
+\code|-a| & \code|minus| & \code|~a| & \code|not| \\
+\code|a.f| & \code|get_f| & \code|a.f := e| & \code|set_f| \\
+\code|a[i]| & \code|fetch| & \code|a[i] := e| & \code|store| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent \code|a ~= b| stands for \code|~(a = b)|, and \code|~<|,
+\code|~<=| and the others are formed in the same way from the operations
+above, so they need no operations of their own.  The rational numbers above
+use \code|+|, \code|-|, \code|*|, \code|/|, unary \code|-|, \code|<| and
+\code|=|.  Their \code|half.den| is \code|rational$get_den(half)|: an
+operation named \code|get_f| makes the type look as if it had a component
+\code|f|, whether or not the representation has one.  The next cluster uses
+\code|fetch|, \code|store| and computed \code|get_| operations:
+
+\example{ch11/grid}
+
+\noindent \code|g.filled| is computed by counting; no component holds it.
+\code|g[i] := c| calls \code|grid$store|, which signals \code|bounds| like
+the store of an array.
+
+\begin{pitfall}
+  Every operator needs its own operation.  CLU does not derive \code|>|
+  from \code|<|, nor \code|<=| from \code|<| and \code|=|:
+
+  \example{ch11/nogt}
+
+  A type that is to be ordered should provide all four of \code|lt|,
+  \code|le|, \code|gt| and \code|ge|, and \code|equal|.  The library
+  routines and parameterized modules that sort or search name the operations
+  they require (Chapter~\ref{ch-parameterized}), and different ones require
+  different operations.
+\end{pitfall}
+
+The translation is purely syntactic: \code|a < b| is legal whenever
+\code|T$lt(a, b)| is, whatever \code|lt| does.  The manual asks that the
+operations behave as their names promise: \code|equal| should be an
+equivalence relation and \code|lt| an ordering, \code|get_| operations
+should have no side effects, and so on \cite{clu-manual}.  The compiler
+cannot check this, so it is a matter of discipline.
+
+\section{Mutable abstractions}
+\label{sec-clusters-mutable}
+
+A rational never changes.  A queue does: \code|enq| and \code|deq| change
+its state, and everybody who shares the queue sees the change.  Whether an
+abstract type is mutable is decided by its operations, not by its
+representation: \code|rational| has a struct as its representation and is
+immutable, but a cluster with a mutable representation can be immutable as
+well, if no operation changes the representation of an existing object.
+The queue below keeps its elements in a ring buffer, an array that is used
+from a moving start position:
+
+\example{ch11/queue}
+
+\noindent The central operations are \code|enq| and \code|deq|:
+
+\programpart{ch11/queue}{cluster}
+
+\noindent When the array is full, the hidden routine \code|grow| replaces it
+by one twice as large and moves the elements to the front.  The user of the
+queue notices nothing of this; the elements, \code|size| and the order of
+\code|deq| stay the same.
+
+\section{Representation invariants and abstraction functions}
+\label{sec-clusters-invariants}
+
+The comments at the top of \code|int_queue| state two facts that are worth
+writing down for every cluster \cite{liskov-guttag}:
+
+\begin{description}
+\item[The representation invariant] says which objects of the
+  representation type are legal representations.  Not every record
+  \code|rep${slots, head, count}| represents a queue: \code|count| must not
+  exceed the size of \code|slots|, and \code|head| must lie inside it.
+  Each operation may assume that its arguments satisfy the invariant, and
+  must make sure that every object it creates or changes satisfies it again
+  when it returns, signals or yields.  Since only the cluster can create or
+  change representations, the invariant holds for every object of the type
+  if every operation keeps it.
+\item[The abstraction function] says which abstract object a legal
+  representation stands for: here, the elements from \code|head| on, with
+  wrap-around, in that order.  Several representations may stand for the
+  same abstract object.  Two queues with different \code|head| values can
+  hold the same integers.
+\end{description}
+
+\noindent For \code|rational|, the invariant is that the fraction is in
+lowest terms with a positive denominator.  \code|create| establishes it, and
+the other operations call \code|create|.  The invariant pays off in
+\code|equal|: since every rational has exactly one legal representation,
+two rationals are equal exactly when their representations are, and
+\code|equal| can compare the structs.  Without the invariant, \code|equal|
+would have to compare $a/b$ and $c/d$ by computing $ad = bc$.
+
+\begin{pitfall}
+  The invariant is easy to break by exposing the representation.  If
+  \code|int_queue| had an operation \code|get_slots| that returned
+  \code|q.slots|, a user could change the array and destroy the queue from
+  outside; the wall of Section~\ref{sec-clusters-wall} would be useless.
+  An operation that returns a mutable part of the representation should
+  return a copy, and one that stores a mutable argument in the
+  representation should store a copy too, unless sharing is part of its
+  specification.
+\end{pitfall}
+
+\section{equal, similar and copy}
+\label{sec-clusters-equal}
+
+The built-in types have the operations \code|equal|, \code|similar| and
+\code|copy| (Section~\ref{sec-objects-equal}).  A cluster gets none of them
+automatically; it should provide them if they make sense, since other types
+need them.  \code|array[T]$copy| exists only if \code|T| has \code|copy|,
+and a table keyed by \code|T| needs \code|T$equal|.  The reference manual
+gives the rules \cite{clu-manual}:
+
+\begin{itemize}
+\item \code|equal| should be true if the two objects cannot be told apart
+  by any sequence of operations, now or in the future.  For a mutable type,
+  this means identity: \code|int_queue$equal| compares the representations
+  with \code|=|, which for a record is identity.  For an immutable type it
+  means the same abstract value: \code|rational$equal| compares contents.
+\item \code|similar| should be true if the two objects have the same
+  abstract state now.  For an immutable type it is the same as
+  \code|equal|.  For a mutable type it compares the abstract state, which is
+  not always the state of the representation: two queues with different
+  \code|head| positions are similar if they hold the same integers.  This
+  is why \code|int_queue$similar| uses \code|elements| instead of comparing
+  the records.
+\item \code|copy| should return an object with the same state, which
+  later changes to either object do not affect: \code|similar(x, copy(x))|
+  must be true.  For an immutable type it can return its argument.
+\end{itemize}
+
+\noindent Apart from \code|set_| and \code|store| operations, an operation
+that defines an operator, and \code|copy|, \code|similar| and \code|equal|,
+should never change its arguments in a way the user can see.  Changes that
+cannot be seen, such as a cache that makes later operations faster, are
+allowed; the manual calls them ``benevolent'' side effects.
+
+\section{Recursive types}
+\label{sec-clusters-recursive}
+
+Section~\ref{sec-records-recursive} showed that an equate cannot be
+recursive.  A cluster can: its name may be used inside the cluster,
+including in the representation.  The usual immutable list of integers is a
+oneof whose \code|pair| tag holds a head and a tail, and the tail is again a
+list:
+
+\programpart{ch11/ilist}{cluster}
+
+\noindent The representation refers to \code|int_list|, the abstract type,
+not to \code|rep|.  That is what breaks the circle: \code|int_list| is a
+name for a type, while \code|rep| would be an abbreviation that never ends.
+The complete program:
+
+\example{ch11/ilist}
+
+\noindent Since lists are immutable, \code|m| can share the tail \code|(2 3)|
+of \code|l|, and \code|equal| compares contents.  It does so by comparing
+the representations with \code|=|: the oneof compares its values, the
+structs compare their components, and the tails, which are abstract lists,
+are compared with \code|int_list$equal|, the operation being defined.  The
+iterator \code|elements| walks down the list; \code|l := down(p.tail)|
+converts the abstract tail to its representation so that the next round of
+the \code|tagcase| can look into it.
+
+\section{own variables in clusters}
+\label{sec-clusters-own}
+
+A cluster may declare \code|own| variables after its equates
+(Section~\ref{sec-procedures-own}).  They are shared by all routines of the
+cluster and keep their values for the whole run of the program:
+
+\example{ch11/tickets}
+
+\noindent The own variables of a cluster are initialized once, in the order of
+their declarations, when the first operation of the cluster is invoked, even
+if that operation does not use them \cite{clu-manual}.  Like all own
+variables, they should be used sparingly: they make the behavior of an
+operation depend on all earlier operations, not just on its arguments.
+
+\begin{comparison}
+  Own variables of a cluster correspond to \texttt{static} fields of a class
+  in Java and C\#, or to variables at the top level of a module in Python
+  and JavaScript that only the module's functions use.  CLU has no
+  instance-independent state otherwise; the cluster is the only place where
+  such state can be kept private.
+\end{comparison}
+
+\section{A larger example}
+\label{sec-clusters-example}
+
+The last cluster of this chapter implements polynomials in one variable with
+integer coefficients.  It is immutable, uses most of the operators, and
+shows a representation invariant at work.
+
+\example{ch11/poly}
+
+\noindent The representation is a sequence of coefficients, the constant
+term first.  The invariant is that the last coefficient is not zero, so that
+every polynomial has exactly one representation and the degree is the size
+of the sequence minus one.  The hidden routine \code|make| establishes the
+invariant by removing zeros at the end; every operation that computes a new
+polynomial passes the coefficients through it:
+
+\programpart{ch11/poly}{make}
+
+\noindent \code|make| has the result type \code|cvt| and is not in the
+heading, so it returns an abstract polynomial but can only be called inside
+the cluster.  The arithmetic follows the school method:
+
+\programpart{ch11/poly}{arith}
+
+\noindent Some remarks on the program:
+
+\begin{itemize}
+\item \code|add| takes \code|cvt| arguments, since it reads their
+  coefficients, but declares its result as \code|poly|, since it returns
+  what \code|make| returns.  \code|sub| needs no representation at all and
+  is written with the operators \code|+| and unary \code|-| of the type
+  itself.
+\item Inside the cluster, \code|p[i]| on a \code|cvt| argument is the
+  \code|fetch| of the sequence; outside it is \code|poly$fetch|, the
+  coefficient of $x^i$.  The two count differently (from 1 and from 0),
+  which is legitimate: the abstraction decides what its indexes mean.
+\item \code|power| makes \code|(x + one) ** 5| work.  Its argument \code|p|
+  is reassigned inside the loop; this changes only the local variable.
+\item Overflow is not ignored: the arithmetic operations list
+  \code|overflow| in their headings and pass it on with \code|resignal|.
+  The coefficients of $(x+1)^{40}$ exceed 32 bits, and the program reports
+  it.
+\item \code|unparse| prints the polynomial in the usual mathematical form,
+  leaving out zero terms, coefficients of 1 and exponents of 1:
+
+  \programpart{ch11/poly}{unparse}
+\end{itemize}

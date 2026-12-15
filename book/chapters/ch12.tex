@@ -1,4 +1,349 @@
 \chapter{Parameterized Modules}
 \label{ch-parameterized}
 
-\emph{This chapter is not written yet.  It will describe type and value parameters, \code|where| clauses; parameterized procedures, iterators and clusters.}
+The arrays of CLU work for elements of every type: \code|array[int]|,
+\code|array[string]|, \code|array[array[real]]|.  \code|array| by itself is
+not a type but a \term{type generator}, which produces a type when it is
+given a type.  The clusters of the previous chapter lacked this: the queue
+held integers, and a queue of strings would need a second cluster with the
+same code.  This chapter shows how procedures, iterators and clusters take
+parameters, and how the \code|where| clause lets the compiler check them.
+The combination was CLU's most influential invention after the cluster
+itself; today it is called generics.
+
+\section{Parameters and instances}
+\label{sec-parameterized-instances}
+
+A module becomes parameterized by a list of parameters in brackets after
+\code|proc|, \code|iter| or \code|cluster|.  Here is a procedure that finds
+the largest element of an array of any ordered type:
+
+\programpart{ch12/maximum}{maximum}
+
+\noindent \code|[t: type]| declares a parameter \code|t| whose value is a
+type.  Inside the module, \code|t| can be used wherever a type is needed:
+in the types of arguments and results, in declarations, in
+\code|array[t]|.  The clause \code|where t has lt: ...| is explained in the
+next section.
+
+A parameterized module is not a routine or a type yet.  It must be
+\term{instantiated} by giving actual values for its parameters, in brackets
+after its name: \code|maximum[int]| is a procedure that finds the largest
+element of an \code|array[int]|, \code|maximum[string]| one for strings.  An
+instance can be used like any routine, invoked or assigned to a variable of
+a procedure type:
+
+\example{ch12/maximum}
+
+\noindent The meaning of an instance is easiest to understand as a textual
+substitution: \code|maximum[int]| behaves exactly like a copy of
+\code|maximum| in which \code|int| is written everywhere instead of \code|t|
+\cite{clu-manual}.  Each distinct list of parameters gives a distinct
+instance; writing \code|maximum[int]| twice names the same procedure.
+
+The values of parameters must be known when the program is compiled.  The
+reference manual allows types and constants of the types \code|int|,
+\code|real|, \code|bool|, \code|char|, \code|string| and \code|null|
+\cite{clu-manual}.  A parameter that is not a type is declared like an
+argument, \code|[n: int]|; Section~\ref{sec-parameterized-values} shows an
+example.
+
+\begin{pitfall}
+  CLU never infers parameters.  Even when the argument says that \code|t|
+  must be \code|int|, the instance must be named in full:
+
+  \example{ch12/noinfer}
+
+  \code|maximum| alone is not a procedure, only a family of them.  The
+  bracket also appears in type names: a variable of a parameterized cluster
+  type is declared as \code|s: stack[int]|, and the operations are called as
+  \code|stack[int]$push(s, x)|.  Equates shorten this:
+  \code|int_stack = stack[int]| at the top of a module.
+\end{pitfall}
+
+\section{The where clause}
+\label{sec-parameterized-where}
+
+\code|maximum| compares elements with \code|<|.  This requires an operation
+\code|lt| of the element type, and not every type has one.  The \code|where|
+clause states the requirement: \code|where t has lt: proctype (t, t)| \code|returns (bool)|
+says that \code|t| must have an operation named \code|lt| with this type.
+Liskov describes it as the solution to the problem of checking
+parameterized modules statically; earlier designs had checked at run time
+whether a type had the operations that a module needed
+\cite{liskov-history}.  The \code|where| clause works in two directions:
+
+\begin{itemize}
+\item Inside the module, the operations of a type parameter are exactly
+  those that the \code|where| clause lists.  A module without a \code|where|
+  clause may assign, pass and store objects of type \code|t|, and use them
+  in arrays and records, but it cannot apply any operation of \code|t| to
+  them, not even \code|=|:
+
+  \example{ch12/nowhere}
+
+\item At an instantiation, the compiler checks that the actual type has the
+  listed operations with the listed types.  \code|bool| has no \code|lt|, so
+  \code|maximum[bool]| is rejected:
+
+  \example{ch12/lacksop}
+\end{itemize}
+
+\noindent Since both sides are checked against the same clause, the module
+is checked once, by itself, and every instance is correct if the actual
+parameters pass the check.  A module that compiles cannot fail at an
+instantiation in any other way.
+
+A \code|where| clause may require several operations of one parameter and
+restrict several parameters:
+
+\begin{lstlisting}[language=CLU]
+where key has lt: proctype (key, key) returns (bool),
+              equal: proctype (key, key) returns (bool),
+      val has copy: proctype (val) returns (val)
+\end{lstlisting}
+
+\noindent The requirement is structural: any type with operations of the
+right names and types qualifies, whether built in or defined by a cluster,
+and the type does not declare that it means to satisfy the requirement.
+\code|int|, \code|real|, \code|char| and \code|string| all have an
+\code|lt| of the right type, and so does every cluster that defines one,
+such as \code|rational| of Chapter~\ref{ch-clusters}.
+
+\begin{pitfall}
+  The type of an operation includes its signals.  \code|int$add| signals
+  \code|overflow|, so it does not have the type
+  \code|proctype (int, int) returns (int)|:
+
+  \example{ch12/sigmatch}
+
+  The \code|where| clause must list the signals.  An operation of the
+  actual type may signal fewer exceptions than the clause lists, but not
+  more.  This makes it possible to write one requirement for \code|int| and
+  \code|real|, whose \code|add| also signals \code|underflow|:
+
+  \programpart{ch12/total}{total}
+
+  \noindent Both clu-jvm and PCLU accept \code|total[int]| and
+  \code|total[real]| with this clause:
+
+  \outputof{ch12/total}
+
+  \noindent The signals that the clause lists are exceptions the module
+  must handle or pass on, just as for an invocation of an ordinary routine.
+\end{pitfall}
+
+\section{Type sets}
+\label{sec-parameterized-typesets}
+
+When several modules or operations require the same operations, the
+requirement can be named.  A \term{type set} describes the set of types with
+certain operations, in a notation borrowed from mathematics:
+
+\begin{lstlisting}[language=CLU]
+printable = {s | s has unparse: proctype (s) returns (string)}
+\end{lstlisting}
+
+\noindent This reads ``the set of all types \code|s| such that \code|s| has
+an \code|unparse| \ldots''.  The type set is given a name by an equate, and
+the second form of a restriction uses it: \code|where t in printable|.  It
+means the same as the \code|has| form with \code|t| substituted for
+\code|s|.  The name inside the braces is local to the type set; it is
+customary to choose one that differs from the parameter, to show that the
+set is defined independently of it.
+
+\section{Parameterized iterators}
+\label{sec-parameterized-iterators}
+
+Iterators take parameters in the same way as procedures.  They combine well
+with procedure arguments:
+
+\example{ch12/iters}
+
+\noindent \code|filtered[int]| yields the elements of an \code|array[int]|
+for which a \code|proctype (int) returns (bool)| is true.  Neither iterator
+needs a \code|where| clause: \code|filtered| applies only the procedure it
+is given, and \code|neighbors| only fetches and yields elements.  These are
+the generic algorithms that other languages build from lambdas and streams;
+in CLU the predicate must be a named procedure, since CLU has no anonymous
+procedures.
+
+\section{Parameterized clusters}
+\label{sec-parameterized-clusters}
+
+A parameterized cluster defines a type generator, like \code|array|.  The
+parameters follow the word \code|cluster|, and every operation of the
+cluster may use them:
+
+\programpart{ch12/stack}{heading}
+
+\noindent The heading has no \code|where| clause, so a stack can hold
+objects of every type.  Some operations, however, need more of the element
+type than others: \code|similar| needs \code|t$similar|, \code|copy| needs
+\code|t$copy|, \code|unparse| needs \code|t$unparse|.  A routine of a
+cluster may therefore have a \code|where| clause of its own, which adds
+requirements for that routine only:
+
+\programpart{ch12/stack}{where}
+
+\noindent The type \code|stack[T]| exists for every type \code|T|, but the
+operation \code|stack[T]$unparse| exists only if \code|T| has \code|unparse|.
+The program below makes stacks of integers, of strings and of arrays.  For
+the last, \code|unparse| is not available, since arrays have no
+\code|unparse|, but all the other operations are:
+
+\example{ch12/stack}
+
+\noindent Using an operation whose requirement the instance does not meet
+is a compile-time error that names the requirement:
+
+\example{ch12/opwhere}
+
+\noindent This is how the built-in type generators work as well.
+\code|array[T]$similar| requires \code|T$similar|, \code|array[T]$copy|
+requires \code|T$copy|, and \code|sequence[T]$equal| requires
+\code|T$equal|.  The type \code|any| has no operations at all, so
+\code|array[any]| exists, but \code|array[any]$copy| does not.
+
+A \code|where| clause in the cluster heading applies to every operation;
+the cluster cannot be instantiated with a type that does not meet it.  The
+choice between the two places follows from the operations: put a
+requirement in the heading if the type cannot work without it, and on a
+single operation otherwise.  A set without \code|equal| on its elements
+cannot even find out whether an element is present, so that requirement
+belongs in the heading; a stack can hold elements it cannot print.
+
+\begin{comparison}
+  CLU's parameterized modules with \code|where| clauses are the ancestors
+  of today's generics, and they still compare well:
+
+  \begin{itemize}
+  \item Java and C\# require a bound to be declared by the type itself:
+    \texttt{<T extends Comparable<T>>} accepts only classes that implement
+    the interface.  CLU's requirements are structural; any type with an
+    \code|lt| of the right type qualifies.  Java's generics are erased at
+    run time, CLU's instances are distinct, as in C\#.
+  \item Rust's traits and Haskell's type classes are also nominal: a type
+    must be declared an instance of the trait or class.  Rust's conditional
+    implementations (\texttt{impl<T: Display> Display for Stack<T>}) play
+    the role of CLU's \code|where| clauses on single operations.
+  \item C++ templates are structural but, before C++20, checked only at
+    instantiation, which leads to long error messages from inside the
+    template.  C++20 concepts and Go's type constraints come closest to
+    CLU: structural requirements that are checked on both sides.  Go's
+    constraints are even called type sets.
+  \item No other language from this list makes the signals of an operation
+    part of the requirement, since no other has CLU's checked exceptions
+    with a fixed list per routine.
+  \end{itemize}
+\end{comparison}
+
+\section{Value parameters}
+\label{sec-parameterized-values}
+
+A parameter that is not a type is a constant that the instance is built
+with.  The following cluster keeps the most recent \code|n| strings added to
+it; the capacity \code|n| is a parameter:
+
+\programpart{ch12/ring}{ring}
+
+\example{ch12/ring}
+
+\noindent A value parameter is part of the type: \code|recent[3]| and
+\code|recent[5]| are different types, and an object of one cannot be
+assigned to a variable of the other.
+
+\example{ch12/ringtype}
+
+\noindent A value parameter suits a property that never changes and that
+should be checked by the type system: the size of a fixed-size buffer, the
+dimension of a vector, the modulus of an arithmetic.  Where the property can
+differ between objects of the same type, an argument of \code|create| is
+the better choice.
+
+\begin{implnote}
+  PCLU has an error in procedures and iterators with value parameters:
+  when the parameter is assigned to a variable or passed as an argument,
+  as in \code|k: int := n| or \code|int$from_to(1, n)|, the generated C
+  code does not compile.  Using the parameter in an expression such as
+  \code|n + n| or a comparison works, and clusters with value parameters
+  work completely.  clu-jvm has no such restriction.  Until PCLU is
+  corrected, a program that must run on both can pass such values as
+  arguments instead.
+\end{implnote}
+
+\section{Instances and own variables}
+\label{sec-parameterized-own}
+
+Each instance is a separate module, with separate own variables.  The
+cluster below counts registrations in an own variable; the counts for
+\code|registry[int]| and \code|registry[string]| are independent:
+
+\example{ch12/instances}
+
+\noindent For a parameterized cluster, the operations of one instance share
+the own variables of that instance.  An operation that has parameters of
+its own gets separate own variables for each of its instances
+\cite{clu-manual}.
+
+\begin{implnote}
+  The two implementations create instances differently.  PCLU translates
+  each module into one C function that receives the parameters of the
+  instance as a hidden argument.  clu-jvm generates the code of an instance
+  when the instance is first used, with the parameters filled in.  Programs
+  cannot tell the difference, apart from speed.  Liskov reports that the
+  early CLU implementations passed the parameters at run time and that the
+  compiler of 1979 instantiated the modules in the linker
+  \cite{liskov-history}.
+\end{implnote}
+
+\section{A larger example}
+\label{sec-parameterized-example}
+
+The last program of this chapter defines an ordered map, a table from keys
+to values that keeps its keys sorted.  It is a binary search tree, and it is
+parameterized by both the type of the keys and the type of the values:
+
+\programpart{ch12/omap}{heading}
+
+\noindent The keys need \code|lt|, to find their place in the tree; the
+values need nothing.  A map is either empty or a node with a key, a value
+and two smaller maps.  The recursion goes through the cluster's own type
+\code|omap[key, val]|, as in Section~\ref{sec-clusters-recursive}, and
+the representation is a variant, since inserting into an empty map turns it
+into a node.  The complete program counts the words of a sentence with an
+\code|omap[string, int]| and looks up Roman numerals in an
+\code|omap[int, string]|:
+
+\example{ch12/omap}
+
+\noindent Some remarks on the program:
+
+\begin{itemize}
+\item \code|insert| changes the variant of an empty map into a node, and
+  otherwise descends into the left or right subtree:
+
+  \programpart{ch12/omap}{insert}
+
+  \noindent The recursive call \code|insert(n.left, k, v)| passes an
+  abstract map, which the \code|cvt| of the called operation converts to its
+  representation.  No \code|up| or \code|down| is needed.
+\item Two keys are the same if neither is smaller than the other.  The map
+  therefore needs no \code|equal| of the keys, only \code|lt|, which must be
+  a strict ordering.
+\item The iterator \code|elements| walks the tree in order with recursive
+  invocations of itself:
+
+  \programpart{ch12/omap}{elements}
+
+  \noindent The pairs come out sorted by key, whatever the order of
+  insertion; the numerals were inserted in the order 10, 1, 100, 5, 50.
+\item \code|lookup| signals \code|not_found| for a missing key, and
+  \code|start_up| uses that to start a new count with 0.  The handler
+  \code|except when not_found: n := 0 end| is attached to the declaration,
+  so \code|n| is always initialized after it.
+\item The tree is not balanced.  Keys inserted in sorted order produce a
+  list, and the operations then take time proportional to the size of the
+  map.  The library's \code|table| cluster, a hash table, is the better
+  choice for large maps whose order does not matter.
+\end{itemize}

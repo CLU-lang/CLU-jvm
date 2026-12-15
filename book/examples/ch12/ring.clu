@@ -1,0 +1,50 @@
+% A value parameter: the capacity is part of the type.
+
+% begin excerpt ring
+recent = cluster [n: int] is create, add, elements
+    rep = record[items: array[string], next: int]
+
+    create = proc () returns (cvt)
+        return (rep${items: array[string]$new(), next: 1})
+        end create
+
+    % Keep the last n strings added.
+    add = proc (r: cvt, s: string)
+        if array[string]$size(r.items) < n then
+            array[string]$addh(r.items, s)
+        else
+            r.items[r.next] := s
+            r.next := r.next // n + 1
+            end
+        end add
+
+    elements = iter (r: cvt) yields (string)
+        size: int := array[string]$size(r.items)
+        for i: int in int$from_to(0, size - 1) do
+            yield (r.items[(r.next - 1 + i) // size + 1])
+            end
+        end elements
+    end recent
+% end excerpt
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    three: recent[3] := recent[3]$create()
+    five: recent[5] := recent[5]$create()
+    for w: string in words() do
+        recent[3]$add(three, w)
+        recent[5]$add(five, w)
+        end
+    for s: string in recent[3]$elements(three) do stream$puts(po, s || " ") end
+    stream$putl(po, "")
+    for s: string in recent[5]$elements(five) do stream$puts(po, s || " ") end
+    stream$putl(po, "")
+    end start_up
+
+words = iter () yields (string)
+    for w: string in array[string]$elements(
+            array[string]$["one", "two", "three", "four", "five", "six",
+                           "seven"]) do
+        yield (w)
+        end
+    end words

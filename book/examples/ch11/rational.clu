@@ -1,0 +1,105 @@
+% An immutable abstract type: rational numbers.
+
+% begin excerpt cluster
+rational = cluster is create, add, sub, mul, div, minus, equal, lt,
+                      get_num, get_den, unparse
+
+    % The representation: a fraction num/den in lowest terms with den > 0.
+    rep = struct[num, den: int]
+
+    create = proc (n, d: int) returns (cvt) signals (zero_divide, overflow)
+        if d = 0 then signal zero_divide end
+        if d < 0 then
+            n := -n
+            d := -d
+            end resignal overflow
+        g: int := gcd(int$abs(n), d)
+        return (rep${num: n / g, den: d / g})
+        end create
+
+    add = proc (a, b: cvt) returns (rational) signals (overflow)
+        return (create(a.num * b.den + b.num * a.den, a.den * b.den))
+           resignal overflow
+           except when zero_divide: signal failure("impossible") end
+        end add
+% end excerpt
+
+    sub = proc (a, b: rational) returns (rational) signals (overflow)
+        return (a + (-b)) resignal overflow
+        end sub
+
+    mul = proc (a, b: cvt) returns (rational) signals (overflow)
+        return (create(a.num * b.num, a.den * b.den))
+           resignal overflow
+           except when zero_divide: signal failure("impossible") end
+        end mul
+
+    div = proc (a, b: cvt) returns (rational) signals (zero_divide, overflow)
+        return (create(a.num * b.den, a.den * b.num))
+           resignal zero_divide, overflow
+        end div
+
+    minus = proc (a: cvt) returns (cvt) signals (overflow)
+        return (rep${num: -a.num, den: a.den}) resignal overflow
+        end minus
+
+    % Since the representation is in lowest terms, equal fractions
+    % have equal representations.
+    equal = proc (a, b: cvt) returns (bool)
+        return (a = b)
+        end equal
+
+    lt = proc (a, b: cvt) returns (bool) signals (overflow)
+        return (a.num * b.den < b.num * a.den) resignal overflow
+        end lt
+
+    get_num = proc (a: cvt) returns (int)
+        return (a.num)
+        end get_num
+
+    get_den = proc (a: cvt) returns (int)
+        return (a.den)
+        end get_den
+
+    unparse = proc (a: cvt) returns (string)
+        if a.den = 1 then return (int$unparse(a.num)) end
+        return (int$unparse(a.num) || "/" || int$unparse(a.den))
+        end unparse
+
+    gcd = proc (a, b: int) returns (int)
+        while b ~= 0 do
+            a, b := b, a // b
+            end
+        if a = 0 then return (1) end
+        return (a)
+        end gcd
+
+    end rational
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    half: rational := rational$create(1, 2)
+    third: rational := rational$create(2, 6)
+    stream$putl(po, "third = " || rational$unparse(third))
+    stream$putl(po, "half + third = " || rational$unparse(half + third))
+    stream$putl(po, "half - third = " || rational$unparse(half - third))
+    stream$putl(po, "half * third = " || rational$unparse(half * third))
+    stream$putl(po, "half / third = " || rational$unparse(half / third))
+    stream$putl(po, "-half = " || rational$unparse(-half))
+    stream$putl(po, "third < half: " || yes_no(third < half))
+    stream$putl(po, "2/4 = 1/2: " || yes_no(rational$create(2, 4) = half))
+    stream$putl(po, "denominator of half: " || int$unparse(half.den))
+    sum: rational := rational$create(0, 1)
+    for i: int in int$from_to(1, 6) do
+        sum := sum + rational$create(1, i * (i + 1))
+        end
+    stream$putl(po, "1/2 + 1/6 + ... + 1/42 = " || rational$unparse(sum))
+    x: rational := half / rational$create(0, 5)
+       except when zero_divide: stream$putl(po, "division by zero")
+                                x := half
+              end
+    end start_up
+
+yes_no = proc (b: bool) returns (string)
+    if b then return ("yes") else return ("no") end
+    end yes_no

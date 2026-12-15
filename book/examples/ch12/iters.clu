@@ -1,0 +1,41 @@
+% Parameterized iterators.
+
+% Yield the elements of a for which keep is true.
+filtered = iter [t: type] (a: array[t], keep: proctype (t) returns (bool))
+           yields (t)
+    for x: t in array[t]$elements(a) do
+        if keep(x) then yield (x) end
+        end
+    end filtered
+
+% Yield each element together with the next one.
+neighbors = iter [t: type] (a: array[t]) yields (t, t)
+    for i: int in int$from_to(array[t]$low(a), array[t]$high(a) - 1) do
+        yield (a[i], a[i + 1])
+        end
+    end neighbors
+
+is_even = proc (n: int) returns (bool)
+    return (n // 2 = 0)
+    end is_even
+
+is_long = proc (s: string) returns (bool)
+    return (string$size(s) > 4)
+    end is_long
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    numbers: array[int] := array[int]$[3, 8, 1, 6, 6, 7]
+    for n: int in filtered[int](numbers, is_even) do
+        stream$puts(po, int$unparse(n) || " ")
+        end
+    stream$putl(po, "")
+    words: array[string] := array[string]$["tree", "river", "sky", "mountain"]
+    for w: string in filtered[string](words, is_long) do
+        stream$puts(po, w || " ")
+        end
+    stream$putl(po, "")
+    for a, b: int in neighbors[int](numbers) do
+        if a = b then stream$putl(po, "repeated: " || int$unparse(a)) end
+        end
+    end start_up

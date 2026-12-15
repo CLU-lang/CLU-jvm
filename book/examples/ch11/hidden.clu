@@ -1,0 +1,23 @@
+% Routines that the heading does not list are private to the cluster.
+
+counter = cluster is create, next
+    rep = record[n: int]
+
+    create = proc () returns (cvt)
+        return (rep${n: 0})
+        end create
+
+    next = proc (c: cvt) returns (int)
+        bump(c)
+        return (c.n)
+        end next
+
+    bump = proc (c: rep)
+        c.n := c.n + 1
+        end bump
+    end counter
+
+start_up = proc ()
+    c: counter := counter$create()
+    counter$bump(c)
+    end start_up

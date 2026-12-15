@@ -1,0 +1,11 @@
+% A struct is immutable, but the objects it contains need not be.
+
+team = struct[name: string, members: array[string]]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    t: team := team${name: "core", members: array[string]$["Ann", "Bo"]}
+    u: team := t
+    array[string]$addh(t.members, "Cy")    % allowed: changes the array
+    stream$putl(po, int$unparse(array[string]$size(u.members)))
+    end start_up

@@ -1,0 +1,19 @@
+% fill puts the same record into every element.
+
+cell = record[count: int]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    shared: array[cell] := array[cell]$fill(1, 3, cell${count: 0})
+    shared[1].count := 5
+    distinct: array[cell] := array[cell]$fill_copy(1, 3, cell${count: 0})
+    distinct[1].count := 5
+    for c: cell in array[cell]$elements(shared) do
+        stream$puts(po, int$unparse(c.count) || " ")
+        end
+    stream$putl(po, "")
+    for c: cell in array[cell]$elements(distinct) do
+        stream$puts(po, int$unparse(c.count) || " ")
+        end
+    stream$putl(po, "")
+    end start_up

@@ -1,0 +1,1 @@
+opwhere.clu:21:42: error: type array[int] has no operation unparse, which stack[array[int]]$unparse requires

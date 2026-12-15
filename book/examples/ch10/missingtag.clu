@@ -1,0 +1,14 @@
+% A tagcase must handle every tag or have an others arm.
+
+light = oneof[red, yellow, green: null]
+
+next = proc (l: light) returns (light)
+    tagcase l
+        tag red: return (light$make_green(nil))
+        tag green: return (light$make_yellow(nil))
+        end
+    end next
+
+start_up = proc ()
+    l: light := next(light$make_red(nil))
+    end start_up

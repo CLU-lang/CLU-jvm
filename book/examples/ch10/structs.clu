@@ -1,0 +1,26 @@
+% Structs: immutable records.
+
+point = struct[x, y: int]
+mpoint = record[x, y: int]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    p: point := point${x: 3, y: 4}
+    q: point := point${y: 4, x: 3}
+    stream$putl(po, "p = q: " || yes_no(p = q))
+    % replace_ returns a new struct; p is unchanged.
+    r: point := point$replace_x(p, 10)
+    stream$putl(po, "p: " || show(p) || "  r: " || show(r))
+    % Conversion to a record and back.
+    m: mpoint := point$s2r(p)
+    m.y := -1
+    stream$putl(po, "from the record: " || show(point$r2s(m)))
+    end start_up
+
+show = proc (p: point) returns (string)
+    return ("(" || int$unparse(p.x) || ", " || int$unparse(p.y) || ")")
+    end show
+
+yes_no = proc (b: bool) returns (string)
+    if b then return ("yes") else return ("no") end
+    end yes_no

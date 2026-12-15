@@ -1,0 +1,7 @@
+circle: 3.14
+rectangle: 3.00
+point: 0.00
+is_circle: yes, is_point: no
+radius: 1.0
+not a rectangle
+equal circles: yes

@@ -1,0 +1,24 @@
+% Equality, similarity and copying of records.
+
+entry = record[key: string, values: array[int]]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: entry := entry${key: "x", values: array[int]$[1, 2]}
+    b: entry := entry${key: "x", values: array[int]$[1, 2]}
+    c: entry := entry${key: "x", values: a.values}
+    stream$putl(po, "a = b:           " || yes_no(a = b))
+    stream$putl(po, "similar(a, b):   " || yes_no(entry$similar(a, b)))
+    stream$putl(po, "similar1(a, b):  " || yes_no(entry$similar1(a, b)))
+    stream$putl(po, "similar1(a, c):  " || yes_no(entry$similar1(a, c)))
+    shallow: entry := entry$copy1(a)
+    deep: entry := entry$copy(a)
+    a.values[1] := 99
+    stream$putl(po, "after a.values[1] := 99:")
+    stream$putl(po, "  shallow.values[1] = " || int$unparse(shallow.values[1]))
+    stream$putl(po, "  deep.values[1]    = " || int$unparse(deep.values[1]))
+    end start_up
+
+yes_no = proc (b: bool) returns (string)
+    if b then return ("yes") else return ("no") end
+    end yes_no

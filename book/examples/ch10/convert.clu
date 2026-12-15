@@ -1,0 +1,19 @@
+% Converting between oneofs and variants.
+
+value = oneof[num: int, text: string]
+cell = variant[num: int, text: string]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    v: value := value$make_num(7)
+    c: cell := value$o2v(v)           % a new variant with the same state
+    cell$change_text(c, "seven")
+    tagcase v
+        tag num (n: int): stream$putl(po, "the oneof still holds " || int$unparse(n))
+        tag text (t: string): stream$putl(po, t)
+        end
+    tagcase c
+        tag text (t: string): stream$putl(po, "the variant now holds " || t)
+        tag num (n: int): stream$putl(po, int$unparse(n))
+        end
+    end start_up

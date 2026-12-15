@@ -1,0 +1,1 @@
+ringtype.clu:11:21: error: a value of type recent[4] cannot be assigned to a variable of type recent[3]

@@ -1,0 +1,24 @@
+% Each instance of a parameterized cluster has its own own variables.
+
+registry = cluster [t: type] is register, count
+    rep = null
+    own n: int := 0
+
+    register = proc (x: t)
+        n := n + 1
+        end register
+
+    count = proc () returns (int)
+        return (n)
+        end count
+    end registry
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    registry[int]$register(1)
+    registry[int]$register(2)
+    registry[string]$register("a")
+    stream$putl(po, "int: " || int$unparse(registry[int]$count()) ||
+                    ", string: " || int$unparse(registry[string]$count()) ||
+                    ", char: " || int$unparse(registry[char]$count()))
+    end start_up

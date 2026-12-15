@@ -1,0 +1,1 @@
+structset.clu:7:5: error: type struct[x: int, y: int] has no operation set_x

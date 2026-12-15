@@ -1,0 +1,17 @@
+% Inside a routine, a cvt argument has the representation type.
+
+box = cluster is create, double
+    rep = record[n: int]
+
+    create = proc (n: int) returns (cvt)
+        return (rep${n: n})
+        end create
+
+    double = proc (b: cvt) returns (cvt)
+        return (create(2 * b.n))
+        end double
+    end box
+
+start_up = proc ()
+    b: box := box$double(box$create(1))
+    end start_up

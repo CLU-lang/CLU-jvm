@@ -1,0 +1,168 @@
+% Polynomials with integer coefficients, an immutable abstract type.
+
+poly = cluster is constant, monomial, add, sub, mul, minus, power, equal,
+                  degree, fetch, eval, derivative, unparse
+
+    % rep invariant: the last element, if any, is not zero.
+    % abstraction function: r represents the polynomial
+    %   r[1] + r[2] x + r[3] x^2 + ...; the empty sequence is 0.
+    rep = sequence[int]
+
+    % begin excerpt make
+    % Build a polynomial from coefficients that may end in zeros.
+    make = proc (cs: rep) returns (cvt)
+        while ~rep$empty(cs) cand rep$top(cs) = 0 do
+            cs := rep$remh(cs)
+            end
+        return (cs)
+        end make
+    % end excerpt
+
+    constant = proc (c: int) returns (poly)
+        return (make(rep$[c]))
+        end constant
+
+    % c x^n
+    monomial = proc (c, n: int) returns (poly) signals (negative_degree)
+        if n < 0 then signal negative_degree end
+        cs: rep := rep$fill(n, 0)
+        return (make(rep$addh(cs, c)))
+        end monomial
+
+    % begin excerpt arith
+    add = proc (p, q: cvt) returns (poly) signals (overflow)
+        n: int := int$max(rep$size(p), rep$size(q))
+        cs: rep := rep$new()
+        for i: int in int$from_to(1, n) do
+            cs := rep$addh(cs, coeff(p, i) + coeff(q, i))
+            end resignal overflow
+        return (make(cs))
+        end add
+
+    sub = proc (p, q: poly) returns (poly) signals (overflow)
+        return (p + (-q)) resignal overflow
+        end sub
+
+    mul = proc (p, q: cvt) returns (poly) signals (overflow)
+        if rep$empty(p) cor rep$empty(q) then return (make(rep$new())) end
+        cs: array[int] := array[int]$fill(1, rep$size(p) + rep$size(q) - 1, 0)
+        for i: int in rep$indexes(p) do
+            for j: int in rep$indexes(q) do
+                cs[i + j - 1] := cs[i + j - 1] + p[i] * q[j]
+                end
+            end resignal overflow
+        return (make(rep$a2s(cs)))
+        end mul
+    % end excerpt
+
+    minus = proc (p: cvt) returns (cvt) signals (overflow)
+        cs: rep := rep$new()
+        for c: int in rep$elements(p) do
+            cs := rep$addh(cs, -c)
+            end resignal overflow
+        return (cs)
+        end minus
+
+    % p ** n for n >= 0, by repeated squaring
+    power = proc (p: poly, n: int) returns (poly)
+              signals (negative_exponent, overflow)
+        if n < 0 then signal negative_exponent end
+        result: poly := constant(1)
+        while n > 0 do
+            if n // 2 = 1 then result := result * p end
+            n := n / 2
+            if n > 0 then p := p * p end
+            end resignal overflow
+        return (result)
+        end power
+
+    equal = proc (p, q: cvt) returns (bool)
+        return (p = q)
+        end equal
+
+    % The degree of 0 is -1.
+    degree = proc (p: cvt) returns (int)
+        return (rep$size(p) - 1)
+        end degree
+
+    % p[i] is the coefficient of x^i, 0 for every i above the degree.
+    fetch = proc (p: cvt, i: int) returns (int) signals (bounds)
+        if i < 0 then signal bounds end
+        return (coeff(p, i + 1))
+        end fetch
+
+    % Horner's rule.
+    eval = proc (p: cvt, x: int) returns (int) signals (overflow)
+        v: int := 0
+        for i: int in int$from_to_by(rep$size(p), 1, -1) do
+            v := v * x + p[i]
+            end resignal overflow
+        return (v)
+        end eval
+
+    derivative = proc (p: cvt) returns (poly) signals (overflow)
+        cs: rep := rep$new()
+        for i: int in int$from_to(2, rep$size(p)) do
+            cs := rep$addh(cs, (i - 1) * p[i])
+            end resignal overflow
+        return (make(cs))
+        end derivative
+
+    % begin excerpt unparse
+    unparse = proc (p: cvt) returns (string)
+        if rep$empty(p) then return ("0") end
+        s: string := ""
+        for i: int in int$from_to_by(rep$size(p), 1, -1) do
+            c: int := p[i]
+            if c = 0 then continue end
+            if s = "" then
+                if c < 0 then s := "-" end
+            elseif c < 0 then s := s || " - "
+            else s := s || " + "
+            end
+            c := int$abs(c)
+            if c ~= 1 cor i = 1 then s := s || int$unparse(c) end
+            if i > 1 then s := s || "x" end
+            if i > 2 then s := s || "^" || int$unparse(i - 1) end
+            end
+        return (s)
+        end unparse
+    % end excerpt
+
+    % The coefficient at index i of the representation, 0 beyond it.
+    coeff = proc (p: rep, i: int) returns (int)
+        return (p[i])
+           except when bounds: return (0) end
+        end coeff
+    end poly
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: poly := poly$monomial(1, 1)
+    one: poly := poly$constant(1)
+    p: poly := (x + one) ** 5
+    show(po, "(x + 1)^5", p)
+    show(po, "its derivative", poly$derivative(p))
+    show(po, "(x + 1)(x - 1)", (x + one) * (x - one))
+    q: poly := poly$monomial(3, 4) - poly$monomial(2, 2) + poly$constant(-7)
+    show(po, "q", q)
+    stream$putl(po, "q(2) = " || int$unparse(poly$eval(q, 2)) ||
+                    ", q[2] = " || int$unparse(q[2]) ||
+                    ", q[9] = " || int$unparse(q[9]))
+    stream$putl(po, "(x + 1)(x - 1) = x^2 - 1: " ||
+                    yes_no((x + one) * (x - one) = x * x - one))
+    show(po, "q - q", q - q)
+    stream$putl(po, "degree of q - q: " || int$unparse(poly$degree(q - q)))
+    big: poly := (x + one) ** 40
+       except when overflow: stream$putl(po, "(x + 1)^40 overflows")
+                             big := one
+              end
+    end start_up
+
+show = proc (po: stream, name: string, p: poly)
+    stream$putl(po, name || " = " || poly$unparse(p))
+    end show
+
+yes_no = proc (b: bool) returns (string)
+    if b then return ("yes") else return ("no") end
+    end yes_no

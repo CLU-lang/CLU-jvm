@@ -1,0 +1,1 @@
+missingdown.clu:11:17: error: value 1 must be of type record[n: int], found box

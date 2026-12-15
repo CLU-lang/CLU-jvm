@@ -1,0 +1,13 @@
+% Outside its cluster, an abstract object has only the listed operations.
+
+meter = cluster is create
+    rep = int
+    create = proc (n: int) returns (cvt)
+        return (n)
+        end create
+    end meter
+
+start_up = proc ()
+    m: meter := meter$create(3)
+    n: int := m + 1
+    end start_up

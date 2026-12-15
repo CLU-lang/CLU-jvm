@@ -1,0 +1,32 @@
+% Variants: mutable tagged unions.
+
+state = variant[idle: null, busy: string, failed: int]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    job: state := state$make_idle(nil)
+    watcher: state := job              % the same object
+    show(po, watcher)
+    state$change_busy(job, "copying")
+    show(po, watcher)
+    state$change_failed(job, 3)
+    show(po, watcher)
+    other: state := state$make_failed(3)
+    stream$putl(po, "job = other: " || yes_no(job = other) ||
+                    ", similar: " || yes_no(state$similar(job, other)))
+    snapshot: state := state$copy(job)
+    state$change_idle(job, nil)
+    show(po, snapshot)
+    end start_up
+
+show = proc (po: stream, s: state)
+    tagcase s
+        tag idle: stream$putl(po, "idle")
+        tag busy (what: string): stream$putl(po, "busy: " || what)
+        tag failed (code: int): stream$putl(po, "failed, code " || int$unparse(code))
+        end
+    end show
+
+yes_no = proc (b: bool) returns (string)
+    if b then return ("yes") else return ("no") end
+    end yes_no

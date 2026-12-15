@@ -1,0 +1,138 @@
+% A small ledger: accounts are records, their status is a variant,
+% and the transactions are oneofs.
+
+status = variant[open: null, frozen: string, closed: null]
+account = record[id: string, balance: int, state: status]
+accounts = array[account]
+
+move = struct[id: string, amount: int]
+transfer = struct[source, target: string, amount: int]
+note = struct[id, reason: string]
+txn = oneof[deposit, withdraw: move, transfer: transfer,
+            freeze: note, close: string]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    book: accounts := accounts$[
+        account${id: "alice", balance: 100, state: status$make_open(nil)},
+        account${id: "bob", balance: 20, state: status$make_open(nil)},
+        account${id: "carol", balance: 0, state: status$make_open(nil)}]
+    for t: txn in transactions() do
+        stream$puts(po, pad(describe(t), 28))
+        apply(book, t)
+           except when no_account (id: string):
+                       stream$putl(po, "rejected: no account " || id)
+                       continue
+                  when insufficient (id: string, short: int):
+                       stream$putl(po, "rejected: " || id || " lacks " ||
+                                       int$unparse(short))
+                       continue
+                  when not_open (id, why: string):
+                       stream$putl(po, "rejected: " || id || " is " || why)
+                       continue
+                  end
+        stream$putl(po, "ok")
+        end
+    stream$putl(po, "")
+    for a: account in accounts$elements(book) do
+        stream$putl(po, pad(a.id, 8) || pad(int$unparse(a.balance), 6) ||
+                        state_text(a.state))
+        end
+    end start_up
+
+% begin excerpt apply
+apply = proc (book: accounts, t: txn)
+          signals (no_account(string), insufficient(string, int),
+                   not_open(string, string))
+    tagcase t
+        tag deposit (m: move):
+            a: account := usable(book, m.id) resignal no_account, not_open
+            a.balance := a.balance + m.amount
+        tag withdraw (m: move):
+            a: account := usable(book, m.id) resignal no_account, not_open
+            take(a, m.amount) resignal insufficient
+        tag transfer (x: transfer):
+            from: account := usable(book, x.source)
+               resignal no_account, not_open
+            to: account := usable(book, x.target)
+               resignal no_account, not_open
+            take(from, x.amount) resignal insufficient
+            to.balance := to.balance + x.amount
+        tag freeze (n: note):
+            a: account := usable(book, n.id) resignal no_account, not_open
+            status$change_frozen(a.state, n.reason)
+        tag close (id: string):
+            a: account := find(book, id) resignal no_account
+            status$change_closed(a.state, nil)
+        end
+    end apply
+% end excerpt
+
+take = proc (a: account, amount: int) signals (insufficient(string, int))
+    if a.balance < amount then
+        signal insufficient(a.id, amount - a.balance)
+        end
+    a.balance := a.balance - amount
+    end take
+
+% begin excerpt usable
+usable = proc (book: accounts, id: string) returns (account)
+           signals (no_account(string), not_open(string, string))
+    a: account := find(book, id) resignal no_account
+    tagcase a.state
+        tag open: return (a)
+        tag frozen (why: string): signal not_open(id, "frozen (" || why || ")")
+        tag closed: signal not_open(id, "closed")
+        end
+    end usable
+% end excerpt
+
+find = proc (book: accounts, id: string) returns (account)
+         signals (no_account(string))
+    for a: account in accounts$elements(book) do
+        if a.id = id then return (a) end
+        end
+    signal no_account(id)
+    end find
+
+describe = proc (t: txn) returns (string)
+    tagcase t
+        tag deposit (m: move):
+            return ("deposit " || int$unparse(m.amount) || " to " || m.id)
+        tag withdraw (m: move):
+            return ("withdraw " || int$unparse(m.amount) || " from " || m.id)
+        tag transfer (x: transfer):
+            return (x.source || " -> " || x.target || " " ||
+                    int$unparse(x.amount))
+        tag freeze (n: note):
+            return ("freeze " || n.id)
+        tag close (id: string):
+            return ("close " || id)
+        end
+    end describe
+
+state_text = proc (s: status) returns (string)
+    tagcase s
+        tag open: return ("open")
+        tag frozen (why: string): return ("frozen: " || why)
+        tag closed: return ("closed")
+        end
+    end state_text
+
+transactions = iter () yields (txn)
+    yield (txn$make_deposit(move${id: "bob", amount: 50}))
+    yield (txn$make_withdraw(move${id: "carol", amount: 10}))
+    yield (txn$make_transfer(transfer${source: "alice", target: "carol",
+                                       amount: 60}))
+    yield (txn$make_freeze(note${id: "bob", reason: "audit"}))
+    yield (txn$make_deposit(move${id: "bob", amount: 5}))
+    yield (txn$make_transfer(transfer${source: "carol", target: "dave",
+                                       amount: 1}))
+    yield (txn$make_close("alice"))
+    yield (txn$make_withdraw(move${id: "alice", amount: 1}))
+    end transactions
+
+pad = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := s || " " end
+    return (s)
+    end pad

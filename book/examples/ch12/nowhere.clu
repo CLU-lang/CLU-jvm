@@ -1,0 +1,13 @@
+% Inside the module, a type parameter has only the operations of the where clause.
+
+show_all = proc [t: type] (a: array[t]) returns (string)
+    s: string := ""
+    for x: t in array[t]$elements(a) do
+        s := s || t$unparse(x) || " "
+        end
+    return (s)
+    end show_all
+
+start_up = proc ()
+    stream$putl(stream$primary_output(), show_all[int](array[int]$[1, 2]))
+    end start_up

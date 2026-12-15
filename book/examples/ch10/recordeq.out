@@ -1,0 +1,7 @@
+a = b:           no
+similar(a, b):   yes
+similar1(a, b):  no
+similar1(a, c):  yes
+after a.values[1] := 99:
+  shallow.values[1] = 99
+  deep.values[1]    = 1

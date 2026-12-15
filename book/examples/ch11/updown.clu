@@ -1,0 +1,27 @@
+% cvt is shorthand for up and down.
+
+meter = cluster is create, add, value
+    rep = int
+
+    % With cvt:
+    create = proc (n: int) returns (cvt)
+        return (n)
+        end create
+
+    % The same kind of operation written with up and down:
+    add = proc (a, b: meter) returns (meter)
+        x: rep := down(a)
+        y: rep := down(b)
+        return (up(x + y))
+        end add
+
+    value = proc (m: cvt) returns (int)
+        return (m)
+        end value
+    end meter
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    m: meter := meter$create(3) + meter$create(4)
+    stream$putl(po, int$unparse(meter$value(m)))
+    end start_up

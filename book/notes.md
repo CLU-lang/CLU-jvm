@@ -16,6 +16,14 @@ reader (Appendix C collects those).
 | Ch. 6 | string of the failure for an unhandled exception `bounds` | `"bounds"` | `"bounds"` | `"unhandled exception: bounds"` |
 | Ch. 7 | failure string when `array[T]$elements` runs past a shrunken array | `"array bounds exception"` | `"array bounds exception"` | `"unhandled exception: bounds"` (the iterator is specified as a loop over `fetch`) |
 | Ch. 9 | names of the one-level array operations | `similar1`, `copy1` | `similar1`, `copy1` | printed `similarl`, `copyl` (letter l or digit 1 is not clear in the typesetting) |
+| Ch. 10 | constructor with grouped selectors, `r${a, b: e}` | evaluates `e` once; both components share the object | evaluates `e` once per selector | one evaluation per selector (§10.6.3) |
+| Ch. 10 | `copy` of a record with a component of type `any` | internal error (`IllegalStateException: type any has no operations`) | compile error "type 'any' has no operations" | the operation does not exist |
+| Ch. 10 | type of `v2o` | operation of the variant type: `V$v2o(v)`; `O$v2o(v)` is rejected | operation of the oneof type: `O$v2o(v)` | operation of the oneof type (App. II.11) |
+| Ch. 10 | message for a variable named like an equate | "redeclaration of p (already a equate)" (article) | "redeclaration of 'p'" | |
+| Ch. 11 | `down(x)` outside the cluster of `x` | compile error | accepted, returns the representation | allowed only inside the cluster (§10.10) |
+| Ch. 12 | `where` clause listing more signals than the actual operation has | accepted | accepted | §9.1 states type inclusion as equality; §13.4 only says "the operations (and signatures)" |
+| Ch. 12 | value parameter of a procedure or iterator assigned or passed as an argument (`k: int := n`) | works | the generated C code does not compile (`'n' undeclared`), on all three oracles | allowed |
+| Ch. 12 | routine named like a C library function (`select`) | works | the generated C code does not compile (conflicting types for `select`) | allowed |
 
 The row on uninitialized `string` variables is a fault of clu-jvm: an internal error is never the right
 answer. It should at least signal `failure("uninitialized variable")`, as the
@@ -29,3 +37,19 @@ start_up = proc ()
     stream$putl(po, int$unparse(string$size(s)))
     end start_up
 ```
+
+The first two Ch. 10 rows and the `v2o` row are faults of clu-jvm. The
+grouped constructor matters in practice: `node${k: k, v: v, left, right:
+create()}` gives a node whose two subtrees are one object. The book's
+examples avoid grouping with expressions that create objects. Program:
+
+```
+pr = record[a, b: array[int]]
+start_up = proc ()
+    r: pr := pr${a, b: array[int]$new()}
+    array[int]$addh(r.a, 1)
+    stream$putl(stream$primary_output(), int$unparse(array[int]$size(r.b)))
+    end start_up
+```
+
+prints 1 on clu-jvm and 0 on PCLU.

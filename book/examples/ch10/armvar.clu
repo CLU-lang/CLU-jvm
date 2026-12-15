@@ -1,0 +1,19 @@
+% The variable of a tag arm is an ordinary local variable.
+
+slot = variant[count: int, items: array[string]]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    s: slot := slot$make_count(1)
+    tagcase s
+        tag count (n: int): n := n + 1          % changes only n
+        tag items (a: array[string]):
+        end
+    stream$putl(po, "count: " || int$unparse(slot$value_count(s)))
+    slot$change_items(s, array[string]$["a"])
+    tagcase s
+        tag items (a: array[string]): array[string]$addh(a, "b")
+        tag count (n: int):
+        end
+    stream$putl(po, "items: " || int$unparse(array[string]$size(slot$value_items(s))))
+    end start_up

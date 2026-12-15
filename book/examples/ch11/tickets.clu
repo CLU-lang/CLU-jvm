@@ -1,0 +1,28 @@
+% An own variable of a cluster is shared by all of its routines.
+
+ticket = cluster is issue, number, issued
+    rep = int
+    own last: int := 0
+
+    issue = proc () returns (cvt)
+        last := last + 1
+        return (last)
+        end issue
+
+    number = proc (t: cvt) returns (int)
+        return (t)
+        end number
+
+    issued = proc () returns (int)
+        return (last)
+        end issued
+    end ticket
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: ticket := ticket$issue()
+    b: ticket := ticket$issue()
+    c: ticket := ticket$issue()
+    stream$putl(po, int$unparse(ticket$number(b)) || " of " ||
+                    int$unparse(ticket$issued()))
+    end start_up

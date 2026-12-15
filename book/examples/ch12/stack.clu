@@ -1,0 +1,88 @@
+% A parameterized cluster with requirements on single operations.
+
+% begin excerpt heading
+stack = cluster [t: type] is create, push, pop, top, size, empty,
+                             elements, equal, similar, copy, unparse
+
+    rep = array[t]
+    printable = {s | s has unparse: proctype (s) returns (string)}
+% end excerpt
+
+    create = proc () returns (cvt)
+        return (rep$new())
+        end create
+
+    push = proc (s: cvt, x: t)
+        rep$addh(s, x)
+        end push
+
+    pop = proc (s: cvt) returns (t) signals (empty)
+        return (rep$remh(s)) except when bounds: signal empty end
+        end pop
+
+    top = proc (s: cvt) returns (t) signals (empty)
+        return (rep$top(s)) except when bounds: signal empty end
+        end top
+
+    size = proc (s: cvt) returns (int)
+        return (rep$size(s))
+        end size
+
+    empty = proc (s: cvt) returns (bool)
+        return (rep$empty(s))
+        end empty
+
+    % From the top down.
+    elements = iter (s: cvt) yields (t)
+        for i: int in int$from_to_by(rep$high(s), rep$low(s), -1) do
+            yield (s[i])
+            end
+        end elements
+
+    equal = proc (a, b: cvt) returns (bool)
+        return (a = b)
+        end equal
+
+% begin excerpt where
+    similar = proc (a, b: cvt) returns (bool)
+                where t has similar: proctype (t, t) returns (bool)
+        return (rep$similar(a, b))
+        end similar
+
+    copy = proc (s: cvt) returns (cvt)
+             where t has copy: proctype (t) returns (t)
+        return (rep$copy(s))
+        end copy
+
+    unparse = proc (s: cvt) returns (string) where t in printable
+        r: string := "["
+        for x: t in rep$elements(s) do
+            if r ~= "[" then r := r || ", " end
+            r := r || t$unparse(x)
+            end
+        return (r || "]")
+        end unparse
+% end excerpt
+    end stack
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    s: stack[int] := stack[int]$create()
+    for i: int in int$from_to(1, 4) do stack[int]$push(s, i * i) end
+    stream$putl(po, stack[int]$unparse(s) || ", top " ||
+                    int$unparse(stack[int]$top(s)))
+    c: stack[int] := stack[int]$copy(s)
+    stack[int]$pop(s)
+    stream$putl(po, stack[int]$unparse(s) || " " || stack[int]$unparse(c))
+    names: stack[string] := stack[string]$create()
+    stack[string]$push(names, "Barbara")
+    stack[string]$push(names, "Russ")
+    for n: string in stack[string]$elements(names) do
+        stream$puts(po, n || " ")
+        end
+    stream$putl(po, "")
+    % Arrays have no unparse, but a stack of arrays is still a stack.
+    rows: stack[array[int]] := stack[array[int]]$create()
+    stack[array[int]]$push(rows, array[int]$[1, 2])
+    stream$putl(po, int$unparse(stack[array[int]]$size(rows)) || " row")
+    end start_up

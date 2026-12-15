@@ -1,0 +1,91 @@
+% A recursive type: immutable lists of integers.
+
+% begin excerpt cluster
+int_list = cluster is empty, cons, first, rest, is_empty, elements,
+                      equal, unparse
+
+    rep = oneof[empty: null, pair: pair]
+    pair = struct[head: int, tail: int_list]
+
+    empty = proc () returns (cvt)
+        return (rep$make_empty(nil))
+        end empty
+
+    cons = proc (x: int, l: int_list) returns (cvt)
+        return (rep$make_pair(pair${head: x, tail: l}))
+        end cons
+
+    first = proc (l: cvt) returns (int) signals (empty)
+        tagcase l
+            tag pair (p: pair): return (p.head)
+            tag empty: signal empty
+            end
+        end first
+
+    rest = proc (l: cvt) returns (int_list) signals (empty)
+        tagcase l
+            tag pair (p: pair): return (p.tail)
+            tag empty: signal empty
+            end
+        end rest
+% end excerpt
+
+    is_empty = proc (l: cvt) returns (bool)
+        return (rep$is_empty(l))
+        end is_empty
+
+    elements = iter (l: cvt) yields (int)
+        while true do
+            tagcase l
+                tag pair (p: pair):
+                    yield (p.head)
+                    l := down(p.tail)
+                tag empty:
+                    return
+                end
+            end
+        end elements
+
+    % Lists are immutable, so equal compares contents. The comparison
+    % of the oneofs compares the structs, whose tails are compared
+    % with int_list$equal again.
+    equal = proc (a, b: cvt) returns (bool)
+        return (a = b)
+        end equal
+
+    unparse = proc (l: int_list) returns (string)
+        s: string := "("
+        for x: int in elements(l) do
+            if s ~= "(" then s := s || " " end
+            s := s || int$unparse(x)
+            end
+        return (s || ")")
+        end unparse
+    end int_list
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    nothing: int_list := int_list$empty()
+    l: int_list := int_list$cons(1, int_list$cons(2, int_list$cons(3, nothing)))
+    m: int_list := int_list$cons(0, int_list$rest(l))     % shares (2 3)
+    stream$putl(po, int_list$unparse(l) || " " || int_list$unparse(m))
+    stream$putl(po, "first of l: " || int$unparse(int_list$first(l)))
+    same: int_list := int_list$cons(1, int_list$cons(2, int_list$cons(3, nothing)))
+    stream$putl(po, "l = same: " || yes_no(l = same) ||
+                    ", l = m: " || yes_no(l = m))
+    stream$putl(po, "reversed: " || int_list$unparse(reverse(l)))
+    x: int := int_list$first(nothing)
+       except when empty: stream$putl(po, "the empty list has no first element")
+                          x := 0
+              end
+    end start_up
+
+reverse = proc (l: int_list) returns (int_list)
+    r: int_list := int_list$empty()
+    for x: int in int_list$elements(l) do r := int_list$cons(x, r) end
+    return (r)
+    end reverse
+
+yes_no = proc (b: bool) returns (string)
+    if b then return ("yes") else return ("no") end
+    end yes_no

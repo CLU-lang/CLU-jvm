@@ -1,0 +1,17 @@
+% Each operator needs its own operation: lt does not provide >.
+
+version = cluster is create, lt
+    rep = int
+    create = proc (n: int) returns (cvt)
+        return (n)
+        end create
+    lt = proc (a, b: cvt) returns (bool)
+        return (a < b)
+        end lt
+    end version
+
+start_up = proc ()
+    a: version := version$create(1)
+    b: version := version$create(2)
+    if b > a then end
+    end start_up

@@ -1,0 +1,9 @@
+(x + 1)^5 = x^5 + 5x^4 + 10x^3 + 10x^2 + 5x + 1
+its derivative = 5x^4 + 20x^3 + 30x^2 + 20x + 5
+(x + 1)(x - 1) = x^2 - 1
+q = 3x^4 - 2x^2 - 7
+q(2) = 33, q[2] = -2, q[9] = 0
+(x + 1)(x - 1) = x^2 - 1: yes
+q - q = 0
+degree of q - q: -1
+(x + 1)^40 overflows

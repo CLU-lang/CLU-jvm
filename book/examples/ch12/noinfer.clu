@@ -1,0 +1,14 @@
+% The parameters of an instance must be written.
+
+maximum = proc [t: type] (a: array[t]) returns (t)
+            where t has lt: proctype (t, t) returns (bool)
+    best: t := array[t]$bottom(a)
+    for x: t in array[t]$elements(a) do
+        if best < x then best := x end
+        end
+    return (best)
+    end maximum
+
+start_up = proc ()
+    n: int := maximum(array[int]$[3, 9, 2])
+    end start_up

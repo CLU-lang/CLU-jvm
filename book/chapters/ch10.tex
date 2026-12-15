@@ -1,4 +1,459 @@
 \chapter{Records, Structs, Oneofs and Variants}
 \label{ch-records}
 
-\emph{This chapter is not written yet.  It will describe \code|record| and \code|struct|, \code|oneof| and \code|variant|, the \code|tagcase| statement; constructors and the notation \code|x.f|.}
+Arrays and sequences hold any number of objects of one type.  This chapter
+is about the opposite kind of compound object: a fixed number of objects,
+each with a name and a type of its own.  CLU has four type generators for
+them, which form a small square:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ & all of the components & one of the components \\
+\midrule
+immutable & \code|struct| & \code|oneof| \\
+mutable & \code|record| & \code|variant| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent A record or a struct has all of its named components at once; it
+is what other languages call a record, a struct or a tuple with names.  A
+oneof or a variant has exactly one of its named components at a time,
+together with the name of that component; it is a \term{tagged union}, also
+called a discriminated union or a sum type.  The \code|tagcase| statement
+takes such an object apart.  In both columns, CLU offers an immutable and a
+mutable version, and the difference between them matters as much as it does
+between sequences and arrays.
+
+\section{Records}
+\label{sec-records-record}
+
+A record type is written by listing its \term{selectors} (the names of the
+components) and their types:
+
+\begin{lstlisting}[language=CLU]
+record[name: string, born, height: int]
+\end{lstlisting}
+
+\noindent Several selectors with the same type may share a type, as
+\code|born| and \code|height| do here.  The order of the selectors does not
+matter: \code|record[born, height: int, name: string]| is the same type.
+The selectors must be distinct, and since CLU does not distinguish upper and
+lower case in names, \code|Name| and \code|name| are the same selector.
+
+Record types are long to write, so they are nearly always named with an
+equate (Section~\ref{sec-objects-equates}), and the equate is usually placed
+at the top level of the file, where every module can use it.  A record is
+created by a \term{constructor}, which names the type, a \code|$| and the
+components in braces:
+
+\begin{lstlisting}[language=CLU]
+person${name: "Ada", born: 1815, height: 165}
+\end{lstlisting}
+
+\noindent The constructor must give a value for every selector, in any
+order; several selectors can share one expression, which is then evaluated
+once for each of them.  A record has two operations for each selector
+\code|f|: \code|get_f| returns the component and \code|set_f| replaces it.
+Both have a short form, as \code|fetch| and \code|store| have for arrays:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Short form & Meaning \\
+\midrule
+\code|r.f| & \code|T$get_f(r)| \\
+\code|r.f := e| & \code|T$set_f(r, e)| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\example{ch10/records}
+
+\noindent The program shows the main facts about records:
+
+\begin{itemize}
+\item In the constructor for \code|alan|, \code|born, height: 1912| sets
+  both components to 1912; the next statement corrects the height.  The
+  constructor names every selector exactly once; a missing one is an error
+  (``the constructor gives no value for selector \ldots'').
+\item A record is mutable, and assignment shares it.  \code|same| and
+  \code|alan| denote one record, so the change of \code|same.born| shows
+  through \code|alan|.  This is the same sharing as for arrays
+  (Section~\ref{sec-objects-sharing}).
+\item The variable \code|other| has a record type with the selectors in
+  another order.  It is the same type as \code|person|, so the assignment is
+  legal, and \code|person$get_born| applies to \code|other|.  Record types
+  are compared by their structure, not by the name of an equate.
+\end{itemize}
+
+The short forms combine with the others.  If \code|book| is an array of
+records, \code|book[i].balance| stands for
+
+\begin{lstlisting}[language=CLU]
+account$get_balance(accounts$fetch(book, i))
+\end{lstlisting}
+
+\noindent and \code|book[i].balance := 0| sets a component of the record
+that is the \code|i|-th element of the array.
+
+\begin{comparison}
+  Java's records, C\#'s records and classes, and Rust's structs are
+  \emph{nominal}: two declarations with the same fields are different types.
+  CLU's record types are \emph{structural}, like the record types of
+  Standard ML and the object types of TypeScript.  An equate only gives a
+  type a second name.  The other difference to Java's records is
+  mutability: a Java record is immutable, a CLU record is not; CLU's
+  immutable records are called structs (Section~\ref{sec-records-struct}).
+\end{comparison}
+
+\section{Equality and copying of records}
+\label{sec-records-equal}
+
+A record has the operations \code|equal|, \code|similar|, \code|similar1|,
+\code|copy| and \code|copy1|, with the meanings of
+Section~\ref{sec-objects-equal}.  Since records are mutable, \code|=| asks
+whether two records are the same object.  \code|similar| compares the
+components with their own \code|similar|, \code|similar1| compares them with
+\code|equal|; \code|copy| makes a new record whose components are copies,
+\code|copy1| a new record that shares the components.
+
+\example{ch10/recordeq}
+
+\noindent \code|a| and \code|b| are different records, so \code|a = b| is
+false.  Their components are similar but not equal, since the two arrays
+are distinct objects, so \code|similar| is true and \code|similar1| is false.
+\code|c| shares the array of \code|a|, and \code|similar1(a, c)| is true.
+After the change of \code|a.values[1]|, the shallow copy sees the change and
+the deep copy does not.
+
+\code|similar| and \code|copy| exist only if every component type has
+them: a record with a component of type \code|any| has no \code|copy|.
+\code|similar1| needs an \code|equal| of each component type.  The compiler
+checks this when the operation is used, not when the record type is
+written (Chapter~\ref{ch-parameterized} explains the mechanism).
+
+\begin{pitfall}
+  \code|array[T]$fill(l, n, x)| puts the \emph{same} object \code|x| into
+  every element.  For an array of records this is rarely what is meant:
+
+  \example{ch10/fillshare}
+
+  All three elements of \code|shared| are one record, so setting the count
+  of the first sets them all.  \code|fill_copy| makes a copy for each
+  element.  The same trap waits in a loop that adds one record object to an
+  array several times, and in a record constructor whose selectors share an
+  expression: \code|r${a, b: array[int]$new()}| evaluates the constructor
+  twice and gets two arrays, but \code|r${a, b: x}| with a variable \code|x|
+  stores the one array twice.
+\end{pitfall}
+
+\section{Structs}
+\label{sec-records-struct}
+
+A \code|struct| is an immutable record.  Its type and its constructor are
+written like those of a record, with the word \code|struct|.  Instead of
+\code|set_f|, a struct has \code|replace_f|, which returns a new struct with
+one component replaced.  The struct operations are:
+
+\begin{center}
+\begin{tabular}{lp{0.6\textwidth}}
+\toprule
+Operation & Meaning \\
+\midrule
+\code|get_f(s)| & the component \code|f|; short form \code|s.f| \\
+\code|replace_f(s, x)| & a new struct, equal to \code|s| except that \code|f| is \code|x| \\
+\code|equal(s1, s2)| & the components are pairwise \code|equal| \\
+\code|similar(s1, s2)| & the components are pairwise \code|similar| \\
+\code|copy(s)| & a new struct of copies of the components \\
+\code|s2r(s)| & a new record with the components of \code|s| \\
+\code|r2s(r)| & a struct with the current components of the record \code|r| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent \code|s2r| and \code|r2s| are operations of the struct type; the
+record type has the same selectors and types.
+
+\example{ch10/structs}
+
+\noindent Two structs with equal components are equal, whatever their
+history: \code|p = q| is true although they were constructed separately.
+\code|replace_x| leaves \code|p| alone.  A struct is the right choice for
+values: points, dates, intervals, keys of tables.  Since a struct cannot
+change, it can be shared freely, and \code|=| compares contents.
+
+\begin{pitfall}
+  The immutability of a struct is shallow.  A struct cannot change which
+  objects it contains, but a mutable component can still change its own
+  state:
+
+  \example{ch10/shallow}
+
+  \code|t.members| is an array, and \code|addh| changes that array; \code|u|
+  shares it, so \code|u.members| has three elements as well.  The equality
+  of such structs also follows the components: two \code|team| structs are
+  equal only if their arrays are the same array.  A struct that holds only
+  immutable components is a value in every respect.
+\end{pitfall}
+
+\noindent What a struct cannot do is replace a component in place.
+\code|p.x := 5| would be \code|point$set_x(p, 5)|, which does not exist:
+
+\example{ch10/structset}
+
+\section{Oneofs}
+\label{sec-records-oneof}
+
+A \code|oneof| type is written like a struct type, but an object of it
+holds only one of the listed components.  The name of that component is
+called the \term{tag} of the object, and the component its \term{value}:
+
+\begin{lstlisting}[language=CLU]
+shape = oneof[circle: real, rectangle: dims, point: null]
+\end{lstlisting}
+
+\noindent An object of type \code|shape| is either a circle with a radius,
+or a rectangle with its dimensions, or a point.  A point needs no further
+information, so its value has the type \code|null|, whose only object is
+\code|nil| (Chapter~\ref{ch-basics}).  A oneof is immutable: once made, its
+tag and value never change.  For each tag \code|t| there are three
+operations:
+
+\begin{center}
+\begin{tabular}{lp{0.6\textwidth}}
+\toprule
+Operation & Meaning \\
+\midrule
+\code|make_t(x)| & a oneof with the tag \code|t| and the value \code|x| \\
+\code|is_t(o)| & true if the tag of \code|o| is \code|t| \\
+\code|value_t(o)| & the value of \code|o|; signals \code|wrong_tag| if the tag is not \code|t| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent In addition there are \code|equal|, \code|similar| and \code|copy|,
+which compare or copy the value if the tags are the same, and
+\code|o2v| and \code|v2o|, which convert to and from a variant
+(Section~\ref{sec-records-variant}).  There is no constructor with braces
+for oneofs; \code|make_t| is the only way to create one.
+
+\example{ch10/shapes}
+
+\noindent The program uses all three operations, but the procedures
+\code|area| and \code|name| show the usual way to look into a oneof, the
+\code|tagcase| statement of the next section.  \code|value_rectangle|
+applied to a circle signals \code|wrong_tag|.  Two oneofs are equal if they
+have the same tag and equal values, so the two circles of radius 1 are equal
+although they were made separately.
+
+\section{The tagcase statement}
+\label{sec-records-tagcase}
+
+The \code|tagcase| statement has the form
+
+\begin{lstlisting}[language=CLU]
+tagcase expression
+    tag name, ... (idn: type): body
+    ...
+    others: body
+    end
+\end{lstlisting}
+
+\noindent The expression must have a oneof or a variant type.  The
+statement evaluates it, finds the arm that names the tag of the object, and
+executes the body of that arm.  If the arm declares a variable, the value of
+the object is assigned to it; the variable is a new local variable of that
+arm, like the variable of a \code|for| statement.  An arm may name several
+tags, but then all of them must have the same type if the arm declares a
+variable.  The \code|others| arm handles every tag not named in another arm;
+it cannot declare a variable, since the types of those tags may differ.
+
+\example{ch10/tagarms}
+
+\noindent The compiler checks the arms: every tag named must exist, no tag
+may appear twice, the type of a variable must be the type of its tags, and
+every tag of the type must be handled, either by an arm of its own or by an
+\code|others| arm.  A forgotten tag is a compile-time error:
+
+\example{ch10/missingtag}
+
+\noindent This check is what makes oneofs safe to change.  When a tag is
+added to a oneof type, the compiler points to every \code|tagcase| without
+\code|others| that must handle it.  For the same reason, an \code|others| arm
+is best avoided when the arms are meant to cover every case: with it, a new
+tag would be handled silently by whatever \code|others| does.
+
+\code|tagcase| is a statement, not an expression.  To compute a value
+from a oneof, the arms assign to a variable declared before the
+\code|tagcase|, or, as in \code|area| above, the \code|tagcase| is the body
+of a procedure and each arm returns.  A procedure that ends with a
+\code|tagcase| whose arms all return needs no \code|return| after it.
+
+\begin{comparison}
+  CLU's oneof with \code|tagcase| is the sum type with pattern matching of
+  ML, Haskell and Rust (\texttt{enum} with \texttt{match}), with the same
+  exhaustiveness check.  The differences are that CLU's arms match only the
+  tag, not nested patterns, and that a tag carries exactly one value; a tag
+  that needs several values gets a struct, as \code|rectangle| does.  Java
+  reaches the same point with a \texttt{sealed} interface, \texttt{record}
+  classes for the cases and a \texttt{switch} with patterns; C\# with a
+  class hierarchy and a \texttt{switch} expression; TypeScript with a
+  ``discriminated union'' of object types that share a tag field.  C's
+  \texttt{union} and Pascal's variant records have no check at all: reading
+  the wrong member gives garbage.  In CLU, \code|value_t| with the wrong tag
+  signals \code|wrong_tag|, and \code|tagcase| cannot go wrong.
+\end{comparison}
+
+\section{Variants}
+\label{sec-records-variant}
+
+A \code|variant| is a mutable oneof.  Its type is written like a oneof type,
+with the word \code|variant|, and it has the operations \code|make_t|,
+\code|is_t| and \code|value_t| of a oneof.  In addition, \code|change_t(v, x)|
+changes the state of \code|v| to the tag \code|t| and the value \code|x|.
+Like records, variants have an identity: \code|=| asks whether two variants
+are the same object, \code|similar| and \code|similar1| compare the tags and
+the values (with \code|similar| and \code|equal|), and \code|copy| and
+\code|copy1| make new variants with a copied or the same value.
+
+\example{ch10/variants}
+
+\noindent \code|watcher| is the same object as \code|job|, so it shows every
+change.  \code|job| and \code|other| have the same state but are different
+objects.  The copy taken in \code|snapshot| keeps the state it had when it
+was taken.
+
+A variant is the right type for the state of something that changes from
+one kind to another: a connection that is opening, open or closed, the
+contents of a spreadsheet cell, a job in a queue.  When the information is a
+value, a oneof is better: it can be shared without care, and \code|=|
+compares contents.
+
+\begin{pitfall}
+  The variable of a tag arm is an ordinary local variable that starts out
+  denoting the value of the variant.  Assigning to it does not change the
+  variant:
+
+  \example{ch10/armvar}
+
+  \code|n := n + 1| changes \code|n| only.  To change a variant, use
+  \code|change_t|.  If the value is a mutable object, on the other hand,
+  the variable shares it, and changing that object (here, adding to the
+  array) changes what the variant contains.
+\end{pitfall}
+
+A oneof and a variant with the same tags and types can be converted into
+each other.  \code|o2v| makes a new variant with the state of a oneof, and
+\code|v2o| a oneof with the current state of a variant.  Both are operations
+of the \emph{oneof} type:
+
+\example{ch10/convert}
+
+\begin{implnote}
+  clu-jvm currently offers \code|v2o| as an operation of the variant type
+  instead, \code|cell$v2o(c)|, and rejects \code|value$v2o(c)|; PCLU and
+  the reference manual have it in the oneof type, as described here.
+  \code|o2v| is the same in both.
+\end{implnote}
+
+\section{Recursive types}
+\label{sec-records-recursive}
+
+A list or a tree is naturally described by a type that contains itself: a
+list of integers is either empty or a pair of an integer and a list.  An
+equate cannot say this:
+
+\example{ch10/recursive}
+
+\noindent Equates are abbreviations, and an abbreviation that contains
+itself would never end.  CLU's designers considered recursive equates and
+left them out because a cluster can always provide the recursion; Liskov
+later called this decision ``probably a mistake'', since it forces extra
+clusters into programs that only want a recursive type
+\cite{liskov-history}.  Section~\ref{sec-clusters-recursive} shows the
+cluster that defines such a list.  The recursion goes through the name of
+the cluster, which is a real type and not an abbreviation.
+
+\begin{pitfall}
+  Since CLU does not distinguish upper and lower case in names, the habit of
+  naming a type \code|P| and a variable \code|p| fails:
+
+  \example{ch10/casename}
+
+  The same holds for equates inside a routine, and for parameters:
+  \code|t: T| does not work when \code|T| is an equate.  Choose names that
+  differ in more than case, such as \code|point| for the type and \code|p|
+  or \code|pt| for the variable.
+\end{pitfall}
+
+\section{Choosing among the four}
+\label{sec-records-choosing}
+
+The choice between all and one of the components follows from the data.
+The choice between mutable and immutable is a design decision, and CLU's
+programmers were encouraged to make it deliberately:
+
+\begin{itemize}
+\item Use \code|struct| and \code|oneof| for values: things that are
+  compared by contents and that nobody should change behind the back of
+  another part of the program.  They can be shared, returned and stored in
+  other objects without copying.
+\item Use \code|record| and \code|variant| for objects with a life of their
+  own: things whose state changes while other parts of the program refer to
+  them, and that are compared by identity.
+\item When in doubt, start with the immutable type.  A function that wants a
+  changed version can build one with \code|replace_f| or \code|make_t|.
+  Converting with \code|s2r| or \code|o2v| gives a mutable working copy when
+  one is needed.
+\end{itemize}
+
+\noindent All four types appear inside clusters as well: the representation
+of an abstract type is very often a record (Chapter~\ref{ch-clusters}), and
+a oneof is the representation of choice for trees and lists.
+
+\section{A larger example}
+\label{sec-records-example}
+
+The last program of this chapter keeps the accounts of a tiny bank.  An
+account is a record, since its balance and its status change.  The status
+is a variant: an account is open, frozen for a reason, or closed.  The
+transactions are values and therefore oneofs, whose tags carry structs with
+the details.  Each transaction is applied to the accounts, and the reasons
+for refusing one are exceptions with results.
+
+\example{ch10/ledger}
+
+\noindent The heart of the program is \code|apply|, a \code|tagcase| over
+the kinds of transactions:
+
+\programpart{ch10/ledger}{apply}
+
+\noindent Some remarks on the program:
+
+\begin{itemize}
+\item Each arm of the \code|tagcase| declares its own variable \code|a|; the
+  arms are separate scopes, so this is allowed.  The arms for deposits and
+  withdrawals both have the type \code|move|; they could share one arm,
+  \code|tag deposit, withdraw (m: move)|, but then the arm would have to find
+  out which of the two it is handling.
+\item The status of an account is changed with \code|change_frozen| and
+  \code|change_closed|, applied to \code|a.state|.  Since the variant is a
+  component of the record, and both are mutable, the change is visible
+  through the array \code|book|.
+\item \code|usable| finds an account and checks its status, again with a
+  \code|tagcase|:
+
+  \programpart{ch10/ledger}{usable}
+
+  \noindent Every arm ends the procedure, with \code|return| or with
+  \code|signal|.
+\item A transfer checks both accounts before it takes money from the first.
+  If the target does not exist, nothing has changed.  Ordering the checks
+  before the changes is the usual way to keep the data consistent when an
+  exception can end an operation halfway.
+\item The handlers in \code|start_up| end with \code|continue|.  Without it,
+  the statement after the \code|apply| statement, which prints ``ok'', would
+  also be executed for a rejected transaction.
+\end{itemize}

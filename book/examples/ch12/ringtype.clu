@@ -1,0 +1,12 @@
+% Instances with different parameters are different types.
+
+recent = cluster [n: int] is create
+    rep = array[string]
+    create = proc () returns (cvt)
+        return (rep$new())
+        end create
+    end recent
+
+start_up = proc ()
+    r: recent[3] := recent[4]$create()
+    end start_up

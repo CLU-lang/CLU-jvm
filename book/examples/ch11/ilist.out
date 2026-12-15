@@ -1,0 +1,5 @@
+(1 2 3) (0 2 3)
+first of l: 1
+l = same: yes, l = m: no
+reversed: (3 2 1)
+the empty list has no first element

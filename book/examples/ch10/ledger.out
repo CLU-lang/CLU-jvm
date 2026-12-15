@@ -1,0 +1,12 @@
+deposit 50 to bob           ok
+withdraw 10 from carol      rejected: carol lacks 10
+alice -> carol 60           ok
+freeze bob                  ok
+deposit 5 to bob            rejected: bob is frozen (audit)
+carol -> dave 1             rejected: no account dave
+close alice                 ok
+withdraw 1 from alice       rejected: alice is closed
+
+alice   40    closed
+bob     70    frozen: audit
+carol   60    open
