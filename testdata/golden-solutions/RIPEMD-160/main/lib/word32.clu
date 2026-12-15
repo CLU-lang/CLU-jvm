@@ -25,7 +25,7 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
     make = proc (hi, lo: int) returns (cvt) signals (overflow)
         if hi < 0 cor hi >= half cor lo < 0 cor lo >= half then signal overflow end
         return (rep${hi: hi, lo: lo})
-        end make
+    end make
 
     % The word n; signals overflow unless 0 <= n < 2^32.
     from_int = proc (n: int) returns (cvt) signals (overflow)
@@ -33,14 +33,14 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
         hi: int := n / half
         if hi >= half then signal overflow end
         return (rep${hi: hi, lo: n // half})
-        end from_int
+    end from_int
 
     % The word as an int; signals overflow if the int cannot hold it
     % (from 2^31 on, with 32-bit integers).
     to_int = proc (w: cvt) returns (int) signals (overflow)
         return (w.hi * half + w.lo)
             resignal overflow
-        end to_int
+    end to_int
 
     % The word written with 1 to 8 hexadecimal digits, in either case.
     parse = proc (s: string) returns (cvt) signals (bad_format)
@@ -52,9 +52,9 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
                 resignal bad_format
             hi := 16 * hi + lo / 4096
             lo := 16 * (lo // 4096) + d
-            end
+        end
         return (rep${hi: hi, lo: lo})
-        end parse
+    end parse
 
     hex_digit = proc (c: char) returns (int) signals (bad_format)
         if c >= '0' cand c <= '9' then return (char$c2i(c) - char$c2i('0'))
@@ -62,7 +62,7 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
         elseif c >= 'A' cand c <= 'F' then return (char$c2i(c) - char$c2i('A') + 10)
         else signal bad_format
         end
-        end hex_digit
+    end hex_digit
 
     % The word as 8 lower-case hexadecimal digits.
     unparse = proc (w: cvt) returns (string)
@@ -71,19 +71,19 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
         for h: int in sequence[int]$elements(sequence[int]$[w.hi, w.lo]) do
             for k: int in int$from_to_by(12, 0, -4) do
                 array[char]$addh(a, digits[(h / 2 ** k) // 16 + 1])
-                end
             end
+        end
         return (string$ac2s(a))
-        end unparse
+    end unparse
 
     % The word with the bytes b3 b2 b1 b0, b3 the most significant;
     % signals overflow unless every byte is in 0 .. 255.
     from_bytes = proc (b3, b2, b1, b0: int) returns (cvt) signals (overflow)
         for b: int in sequence[int]$elements(sequence[int]$[b3, b2, b1, b0]) do
             if b < 0 cor b > 255 then signal overflow end
-            end
+        end
         return (rep${hi: 256 * b3 + b2, lo: 256 * b1 + b0})
-        end from_bytes
+    end from_bytes
 
     % Byte k of the word, 0 the least significant; signals bounds unless 0 <= k <= 3.
     byte = proc (w: cvt, k: int) returns (int) signals (bounds)
@@ -93,12 +93,12 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
         elseif k = 3 then return (w.hi / 256)
         else signal bounds
         end
-        end byte
+    end byte
 
     add = proc (a, b: cvt) returns (cvt)
         lo: int := a.lo + b.lo
         return (rep${hi: (a.hi + b.hi + lo / half) // half, lo: lo // half})
-        end add
+    end add
 
     sub = proc (a, b: cvt) returns (cvt)
         lo: int := a.lo - b.lo
@@ -106,17 +106,17 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
         if lo < 0 then
             lo := lo + half
             hi := hi - 1
-            end
+        end
         if hi < 0 then hi := hi + half end
         return (rep${hi: hi, lo: lo})
-        end sub
+    end sub
 
     mul = proc (a, b: cvt) returns (cvt)
         carry, lo: int := mul16(a.lo, b.lo)
         x, cross1: int := mul16(a.hi, b.lo)
         y, cross2: int := mul16(a.lo, b.hi)
         return (rep${hi: (carry + cross1 + cross2) // half, lo: lo})
-        end mul
+    end mul
 
     % The high and the low 16 bits of x * y, for 0 <= x, y < 2^16. The product
     % is formed from bytes, so that no intermediate value reaches 2^18.
@@ -128,23 +128,23 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
         middle: int := x1 * y0 + x0 * y1
         low: int := x0 * y0 + (middle // 256) * 256
         return (x1 * y1 + middle / 256 + low / half, low // half)
-        end mul16
+    end mul16
 
     and = proc (a, b: cvt) returns (cvt)
         return (rep${hi: i_and(a.hi, b.hi), lo: i_and(a.lo, b.lo)})
-        end and
+    end and
 
     or = proc (a, b: cvt) returns (cvt)
         return (rep${hi: i_or(a.hi, b.hi), lo: i_or(a.lo, b.lo)})
-        end or
+    end or
 
     xor = proc (a, b: cvt) returns (cvt)
         return (rep${hi: i_xor(a.hi, b.hi), lo: i_xor(a.lo, b.lo)})
-        end xor
+    end xor
 
     not = proc (a: cvt) returns (cvt)
         return (rep${hi: i_and(i_not(a.hi), half - 1), lo: i_and(i_not(a.lo), half - 1)})
-        end not
+    end not
 
     % Shift left by n bits; from n = 32 on the result is 0.
     shl = proc (a: cvt, n: int) returns (cvt) signals (negative_shift)
@@ -155,10 +155,10 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
         if n >= 16 then
             hi, lo := lo, 0
             n := n - 16
-            end
+        end
         if n = 0 then return (rep${hi: hi, lo: lo}) end
         return (rep${hi: (hi * 2 ** n) // half + lo / 2 ** (16 - n), lo: (lo * 2 ** n) // half})
-        end shl
+    end shl
 
     % Shift right by n bits, filling with zeros; from n = 32 on the result is 0.
     shr = proc (a: cvt, n: int) returns (cvt) signals (negative_shift)
@@ -169,10 +169,10 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
         if n >= 16 then
             hi, lo := 0, hi
             n := n - 16
-            end
+        end
         if n = 0 then return (rep${hi: hi, lo: lo}) end
         return (rep${hi: hi / 2 ** n, lo: lo / 2 ** n + (hi // 2 ** n) * 2 ** (16 - n)})
-        end shr
+    end shr
 
     % Rotate left by n bits; n is taken modulo 32, so it may be any int.
     rotl = proc (a: cvt, n: int) returns (cvt)
@@ -183,43 +183,43 @@ word32 = cluster is make, from_int, to_int, parse, unparse, from_bytes, byte,
         if n >= 16 then
             hi, lo := lo, hi
             n := n - 16
-            end
+        end
         if n = 0 then return (rep${hi: hi, lo: lo}) end
         return (rep${hi: (hi * 2 ** n) // half + lo / 2 ** (16 - n),
                      lo: (lo * 2 ** n) // half + hi / 2 ** (16 - n)})
-        end rotl
+    end rotl
 
     % Rotate right by n bits; n is taken modulo 32, so it may be any int.
     rotr = proc (a: cvt, n: int) returns (cvt)
         return (down(rotl(up(a), 32 - n // 32)))
-        end rotr
+    end rotr
 
     lt = proc (a, b: cvt) returns (bool)
         return (a.hi < b.hi cor (a.hi = b.hi cand a.lo < b.lo))
-        end lt
+    end lt
 
     le = proc (a, b: cvt) returns (bool)
         return (a.hi < b.hi cor (a.hi = b.hi cand a.lo <= b.lo))
-        end le
+    end le
 
     gt = proc (a, b: cvt) returns (bool)
         return (lt(up(b), up(a)))
-        end gt
+    end gt
 
     ge = proc (a, b: cvt) returns (bool)
         return (le(up(b), up(a)))
-        end ge
+    end ge
 
     equal = proc (a, b: cvt) returns (bool)
         return (a.hi = b.hi cand a.lo = b.lo)
-        end equal
+    end equal
 
     similar = proc (a, b: cvt) returns (bool)
         return (a.hi = b.hi cand a.lo = b.lo)
-        end similar
+    end similar
 
     copy = proc (a: cvt) returns (cvt)
         return (a)
-        end copy
+    end copy
 
-    end word32
+end word32

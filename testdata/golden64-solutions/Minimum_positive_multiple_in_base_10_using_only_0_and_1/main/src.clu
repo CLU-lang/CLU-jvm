@@ -24,18 +24,18 @@ b10 = proc (n: int) returns (string)
                 parent[s] := r
                 digit[s] := char$i2c(char$c2i('0') + d)
                 array[int]$addh(queue, s)
-                end
             end
         end
+    end
     out: array[char] := array[char]$new()
     r: int := 0
     while true do
         array[char]$addl(out, digit[r])
         if r = 1 cand digit[r] = '1' cand parent[r] = 1 then break end
         r := parent[r]
-        end
+    end
     return (string$ac2s(out))
-    end b10
+end b10
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -45,11 +45,11 @@ start_up = proc ()
     for n: int in sequence[int]$elements(sequence[int]$[297, 576, 594, 891, 909, 999, 1998, 2079,
                                                         2251, 2277, 2439, 2997, 4878]) do
         array[int]$addh(ns, n)
-        end
+    end
     for n: int in array[int]$elements(ns) do
         m: string := b10(n)
         q: bigint := bigint$parse(m) / bigint$i2bi(n)
         stream$putl(po, "A004290(" || int$unparse(n) || ") = " || m || " = " || int$unparse(n) || " * "
                         || bigint$unparse(q))
-        end
-    end start_up
+    end
+end start_up

@@ -22,7 +22,7 @@ digit = proc (r, c: int) returns (int)
     ch: char := map[r + 1][c + 1]
     if ch = '.' then return (-1) end
     return (char$c2i(ch) - char$c2i('0'))
-    end digit
+end digit
 
 routes = cluster is search, reached, days, route, show
     % from_r, from_c, cost per cell; (0, 0, 0) means not reached
@@ -52,26 +52,26 @@ routes = cluster is search, reached, days, route, show
                             array[int]$addh(queue, nr)
                             array[int]$addh(queue, nc)
                             array[int]$addh(queue, cost + 1)
-                            end
                         end
                     end
                 end
+            end
             if array[int]$empty(queue) then break end
             row := array[int]$reml(queue)
             col := array[int]$reml(queue)
             cost := array[int]$reml(queue)
-            end
+        end
         return (t)
-        end search
+    end search
 
     reached = proc (t: cvt, r, c: int) returns (bool)
         i: int := r * size + c
         return (t.from_r[i] ~= 0 cor t.from_c[i] ~= 0 cor t.cost[i] ~= 0)
-        end reached
+    end reached
 
     days = proc (t: cvt, r, c: int) returns (int)
         return (t.cost[r * size + c])
-        end days
+    end days
 
     route = proc (t: cvt, r, c: int) returns (string)
         s: string := show(r, c) || "]"
@@ -80,14 +80,14 @@ routes = cluster is search, reached, days, route, show
             if t.cost[i] = 0 then break end
             r, c := t.from_r[i], t.from_c[i]
             s := show(r, c) || ", " || s
-            end
+        end
         return ("[" || s)
-        end route
+    end route
 
     show = proc (r, c: int) returns (string)
         return ("(" || int$unparse(r) || ", " || int$unparse(c) || ")")
-        end show
-    end routes
+    end show
+end routes
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -101,19 +101,19 @@ start_up = proc ()
                 if k < best then
                     best := k
                     cells := array[int]$new()
-                    end
+                end
                 if k = best then
                     array[int]$addh(cells, r)
                     array[int]$addh(cells, c)
-                    end
                 end
             end
         end
+    end
     stream$putl(po, "There are " || int$unparse(array[int]$size(cells) / 2) || " shortest routes of "
                     || int$unparse(best) || " days to safety:")
     for i: int in int$from_to_by(1, array[int]$size(cells), 2) do
         stream$putl(po, routes$route(t, cells[i], cells[i + 1]))
-        end
+    end
     stream$putl(po, "")
     t := routes$search(21, 11)
     stream$putl(po, "The shortest route from (21, 11) to (1, 11):")
@@ -130,9 +130,9 @@ start_up = proc ()
             if digit(r, c) >= 0 cand ~routes$reached(t, r, c) then
                 if ~string$empty(s) then s := s || ", " end
                 s := s || routes$show(r, c)
-                end
             end
         end
+    end
     stream$putl(po, "The following cells are unreachable:")
     stream$putl(po, "[" || s || "]")
     stream$putl(po, "")
@@ -145,17 +145,17 @@ start_up = proc ()
                 if k > worst then
                     worst := k
                     cells := array[int]$new()
-                    end
+                end
                 if k = worst then
                     array[int]$addh(cells, r)
                     array[int]$addh(cells, c)
-                    end
                 end
             end
         end
+    end
     stream$putl(po, "There are " || int$unparse(array[int]$size(cells) / 2) || " cells that require "
                     || int$unparse(worst) || " days to receive reinforcements from HQ:")
     for i: int in int$from_to_by(1, array[int]$size(cells), 2) do
         stream$putl(po, routes$route(t, cells[i], cells[i + 1]))
-        end
-    end start_up
+    end
+end start_up

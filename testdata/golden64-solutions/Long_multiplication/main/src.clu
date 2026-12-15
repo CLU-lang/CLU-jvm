@@ -19,22 +19,22 @@ long_multiply = proc (a, b: string) returns (string)
             p[k] := t // 10
             carry := t / 10
             k := k + 1
-            end
+        end
         while carry > 0 do
             t: int := p[k] + carry
             p[k] := t // 10
             carry := t / 10
             k := k + 1
-            end
         end
+    end
     n: int := na + nb
     while n > 1 cand p[n] = 0 do n := n - 1 end
     out: array[char] := array[char]$[]
     for i: int in int$from_to_by(n, 1, -1) do
         array[char]$addh(out, char$i2c(char$c2i('0') + p[i]))
-        end
+    end
     return (string$ac2s(out))
-    end long_multiply
+end long_multiply
 
 with_commas = proc (s: string) returns (string)
     out: string := ""
@@ -43,9 +43,9 @@ with_commas = proc (s: string) returns (string)
         if k > 0 cand k // 3 = 0 then out := "," || out end
         out := string$c2s(s[i]) || out
         k := k + 1
-        end
+    end
     return (out)
-    end with_commas
+end with_commas
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -61,7 +61,7 @@ start_up = proc ()
     else
         stream$putl(po, "This does NOT agree with 2^128 computed with bigint: "
                         || bigint$unparse(check))
-        end
+    end
     stream$putl(po, "123456789 * 987654321 = " || long_multiply("123456789", "987654321"))
     stream$putl(po, "0 * 12345 = " || long_multiply("0", "12345"))
-    end start_up
+end start_up

@@ -9,11 +9,11 @@ precedence = proc (op: string) returns (int)
     elseif op = "+" cor op = "-" then return (2)
     else return (0)
     end
-    end precedence
+end precedence
 
 right_associative = proc (op: string) returns (bool)
     return (op = "^")
-    end right_associative
+end right_associative
 
 tokens = iter (s: string) yields (string)
     start: int := 1
@@ -21,30 +21,30 @@ tokens = iter (s: string) yields (string)
         if i > string$size(s) cor s[i] = ' ' then
             if i > start then yield (string$substr(s, start, i - start)) end
             start := i + 1
-            end
         end
-    end tokens
+    end
+end tokens
 
 join = proc (a: array[string]) returns (string)
     s: string := ""
     for t: string in array[string]$elements(a) do
         if ~string$empty(s) then s := s || " " end
         s := s || t
-        end
+    end
     return (s)
-    end join
+end join
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := s || " " end
     return (s)
-    end pad
+end pad
 
 step = proc (po: stream, token, action: string, out, ops: array[string])
     line: string := pad(token, 6) || pad(action, 34) || pad(join(out), 26) || join(ops)
     n: int := string$size(line)
     while line[n] = ' ' do n := n - 1 end
     stream$putl(po, string$substr(line, 1, n))
-    end step
+end step
 
 shunting_yard = proc (po: stream, infix: string) returns (string)
     out: array[string] := array[string]$new()
@@ -58,7 +58,7 @@ shunting_yard = proc (po: stream, infix: string) returns (string)
             while array[string]$top(ops) ~= "(" do
                 array[string]$addh(out, array[string]$remh(ops))
                 step(po, t, "pop the stack to the output", out, ops)
-                end
+            end
             array[string]$remh(ops)
             step(po, t, "pop ( and discard it", out, ops)
         elseif precedence(t) > 0 then
@@ -69,21 +69,21 @@ shunting_yard = proc (po: stream, infix: string) returns (string)
                 if precedence(top) = precedence(t) cand right_associative(t) then break end
                 array[string]$addh(out, array[string]$remh(ops))
                 step(po, t, "pop " || top || " to the output", out, ops)
-                end
+            end
             array[string]$addh(ops, t)
             step(po, t, "push " || t || " on the stack", out, ops)
         else
             array[string]$addh(out, t)
             step(po, t, "add " || t || " to the output", out, ops)
-            end
         end
+    end
     while ~array[string]$empty(ops) do
         top: string := array[string]$remh(ops)
         array[string]$addh(out, top)
         step(po, "", "pop " || top || " to the output", out, ops)
-        end
+    end
     return (join(out))
-    end shunting_yard
+end shunting_yard
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -92,4 +92,4 @@ start_up = proc ()
     stream$putl(po, "")
     stream$putl(po, "infix:   " || infix)
     stream$putl(po, "postfix: " || postfix)
-    end start_up
+end start_up

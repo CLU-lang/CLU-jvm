@@ -13,10 +13,10 @@ primes_to = proc (n: int) returns (array[int])
         if ~composite[p] then
             array[int]$addh(ps, p)
             for m: int in int$from_to_by(p * p, n, p) do composite[m] := true end
-            end
         end
+    end
     return (ps)
-    end primes_to
+end primes_to
 
 % Are all prime factors of k substrings of k? (k has no factor below 11.)
 factors_in = proc (k: int, primes: array[int]) returns (bool)
@@ -27,15 +27,15 @@ factors_in = proc (k: int, primes: array[int]) returns (bool)
         if n // p = 0 then
             if string$indexs(int$unparse(p), s) = 0 then return (false) end
             while n // p = 0 do n := n / p end
-            end
         end
+    end
     return (n = 1 cor string$indexs(int$unparse(n), s) > 0)
-    end factors_in
+end factors_in
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     wanted = 20
@@ -51,7 +51,7 @@ start_up = proc ()
             if p * p >= lo + segment then break end
             start: int := int$max(p * p, ((lo + p - 1) / p) * p)
             for m: int in int$from_to_by(start - lo, segment - 1, p) do composite[m] := true end
-            end
+        end
         for i: int in int$from_to(0, segment - 1) do
             k: int := lo + i
             if composite[i] cand k // 2 ~= 0 cand k // 3 ~= 0 cand k // 5 ~= 0 cand k // 7 ~= 0
@@ -60,8 +60,8 @@ start_up = proc ()
                 stream$puts(po, pad(int$unparse(k), 10))
                 if found // 10 = 0 then stream$putl(po, "") end
                 if found = wanted then break end
-                end
             end
-        lo := lo + segment
         end
-    end start_up
+        lo := lo + segment
+    end
+end start_up

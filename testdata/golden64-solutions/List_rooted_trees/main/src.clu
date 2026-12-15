@@ -15,7 +15,7 @@ assemble = proc (g: trees, t: string, sl, pos, rem: int)
     if rem = 0 then
         array[string]$addh(g.list, "(" || t || ")")
         return
-        end
+    end
     if sl > rem then
         sl := rem
         pos := g.offset[sl]
@@ -26,7 +26,7 @@ assemble = proc (g: trees, t: string, sl, pos, rem: int)
     end
     assemble(g, g.list[pos] || t, sl, pos, rem - sl)
     assemble(g, t, sl, pos + 1, rem)
-    end assemble
+end assemble
 
 % The trees of n nodes are list[offset[n] .. offset[n + 1] - 1].
 make = proc (g: trees, n: int)
@@ -34,7 +34,7 @@ make = proc (g: trees, n: int)
     make(g, n - 1)
     assemble(g, "", n - 1, g.offset[n - 1], n - 1)
     g.offset[n + 1] := array[string]$size(g.list)
-    end make
+end make
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -48,10 +48,10 @@ start_up = proc ()
                     int$unparse(g.offset[n + 1] - g.offset[n]))
     for i: int in int$from_to(g.offset[n], g.offset[n + 1] - 1) do
         stream$putl(po, g.list[i])
-        end
+    end
     stream$putl(po, "")
     for k: int in int$from_to(1, 12) do
         stream$putl(po, "Number of " || int$unparse(k) || "-trees: " ||
                         int$unparse(g.offset[k + 1] - g.offset[k]))
-        end
-    end start_up
+    end
+end start_up

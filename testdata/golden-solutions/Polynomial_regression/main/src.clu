@@ -14,49 +14,49 @@ rat = cluster is make, from_int, add, sub, mul, div, equal, is_zero, unparse1
         if b < zero then b := -b end
         while b ~= zero do a, b := b, a // b end
         return (a)
-        end gcd
+    end gcd
 
     make = proc (n, d: bigint) returns (cvt)
         if d < bigint$i2bi(0) then n, d := -n, -d end
         g: bigint := gcd(n, d)
         if g = bigint$i2bi(0) then g := bigint$i2bi(1) end
         return (rep${n: n / g, d: d / g})
-        end make
+    end make
 
     from_int = proc (i: int) returns (cvt)
         return (rep${n: bigint$i2bi(i), d: bigint$i2bi(1)})
-        end from_int
+    end from_int
 
     add = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.d + b.n * a.d, a.d * b.d))
-        end add
+    end add
 
     sub = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.d - b.n * a.d, a.d * b.d))
-        end sub
+    end sub
 
     mul = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.n, a.d * b.d))
-        end mul
+    end mul
 
     div = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.d, a.d * b.n))
-        end div
+    end div
 
     equal = proc (a, b: cvt) returns (bool)
         return (a.n = b.n cand a.d = b.d)
-        end equal
+    end equal
 
     is_zero = proc (a: cvt) returns (bool)
         return (a.n = bigint$i2bi(0))
-        end is_zero
+    end is_zero
 
     % With one decimal place if whole, as a fraction otherwise.
     unparse1 = proc (a: cvt) returns (string)
         if a.d = bigint$i2bi(1) then return (bigint$unparse(a.n) || ".0") end
         return (bigint$unparse(a.n) || "/" || bigint$unparse(a.d))
-        end unparse1
-    end rat
+    end unparse1
+end rat
 
 % The coefficients a[1] + a[2] x + ... of the least squares polynomial.
 polyfit = proc (xs, ys: sequence[int], degree: int) returns (array[rat])
@@ -68,12 +68,12 @@ polyfit = proc (xs, ys: sequence[int], degree: int) returns (array[rat])
             s: int := 0
             for x: int in sequence[int]$elements(xs) do s := s + x ** (i + j) end
             array[rat]$addh(row, rat$from_int(s))
-            end
+        end
         s: int := 0
         for k: int in sequence[int]$indexes(xs) do s := s + xs[k] ** i * ys[k] end
         array[rat]$addh(row, rat$from_int(s))
         array[array[rat]]$addh(m, row)
-        end
+    end
     for c: int in int$from_to(1, n) do
         p: int := c
         while rat$is_zero(m[p][c]) do p := p + 1 end
@@ -84,26 +84,26 @@ polyfit = proc (xs, ys: sequence[int], degree: int) returns (array[rat])
             if r ~= c cand ~rat$is_zero(m[r][c]) then
                 f: rat := m[r][c] / m[c][c]
                 for k: int in int$from_to(c, n + 1) do m[r][k] := m[r][k] - f * m[c][k] end
-                end
             end
         end
+    end
     a: array[rat] := array[rat]$new()
     for i: int in int$from_to(1, n) do array[rat]$addh(a, m[i][n + 1] / m[i][i]) end
     return (a)
-    end polyfit
+end polyfit
 
 eval = proc (a: array[rat], x: int) returns (rat)
     v: rat := rat$from_int(0)
     for i: int in int$from_to_by(array[rat]$high(a), 1, -1) do
         v := v * rat$from_int(x) + a[i]
-        end
+    end
     return (v)
-    end eval
+end eval
 
 pad = proc (s: string, n: int) returns (string)
     while string$size(s) < n do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -114,12 +114,12 @@ start_up = proc ()
     for i: int in int$from_to(2, array[rat]$size(a)) do
         line := line || " + " || rat$unparse1(a[i]) || "x"
         if i > 2 then line := line || "^" || int$unparse(i - 1) end
-        end
+    end
     stream$putl(po, line)
     stream$putl(po, " Input  Approximation")
     stream$putl(po, " x   y     y1")
     for k: int in sequence[int]$indexes(xs) do
         stream$putl(po, pad(int$unparse(xs[k]), 2) || " " || pad(int$unparse(ys[k]), 3) || "  " ||
                         pad(rat$unparse1(eval(a, xs[k])), 5))
-        end
-    end start_up
+    end
+end start_up

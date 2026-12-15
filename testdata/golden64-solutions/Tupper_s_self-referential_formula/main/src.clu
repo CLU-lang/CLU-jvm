@@ -27,11 +27,11 @@ start_up = proc ()
         for r: int in int$from_to(0, 16) do
             if bits // 2 = 1 then rows[r][105 - x] := '#' end
             bits := bits / 2
-            end
         end
+    end
     for row: array[char] in array[array[char]]$elements(rows) do
         n: int := array[char]$high(row)
         while n >= 0 cand row[n] = ' ' do n := n - 1 end
         stream$putl(po, string$substr(string$ac2s(row), 1, n + 1))
-        end
-    end start_up
+    end
+end start_up

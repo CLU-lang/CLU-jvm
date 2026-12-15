@@ -36,14 +36,14 @@ digest = cluster is sha256, ripemd160, pad, hex, string_bytes
             for t: int in int$from_to(0, 15) do
                 i: int := block + 4 * t
                 array[word32]$addh(ws, word32$from_bytes(m[i], m[i + 1], m[i + 2], m[i + 3]))
-                end
+            end
             for t: int in int$from_to(17, 64) do
                 x: word32 := ws[t - 15]
                 y: word32 := ws[t - 2]
                 s0: word32 := xor3(word32$rotr(x, 7), word32$rotr(x, 18), word32$shr(x, 3))
                 s1: word32 := xor3(word32$rotr(y, 17), word32$rotr(y, 19), word32$shr(y, 10))
                 array[word32]$addh(ws, ws[t - 16] + s0 + ws[t - 7] + s1)
-                end
+            end
             v: array[word32] := array[word32]$copy(h)
             for t: int in int$from_to(1, 64) do
                 a: word32 := v[1]
@@ -56,11 +56,11 @@ digest = cluster is sha256, ripemd160, pad, hex, string_bytes
                 for i: int in int$from_to_by(8, 2, -1) do v[i] := v[i - 1] end
                 v[5] := v[5] + t1
                 v[1] := t1 + s0 + maj
-                end
-            for i: int in int$from_to(1, 8) do h[i] := h[i] + v[i] end
             end
+            for i: int in int$from_to(1, 8) do h[i] := h[i] + v[i] end
+        end
         return (word_bytes(h, true))
-        end sha256
+    end sha256
 
     ripemd160 = proc (msg: array[int]) returns (array[int])
         r: sequence[int] := sequence[int]$[
@@ -100,7 +100,7 @@ digest = cluster is sha256, ripemd160, pad, hex, string_bytes
             for t: int in int$from_to(0, 15) do
                 i: int := block + 4 * t
                 array[word32]$addh(x, word32$from_bytes(m[i + 3], m[i + 2], m[i + 1], m[i]))
-                end
+            end
             a: word32 := h[1]
             b: word32 := h[2]
             c: word32 := h[3]
@@ -124,16 +124,16 @@ digest = cluster is sha256, ripemd160, pad, hex, string_bytes
                 d2 := word32$rotl(c2, 10)
                 c2 := b2
                 b2 := t
-                end
+            end
             t: word32 := h[2] + c + d2
             h[2] := h[3] + d + e2
             h[3] := h[4] + e + a2
             h[4] := h[5] + a + b2
             h[5] := h[1] + b + c2
             h[1] := t
-            end
+        end
         return (word_bytes(h, false))
-        end ripemd160
+    end ripemd160
 
     % The nonlinear functions of RIPEMD-160, for step j.
     rf = proc (j: int, x, y, z: word32) returns (word32)
@@ -143,19 +143,19 @@ digest = cluster is sha256, ripemd160, pad, hex, string_bytes
         elseif j < 64 then return ((x & z) | (y & ~z))
         else return (word32$xor(x, y | ~z))
         end
-        end rf
+    end rf
 
     xor3 = proc (x, y, z: word32) returns (word32)
         return (word32$xor(word32$xor(x, y), z))
-        end xor3
+    end xor3
 
     words = proc (texts: sequence[string]) returns (array[word32])
         result: array[word32] := array[word32]$new()
         for s: string in sequence[string]$elements(texts) do
             array[word32]$addh(result, word32$parse(s))
-            end
+        end
         return (result)
-        end words
+    end words
 
     % The bytes of the words, each word big-endian or little-endian.
     word_bytes = proc (ws: array[word32], big_endian: bool) returns (array[int])
@@ -165,10 +165,10 @@ digest = cluster is sha256, ripemd160, pad, hex, string_bytes
                 if big_endian then array[int]$addh(out, word32$byte(x, 3 - k))
                 else array[int]$addh(out, word32$byte(x, k))
                 end
-                end
             end
+        end
         return (out)
-        end word_bytes
+    end word_bytes
 
     pad = proc (msg: array[int], big_endian: bool) returns (array[int])
         m: array[int] := array[int]$copy(msg)
@@ -179,12 +179,12 @@ digest = cluster is sha256, ripemd160, pad, hex, string_bytes
         len: array[int] := array[int]$new()
         for k: int in int$from_to(0, 7) do
             if k < 4 then array[int]$addh(len, (bits / 256 ** k) // 256) else array[int]$addh(len, 0) end
-            end
+        end
         for k: int in int$from_to(1, 8) do
             if big_endian then array[int]$addh(m, len[9 - k]) else array[int]$addh(m, len[k]) end
-            end
+        end
         return (m)
-        end pad
+    end pad
 
     hex = proc (b: array[int]) returns (string)
         digits: string := "0123456789abcdef"
@@ -192,14 +192,14 @@ digest = cluster is sha256, ripemd160, pad, hex, string_bytes
         for x: int in array[int]$elements(b) do
             array[char]$addh(s, digits[x / 16 + 1])
             array[char]$addh(s, digits[x // 16 + 1])
-            end
+        end
         return (string$ac2s(s))
-        end hex
+    end hex
 
     string_bytes = proc (s: string) returns (array[int])
         b: array[int] := array[int]$new()
         for c: char in string$chars(s) do array[int]$addh(b, char$c2i(c)) end
         return (b)
-        end string_bytes
+    end string_bytes
 
-    end digest
+end digest

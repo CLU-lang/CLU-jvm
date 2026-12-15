@@ -18,10 +18,10 @@ fits = proc (pegs: array[int], h: int) returns (bool)
         b: int := l[2]
         if (a = h cand b < h) cor (b = h cand a < h) then
             if int$abs(pegs[a] - pegs[b]) = 1 then return (false) end
-            end
         end
+    end
     return (true)
-    end fits
+end fits
 
 place = proc (pegs: array[int], used: array[bool], h: int) returns (bool)
     if h > 8 then return (true) end
@@ -31,10 +31,10 @@ place = proc (pegs: array[int], used: array[bool], h: int) returns (bool)
             used[p] := true
             if fits(pegs, h) cand place(pegs, used, h + 1) then return (true) end
             used[p] := false
-            end
         end
+    end
     return (false)
-    end place
+end place
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -51,4 +51,4 @@ start_up = proc ()
     stream$putl(po, "      \\ | X | /")
     stream$putl(po, "       \\|/ \\|/")
     stream$putl(po, "        " || d[7] || "   " || d[8])
-    end start_up
+end start_up

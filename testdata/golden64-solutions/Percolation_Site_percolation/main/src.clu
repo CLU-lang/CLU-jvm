@@ -16,15 +16,15 @@ random = cluster is create, next_below
 
     create = proc (seed: int) returns (cvt)
         return (rep${seed: seed})
-        end create
+    end create
 
     next_below = proc (g: cvt, n: int) returns (int)
         s: int := 16807 * (g.seed // 127773) - 2836 * (g.seed / 127773)
         if s <= 0 then s := s + 2147483647 end
         g.seed := s
         return (s // n)
-        end next_below
-    end random
+    end next_below
+end random
 
 % cell values: 0 empty, 1 filled, 2 reached by the fluid
 grid = array[array[int]]
@@ -37,11 +37,11 @@ make_grid = proc (g: random, tenths: int) returns (grid)
             if random$next_below(g, 10) < tenths then array[int]$addh(row, 1)
             else array[int]$addh(row, 0)
             end
-            end
-        grid$addh(cells, row)
         end
+        grid$addh(cells, row)
+    end
     return (cells)
-    end make_grid
+end make_grid
 
 % Floods from the top row; returns whether the bottom row is reached.
 percolates = proc (cells: grid) returns (bool)
@@ -50,8 +50,8 @@ percolates = proc (cells: grid) returns (bool)
         if cells[1][c] = 1 then
             cells[1][c] := 2
             array[int]$addh(stack, 100 + c)
-            end
         end
+    end
     through: bool := false
     while ~array[int]$empty(stack) do
         x: int := array[int]$remh(stack)
@@ -69,11 +69,11 @@ percolates = proc (cells: grid) returns (bool)
             if nr >= 1 cand nr <= size cand nc >= 1 cand nc <= size cand cells[nr][nc] = 1 then
                 cells[nr][nc] := 2
                 array[int]$addh(stack, nr * 100 + nc)
-                end
             end
         end
+    end
     return (through)
-    end percolates
+end percolates
 
 start_up = proc ()
     tests = 1000
@@ -88,9 +88,9 @@ start_up = proc ()
             elseif x = 1 then line := line || " ."
             else line := line || "  "
             end
-            end
-        stream$putl(po, line)
         end
+        stream$putl(po, line)
+    end
     stream$putl(po, "")
     stream$putl(po, "Proportion of " || int$unparse(tests) ||
                     " tests that percolate through the grid:")
@@ -98,12 +98,12 @@ start_up = proc ()
         count: int := 0
         for t: int in int$from_to(1, tests) do
             if percolates(make_grid(g, tenths)) then count := count + 1 end
-            end
+        end
         frac: string := int$unparse(count * 10000 / tests + 10000)
         whole: string := "0"
         if count = tests then whole := "1" end
         p: string := "0." || int$unparse(tenths)
         if tenths = 10 then p := "1.0" end
         stream$putl(po, " p = " || p || ": " || whole || "." || string$rest(frac, 2))
-        end
-    end start_up
+    end
+end start_up

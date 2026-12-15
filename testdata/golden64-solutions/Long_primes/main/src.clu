@@ -8,7 +8,7 @@
 mulmod = proc (a, b, m: int) returns (int)
     high: int := (a * (b / 1024)) // m
     return ((high * 1024 + a * (b // 1024)) // m)
-    end mulmod
+end mulmod
 
 powmod = proc (b, e, m: int) returns (int)
     r: int := 1 // m
@@ -17,9 +17,9 @@ powmod = proc (b, e, m: int) returns (int)
         if e // 2 = 1 then r := mulmod(r, b, m) end
         b := mulmod(b, b, m)
         e := e / 2
-        end
+    end
     return (r)
-    end powmod
+end powmod
 
 is_long = proc (p: int) returns (bool)
     if p = 2 cor p = 5 then return (false) end
@@ -29,20 +29,20 @@ is_long = proc (p: int) returns (bool)
         if n // q = 0 then
             if powmod(10, (p - 1) / q, p) = 1 then return (false) end
             while n // q = 0 do n := n / q end
-            end
+        end
         q := q + 1
         if q * q > n cand n > 1 then
             if powmod(10, (p - 1) / n, p) = 1 then return (false) end
             break
-            end
         end
+    end
     return (true)
-    end is_long
+end is_long
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     limit = 64000
@@ -51,19 +51,19 @@ start_up = proc ()
     for p: int in int$from_to(2, limit) do
         if ~composite[p] cand p <= limit / p then
             for m: int in int$from_to_by(p * p, limit, p) do composite[m] := true end
-            end
         end
+    end
     long: array[int] := array[int]$new()
     for p: int in int$from_to(2, limit) do
         if ~composite[p] cand is_long(p) then array[int]$addh(long, p) end
-        end
+    end
     stream$putl(po, "The long primes up to 500 are:")
     s: string := "["
     for p: int in array[int]$elements(long) do
         if p > 500 then break end
         if s ~= "[" then s := s || ", " end
         s := s || int$unparse(p)
-        end
+    end
     stream$putl(po, s || "]")
     stream$putl(po, "")
     stream$putl(po, "The number of long primes up to:")
@@ -72,8 +72,8 @@ start_up = proc ()
         count: int := 0
         for p: int in array[int]$elements(long) do
             if p <= bound then count := count + 1 end
-            end
+        end
         stream$putl(po, pad(int$unparse(bound), 7) || " is " || int$unparse(count))
         bound := bound * 2
-        end
-    end start_up
+    end
+end start_up

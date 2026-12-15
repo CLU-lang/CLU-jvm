@@ -16,13 +16,13 @@ divisors = proc (n: int) returns (array[int])
         if n // i = 0 then
             array[int]$addh(small, i)
             if i * i ~= n then array[int]$addl(large, n / i) end
-            end
-        i := i + 1
         end
+        i := i + 1
+    end
     for d: int in array[int]$elements(large) do array[int]$addh(small, d) end
     array[int]$set_low(small, 1)
     return (small)
-    end divisors
+end divisors
 
 % Can the divisors d[1..j] be added to the two buckets (with room left
 % room1 and room2) so that both are filled?
@@ -33,9 +33,9 @@ fill = proc (d: array[int], j, room1, room2: int) returns (bool)
     % trying the second bucket while it is as empty as the first is useless
     if room1 ~= room2 cand x <= room2 cand fill(d, j - 1, room1, room2 - x) then
         return (true)
-        end
+    end
     return (false)
-    end fill
+end fill
 
 % Whether n is a Zumkeller number, given the sum of its divisors.
 zumkeller_sum = proc (n, sum: int) returns (bool)
@@ -46,19 +46,19 @@ zumkeller_sum = proc (n, sum: int) returns (bool)
     if n > half then return (false) end
     d: array[int] := divisors(n)
     return (fill(d, array[int]$size(d), half, half))
-    end zumkeller_sum
+end zumkeller_sum
 
 is_zumkeller = proc (n: int) returns (bool)
     sum: int := 0
     for d: int in array[int]$elements(divisors(n)) do sum := sum + d end
     return (zumkeller_sum(n, sum))
-    end is_zumkeller
+end is_zumkeller
 
 pad = proc (n, width: int) returns (string)
     s: string := int$unparse(n)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     limit = 1400000
@@ -72,8 +72,8 @@ start_up = proc ()
             count := count + 1
             stream$puts(po, pad(n, 3) || "  ")
             if count // 20 = 0 then stream$putl(po, "") end
-            end
         end
+    end
     stream$putl(po, "")
     stream$putl(po, "First 40 odd Zumkeller numbers:")
     count := 0
@@ -84,8 +84,8 @@ start_up = proc ()
             count := count + 1
             stream$puts(po, pad(n, 6))
             if count // 10 = 0 then stream$putl(po, "") end
-            end
         end
+    end
     stream$putl(po, "")
     stream$putl(po, "First 40 odd Zumkeller numbers that do not end in a 5:")
     % sum[(m + 1) / 2] is the sum of the divisors of the odd number m
@@ -93,8 +93,8 @@ start_up = proc ()
     for d: int in int$from_to_by(1, limit - 1, 2) do
         for m: int in int$from_to_by(d, limit - 1, 2 * d) do
             sum[(m + 1) / 2] := sum[(m + 1) / 2] + d
-            end
         end
+    end
     count := 0
     n := -1
     while count < 40 do
@@ -103,6 +103,6 @@ start_up = proc ()
             count := count + 1
             stream$puts(po, pad(n, 8))
             if count // 10 = 0 then stream$putl(po, "") end
-            end
         end
-    end start_up
+    end
+end start_up

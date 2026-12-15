@@ -14,7 +14,7 @@ reduce = proc (x, two, m: big) returns (big)
     while x > m do x := x / two + x // two end
     if x = m then return (big$i2bi(0)) end
     return (x)
-    end reduce
+end reduce
 
 is_prime = proc (n: int) returns (bool)
     if n < 2 then return (false) end
@@ -22,9 +22,9 @@ is_prime = proc (n: int) returns (bool)
     while d * d <= n do
         if n // d = 0 then return (false) end
         d := d + 1
-        end
+    end
     return (true)
-    end is_prime
+end is_prime
 
 mersenne_prime = proc (p: int) returns (bool)
     if p = 2 then return (true) end
@@ -33,9 +33,9 @@ mersenne_prime = proc (p: int) returns (bool)
     s: big := big$i2bi(4)
     for k: int in int$from_to(1, p - 2) do
         s := reduce(s * s + m - big$i2bi(2), two, m)
-        end
+    end
     return (s = big$i2bi(0))
-    end mersenne_prime
+end mersenne_prime
 
 start_up = proc ()
     limit = 300
@@ -43,6 +43,6 @@ start_up = proc ()
     stream$puts(po, "Mersenne primes with exponents up to " || int$unparse(limit) || ":")
     for p: int in int$from_to(2, limit) do
         if is_prime(p) cand mersenne_prime(p) then stream$puts(po, " M" || int$unparse(p)) end
-        end
+    end
     stream$putl(po, "")
-    end start_up
+end start_up

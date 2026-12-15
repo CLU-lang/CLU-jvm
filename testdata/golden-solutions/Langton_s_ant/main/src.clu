@@ -10,7 +10,7 @@ start_up = proc ()
     plane: array[array[bool]] := array[array[bool]]$predict(0, size)
     for y: int in int$from_to(0, size - 1) do
         array[array[bool]]$addh(plane, array[bool]$fill(0, size, false))
-        end
+    end
     array[array[bool]]$set_low(plane, 0)
     x: int := size / 2
     y: int := size / 2
@@ -22,12 +22,12 @@ start_up = proc ()
             dx, dy := dy, -dx     % black: turn left
         else
             dx, dy := -dy, dx     % white: turn right
-            end
+        end
         plane[y][x] := ~plane[y][x]
         x := x + dx
         y := y + dy
         steps := steps + 1
-        end
+    end
     stream$putl(po, "The ant left the plane after " || int$unparse(steps) || " steps.")
     stream$putl(po, "")
     top: int := size
@@ -41,14 +41,14 @@ start_up = proc ()
                 bottom := int$max(bottom, r)
                 left := int$min(left, c)
                 right := int$max(right, c)
-                end
             end
         end
+    end
     for r: int in int$from_to(top, bottom) do
         line: array[char] := array[char]$[]
         for c: int in int$from_to(left, right) do
             if plane[r][c] then array[char]$addh(line, '#') else array[char]$addh(line, '.') end
-            end
-        stream$putl(po, string$ac2s(line))
         end
-    end start_up
+        stream$putl(po, string$ac2s(line))
+    end
+end start_up

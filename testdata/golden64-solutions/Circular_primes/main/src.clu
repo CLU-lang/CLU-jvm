@@ -1,0 +1,238 @@
+% Rosetta Code: Circular primes
+% https://rosettacode.org/wiki/Circular_primes
+% The first 19 circular primes come from a sieve up to 1,000,000: a prime
+% counts if all its rotations are prime and it is the least of them.
+% The next ones are repunits R(p), p prime. A prime factor q of R(p),
+% p > 5, satisfies q = 1 (mod 2p) and 10^p = 1 (mod q), which rules out
+% most p cheaply. The others get the Miller-Rabin test for the bases 2,
+% 3, 5 and 7 (probably prime), with Montgomery multiplication on numbers
+% in digits of 15 bits, so that every product fits in an int. Output as
+% in the C solution, without the stretch goal.
+
+limbs = array[int]   % digits of 15 bits, least significant at 0
+
+mont = record[n: limbs,   % the odd modulus
+              s: int,     % its number of digits
+              ninv: int,  % -1 / n mod 2^15
+              one: limbs] % 2^(15s) mod n: 1 in Montgomery form
+
+w = 32768   % 2^15
+
+% Whether a >= b, both with s digits.
+at_least = proc (a, b: limbs, s: int) returns (bool)
+    for i: int in int$from_to_by(s - 1, 0, -1) do
+        if a[i] ~= b[i] then return (a[i] > b[i]) end
+    end
+    return (true)
+end at_least
+
+% a := a - b, for a >= b.
+subtract = proc (a, b: limbs, s: int)
+    borrow: int := 0
+    for i: int in int$from_to(0, s - 1) do
+        x: int := a[i] - b[i] - borrow
+        if x < 0 then
+            a[i] := x + w
+            borrow := 1
+        else
+            a[i] := x
+            borrow := 0
+        end
+    end
+end subtract
+
+% k * a mod n, for a < n and a small k > 0.
+times_small = proc (c: mont, a: limbs, k: int) returns (limbs)
+    s: int := c.s
+    r: limbs := limbs$fill(0, s + 1, 0)
+    carry: int := 0
+    for i: int in int$from_to(0, s - 1) do
+        x: int := a[i] * k + carry
+        r[i] := x // w
+        carry := x / w
+    end
+    r[s] := carry
+    n: limbs := c.n
+    while r[s] > 0 cor at_least(r, n, s) do   % subtract n from s + 1 digits
+        borrow: int := 0
+        for i: int in int$from_to(0, s - 1) do
+            x: int := r[i] - n[i] - borrow
+            if x < 0 then
+                r[i] := x + w
+                borrow := 1
+            else
+                r[i] := x
+                borrow := 0
+            end
+        end
+        r[s] := r[s] - borrow
+    end
+    limbs$remh(r)
+    return (r)
+end times_small
+
+% a * b / 2^(15s) mod n (Montgomery product, the CIOS method).
+product = proc (c: mont, a, b: limbs) returns (limbs)
+    s: int := c.s
+    n: limbs := c.n
+    t: limbs := limbs$fill(0, s + 2, 0)
+    for i: int in int$from_to(0, s - 1) do
+        bi: int := b[i]
+        carry: int := 0
+        for j: int in int$from_to(0, s - 1) do
+            x: int := t[j] + a[j] * bi + carry
+            t[j] := x // w
+            carry := x / w
+        end
+        x: int := t[s] + carry
+        t[s] := x // w
+        t[s + 1] := x / w
+        m: int := t[0] * c.ninv // w
+        carry := (t[0] + m * n[0]) / w
+        for j: int in int$from_to(1, s - 1) do
+            y: int := t[j] + m * n[j] + carry
+            t[j - 1] := y // w
+            carry := y / w
+        end
+        x := t[s] + carry
+        t[s - 1] := x // w
+        t[s] := t[s + 1] + x / w
+    end
+    if t[s] > 0 cor at_least(t, n, s) then subtract(t, n, s) end
+    limbs$trim(t, 0, s)
+    return (t)
+end product
+
+make_mont = proc (n: limbs) returns (mont)
+    s: int := limbs$size(n)
+    inv: int := 1   % n[0] * inv = 1 mod 2^15, by Newton's iteration
+    for i: int in int$from_to(1, 4) do
+        inv := inv * (2 - n[0] * inv // w) // w
+    end
+    one: limbs := limbs$fill(0, s, 0)
+    one[0] := 1
+    for i: int in int$from_to(1, 15 * s) do one := times_small(mont${n: n, s: s, ninv: 0, one: one}, one, 2) end
+    return (mont${n: n, s: s, ninv: (w - inv) // w, one: one})
+end make_mont
+
+% Whether the odd n > 7 is probably prime.
+probable_prime = proc (n: limbs) returns (bool)
+    c: mont := make_mont(n)
+    s: int := c.s
+    minus_one: limbs := limbs$copy(n)   % n - 1 in Montgomery form: n - one
+    subtract(minus_one, c.one, s)
+    d: limbs := limbs$copy(n)           % n - 1, as n is odd
+    d[0] := d[0] - 1
+    zeros: int := 0
+    while (d[zeros / 15] / 2 ** (zeros // 15)) // 2 = 0 do zeros := zeros + 1 end
+    top: int := 15 * s - 1
+    while (d[top / 15] / 2 ** (top // 15)) // 2 = 0 do top := top - 1 end
+    for a: int in int$from_to(2, 7) do
+        if a ~= 4 cand a ~= 6 then
+            am: limbs := times_small(c, c.one, a)   % a in Montgomery form
+            x: limbs := am
+            for k: int in int$from_to_by(top - 1, zeros, -1) do
+                x := product(c, x, x)
+                if (d[k / 15] / 2 ** (k // 15)) // 2 = 1 then x := times_small(c, x, a) end
+            end
+            if ~(limbs$similar(x, c.one) cor limbs$similar(x, minus_one)) then
+                composite: bool := true
+                for i: int in int$from_to(1, zeros - 1) do
+                    x := product(c, x, x)
+                    if limbs$similar(x, minus_one) then
+                        composite := false
+                        break
+                    end
+                end
+                if composite then return (false) end
+            end
+        end
+    end
+    return (true)
+end probable_prime
+
+% The repunit R(p).
+repunit = proc (p: int) returns (limbs)
+    r: limbs := limbs$[0: 0]
+    for i: int in int$from_to(1, p) do
+        carry: int := 1
+        for j: int in limbs$indexes(r) do
+            x: int := r[j] * 10 + carry
+            r[j] := x // w
+            carry := x / w
+        end
+        if carry > 0 then limbs$addh(r, carry) end
+    end
+    return (r)
+end repunit
+
+% b ** e mod m, for m < 46341.
+power_mod = proc (b, e, m: int) returns (int)
+    r: int := 1
+    b := b // m
+    while e > 0 do
+        if e // 2 = 1 then r := r * b // m end
+        b := b * b // m
+        e := e / 2
+    end
+    return (r)
+end power_mod
+
+% Whether R(p), p > 5 prime, has a prime factor below 46341.
+small_factor = proc (p: int, prime: array[bool]) returns (bool)
+    for q: int in int$from_to_by(2 * p + 1, 46340, 2 * p) do
+        if prime[q] cand power_mod(10, p, q) = 1 then return (true) end
+    end
+    return (false)
+end small_factor
+
+start_up = proc ()
+    limit = 1000000
+    po: stream := stream$primary_output()
+    prime: array[bool] := array[bool]$fill(0, limit, true)
+    prime[0] := false
+    prime[1] := false
+    for i: int in int$from_to(2, 999) do
+        if prime[i] then
+            for m: int in int$from_to_by(i * i, limit - 1, i) do prime[m] := false end
+        end
+    end
+    stream$putl(po, "First 19 circular primes:")
+    line: string := ""
+    found: int := 0
+    for p: int in int$from_to(2, limit - 1) do
+        if found = 19 then break end
+        if prime[p] then
+            digits: int := string$size(int$unparse(p))
+            place: int := 10 ** (digits - 1)
+            circular: bool := true
+            r: int := p
+            for i: int in int$from_to(1, digits - 1) do
+                r := r // 10 * place + r / 10   % rotate right by one digit
+                if r < p cor ~prime[r] then
+                    circular := false
+                    break
+                end
+            end
+            if circular then
+                if found > 0 then line := line || ", " end
+                line := line || int$unparse(p)
+                found := found + 1
+            end
+        end
+    end
+    stream$putl(po, line)
+    stream$putl(po, "Next 4 circular primes:")
+    line := ""
+    found := 0
+    p: int := 6   % R(2) = 11 is among the first 19, R(3) and R(5) are not prime
+    while found < 4 do
+        p := p + 1
+        if prime[p] cand ~small_factor(p, prime) cand probable_prime(repunit(p)) then
+            if found > 0 then line := line || ", " end
+            line := line || "R(" || int$unparse(p) || ")"
+            found := found + 1
+        end
+    end
+    stream$putl(po, line)
+end start_up

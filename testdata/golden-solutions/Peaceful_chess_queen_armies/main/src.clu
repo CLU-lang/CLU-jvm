@@ -27,17 +27,17 @@ peaceful = cluster is create, place, show
                         if i < 0 cor i >= w cor j < 0 cor j >= w then break end
                         array[int]$addh(a, i * w + j)
                         l := l + 1
-                        end
                     end
                 end
-            array[array[int]]$addh(attacks, a)
             end
+            array[array[int]]$addh(attacks, a)
+        end
         return (rep${w: w, attacks: attacks, board: array[int]$fill(0, w * w, 0)})
-        end create
+    end create
 
     place = proc (q: cvt, nq: int) returns (bool)
         return (place_from(q, nq, 0, 0, q.w * q.w))
-        end place
+    end place
 
     place_from = proc (q: rep, nq, depth, pos, available: int) returns (bool)
         if depth = nq then return (true) end
@@ -47,19 +47,19 @@ peaceful = cluster is create, place, show
                 if q.board[v] >= 0 then
                     if q.board[v] = 0 then attacked := attacked + 1 end
                     q.board[v] := q.board[v] + 1
-                    end
                 end
+            end
             if available - attacked >= nq then
                 q.board[p] := -1 - q.board[p]
                 if place_from(q, nq, depth + 1, p + 1, available - attacked) then return (true) end
                 q.board[p] := -1 - q.board[p]
-                end
+            end
             for v: int in array[int]$elements(q.attacks[p]) do
                 if q.board[v] > 0 then q.board[v] := q.board[v] - 1 end
-                end
             end
+        end
         return (false)
-        end place_from
+    end place_from
 
     show = proc (q: cvt, nq: int, po: stream)
         black: int := 0
@@ -74,10 +74,10 @@ peaceful = cluster is create, place, show
             elseif (i / w + i // w) // 2 ~= 0 then stream$puts(po, "o ")
             else stream$puts(po, ". ")
             end
-            end
+        end
         stream$putl(po, "")
-        end show
-    end peaceful
+    end show
+end peaceful
 
 make_board = proc (po: stream, w, nq: int) returns (bool)
     stream$puts(po, "\nSize " || int$unparse(w) || " board, " || int$unparse(nq) || " queens:")
@@ -85,10 +85,10 @@ make_board = proc (po: stream, w, nq: int) returns (bool)
     if peaceful$place(q, nq) then
         peaceful$show(q, nq, po)
         return (true)
-        end
+    end
     stream$putl(po, " No solution.")
     return (false)
-    end make_board
+end make_board
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -96,5 +96,5 @@ start_up = proc ()
     for size: int in int$from_to(8, 9) do
         nq: int := size
         while make_board(po, size, nq) do nq := nq + 1 end
-        end
-    end start_up
+    end
+end start_up

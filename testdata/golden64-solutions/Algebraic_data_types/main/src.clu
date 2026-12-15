@@ -15,11 +15,11 @@ rbtree = cluster [t: type] is empty, insert, unparse
 
     empty = proc () returns (cvt)
         return (rep$make_empty(nil))
-        end empty
+    end empty
 
     make = proc (c: char, l: rbtree[t], v: t, r: rbtree[t]) returns (rbtree[t])
         return (up(rep$make_node(node${color: c, left: l, value: v, right: r})))
-        end make
+    end make
 
     % The node of a red tree.
     red = proc (x: rbtree[t]) returns (node) signals (not_red)
@@ -27,9 +27,9 @@ rbtree = cluster [t: type] is empty, insert, unparse
             tag node (n: node):
                 if n.color = 'R' then return (n) end
             others:
-            end
+        end
         signal not_red
-        end red
+    end red
 
     % A black node with a red child that has a red child becomes a red
     % node with two black children; otherwise the node is made as it is.
@@ -40,28 +40,28 @@ rbtree = cluster [t: type] is empty, insert, unparse
                 b: node := red(a.left)
                 return (make('R', make('B', b.left, b.value, b.right), a.value,
                              make('B', a.right, v, r)))
-                end except when not_red: end
+            end except when not_red: end
             begin
                 a: node := red(l)
                 b: node := red(a.right)
                 return (make('R', make('B', a.left, a.value, b.left), b.value,
                              make('B', b.right, v, r)))
-                end except when not_red: end
+            end except when not_red: end
             begin
                 a: node := red(r)
                 b: node := red(a.left)
                 return (make('R', make('B', l, v, b.left), b.value,
                              make('B', b.right, a.value, a.right)))
-                end except when not_red: end
+            end except when not_red: end
             begin
                 a: node := red(r)
                 b: node := red(a.right)
                 return (make('R', make('B', l, v, a.left), a.value,
                              make('B', b.left, b.value, b.right)))
-                end except when not_red: end
-            end
+            end except when not_red: end
+        end
         return (make(c, l, v, r))
-        end balance
+    end balance
 
     ins = proc (x: rbtree[t], v: t) returns (rbtree[t])
         tagcase down(x)
@@ -75,8 +75,8 @@ rbtree = cluster [t: type] is empty, insert, unparse
                 else
                     return (x)
                 end
-            end
-        end ins
+        end
+    end ins
 
     % The tree with v added; the root is always black.
     insert = proc (x: cvt, v: t) returns (cvt)
@@ -84,8 +84,8 @@ rbtree = cluster [t: type] is empty, insert, unparse
             tag empty: return (rep$make_empty(nil))
             tag node (n: node):
                 return (down(make('B', n.left, n.value, n.right)))
-            end
-        end insert
+        end
+    end insert
 
     unparse = proc (x: cvt) returns (string)
         tagcase x
@@ -93,16 +93,16 @@ rbtree = cluster [t: type] is empty, insert, unparse
             tag node (n: node):
                 return ("T[" || string$c2s(n.color) || ", " || unparse(n.left) || ", " ||
                         t$unparse(n.value) || ", " || unparse(n.right) || "]")
-            end
-        end unparse
+        end
+    end unparse
 
-    end rbtree
+end rbtree
 
 start_up = proc ()
     po: stream := stream$primary_output()
     tree: rbtree[int] := rbtree[int]$empty()
     for i: int in int$from_to(1, 16) do
         tree := rbtree[int]$insert(tree, i)
-        end
+    end
     stream$putl(po, rbtree[int]$unparse(tree))
-    end start_up
+end start_up

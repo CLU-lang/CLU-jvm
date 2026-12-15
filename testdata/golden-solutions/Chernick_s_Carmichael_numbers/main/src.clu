@@ -1,0 +1,64 @@
+% Rosetta Code: Chernick's Carmichael numbers
+% https://rosettacode.org/wiki/Chernick%27s_Carmichael_numbers
+% For n = 3 .. 9 the least m (a multiple of 2^(n-4) for n > 4) for which
+% all factors 6m + 1, 12m + 1 and 2^k * 9m + 1 (k = 1 .. n - 2) are
+% prime. The factors stay below 2^31 and are tested by trial division by
+% the primes below 46341; the product is a bigint. Output as in the Java
+% solution; the optional a(10), with m = 3,208,386,195,840, is left out.
+
+big = bigint
+
+% Whether 1 < f < 2^31 is prime; primes holds the primes below 46341.
+is_prime = proc (f: int, primes: array[int]) returns (bool)
+    for p: int in array[int]$elements(primes) do
+        if p > f / p then return (true) end
+        if f // p = 0 then return (f = p) end
+    end
+    return (true)
+end is_prime
+
+% The factors of U(n, m).
+factors = proc (n, m: int) returns (array[int])
+    fs: array[int] := array[int]$[6 * m + 1, 12 * m + 1]
+    for k: int in int$from_to(1, n - 2) do array[int]$addh(fs, 2 ** k * 9 * m + 1) end
+    return (fs)
+end factors
+
+start_up = proc ()
+    root = 46340
+    po: stream := stream$primary_output()
+    sieve: array[bool] := array[bool]$fill(0, root + 1, true)
+    primes: array[int] := array[int]$new()
+    for p: int in int$from_to(2, root) do
+        if sieve[p] then
+            array[int]$addh(primes, p)
+            for q: int in int$from_to_by(p * p, root, p) do sieve[q] := false end
+        end
+    end
+    for n: int in int$from_to(3, 9) do
+        step: int := 1
+        if n > 4 then step := 2 ** (n - 4) end
+        m: int := 0
+        fs: array[int]
+        while true do
+            m := m + step
+            fs := factors(n, m)
+            all: bool := true
+            for f: int in array[int]$elements(fs) do
+                if ~is_prime(f, primes) then
+                    all := false
+                    break
+                end
+            end
+            if all then break end
+        end
+        line: string := "U(" || int$unparse(n) || ", " || int$unparse(m) || ") = "
+        product: big := big$i2bi(1)
+        for i: int in array[int]$indexes(fs) do
+            if i > 1 then line := line || " * " end
+            line := line || int$unparse(fs[i])
+            product := product * big$i2bi(fs[i])
+        end
+        stream$putl(po, line || " = " || big$unparse(product) || " ")
+    end
+end start_up

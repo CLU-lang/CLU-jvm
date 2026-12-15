@@ -1,0 +1,139 @@
+% Rosetta Code: Erdos-Woods numbers
+% https://rosettacode.org/wiki/Erd%C5%91s%E2%80%93Woods_numbers
+% The search of the Wren solution (after a Python program on Code Golf):
+% every prime below k is given to the left end a, to the right end a + k
+% or to neither, and the numbers a + i in between are taken in turn, each
+% needing a prime factor in common with one end. A partial assignment is
+% three sets of primes, as bits of an int (30 primes below 116). Each
+% complete assignment fixes a by the Chinese remainder theorem; the least
+% a is the answer. Output as in the Wren solution.
+
+big = bigint
+
+% x^-1 mod m, for x and m coprime.
+inverse = proc (x, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    r0: big := big$mod(x, m)
+    r1: big := m
+    s0: big := big$i2bi(1)
+    s1: big := zero
+    while r1 ~= zero do
+        q: big := r0 / r1
+        t: big := r0 - q * r1
+        r0 := r1
+        r1 := t
+        t := s0 - q * s1
+        s0 := s1
+        s1 := t
+    end
+    return (big$mod(s0, m))
+end inverse
+
+% The least a for which k is an Erdos-Woods number; none if there is none.
+least_start = proc (k: int) returns (big) signals (none)
+    primes: array[int] := array[int]$new()
+    for p: int in int$from_to(2, k - 1) do
+        prime: bool := true
+        for q: int in array[int]$elements(primes) do
+            if p // q = 0 then
+                prime := false
+                break
+            end
+        end
+        if prime then array[int]$addh(primes, p) end
+    end
+    np: int := array[int]$size(primes)
+    divs: array[int] := array[int]$fill(0, k, 0)   % divs[a]: bit j set if primes[j + 1] divides a
+    for a: int in int$from_to(0, k - 1) do
+        for j: int in array[int]$indexes(primes) do
+            if a // primes[j] = 0 then divs[a] := i_set1(divs[a], j - 1, true) end
+        end
+    end
+    % the inner numbers, by decreasing lowest prime of a + i or a + k - i;
+    % stable, so equal ones stay in increasing order
+    order: array[int] := array[int]$new()
+    for i: int in int$from_to(1, k - 1) do array[int]$addh(order, i) end
+    key: array[int] := array[int]$fill(1, k - 1, -1)
+    for i: int in int$from_to(1, k - 1) do
+        both: int := i_or(divs[i], divs[k - i])
+        if both ~= 0 then key[i] := i_last1(both) end
+    end
+    for i: int in int$from_to(2, k - 1) do   % insertion sort, stable
+        x: int := order[i]
+        j: int := i - 1
+        while j >= 1 cand key[order[j]] < key[x] do
+            order[j + 1] := order[j]
+            j := j - 1
+        end
+        order[j + 1] := x
+    end
+    left: array[int] := array[int]$[0]
+    right: array[int] := array[int]$[0]
+    rest: array[int] := array[int]$[i_shift(1, np) - 1]
+    for i: int in array[int]$elements(order) do
+        f: int := divs[i]
+        g: int := divs[k - i]
+        nl: array[int] := array[int]$new()
+        nr: array[int] := array[int]$new()
+        ns: array[int] := array[int]$new()
+        for m: int in array[int]$indexes(left) do
+            if i_and(f, left[m]) ~= 0 cor i_and(g, right[m]) ~= 0 then
+                array[int]$addh(nl, left[m])
+                array[int]$addh(nr, right[m])
+                array[int]$addh(ns, rest[m])
+            else
+                for b: int in int$from_to(0, np - 1) do
+                    if i_get1(i_and(f, rest[m]), b) then
+                        array[int]$addh(nl, i_set1(left[m], b, true))
+                        array[int]$addh(nr, right[m])
+                        array[int]$addh(ns, i_set1(rest[m], b, false))
+                    end
+                end
+                for b: int in int$from_to(0, np - 1) do
+                    if i_get1(i_and(g, rest[m]), b) then
+                        array[int]$addh(nl, left[m])
+                        array[int]$addh(nr, i_set1(right[m], b, true))
+                        array[int]$addh(ns, i_set1(rest[m], b, false))
+                    end
+                end
+            end
+        end
+        left := nl
+        right := nr
+        rest := ns
+    end
+    if array[int]$empty(left) then signal none end
+    bk: big := big$i2bi(k)
+    best: big
+    first: bool := true
+    for m: int in array[int]$indexes(left) do
+        x: big := big$i2bi(1)
+        y: big := big$i2bi(1)
+        for j: int in array[int]$indexes(primes) do
+            if i_get1(left[m], j - 1) then x := x * big$i2bi(primes[j]) end
+            if i_get1(right[m], j - 1) then y := y * big$i2bi(primes[j]) end
+        end
+        a: big := big$mod(inverse(x, y) * bk, y) * x - bk
+        if first cor a < best then
+            best := a
+            first := false
+        end
+    end
+    return (best)
+end least_start
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "The first 20 Erdos-Woods numbers and their minimum interval start values are:")
+    count: int := 0
+    k: int := 2
+    while count < 20 do
+        k := k + 1
+        a: big := least_start(k)
+            except when none: continue end
+        s: string := int$unparse(k)
+        while string$size(s) < 3 do s := " " || s end
+        stream$putl(po, s || " -> " || big$unparse(a))
+        count := count + 1
+    end
+end start_up

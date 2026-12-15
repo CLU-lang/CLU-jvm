@@ -1,0 +1,74 @@
+% Rosetta Code: Unprimeable numbers
+% https://rosettacode.org/wiki/Unprimeable_numbers
+% A sieve up to 10,000,000 covers every number reached by changing one
+% digit of a number below 10,000,000. The search ends when the 600th
+% unprimeable number and the least one for every last digit are found.
+% Output as in the C solution, with both optional parts.
+
+% n with commas between groups of three digits.
+commas = proc (n: int) returns (string)
+    s: string := int$unparse(n)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+    end
+    return (s || r)
+end commas
+
+% Whether n is composite and stays composite when any one digit changes.
+unprimeable = proc (n: int, prime: array[bool]) returns (bool)
+    if prime[n] then return (false) end
+    place: int := 1   % 10 ** position
+    while place <= n do
+        digit: int := n / place // 10
+        base: int := n - digit * place
+        for d: int in int$from_to(0, 9) do
+            if d ~= digit cand prime[base + d * place] then return (false) end
+        end
+        place := place * 10
+    end
+    return (true)
+end unprimeable
+
+start_up = proc ()
+    limit = 10000000
+    po: stream := stream$primary_output()
+    prime: array[bool] := array[bool]$fill(0, limit, true)
+    prime[0] := false
+    prime[1] := false
+    for i: int in int$from_to(2, limit - 1) do
+        if i > (limit - 1) / i then break end
+        if prime[i] then
+            for m: int in int$from_to_by(i * i, limit - 1, i) do prime[m] := false end
+        end
+    end
+    least: array[int] := array[int]$fill(0, 10, 0)
+    missing: int := 10
+    count: int := 0
+    first: string := ""
+    nth: int := 0
+    n: int := 1
+    while missing > 0 cor nth = 0 do
+        n := n + 1
+        if unprimeable(n, prime) then
+            count := count + 1
+            if count <= 35 then
+                if count > 1 then first := first || ", " end
+                first := first || int$unparse(n)
+            end
+            if count = 600 then nth := n end
+            if least[n // 10] = 0 then
+                least[n // 10] := n
+                missing := missing - 1
+            end
+        end
+    end
+    stream$putl(po, "First 35 unprimeable numbers:")
+    stream$putl(po, first)
+    stream$putl(po, "600th unprimeable number: " || commas(nth))
+    for d: int in int$from_to(0, 9) do
+        stream$putl(po, "Least unprimeable number ending in " || int$unparse(d) ||
+                        ": " || commas(least[d]))
+    end
+end start_up

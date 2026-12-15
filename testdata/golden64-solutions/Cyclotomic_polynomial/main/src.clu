@@ -1,0 +1,118 @@
+% Rosetta Code: Cyclotomic polynomial
+% https://rosettacode.org/wiki/Cyclotomic_polynomial
+% For n > 1, Phi(n) is the product of (1 - x^d) ** mu(n/d) over the
+% divisors d of n. It is computed as a power series cut off at degree
+% phi(n): multiplying by 1 - x^d and dividing by it each take one pass.
+% The coefficients of Phi(n) read the same from both ends, so the search
+% of task 2 needs only the first half of them. Output as in the Java
+% solution.
+
+poly = array[int]   % coefficient of x^i at index i
+
+% The distinct prime factors of n.
+primes_of = proc (n: int) returns (array[int])
+    ps: array[int] := array[int]$new()
+    p: int := 2
+    while p * p <= n do
+        if n // p = 0 then
+            array[int]$addh(ps, p)
+            while n // p = 0 do n := n / p end
+        end
+        p := p + 1
+    end
+    if n > 1 then array[int]$addh(ps, n) end
+    return (ps)
+end primes_of
+
+% The coefficients of Phi(n), n > 1, up to degree top.
+phi_series = proc (n, top: int) returns (poly)
+    ps: array[int] := primes_of(n)
+    c: poly := poly$fill(0, top + 1, 0)
+    c[0] := 1
+    % The divisors d of n with mu(n/d) ~= 0 are n / s for the squarefree
+    % products s of distinct primes of n; mu(s) is -1 for an odd count.
+    k: int := array[int]$size(ps)
+    for mask: int in int$from_to(0, 2 ** k - 1) do
+        s: int := 1
+        odd: bool := false
+        for i: int in int$from_to(1, k) do
+            if i_get1(mask, i - 1) then
+                s := s * ps[i]
+                odd := ~odd
+            end
+        end
+        d: int := n / s
+        if odd then   % divide by 1 - x^d
+            for i: int in int$from_to(d, top) do c[i] := c[i] + c[i - d] end
+        else          % multiply by 1 - x^d
+            for i: int in int$from_to_by(top, d, -1) do c[i] := c[i] - c[i - d] end
+        end
+    end
+    return (c)
+end phi_series
+
+% Euler's totient: the degree of Phi(n).
+totient = proc (n: int) returns (int)
+    t: int := n
+    for p: int in array[int]$elements(primes_of(n)) do t := t / p * (p - 1) end
+    return (t)
+end totient
+
+% The polynomial in the notation of the Java solution, highest term first.
+show = proc (c: poly) returns (string)
+    s: string := ""
+    for i: int in int$from_to_by(poly$high(c), 0, -1) do
+        a: int := c[i]
+        if a ~= 0 then
+            if string$empty(s) then
+                if a < 0 then s := "-" end
+            elseif a < 0 then
+                s := s || " - "
+            else
+                s := s || " + "
+            end
+            m: int := int$abs(a)
+            if m ~= 1 cor i = 0 then s := s || int$unparse(m) end
+            if i = 1 then
+                s := s || "x"
+            elseif i > 1 then
+                s := s || "x^" || int$unparse(i)
+            end
+        end
+    end
+    return (s)
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "Task 1:  cyclotomic polynomials for n <= 30:")
+    for n: int in int$from_to(1, 30) do
+        c: poly
+        if n = 1 then
+            c := poly$[0: -1, 1]
+        else
+            c := phi_series(n, totient(n))
+        end
+        stream$putl(po, "CP[" || int$unparse(n) || "] = " || show(c))
+    end
+    stream$putl(po, "")
+    stream$putl(po, "Task 2:  Smallest cyclotomic polynomial with n or -n as a coefficient:")
+    first: array[int] := array[int]$fill(1, 10, 0)   % first[m]: least n found
+    first[1] := 1                                   % Phi(1) = x - 1
+    missing: int := 9
+    n: int := 1
+    while missing > 0 do
+        n := n + 1
+        for a: int in poly$elements(phi_series(n, totient(n) / 2)) do
+            m: int := int$abs(a)
+            if m >= 1 cand m <= 10 cand first[m] = 0 then
+                first[m] := n
+                missing := missing - 1
+            end
+        end
+    end
+    for m: int in int$from_to(1, 10) do
+        stream$putl(po, "CP[" || int$unparse(first[m]) ||
+                        "] has coefficient with magnitude = " || int$unparse(m))
+    end
+end start_up

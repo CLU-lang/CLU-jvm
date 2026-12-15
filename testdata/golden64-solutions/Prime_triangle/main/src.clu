@@ -1,0 +1,77 @@
+% Rosetta Code: Prime triangle
+% https://rosettacode.org/wiki/Prime_triangle
+% The search of the C solution: a[lo .. lo + len - 1] is the rest of the
+% row, its last element stays in place. Neighbors must differ in parity
+% for their sum to be an odd prime, so only every other element is tried
+% next. Output as in the C solution, without its timing.
+
+prime = proc (n: int) returns (bool)
+    return (n = 2 cor n = 3 cor n = 5 cor n = 7 cor n = 11 cor n = 13 cor n = 17 cor
+            n = 19 cor n = 23 cor n = 29 cor n = 31 cor n = 37 cor
+            n = 41 cor n = 43)
+end prime
+
+swap = proc (a: array[int], i, j: int)
+    t: int := a[i]
+    a[i] := a[j]
+    a[j] := t
+end swap
+
+% Whether the rest of the row can be completed; if so, a holds it.
+row = proc (a: array[int], lo, len: int) returns (bool)
+    if len = 2 then return (prime(a[lo] + a[lo + 1])) end
+    for i: int in int$from_to_by(1, len - 2, 2) do
+        if prime(a[lo] + a[lo + i]) then
+            swap(a, lo + i, lo + 1)
+            if row(a, lo + 1, len - 1) then return (true) end
+            swap(a, lo + i, lo + 1)
+        end
+    end
+    return (false)
+end row
+
+% The number of ways to complete the rest of the row.
+count = proc (a: array[int], lo, len: int) returns (int)
+    if len = 2 then
+        if prime(a[lo] + a[lo + 1]) then return (1) else return (0) end
+    end
+    n: int := 0
+    for i: int in int$from_to_by(1, len - 2, 2) do
+        if prime(a[lo] + a[lo + i]) then
+            swap(a, lo + i, lo + 1)
+            n := n + count(a, lo + 1, len - 1)
+            swap(a, lo + i, lo + 1)
+        end
+    end
+    return (n)
+end count
+
+numbers = proc (n: int) returns (array[int])
+    a: array[int] := array[int]$fill(0, n, 0)
+    for i: int in int$from_to(0, n - 1) do a[i] := i + 1 end
+    return (a)
+end numbers
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for n: int in int$from_to(2, 20) do
+        a: array[int] := numbers(n)
+        if row(a, 0, n) then
+            line: string := ""
+            for i: int in int$from_to(0, n - 1) do
+                s: string := int$unparse(a[i])
+                if string$size(s) < 2 then s := " " || s end
+                if i > 0 then line := line || " " end
+                line := line || s
+            end
+            stream$putl(po, line)
+        end
+    end
+    stream$putl(po, "")
+    line: string := ""
+    for n: int in int$from_to(2, 20) do
+        if n > 2 then line := line || " " end
+        line := line || int$unparse(count(numbers(n), 0, n))
+    end
+    stream$putl(po, line)
+end start_up

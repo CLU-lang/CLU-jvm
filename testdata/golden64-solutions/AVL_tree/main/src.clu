@@ -15,23 +15,23 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
 
     empty = proc () returns (cvt)
         return (rep$make_leaf(nil))
-        end empty
+    end empty
 
     height = proc (t: cvt) returns (int)
         tagcase t
             tag leaf: return (0)
             tag node (n: node): return (n.height)
-            end
-        end height
+        end
+    end height
 
     make = proc (key: int, l, r: avl) returns (avl)
         return (up(rep$make_node(node${key: key, height: 1 + int$max(height(l), height(r)),
                                        left: l, right: r})))
-        end make
+    end make
 
     get = proc (t: avl) returns (node)
         return (rep$value_node(down(t)))
-        end get
+    end get
 
     % The subtree with key k at its root and subtrees l and r, rebalanced.
     balance = proc (k: int, l, r: avl) returns (avl)
@@ -41,19 +41,19 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
             ln: node := get(l)
             if height(ln.left) >= height(ln.right) then
                 return (make(ln.key, ln.left, make(k, ln.right, r)))
-                end
+            end
             lr: node := get(ln.right)
             return (make(lr.key, make(ln.key, ln.left, lr.left), make(k, lr.right, r)))
         elseif hr > hl + 1 then
             rn: node := get(r)
             if height(rn.right) >= height(rn.left) then
                 return (make(rn.key, make(k, l, rn.left), rn.right))
-                end
+            end
             rl: node := get(rn.left)
             return (make(rl.key, make(k, l, rl.left), make(rn.key, rl.right, rn.right)))
         end
         return (make(k, l, r))
-        end balance
+    end balance
 
     insert = proc (t: cvt, k: int) returns (avl)
         tagcase t
@@ -63,8 +63,8 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
                 elseif k > n.key then return (balance(n.key, n.left, insert(n.right, k)))
                 else return (up(t))
                 end
-            end
-        end insert
+        end
+    end insert
 
     % The least key of a non-empty tree, and the tree without it.
     remove_min = proc (t: avl) returns (int, avl)
@@ -72,7 +72,7 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
         if height(n.left) = 0 then return (n.key, n.right) end
         k: int, l: avl := remove_min(n.left)
         return (k, balance(n.key, l, n.right))
-        end remove_min
+    end remove_min
 
     delete = proc (t: cvt, k: int) returns (avl)
         tagcase t
@@ -85,8 +85,8 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
                     m: int, r: avl := remove_min(n.right)
                     return (balance(m, n.left, r))
                 end
-            end
-        end delete
+        end
+    end delete
 
     member = proc (t: cvt, k: int) returns (bool)
         tagcase t
@@ -96,8 +96,8 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
                 elseif k > n.key then return (member(n.right, k))
                 else return (true)
                 end
-            end
-        end member
+        end
+    end member
 
     elements = iter (t: cvt) yields (int)
         tagcase t
@@ -106,8 +106,8 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
                 for k: int in elements(n.left) do yield (k) end
                 yield (n.key)
                 for k: int in elements(n.right) do yield (k) end
-            end
-        end elements
+        end
+    end elements
 
     % The balance factors in key order.
     balances = iter (t: cvt) yields (int)
@@ -117,8 +117,8 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
                 for b: int in balances(n.left) do yield (b) end
                 yield (height(n.right) - height(n.left))
                 for b: int in balances(n.right) do yield (b) end
-            end
-        end balances
+        end
+    end balances
 
     % Are the heights right, the balance factors within 1, and the keys in
     % order? Returns the number of keys.
@@ -131,18 +131,18 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
                 if n.height ~= 1 + int$max(height(n.left), height(n.right)) cor
                    int$abs(height(n.left) - height(n.right)) > 1 then
                     signal broken
-                    end
+                end
                 tagcase down(n.left)
                     tag node (l: node): if l.key >= n.key then signal broken end
                     others:
-                    end
+                end
                 tagcase down(n.right)
                     tag node (r: node): if r.key <= n.key then signal broken end
                     others:
-                    end
+                end
                 return (a + b + 1)
-            end resignal broken
-        end check
+        end resignal broken
+    end check
 
     % The tree on its side, root at the left.
     draw = proc (t: cvt, po: stream, indent: string)
@@ -152,10 +152,10 @@ avl = cluster is empty, insert, delete, member, elements, balances, check, draw
                 draw(n.right, po, indent || "    ")
                 stream$putl(po, indent || int$unparse(n.key))
                 draw(n.left, po, indent || "    ")
-            end
-        end draw
+        end
+    end draw
 
-    end avl
+end avl
 
 show = proc (po: stream, t: avl)
     keys: string := "Keys:"
@@ -165,7 +165,7 @@ show = proc (po: stream, t: avl)
     for b: int in avl$balances(t) do bal := bal || " " || int$unparse(b) end
     stream$putl(po, bal)
     avl$draw(t, po, "  ")
-    end show
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -201,19 +201,19 @@ start_up = proc ()
         count: int := 0
         for b: bool in array[bool]$elements(present) do
             if b then count := count + 1 end
-            end
-        if n ~= count then ok := false end
         end
+        if n ~= count then ok := false end
+    end
     stream$putl(po, "5000 random insertions and deletions of keys below 500: tree " ||
                     ok_text(ok))
-    end start_up
+end start_up
 
 bool_text = proc (b: bool) returns (string)
     if b then return ("true") end
     return ("false")
-    end bool_text
+end bool_text
 
 ok_text = proc (b: bool) returns (string)
     if b then return ("valid after every step") end
     return ("BROKEN")
-    end ok_text
+end ok_text

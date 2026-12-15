@@ -12,9 +12,9 @@ same_digits = proc (n, b: int) returns (bool)
     while n > 0 do
         if n // b ~= d then return (false) end
         n := n / b
-        end
+    end
     return (true)
-    end same_digits
+end same_digits
 
 is_brazilian = proc (n: int) returns (bool)
     if n < 7 then return (false) end
@@ -23,14 +23,14 @@ is_brazilian = proc (n: int) returns (bool)
     while d * (d + 1) < n do                     % two digits d d in base n/d - 1
         if n // d = 0 then return (true) end
         d := d + 1
-        end
+    end
     b: int := 2
     while b * b < n do                           % three or more digits
         if same_digits(n, b) then return (true) end
         b := b + 1
-        end
+    end
     return (false)
-    end is_brazilian
+end is_brazilian
 
 is_prime = proc (n: int) returns (bool)
     if n < 2 then return (false) end
@@ -38,9 +38,9 @@ is_prime = proc (n: int) returns (bool)
     while d * d <= n do
         if n // d = 0 then return (false) end
         d := d + 1
-        end
+    end
     return (true)
-    end is_prime
+end is_prime
 
 first20 = proc (po: stream, title: string, start, step: int)
     stream$putl(po, title)
@@ -51,12 +51,12 @@ first20 = proc (po: stream, title: string, start, step: int)
         if is_brazilian(n) then
             line := line || int$unparse(n) || " "
             count := count + 1
-            end
-        n := n + step
         end
+        n := n + step
+    end
     stream$putl(po, line)
     stream$putl(po, "")
-    end first20
+end first20
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -66,7 +66,7 @@ start_up = proc ()
     while count < 100000 do
         n := n + 1
         if is_brazilian(n) then count := count + 1 end
-        end
+    end
     stream$putl(po, "The 100000th Brazilian number is: " || int$unparse(n))
     stream$putl(po, "")
     first20(po, "First 20 odd Brazilian numbers:", 1, 2)
@@ -79,7 +79,7 @@ start_up = proc ()
         if is_prime(n) cand is_brazilian(n) then
             line := line || int$unparse(n) || " "
             count := count + 1
-            end
         end
+    end
     stream$putl(po, line)
-    end start_up
+end start_up

@@ -14,42 +14,42 @@ digit = proc (s: string, start: int, invert: bool) returns (int)
     bits: string := ""
     for i: int in int$from_to(start, start + 6) do
         if (s[i] = '#') ~= invert then bits := bits || "1" else bits := bits || "0" end
-        end
+    end
     for d: int in sequence[string]$indexes(codes) do
         if codes[d] = bits then return (d - 1) end
-        end
+    end
     return (-1)
-    end digit
+end digit
 
 % The twelve digits of a code of 95 modules, if they are all valid.
 decode = proc (s: string) returns (array[int]) signals (invalid)
     if string$substr(s, 1, 3) ~= "# #" cor string$substr(s, 46, 5) ~= " # # " cor
        string$substr(s, 93, 3) ~= "# #" then
         signal invalid
-        end
+    end
     ds: array[int] := array[int]$new()
     for k: int in int$from_to(0, 5) do array[int]$addh(ds, digit(s, 4 + 7 * k, false)) end
     for k: int in int$from_to(0, 5) do array[int]$addh(ds, digit(s, 51 + 7 * k, true)) end
     for d: int in array[int]$elements(ds) do
         if d < 0 then signal invalid end
-        end
+    end
     return (ds)
-    end decode
+end decode
 
 reverse = proc (s: string) returns (string)
     a: array[char] := array[char]$new()
     for i: int in int$from_to_by(string$size(s), 1, -1) do array[char]$addh(a, s[i]) end
     return (string$ac2s(a))
-    end reverse
+end reverse
 
 show = proc (ds: array[int]) returns (string)
     s: string := "["
     for i: int in array[int]$indexes(ds) do
         if i > 1 then s := s || ", " end
         s := s || int$unparse(ds[i])
-        end
+    end
     return (s || "]")
-    end show
+end show
 
 start_up = proc ()
     pi: stream := stream$primary_input()
@@ -65,23 +65,23 @@ start_up = proc ()
         ds: array[int]
         begin
             ds := decode(code)
-            end except when invalid:
+        end except when invalid:
                            begin
                                ds := decode(reverse(code))
                                note := " Upside down"
-                               end except when invalid:
+                           end except when invalid:
                                               stream$putl(po, "Invalid digit(s)")
                                               continue
-                                          end
-                       end
+                           end
+        end
         sum: int := 0
         for i: int in array[int]$indexes(ds) do
             if i // 2 = 1 then sum := sum + 3 * ds[i] else sum := sum + ds[i] end
-            end
+        end
         if sum // 10 ~= 0 then
             stream$putl(po, "Invalid checksum")
         else
             stream$putl(po, show(ds) || note)
         end
-        end except when end_of_file: end
-    end start_up
+    end except when end_of_file: end
+end start_up

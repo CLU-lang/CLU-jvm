@@ -10,7 +10,7 @@
 gcd = proc (a, b: int) returns (int)
     while b ~= 0 do a, b := b, a // b end
     return (a)
-    end gcd
+end gcd
 
 % Stable bottom-up merge sort.
 sort = proc [t: type] (a: array[t], less: proctype (t, t) returns (bool))
@@ -37,16 +37,16 @@ sort = proc [t: type] (a: array[t], less: proctype (t, t) returns (bool))
                 else
                     dst[k] := src[r]
                     r := r + 1
-                    end
-                k := k + 1
                 end
-            i := hi
+                k := k + 1
             end
+            i := hi
+        end
         src, dst := dst, src
         width := 2 * width
-        end
+    end
     for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
-    end sort
+end sort
 
 % No zero digit, no digit twice.
 is_valid = proc (x: int) returns (bool)
@@ -56,9 +56,9 @@ is_valid = proc (x: int) returns (bool)
         if r = 0 cor seen[r] then return (false) end
         seen[r] := true
         x := x / 10
-        end
+    end
     return (true)
-    end is_valid
+end is_valid
 
 remove_digit = proc (x, c: int) returns (int)
     m: int := 0
@@ -68,11 +68,11 @@ remove_digit = proc (x, c: int) returns (int)
         if r ~= c then
             m := m + r * p
             p := p * 10
-            end
-        x := x / 10
         end
+        x := x / 10
+    end
     return (m)
-    end remove_digit
+end remove_digit
 
 % Position of digit c in x, counted from the right.
 position = proc (x, c: int) returns (int)
@@ -80,9 +80,9 @@ position = proc (x, c: int) returns (int)
     while x // 10 ~= c do
         x := x / 10
         p := p + 1
-        end
+    end
     return (p)
-    end position
+end position
 
 candidate = struct[c, num, den, x, xr: int]   % (num/den) = x/xr in lowest terms
 solution = struct[n, d, c, nr, dr, pos: int]
@@ -92,11 +92,11 @@ cand_less = proc (a, b: candidate) returns (bool)
     if a.num ~= b.num then return (a.num < b.num) end
     if a.den ~= b.den then return (a.den < b.den) end
     return (a.x < b.x)
-    end cand_less
+end cand_less
 
 same_key = proc (a, b: candidate) returns (bool)
     return (a.c = b.c cand a.num = b.num cand a.den = b.den)
-    end same_key
+end same_key
 
 % The order of the Java solution: by numerator, denominator, and digit
 % position in the denominator from the right.
@@ -104,7 +104,7 @@ sol_less = proc (a, b: solution) returns (bool)
     if a.n ~= b.n then return (a.n < b.n) end
     if a.d ~= b.d then return (a.d < b.d) end
     return (a.pos < b.pos)
-    end sol_less
+end sol_less
 
 reduce = proc (po: stream, digits: int)
     stream$putl(po, "Fractions with digits of length " || int$unparse(digits)
@@ -120,9 +120,9 @@ reduce = proc (po: stream, digits: int)
                 g: int := gcd(x, xr)
                 array[candidate]$addh(cands, candidate${c: c, num: x / g, den: xr / g, x: x, xr: xr})
                 y := y / 10
-                end
             end
         end
+    end
     sort[candidate](cands, cand_less)
 
     sols: array[solution] := array[solution]$[]
@@ -137,10 +137,10 @@ reduce = proc (po: stream, digits: int)
                 d: candidate := cands[b]
                 array[solution]$addh(sols, solution${n: n.x, d: d.x, c: n.c, nr: n.xr,
                                                      dr: d.xr, pos: position(d.x, n.c)})
-                end
             end
-        i := j + 1
         end
+        i := j + 1
+    end
     sort[solution](sols, sol_less)
 
     removed: array[int] := array[int]$fill(0, 10, 0)
@@ -152,22 +152,22 @@ reduce = proc (po: stream, digits: int)
                             || int$unparse(s.n) || "/" || int$unparse(s.d) || " = "
                             || int$unparse(s.nr) || "/" || int$unparse(s.dr))
             shown := shown + 1
-            end
         end
+    end
     stream$putl(po, "Number of fractions where cancellation is valid = "
                     || int$unparse(array[solution]$size(sols)) || ".")
     for c: int in int$from_to(1, 9) do
         if removed[c] > 0 then
             stream$putl(po, "    The digit " || int$unparse(c) || " was removed "
                             || int$unparse(removed[c]) || " times.")
-            end
         end
+    end
     stream$putl(po, "")
-    end reduce
+end reduce
 
 start_up = proc ()
     po: stream := stream$primary_output()
     for digits: int in int$from_to(2, 5) do
         reduce(po, digits)
-        end
-    end start_up
+    end
+end start_up

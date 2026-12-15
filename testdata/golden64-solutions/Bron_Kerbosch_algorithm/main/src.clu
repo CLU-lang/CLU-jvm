@@ -10,9 +10,9 @@ set = array[string]
 contains = proc (s: set, v: string) returns (bool)
     for x: string in set$elements(s) do
         if x = v then return (true) end
-        end
+    end
     return (false)
-    end contains
+end contains
 
 % s with v in its place (s stays sorted)
 with = proc (s: set, v: string) returns (set)
@@ -22,59 +22,59 @@ with = proc (s: set, v: string) returns (set)
         if ~added cand v < x then
             set$addh(r, v)
             added := true
-            end
-        set$addh(r, x)
         end
+        set$addh(r, x)
+    end
     if ~added then set$addh(r, v) end
     return (r)
-    end with
+end with
 
 without = proc (s: set, v: string) returns (set)
     r: set := set$new()
     for x: string in set$elements(s) do
         if x ~= v then set$addh(r, x) end
-        end
+    end
     return (r)
-    end without
+end without
 
 intersect = proc (s, t: set) returns (set)
     r: set := set$new()
     for x: string in set$elements(s) do
         if contains(t, x) then set$addh(r, x) end
-        end
+    end
     return (r)
-    end intersect
+end intersect
 
 graph = record[names: set, neighbours: array[set]]
 
 neighbours = proc (g: graph, v: string) returns (set)
     for i: int in set$indexes(g.names) do
         if g.names[i] = v then return (g.neighbours[i]) end
-        end
+    end
     return (set$new())
-    end neighbours
+end neighbours
 
 bron_kerbosch = proc (g: graph, r, p, x: set, cliques: array[set])
     if set$empty(p) cand set$empty(x) then
         if set$size(r) > 2 then array[set]$addh(cliques, r) end
         return
-        end
+    end
     pivot: string := ""
     best: int := -1
     for v: string in set$elements(p) do
         if set$size(neighbours(g, v)) > best then pivot, best := v, set$size(neighbours(g, v)) end
-        end
+    end
     for v: string in set$elements(x) do
         if set$size(neighbours(g, v)) > best then pivot, best := v, set$size(neighbours(g, v)) end
-        end
+    end
     for v: string in set$elements(p) do
         if contains(neighbours(g, pivot), v) then continue end
         bron_kerbosch(g, with(r, v), intersect(p, neighbours(g, v)), intersect(x, neighbours(g, v)),
                       cliques)
         p := without(p, v)
         x := with(x, v)
-        end
-    end bron_kerbosch
+    end
+end bron_kerbosch
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -84,14 +84,14 @@ start_up = proc ()
     g: graph := graph${names: set$new(), neighbours: array[set]$new()}
     for i: int in int$from_to_by(1, sequence[string]$size(edges), 2) do
         if ~contains(g.names, edges[i]) then g.names := with(g.names, edges[i]) end
-        end
+    end
     for n: string in set$elements(g.names) do
         ns: set := set$new()
         for i: int in int$from_to_by(1, sequence[string]$size(edges), 2) do
             if edges[i] = n then ns := with(ns, edges[i + 1]) end
-            end
-        array[set]$addh(g.neighbours, ns)
         end
+        array[set]$addh(g.neighbours, ns)
+    end
     cliques: array[set] := array[set]$new()
     bron_kerbosch(g, set$new(), g.names, set$new(), cliques)
     % the cliques in lexicographic order
@@ -102,21 +102,21 @@ start_up = proc ()
             cliques[j] := cliques[j - 1]
             cliques[j - 1] := c
             j := j - 1
-            end
         end
+    end
     line: string := "["
     for i: int in array[set]$indexes(cliques) do
         if i > 1 then line := line || ", " end
         line := line || show(cliques[i])
-        end
+    end
     stream$putl(po, line || "]")
-    end start_up
+end start_up
 
 show = proc (s: set) returns (string)
     r: string := "["
     for i: int in set$indexes(s) do
         if i > 1 then r := r || ", " end
         r := r || s[i]
-        end
+    end
     return (r || "]")
-    end show
+end show

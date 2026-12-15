@@ -11,20 +11,20 @@ url = record[scheme, userinfo, host, port, path, query, fragment: string,
 
 is_alpha = proc (c: char) returns (bool)
     return ((c >= 'a' cand c <= 'z') cor (c >= 'A' cand c <= 'Z'))
-    end is_alpha
+end is_alpha
 
 is_digit = proc (c: char) returns (bool)
     return (c >= '0' cand c <= '9')
-    end is_digit
+end is_digit
 
 % The position of the first of the characters in stops, at or after from,
 % or one past the end.
 find_any = proc (s, stops: string, from: int) returns (int)
     for i: int in int$from_to(from, string$size(s)) do
         if string$indexc(s[i], stops) > 0 then return (i) end
-        end
+    end
     return (string$size(s) + 1)
-    end find_any
+end find_any
 
 parse = proc (s: string) returns (url) signals (bad_url(string))
     u: url := url${scheme: "", userinfo: "", host: "", port: "", path: "", query: "",
@@ -36,8 +36,8 @@ parse = proc (s: string) returns (url) signals (bad_url(string))
         c: char := s[i]
         if ~(is_alpha(c) cor is_digit(c) cor c = '+' cor c = '-' cor c = '.') then
             signal bad_url("bad character '" || string$c2s(c) || "' in the scheme")
-            end
         end
+    end
     u.scheme := string$substr(s, 1, colon - 1)
     rest: string := string$rest(s, colon + 1)
     % fragment and query
@@ -46,13 +46,13 @@ parse = proc (s: string) returns (url) signals (bad_url(string))
         u.has_fragment := true
         u.fragment := string$rest(rest, h + 1)
         rest := string$substr(rest, 1, h - 1)
-        end
+    end
     q: int := string$indexc('?', rest)
     if q > 0 then
         u.has_query := true
         u.query := string$rest(rest, q + 1)
         rest := string$substr(rest, 1, q - 1)
-        end
+    end
     % authority
     if string$size(rest) >= 2 cand string$substr(rest, 1, 2) = "//" then
         u.has_authority := true
@@ -62,12 +62,12 @@ parse = proc (s: string) returns (url) signals (bad_url(string))
         at: int := 0
         for i: int in int$from_to(1, string$size(auth)) do
             if auth[i] = '@' then at := i end
-            end
+        end
         if at > 0 then
             u.has_userinfo := true
             u.userinfo := string$substr(auth, 1, at - 1)
             auth := string$rest(auth, at + 1)
-            end
+        end
         hostport: string := auth
         if ~string$empty(auth) cand auth[1] = '[' then
             close: int := string$indexc(']', auth)
@@ -76,7 +76,7 @@ parse = proc (s: string) returns (url) signals (bad_url(string))
             hostport := string$rest(auth, close + 1)
             if ~string$empty(hostport) cand hostport[1] ~= ':' then
                 signal bad_url("unexpected text after the IP literal")
-                end
+            end
         else
             c2: int := string$indexc(':', auth)
             if c2 = 0 then c2 := string$size(auth) + 1 end
@@ -88,12 +88,12 @@ parse = proc (s: string) returns (url) signals (bad_url(string))
             u.port := string$rest(hostport, 2)
             for c: char in string$chars(u.port) do
                 if ~is_digit(c) then signal bad_url("bad port \"" || u.port || "\"") end
-                end
             end
         end
+    end
     u.path := rest
     return (u)
-    end parse
+end parse
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -123,7 +123,7 @@ start_up = proc ()
             if ~string$empty(u.path) then stream$putl(po, "  path = " || u.path) end
             if u.has_query then stream$putl(po, "  query = " || u.query) end
             if u.has_fragment then stream$putl(po, "  fragment = " || u.fragment) end
-            end except when bad_url (why: string): stream$putl(po, "  invalid: " || why) end
+        end except when bad_url (why: string): stream$putl(po, "  invalid: " || why) end
         stream$putl(po, "")
-        end
-    end start_up
+    end
+end start_up

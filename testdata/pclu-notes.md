@@ -456,6 +456,25 @@ Two sets of 100 programs (seed 1 with a 32-bit `int`, seed 2 with a 64-bit
 bounds, `int$parse`). With the patches, `oracle32` and `oracle64-jon` and the
 JVM implementation agree on all 40,168 cases.
 
+## Multiple assignment
+
+The compiler of all three oracles stops with `failure: bounds` on a multiple
+assignment in which the source at position j (from 1) names the target at
+position k, with 2 <= k <= j:
+
+```
+a, b, c := x, b, x      % b := b: the compiler fails
+a, b, c := x, x, b      % c := b: fails
+a, b, c := c, b, a      % b := b: fails
+a, b, c := b, c, a      % accepted, and the rotation is right
+a, b, c := x, a, x      % accepted
+```
+
+A shift such as `f1, f2 := f, f1` is accepted; with four variables,
+`f1, f2, d1, d2 := f, f1, d, d1` fails (`d2 := d1`). The language allows all
+of them, and the JVM implementation runs them. Programs for the oracles use
+single assignments in the right order instead. Not patched yet.
+
 ## Libraries
 
 `misc.lib` and `useful.lib` (`lib/Makefile`) only declare their modules; the

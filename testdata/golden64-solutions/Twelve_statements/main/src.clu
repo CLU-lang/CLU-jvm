@@ -10,9 +10,9 @@ count = proc (s: array[bool], ks: sequence[int]) returns (int)
     n: int := 0
     for i: int in sequence[int]$elements(ks) do
         if s[i] then n := n + 1 end
-        end
+    end
     return (n)
-    end count
+end count
 
 % What statement k (1..12) says about the assignment s (s[k] is its truth).
 claims = proc (s: array[bool], k: int) returns (bool)
@@ -29,15 +29,15 @@ claims = proc (s: array[bool], k: int) returns (bool)
     elseif k = 11 then return (count(s, sequence[int]$[7, 8, 9]) = 1)
     else return (count(s, sequence[int]$[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) = 4)
     end
-    end claims
+end claims
 
 trues = proc (s: array[bool]) returns (string)
     r: string := ""
     for k: int in int$from_to(1, 12) do
         if s[k] then r := r || int$unparse(k) || " " end
-        end
+    end
     return (r)
-    end trues
+end trues
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -52,18 +52,18 @@ start_up = proc ()
             if claims(s, k) ~= s[k] then
                 wrong := wrong + 1
                 which := k
-                end
             end
+        end
         if wrong = 0 then
             stream$putl(po, trues(s))
             solutions := solutions + 1
         elseif wrong = 1 then
             array[string]$addh(misses, "true: " || trues(s) || " (contradicted by " || int$unparse(which) || ")")
-            end
         end
+    end
     stream$putl(po, "")
     stream$putl(po, int$unparse(solutions) || " Solutions found.")
     stream$putl(po, "")
     stream$putl(po, "Near misses (" || int$unparse(array[string]$size(misses)) || "):")
     for m: string in array[string]$elements(misses) do stream$putl(po, "    " || m) end
-    end start_up
+end start_up

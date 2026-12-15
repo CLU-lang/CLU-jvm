@@ -9,7 +9,7 @@
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 % p/q -> its continued fraction terms
 continued = proc (p, q: int) returns (array[int])
@@ -17,9 +17,9 @@ continued = proc (p, q: int) returns (array[int])
     while q ~= 0 do
         array[int]$addh(terms, p / q)
         p, q := q, p // q
-        end
+    end
     return (terms)
-    end continued
+end continued
 
 position = proc (p, q: int) returns (int)
     terms: array[int] := continued(p, q)
@@ -27,15 +27,15 @@ position = proc (p, q: int) returns (int)
         % [..., a] = [..., a - 1, 1]
         array[int]$addh(terms, array[int]$remh(terms) - 1)
         array[int]$addh(terms, 1)
-        end
+    end
     n: int := 0
     bit: int := 1
     for i: int in int$from_to_by(array[int]$high(terms), array[int]$low(terms), -1) do
         for k: int in int$from_to(1, terms[i]) do n := 2 * n + bit end
         bit := 1 - bit
-        end
+    end
     return (n)
-    end position
+end position
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -45,8 +45,8 @@ start_up = proc ()
     for n: int in int$from_to(1, 20) do
         stream$putl(po, pad(int$unparse(n), 2) || ": " || int$unparse(p) || "/" || int$unparse(q))
         p, q := q, 2 * (p / q) * q + q - p
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, " 83116/51639 is the " || int$unparse(position(83116, 51639))
                     || "th term of the sequence.")
-    end start_up
+end start_up

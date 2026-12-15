@@ -1,0 +1,9 @@
+{
+ "task": "Sisyphus sequence",
+ "url": "https://rosettacode.org/wiki/Sisyphus_sequence",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
+ "exit_status": 0,
+ "seconds": 6.92
+}

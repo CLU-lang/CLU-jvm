@@ -15,9 +15,9 @@ heap_push = proc (h: array[entry], e: entry)
     while i > 1 cand h[i / 2].dist > e.dist do
         h[i] := h[i / 2]
         i := i / 2
-        end
+    end
     h[i] := e
-    end heap_push
+end heap_push
 
 heap_pop = proc (h: array[entry]) returns (entry)
     top: entry := h[1]
@@ -31,10 +31,10 @@ heap_pop = proc (h: array[entry]) returns (entry)
         if h[c].dist >= last.dist then break end
         h[i] := h[c]
         i := c
-        end
+    end
     h[i] := last
     return (top)
-    end heap_pop
+end heap_pop
 
 % The shortest path tree from source: an edge (predecessor, v, distance)
 % for every reachable vertex v other than the source.
@@ -56,18 +56,18 @@ dijkstra = proc (n: int, edges: sequence[edge], source: int) returns (array[edge
                     dist[x.to] := d
                     pred[x.to] := e.v
                     heap_push(h, entry${dist: d, v: x.to})
-                    end
                 end
             end
         end
+    end
     tree: array[edge] := array[edge]$new()
     for v: int in int$from_to(1, n) do
         if v ~= source cand dist[v] >= 0 then
             array[edge]$addh(tree, edge${from: pred[v], to: v, cost: dist[v]})
-            end
         end
+    end
     return (tree)
-    end dijkstra
+end dijkstra
 
 % The path to v from the tree: the edges back to the source.
 path = proc (tree: array[edge], names: string, v: int) returns (string)
@@ -80,11 +80,11 @@ path = proc (tree: array[edge], names: string, v: int) returns (string)
                 v := e.from
                 found := true
                 break
-                end
             end
-        if ~found then return (string$c2s(names[v]) || s) end
         end
-    end path
+        if ~found then return (string$c2s(names[v]) || s) end
+    end
+end path
 
 start_up = proc ()
     names = "abcdef"
@@ -100,8 +100,8 @@ start_up = proc ()
     for e: edge in array[edge]$elements(tree) do
         stream$putl(po, "  " || string$c2s(names[e.from]) || " -> " || string$c2s(names[e.to]) ||
                         "  " || int$unparse(e.cost))
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, path(tree, names, 5))
     stream$putl(po, path(tree, names, 6))
-    end start_up
+end start_up

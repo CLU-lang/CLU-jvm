@@ -1,0 +1,27 @@
+% Rosetta Code: Erdos-Nicolas numbers
+% https://rosettacode.org/wiki/Erd%C5%91s-Nicolas_numbers
+% The sieve of the C solution: the divisors i of every j are added to
+% sum[j] in increasing order. If sum[j] = j before the divisor i is
+% added, j is the sum of its first count[j] divisors, and as i is not
+% yet in the sum, j is not perfect. The first eight Erdos-Nicolas
+% numbers are below 2,000,000; they are shown in the order in which the
+% sieve finds them, as on the task page.
+
+start_up = proc ()
+    limit = 2000000
+    po: stream := stream$primary_output()
+    sum: array[int] := array[int]$fill(0, limit + 1, 1)
+    count: array[int] := array[int]$fill(0, limit + 1, 1)
+    for i: int in int$from_to(2, limit / 2) do
+        for j: int in int$from_to_by(i + i, limit, i) do
+            if sum[j] = j then
+                s: string := int$unparse(j)
+                while string$size(s) < 8 do s := " " || s end
+                stream$putl(po, s || " equals the sum of its first " ||
+                                int$unparse(count[j]) || " divisors")
+            end
+            sum[j] := sum[j] + i
+            count[j] := count[j] + 1
+        end
+    end
+end start_up

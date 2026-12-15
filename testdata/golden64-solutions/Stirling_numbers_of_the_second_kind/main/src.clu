@@ -14,21 +14,21 @@ triangle = proc (size: int) returns (array[array[bigint]])
         row[n] := bigint$i2bi(1)
         for k: int in int$from_to(1, n - 1) do
             row[k] := bigint$i2bi(k) * t[n - 1][k] + t[n - 1][k - 1]
-            end
-        array[array[bigint]]$addh(t, row)
         end
+        array[array[bigint]]$addh(t, row)
+    end
     return (t)
-    end triangle
+end triangle
 
 pad_left = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad_left
+end pad_left
 
 pad_right = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := s || " " end
     return (s)
-    end pad_right
+end pad_right
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -41,15 +41,15 @@ start_up = proc ()
         line := pad_right(int$unparse(n), 3)
         for k: int in int$from_to(0, n) do
             line := line || pad_left(bigint$unparse(t[n][k]), 10)
-            end
-        stream$putl(po, line)
         end
+        stream$putl(po, line)
+    end
     best: int := 0
     for k: int in int$from_to(1, 100) do
         if t[100][k] > t[100][best] then best := k end
-        end
+    end
     s: string := bigint$unparse(t[100][best])
     stream$putl(po, "The maximum value of S2(100, k) = ")
     stream$putl(po, s)
     stream$putl(po, "(" || int$unparse(string$size(s)) || " digits, k = " || int$unparse(best) || ")")
-    end start_up
+end start_up

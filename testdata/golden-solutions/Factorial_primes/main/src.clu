@@ -19,12 +19,12 @@ small_primes = proc (n: int) returns (array[int])
             if i // p = 0 then
                 prime := false
                 break
-                end
             end
-        if prime then array[int]$addh(ps, i) end
         end
+        if prime then array[int]$addh(ps, i) end
+    end
     return (ps)
-    end small_primes
+end small_primes
 
 % b^e mod m
 power_mod = proc (b, e, m: big) returns (big)
@@ -36,9 +36,9 @@ power_mod = proc (b, e, m: big) returns (big)
         if e // two ~= zero then r := r * b // m end
         b := b * b // m
         e := e / two
-        end
+    end
     return (r)
-    end power_mod
+end power_mod
 
 is_prime = proc (n: big, ps: array[int]) returns (bool)
     zero: big := big$i2bi(0)
@@ -49,14 +49,14 @@ is_prime = proc (n: big, ps: array[int]) returns (bool)
         bp: big := big$i2bi(p)
         if n = bp then return (true) end
         if n // bp = zero then return (false) end
-        end
+    end
     % n - 1 = d 2^s with d odd
     d: big := n - one
     s: int := 0
     while d // two = zero do
         d := d / two
         s := s + 1
-        end
+    end
     for i: int in int$from_to(1, 12) do
         x: big := power_mod(big$i2bi(ps[i]), d, n)
         if x = one cor x = n - one then continue end
@@ -66,19 +66,19 @@ is_prime = proc (n: big, ps: array[int]) returns (bool)
             if x = n - one then
                 witness := false
                 break
-                end
             end
-        if witness then return (false) end
         end
+        if witness then return (false) end
+    end
     return (true)
-    end is_prime
+end is_prime
 
 abbreviate = proc (n: big) returns (string)
     s: string := big$unparse(n)
     if string$size(s) <= 40 then return (s) end
     return (string$substr(s, 1, 20) || ".." || string$rest(s, string$size(s) - 19) ||
             " (" || int$unparse(string$size(s)) || " digits)")
-    end abbreviate
+end abbreviate
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -98,7 +98,7 @@ start_up = proc ()
                 num: string := int$unparse(count)
                 if count < 10 then num := " " || num end
                 stream$putl(po, num || ": " || int$unparse(n) || "!" || s || abbreviate(c))
-                end
             end
         end
-    end start_up
+    end
+end start_up

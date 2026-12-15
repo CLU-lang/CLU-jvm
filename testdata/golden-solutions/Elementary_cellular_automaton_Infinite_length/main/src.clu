@@ -8,13 +8,13 @@
 opposite = proc (c: char) returns (char)
     if c = '*' then return ('.') end
     return ('*')
-    end opposite
+end opposite
 
 add_cells = proc (cells: string) returns (string)
     left: string := string$c2s(opposite(cells[1]))
     right: string := string$c2s(opposite(cells[string$size(cells)]))
     return (left || left || cells || right || right)
-    end add_cells
+end add_cells
 
 next_step = proc (cells: string, rule: int) returns (string)
     out: array[char] := array[char]$new()
@@ -23,11 +23,11 @@ next_step = proc (cells: string, rule: int) returns (string)
         for j: int in int$from_to(i, i + 2) do
             k := 2 * k
             if cells[j] = '*' then k := k + 1 end
-            end
-        if (rule / 2 ** k) // 2 = 1 then array[char]$addh(out, '*') else array[char]$addh(out, '.') end
         end
+        if (rule / 2 ** k) // 2 = 1 then array[char]$addh(out, '*') else array[char]$addh(out, '.') end
+    end
     return (string$ac2s(out))
-    end next_step
+end next_step
 
 evolve = proc (po: stream, limit, rule: int)
     stream$putl(po, " Rule# " || int$unparse(rule))
@@ -38,8 +38,8 @@ evolve = proc (po: stream, limit, rule: int)
         for k: int in int$from_to(1, 40 - string$size(cells) / 2) do indent := indent || " " end
         stream$putl(po, indent || cells)
         cells := next_step(cells, rule)
-        end
-    end evolve
+    end
+end evolve
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -47,4 +47,4 @@ start_up = proc ()
     stream$putl(po, "")
     evolve(po, 20, 30)
     stream$putl(po, "")
-    end start_up
+end start_up

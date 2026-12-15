@@ -17,11 +17,11 @@ sha1 = proc (message: string) returns (string)
         for t: int in int$from_to(0, 15) do
             i: int := block + 4 * t
             array[word32]$addh(ws, word32$from_bytes(m[i], m[i + 1], m[i + 2], m[i + 3]))
-            end
+        end
         for t: int in int$from_to(16, 79) do
             x: word32 := word32$xor(word32$xor(ws[t - 2], ws[t - 7]), word32$xor(ws[t - 13], ws[t - 15]))
             array[word32]$addh(ws, word32$rotl(x, 1))
-            end
+        end
         a: word32 := h[1]
         b: word32 := h[2]
         c: word32 := h[3]
@@ -40,17 +40,17 @@ sha1 = proc (message: string) returns (string)
             c := word32$rotl(b, 30)
             b := a
             a := temp
-            end
+        end
         h[1] := h[1] + a
         h[2] := h[2] + b
         h[3] := h[3] + c
         h[4] := h[4] + d
         h[5] := h[5] + e
-        end
+    end
     result: string := ""
     for x: word32 in array[word32]$elements(h) do result := result || word32$unparse(x) end
     return (result)
-    end sha1
+end sha1
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -61,5 +61,5 @@ start_up = proc ()
         shown: string := s
         if string$size(s) > 60 then shown := "a" || " x 1000" end
         stream$putl(po, sha1(s) || "  \"" || shown || "\"")
-        end
-    end start_up
+    end
+end start_up

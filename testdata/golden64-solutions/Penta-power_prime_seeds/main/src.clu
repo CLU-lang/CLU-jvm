@@ -1,0 +1,171 @@
+% Rosetta Code: Penta-power prime seeds
+% https://rosettacode.org/wiki/Penta-power_prime_seeds
+% A sieve over segments of n strikes every n for which one of the values
+% n^0 + n + 1 to n^4 + n + 1 is divisible by a prime below 2000:
+% for each prime p the residues of n mod p that do so are found once.
+% The few n that remain get the Miller-Rabin test for the bases 2, 3, 5,
+% 7 and 11 on bigints (probably prime). Output as in the Wren solution,
+% with the stretch goal up to 10 million.
+
+big = bigint
+
+% b ** e mod m.
+power_mod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := big$mod(b, m)
+    while e > zero do
+        if big$mod(e, two) ~= zero then r := big$mod(r * b, m) end
+        b := big$mod(b * b, m)
+        e := e / two
+    end
+    return (r)
+end power_mod
+
+% Whether n > 1 is (probably) prime; with trial, small primes are
+% divided out first.
+is_prime = proc (n: big, small: array[int], trial: bool) returns (bool)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    zero: big := big$i2bi(0)
+    if trial then
+        for p: int in array[int]$elements(small) do
+            bp: big := big$i2bi(p)
+            if n = bp then return (true) end
+            if big$mod(n, bp) = zero then return (false) end
+        end
+    end
+    d: big := n - one
+    s: int := 0
+    while big$mod(d, two) = zero do
+        d := d / two
+        s := s + 1
+    end
+    for a: int in array[int]$elements(array[int]$[2, 3, 5, 7, 11]) do
+        x: big := power_mod(big$i2bi(a), d, n)
+        if x ~= one cand x ~= n - one then
+            composite: bool := true
+            for i: int in int$from_to(1, s - 1) do
+                x := big$mod(x * x, n)
+                if x = n - one then
+                    composite := false
+                    break
+                end
+            end
+            if composite then return (false) end
+        end
+    end
+    return (true)
+end is_prime
+
+% The residues r mod p for which r^k + r + 1 is divisible by p for one
+% of k = 0 .. 4.
+bad_residues = proc (p: int) returns (array[int])
+    rs: array[int] := array[int]$new()
+    for r: int in int$from_to(0, p - 1) do
+        power: int := 1
+        for k: int in int$from_to(0, 4) do
+            if (power + r + 1) // p = 0 then
+                array[int]$addh(rs, r)
+                break
+            end
+            power := power * r // p
+        end
+    end
+    return (rs)
+end bad_residues
+
+% Whether n^k + n + 1 is prime for k = 0 .. 4.
+seed = proc (n: int, small: array[int]) returns (bool)
+    bn: big := big$i2bi(n)
+    power: big := big$i2bi(1)
+    for k: int in int$from_to(0, 4) do
+        if ~is_prime(power + bn + big$i2bi(1), small, n < 2000) then return (false) end
+        power := power * bn
+    end
+    return (true)
+end seed
+
+% n with commas between groups of three digits, right-aligned in w.
+commas = proc (n, w: int) returns (string)
+    s: string := int$unparse(n)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+    end
+    s := s || r
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end commas
+
+% n with an ordinal suffix: 1st, 2nd, 3rd, 4th, 11th, 21st, ...
+ordinal = proc (n: int) returns (string)
+    s: string := int$unparse(n)
+    if n // 100 >= 11 cand n // 100 <= 13 then return (s || "th") end
+    if n // 10 = 1 then return (s || "st") end
+    if n // 10 = 2 then return (s || "nd") end
+    if n // 10 = 3 then return (s || "rd") end
+    return (s || "th")
+end ordinal
+
+start_up = proc ()
+    millions = 10
+    size = 65536
+    po: stream := stream$primary_output()
+    small: array[int] := array[int]$new()
+    for p: int in int$from_to(2, 1999) do
+        prime: bool := true
+        for q: int in array[int]$elements(small) do
+            if q * q > p then break end
+            if p // q = 0 then
+                prime := false
+                break
+            end
+        end
+        if prime then array[int]$addh(small, p) end
+    end
+    bad: array[array[int]] := array[array[int]]$new()
+    for p: int in array[int]$elements(small) do
+        array[array[int]]$addh(bad, bad_residues(p))
+    end
+    stream$putl(po, "First thirty penta-power prime seeds:")
+    found: int := 0
+    next: int := 1   % in millions
+    lines: array[string] := array[string]$new()
+    open: array[bool] := array[bool]$fill(0, size, true)   % the segment lo .. lo + size - 1
+    lo: int := 1
+    n: int := 0
+    while next <= millions do
+        if n = lo + size - 1 then lo := n + 1 end
+        if n < lo then   % sieve the next segment
+            for i: int in int$from_to(0, size - 1) do open[i] := true end
+            for j: int in array[int]$indexes(small) do
+                p: int := small[j]
+                for r: int in array[int]$elements(bad[j]) do
+                    for m: int in int$from_to_by(lo + (r - lo) // p, lo + size - 1, p) do
+                        open[m - lo] := false
+                    end
+                end
+            end
+        end
+        n := n + 1
+        % below 2000 a value may be a small prime itself
+        if (n < 2000 cor open[n - lo]) cand seed(n, small) then
+            found := found + 1
+            if found <= 30 then
+                stream$puts(po, commas(n, 9) || " ")
+                if found // 10 = 0 then stream$putl(po, "") end
+            end
+            if n > next * 1000000 then
+                array[string]$addh(lines, commas(next, 3) || " million is the " ||
+                                          ordinal(found) || ": " || commas(n, 10))
+                next := next + 1
+            end
+        end
+    end
+    stream$putl(po, "")
+    stream$putl(po, "First penta-power prime seed greater than:")
+    for line: string in array[string]$elements(lines) do stream$putl(po, line) end
+end start_up

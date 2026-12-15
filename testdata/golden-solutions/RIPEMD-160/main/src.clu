@@ -13,5 +13,5 @@ start_up = proc ()
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
             "12345678901234567890123456789012345678901234567890123456789012345678901234567890"]) do
         stream$putl(po, digest$hex(digest$ripemd160(digest$string_bytes(s))) || "  \"" || s || "\"")
-        end
-    end start_up
+    end
+end start_up

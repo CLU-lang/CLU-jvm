@@ -11,29 +11,29 @@ tree = cluster is make, add_child, name, children, equal, unparse
 
     make = proc (label: string) returns (cvt)
         return (rep${name: label, kids: array[tree]$new()})
-        end make
+    end make
 
     add_child = proc (t: cvt, c: tree)
         array[tree]$addh(t.kids, c)
-        end add_child
+    end add_child
 
     name = proc (t: cvt) returns (string)
         return (t.name)
-        end name
+    end name
 
     children = iter (t: cvt) yields (tree)
         for c: tree in array[tree]$elements(t.kids) do yield (c) end
-        end children
+    end children
 
     equal = proc (a, b: cvt) returns (bool)
         if a.name ~= b.name cor array[tree]$size(a.kids) ~= array[tree]$size(b.kids) then
             return (false)
-            end
+        end
         for i: int in array[tree]$indexes(a.kids) do
             if ~(a.kids[i] = b.kids[i]) then return (false) end
-            end
+        end
         return (true)
-        end equal
+    end equal
 
     unparse = proc (t: cvt) returns (string)
         s: string := t.name
@@ -42,10 +42,10 @@ tree = cluster is make, add_child, name, children, equal, unparse
         for i: int in array[tree]$indexes(t.kids) do
             if i > 1 then s := s || ", " end
             s := s || unparse(t.kids[i])
-            end
+        end
         return (s || ")")
-        end unparse
-    end tree
+    end unparse
+end tree
 
 line = struct[level: int, name: string]
 indented = array[line]
@@ -54,12 +54,12 @@ to_indent = proc (t: tree) returns (indented)
     out: indented := indented$new()
     walk(t, 0, out)
     return (out)
-    end to_indent
+end to_indent
 
 walk = proc (t: tree, level: int, out: indented)
     indented$addh(out, line${level: level, name: tree$name(t)})
     for c: tree in tree$children(t) do walk(c, level + 1, out) end
-    end walk
+end walk
 
 to_nest = proc (lines: indented) returns (tree) signals (bad_levels)
     if indented$empty(lines) cor lines[1].level ~= 0 then signal bad_levels end
@@ -72,28 +72,28 @@ to_nest = proc (lines: indented) returns (tree) signals (bad_levels)
         n: tree := tree$make(l.name)
         tree$add_child(array[tree]$top(path), n)
         array[tree]$addh(path, n)
-        end
+    end
     return (root)
-    end to_nest
+end to_nest
 
 show_indent = proc (po: stream, lines: indented)
     for l: line in indented$elements(lines) do
         stream$putl(po, int$unparse(l.level) || " " || l.name)
-        end
-    end show_indent
+    end
+end show_indent
 
 % The nest form drawn with four spaces per level.
 show_nest = proc (po: stream, t: tree, level: int)
     stream$putl(po, string$substr("                                ", 1, 4 * level) || tree$name(t))
     for c: tree in tree$children(t) do show_nest(po, c, level + 1) end
-    end show_nest
+end show_nest
 
 start_up = proc ()
     po: stream := stream$primary_output()
     rocks: tree := tree$make("rocks")
     for n: string in sequence[string]$elements(sequence[string]$["code", "comparison", "wiki"]) do
         tree$add_child(rocks, tree$make(n))
-        end
+    end
     mocks: tree := tree$make("mocks")
     tree$add_child(mocks, tree$make("trolling"))
     initial: tree := tree$make("RosettaCode")
@@ -116,4 +116,4 @@ start_up = proc ()
     if initial = final then stream$putl(po, "The initial and final nest forms are equal.")
     else stream$putl(po, "The initial and final nest forms differ.")
     end
-    end start_up
+end start_up

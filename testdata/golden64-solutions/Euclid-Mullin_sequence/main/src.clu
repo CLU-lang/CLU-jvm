@@ -1,0 +1,125 @@
+% Rosetta Code: Euclid-Mullin sequence
+% https://rosettacode.org/wiki/Euclid-Mullin_sequence
+% Each term is the least prime factor of 1 + the product of the terms
+% before it. It is found by trial division by the primes in increasing
+% order, from a segmented sieve; the remainder of the bigint modulo a
+% prime is computed from its digits in base 32, so that it stays within
+% an int. If no prime up to the square root divides the number, it is
+% prime itself. For the first 16 terms no prime beyond 60,000,000 is
+% needed. Output as in the Python solution, without the stretch goal.
+
+big = bigint
+
+primes = cluster is create, next
+    seg_size = 65536
+    rep = record[seg: array[bool],     % seg[k]: lo + 2k is prime
+                 lo, pos: int,
+                 base, nxt: array[int], % odd primes q with q * q < 2^31, next odd multiple
+                 two: bool]             % 2 still to come
+
+    create = proc () returns (cvt)
+        root = 46340
+        small: array[bool] := array[bool]$fill(0, root + 1, true)
+        base: array[int] := array[int]$new()
+        nxt: array[int] := array[int]$new()
+        for q: int in int$from_to_by(3, root, 2) do
+            if small[q] then
+                array[int]$addh(base, q)
+                array[int]$addh(nxt, q * q)
+                for m: int in int$from_to_by(q * q, root, 2 * q) do small[m] := false end
+            end
+        end
+        r: rep := rep${seg: array[bool]$fill(0, seg_size, true), lo: 3, pos: 0,
+                       base: base, nxt: nxt, two: true}
+        sieve(r)
+        return (r)
+    end create
+
+    % Strike the multiples of the base primes from the segment at r.lo.
+    sieve = proc (r: rep)
+        seg: array[bool] := r.seg
+        for k: int in int$from_to(0, seg_size - 1) do seg[k] := true end
+        lo: int := r.lo
+        hi: int := lo + 2 * seg_size
+        for i: int in array[int]$indexes(r.base) do
+            q: int := r.base[i]
+            if q * q >= hi then break end
+            j: int := r.nxt[i]
+            while j < hi do
+                seg[(j - lo) / 2] := false
+                j := j + 2 * q
+            end
+            r.nxt[i] := j
+        end
+    end sieve
+
+    next = proc (r: cvt) returns (int)
+        if r.two then
+            r.two := false
+            return (2)
+        end
+        while true do
+            while r.pos < seg_size do
+                k: int := r.pos
+                r.pos := k + 1
+                if r.seg[k] then return (r.lo + 2 * k) end
+            end
+            r.lo := r.lo + 2 * seg_size
+            r.pos := 0
+            sieve(r)
+        end
+    end next
+end primes
+
+% The digits of n > 0 in base 32, most significant first.
+digits32 = proc (n: big) returns (array[int])
+    zero: big := big$i2bi(0)
+    b: big := big$i2bi(32)
+    ds: array[int] := array[int]$new()
+    while n > zero do
+        array[int]$addl(ds, big$bi2i(big$mod(n, b)))
+        n := n / b
+    end
+    return (ds)
+end digits32
+
+% The largest int r with r * r <= n, or the largest int if that is too big.
+root_bound = proc (n: big) returns (int)
+    lo: int := 0
+    hi: int := 2147483647
+    if big$i2bi(hi) * big$i2bi(hi) <= n then return (hi) end
+    while lo < hi do   % lo * lo <= n < (hi + 1) ** 2
+        mid: int := lo + (hi - lo) / 2 + (hi - lo) // 2   % (lo + hi + 1) / 2 without overflow
+        if big$i2bi(mid) * big$i2bi(mid) <= n then lo := mid else hi := mid - 1 end
+    end
+    return (lo)
+end root_bound
+
+% The least prime factor of n > 1.
+least_factor = proc (n: big) returns (big)
+    cap = 60000000
+    ds: array[int] := digits32(n)
+    limit: int := root_bound(n)
+    gen: primes := primes$create()
+    while true do
+        p: int := primes$next(gen)
+        if p > limit then return (n) end
+        if p > cap then signal failure("no factor up to " || int$unparse(cap)) end
+        r: int := 0
+        for d: int in array[int]$elements(ds) do r := (r * 32 + d) // p end
+        if r = 0 then return (big$i2bi(p)) end
+    end
+end least_factor
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    product: big := big$i2bi(1)
+    line: string := "First 16 Euclid-Mullin numbers: "
+    for i: int in int$from_to(1, 16) do
+        t: big := least_factor(product + big$i2bi(1))
+        if i > 1 then line := line || ", " end
+        line := line || big$unparse(t)
+        product := product * t
+    end
+    stream$putl(po, line)
+end start_up

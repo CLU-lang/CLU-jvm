@@ -15,10 +15,10 @@ lines_of = proc (s: string) returns (array[string])
         if i > string$size(s) cor s[i] = '\n' then
             if i > start then array[string]$addh(out, string$substr(s, start, i - start)) end
             start := i + 1
-            end
         end
+    end
     return (out)
-    end lines_of
+end lines_of
 
 % Sort an outline; the lines of the result, or the problems found.
 sort_outline = proc (text: string, descending: bool) returns (array[string])
@@ -40,11 +40,11 @@ sort_outline = proc (text: string, descending: bool) returns (array[string])
             if unit = 0 then
                 unit_char := line[1]
                 unit := n
-                end
+            end
             ok: bool := true
             for i: int in int$from_to(1, n) do
                 if line[i] ~= unit_char then ok := false end
-                end
+            end
             if ~ok then
                 valid := false
                 array[string]$addh(problems, "line " || int$unparse(k)
@@ -59,14 +59,14 @@ sort_outline = proc (text: string, descending: bool) returns (array[string])
                 if depth > previous + 1 then
                     array[string]$addh(problems, "line " || int$unparse(k)
                                                  || ": indented more than one level deeper")
-                    end
                 end
             end
+        end
         array[int]$addh(depths, depth)
         array[string]$addh(texts, string$rest(line, n + 1))
         % after a bad line, the next one is judged against the last good one
         if valid then previous := depth end
-        end
+    end
     if ~array[string]$empty(problems) then signal inconsistent(problems) end
 
     % the tree: node 0 is the root, node k is line k
@@ -78,16 +78,16 @@ sort_outline = proc (text: string, descending: bool) returns (array[string])
         while array[int]$size(stack) > depths[k] + 1 do array[int]$remh(stack) end
         array[int]$addh(nodes[array[int]$top(stack)].children, k)
         array[int]$addh(stack, k)
-        end
+    end
 
     indent: string := ""
     if unit > 0 then
         for i: int in int$from_to(1, unit) do indent := indent || string$c2s(unit_char) end
-        end
+    end
     out: array[string] := array[string]$[]
     emit(nodes, 0, "", indent, descending, out)
     return (out)
-    end sort_outline
+end sort_outline
 
 % Sort the children of node n (insertion sort) and write them out.
 emit = proc (nodes: array[node], n: int, prefix, indent: string, descending: bool,
@@ -100,24 +100,24 @@ emit = proc (nodes: array[node], n: int, prefix, indent: string, descending: boo
             ch[j] := ch[j - 1]
             ch[j - 1] := t
             j := j - 1
-            end
         end
+    end
     for c: int in array[int]$elements(ch) do
         array[string]$addh(out, prefix || nodes[c].text)
         emit(nodes, c, prefix || indent, indent, descending, out)
-        end
-    end emit
+    end
+end emit
 
 before = proc (a, b: string, descending: bool) returns (bool)
     if descending then return (a > b) else return (a < b) end
-    end before
+end before
 
 show = proc (po: stream, s: string)
     for c: char in string$chars(s) do
         if c = '\t' then stream$puts(po, "<tab>") else stream$putc(po, c) end
-        end
+    end
     stream$putl(po, "")
-    end show
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -141,14 +141,14 @@ start_up = proc ()
             stream$putl(po, names[k] || ", sorted " || order || ":")
             for line: string in array[string]$elements(sort_outline(outlines[k], descending)) do
                 show(po, line)
-                end
+            end
                except when inconsistent (problems: array[string]):
                    for p: string in array[string]$elements(problems) do
                        stream$putl(po, "  inconsistent indentation, " || p)
-                       end
+                   end
                end
             stream$putl(po, "")
             if k > 2 then break end    % the problems do not depend on the order
-            end
         end
-    end start_up
+    end
+end start_up

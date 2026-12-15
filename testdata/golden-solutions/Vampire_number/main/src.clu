@@ -10,9 +10,9 @@ digit_counts = proc (s: string) returns (array[int])
     for c: char in string$chars(s) do
         d: int := char$c2i(c) - char$c2i('0')
         counts[d] := counts[d] + 1
-        end
+    end
     return (counts)
-    end digit_counts
+end digit_counts
 
 % x and y are fangs of n: same digits, not both with a trailing zero.
 are_fangs = proc (n: string, x, y: int) returns (bool)
@@ -21,9 +21,9 @@ are_fangs = proc (n: string, x, y: int) returns (bool)
     b: array[int] := digit_counts(int$unparse(x) || int$unparse(y))
     for d: int in int$from_to(0, 9) do
         if a[d] ~= b[d] then return (false) end
-        end
+    end
     return (true)
-    end are_fangs
+end are_fangs
 
 % Quotient and remainder of the number with decimal digits n by d, for
 % d < 2^31 / 100 and a quotient below 2^31.
@@ -34,16 +34,16 @@ divmod = proc (n: string, d: int) returns (int, int)
     if string$size(n) // 2 = 1 then
         r := char$c2i(n[1]) - char$c2i('0')
         i := 2
-        end
+    end
     while i <= string$size(n) do
         pair: int := 10 * (char$c2i(n[i]) - char$c2i('0')) + (char$c2i(n[i + 1]) - char$c2i('0'))
         r := r * 100 + pair
         q := q * 100 + r / d
         r := r // d
         i := i + 2
-        end
+    end
     return (q, r)
-    end divmod
+end divmod
 
 % The pairs of fangs of n (an even number of digits), smaller fang first.
 fangs = iter (n: string) yields (int, int)
@@ -61,13 +61,13 @@ fangs = iter (n: string) yields (int, int)
         m: int := (a + b + 1) / 2
         q, r := divmod(n, m)
         if m <= q then a := m else b := m - 1 end
-        end
+    end
     for x: int in int$from_to(lo, a) do
         y: int
         y, r := divmod(n, x)
         if r = 0 cand are_fangs(n, x, y) then yield (x, y) end
-        end
-    end fangs
+    end
+end fangs
 
 show = proc (po: stream, n: string) returns (bool)
     line: string := n || ":"
@@ -76,10 +76,10 @@ show = proc (po: stream, n: string) returns (bool)
         if found then line := line || "," end
         line := line || " (" || int$unparse(x) || ", " || int$unparse(y) || ")"
         found := true
-        end
+    end
     if found then stream$putl(po, line) end
     return (found)
-    end show
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -93,12 +93,12 @@ start_up = proc ()
         else
             if show(po, s) then count := count + 1 end
             n := n + 1
-            end
         end
+    end
     stream$putl(po, "")
     for s: string in sequence[string]$elements(sequence[string]$["16758243290880",
                                                                  "24959017348650",
                                                                  "14593825548650"]) do
         if ~show(po, s) then stream$putl(po, s || " is not a vampire number") end
-        end
-    end start_up
+    end
+end start_up

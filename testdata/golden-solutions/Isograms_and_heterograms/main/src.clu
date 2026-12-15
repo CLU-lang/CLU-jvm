@@ -14,32 +14,32 @@ isogram = proc (s: string) returns (int)
     count: array[int] := array[int]$fill(0, 256, 0)
     for c: char in string$chars(s) do
         count[char$c2i(c)] := count[char$c2i(c)] + 1
-        end
+    end
     n: int := count[char$c2i(s[1])]
     for k: int in array[int]$elements(count) do
         if k ~= 0 cand k ~= n then return (0) end
-        end
+    end
     return (n)
-    end isogram
+end isogram
 
 lower = proc (s: string) returns (string)
     a: array[char] := string$s2ac(s)
     for i: int in array[char]$indexes(a) do
         if a[i] >= 'A' cand a[i] <= 'Z' then
             a[i] := char$i2c(char$c2i(a[i]) - char$c2i('A') + char$c2i('a'))
-            end
         end
+    end
     return (string$ac2s(a))
-    end lower
+end lower
 
 % Larger n first, then longer words, then alphabetical order.
 before = proc (a, b: entry) returns (bool)
     if a.n ~= b.n then return (a.n > b.n) end
     if string$size(a.word) ~= string$size(b.word) then
         return (string$size(a.word) > string$size(b.word))
-        end
+    end
     return (a.word < b.word)
-    end before
+end before
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -56,19 +56,19 @@ start_up = proc ()
                 while i > 1 cand before(e, found[i - 1]) do
                     found[i] := found[i - 1]
                     i := i - 1
-                    end
-                found[i] := e
                 end
+                found[i] := e
             end
-        end except when end_of_file: end
+        end
+    end except when end_of_file: end
     stream$close(dict)
     stream$putl(po, "n-isograms with n > 1:")
     for e: entry in array[entry]$elements(found) do
         if e.n > 1 then stream$putl(po, e.word) end
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "Heterograms with more than 10 letters:")
     for e: entry in array[entry]$elements(found) do
         if e.n = 1 then stream$putl(po, e.word) end
-        end
-    end start_up
+    end
+end start_up

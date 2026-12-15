@@ -1,0 +1,120 @@
+% Rosetta Code: First perfect square in base n with n unique digits
+% https://rosettacode.org/wiki/First_perfect_square_in_base_n_with_n_unique_digits
+% The search starts at the root of the least number that has n digits in
+% base n and uses all of them, 1023..(n-1). The digit sum of such a
+% number is n(n-1)/2, and a number and its digit sum agree mod n - 1; if
+% no square has that residue mod n - 1, the search starts at the least
+% number of n + 1 digits instead, 10023..(n-1). From there the root
+% goes up by 1, and the square, kept as digits in base n, grows by
+% 2 * root + 1. Output as in the Python solution, with the optional
+% bases 13 to 16.
+
+big = bigint
+digits = array[int]   % least significant first, from 0
+
+% The value of ds in base b.
+value = proc (ds: digits, b: int) returns (big)
+    v: big := big$i2bi(0)
+    for i: int in int$from_to_by(digits$high(ds), 0, -1) do
+        v := v * big$i2bi(b) + big$i2bi(ds[i])
+    end
+    return (v)
+end value
+
+% The digits of v > 0 in base b.
+digits_of = proc (v: big, b: int) returns (digits)
+    zero: big := big$i2bi(0)
+    bb: big := big$i2bi(b)
+    ds: digits := digits$create(0)
+    while v > zero do
+        digits$addh(ds, big$bi2i(big$mod(v, bb)))
+        v := v / bb
+    end
+    return (ds)
+end digits_of
+
+% The least r with r * r >= v.
+root_up = proc (v: big) returns (big)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    x: big := v
+    y: big := (x + one) / two
+    while y < x do
+        x := y
+        y := (x + v / x) / two
+    end
+    if x * x < v then x := x + one end
+    return (x)
+end root_up
+
+% a := a + b in base n.
+add = proc (a, b: digits, n: int)
+    while digits$size(a) < digits$size(b) do digits$addh(a, 0) end
+    carry: int := 0
+    for i: int in digits$indexes(a) do
+        t: int := a[i] + carry
+        if i <= digits$high(b) then t := t + b[i] end
+        if t >= n then
+            a[i] := t - n
+            carry := 1
+        else
+            a[i] := t
+            carry := 0
+        end
+    end
+    if carry > 0 then digits$addh(a, carry) end
+end add
+
+show = proc (ds: digits) returns (string)
+    alphabet: string := "0123456789abcdefghijklmnopqrstuvwxyz"
+    s: string := ""
+    for i: int in int$from_to_by(digits$high(ds), 0, -1) do
+        s := s || string$c2s(alphabet[ds[i] + 1])
+    end
+    return (s)
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "Smallest perfect squares using all digits in bases 2-16:")
+    stream$putl(po, "")
+    stream$putl(po, "Base      Root    Square")
+    for n: int in int$from_to(2, 16) do
+        need: int := n * (n - 1) / 2 // (n - 1)   % digit sum mod n - 1
+        possible: bool := false
+        for r: int in int$from_to(0, n - 2) do
+            if r * r // (n - 1) = need then possible := true end
+        end
+        if n = 2 then possible := true end
+        least: digits := digits$create(0)   % most significant digit last
+        for d: int in int$from_to_by(n - 1, 2, -1) do digits$addh(least, d) end
+        if ~possible then digits$addh(least, 0) end
+        digits$addh(least, 0)
+        digits$addh(least, 1)
+        root: big := root_up(value(least, n))
+        sq: digits := digits_of(root * root, n)
+        r: digits := digits_of(root, n)
+        seen: array[bool] := array[bool]$fill(0, n, false)
+        while true do
+            for d: int in int$from_to(0, n - 1) do seen[d] := false end
+            distinct: int := 0
+            for d: int in digits$elements(sq) do
+                if ~seen[d] then
+                    seen[d] := true
+                    distinct := distinct + 1
+                end
+            end
+            if distinct = n then break end
+            step: digits := digits$copy(r)   % 2 * root + 1
+            add(step, r, n)
+            add(step, digits$[0: 1], n)
+            add(sq, step, n)
+            add(r, digits$[0: 1], n)
+        end
+        b: string := int$unparse(n)
+        if n < 10 then b := " " || b end
+        rs: string := show(r)
+        while string$size(rs) < 8 do rs := " " || rs end
+        stream$putl(po, b || " -> " || rs || " -> " || show(sq))
+    end
+end start_up

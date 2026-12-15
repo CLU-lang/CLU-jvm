@@ -16,7 +16,7 @@ place = proc (blocks: array[int], k, pos, n: int, prefix: string, out: lines)
     if k > array[int]$size(blocks) then
         lines$addh(out, prefix || dots(n - string$size(prefix)))
         return
-        end
+    end
     rest: int := 0
     for j: int in int$from_to(k + 1, array[int]$size(blocks)) do rest := rest + blocks[j] + 1 end
     b: int := blocks[k]
@@ -24,30 +24,30 @@ place = proc (blocks: array[int], k, pos, n: int, prefix: string, out: lines)
         s: string := prefix || dots(start - pos) || hashes(b)
         if k < array[int]$size(blocks) then s := s || "." end
         place(blocks, k + 1, string$size(s) + 1, n, s, out)
-        end
-    end place
+    end
+end place
 
 dots = proc (n: int) returns (string)
     s: string := ""
     for i: int in int$from_to(1, n) do s := s || "." end
     return (s)
-    end dots
+end dots
 
 hashes = proc (n: int) returns (string)
     s: string := ""
     for i: int in int$from_to(1, n) do s := s || "#" end
     return (s)
-    end hashes
+end hashes
 
 placements = proc (clue: string, n: int) returns (lines)
     blocks: array[int] := array[int]$new()
     for c: char in string$chars(clue) do
         array[int]$addh(blocks, char$c2i(c) - char$c2i('A') + 1)
-        end
+    end
     out: lines := lines$new()
     place(blocks, 1, 1, n, "", out)
     return (out)
-    end placements
+end placements
 
 words = proc (s: string) returns (array[string])
     ws: array[string] := array[string]$new()
@@ -59,9 +59,9 @@ words = proc (s: string) returns (array[string])
         else
             w := w || string$c2s(c)
         end
-        end
+    end
     return (ws)
-    end words
+end words
 
 % The state: the known cells ('?' unknown) and the candidates of each
 % row and column.
@@ -71,13 +71,13 @@ copy_state = proc (s: state) returns (state)
     g: array[array[char]] := array[array[char]]$new()
     for r: array[char] in array[array[char]]$elements(s.grid) do
         array[array[char]]$addh(g, array[char]$copy(r))
-        end
+    end
     rows: array[lines] := array[lines]$new()
     for l: lines in array[lines]$elements(s.rows) do array[lines]$addh(rows, lines$copy(l)) end
     cols: array[lines] := array[lines]$new()
     for l: lines in array[lines]$elements(s.cols) do array[lines]$addh(cols, lines$copy(l)) end
     return (state${grid: g, rows: rows, cols: cols})
-    end copy_state
+end copy_state
 
 % Filters the candidates of a line against its known cells, then fixes
 % the cells all candidates agree on. Returns whether a cell changed;
@@ -90,10 +90,10 @@ narrow = proc (cands: lines, known: string) returns (lines, string, bool) signal
             if known[i] ~= '?' cand known[i] ~= c[i] then
                 ok := false
                 break
-                end
             end
-        if ok then lines$addh(kept, c) end
         end
+        if ok then lines$addh(kept, c) end
+    end
     if lines$empty(kept) then signal contradiction end
     new: array[char] := string$s2ac(known)
     changed: bool := false
@@ -105,16 +105,16 @@ narrow = proc (cands: lines, known: string) returns (lines, string, bool) signal
                 if c[i] ~= v then
                     all := false
                     break
-                    end
                 end
+            end
             if all then
                 new[i] := v
                 changed := true
-                end
             end
         end
+    end
     return (kept, string$ac2s(new), changed)
-    end narrow
+end narrow
 
 propagate = proc (s: state) signals (contradiction)
     h: int := array[lines]$size(s.rows)
@@ -128,8 +128,8 @@ propagate = proc (s: state) signals (contradiction)
             if ch then
                 s.grid[r] := string$s2ac(known)
                 changed := true
-                end
             end
+        end
         for c: int in int$from_to(1, w) do
             col: array[char] := array[char]$new()
             for r: int in int$from_to(1, h) do array[char]$addh(col, s.grid[r][c]) end
@@ -138,10 +138,10 @@ propagate = proc (s: state) signals (contradiction)
             if ch then
                 for r: int in int$from_to(1, h) do s.grid[r][c] := known[r] end
                 changed := true
-                end
             end
-        end resignal contradiction
-    end propagate
+        end
+    end resignal contradiction
+end propagate
 
 solve = proc (s: state) returns (state) signals (no_solution)
     propagate(s) except when contradiction: signal no_solution end
@@ -149,16 +149,16 @@ solve = proc (s: state) returns (state) signals (no_solution)
     for r: int in array[lines]$indexes(s.rows) do
         n: int := lines$size(s.rows[r])
         if n > 1 cand (best = 0 cor n < lines$size(s.rows[best])) then best := r end
-        end
+    end
     if best = 0 then return (s) end
     for c: string in lines$elements(s.rows[best]) do
         t: state := copy_state(s)
         t.rows[best] := lines$[c]
         t.grid[best] := string$s2ac(c)
         return (solve(t)) except when no_solution: end
-        end
+    end
     signal no_solution
-    end solve
+end solve
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -167,7 +167,7 @@ start_up = proc ()
     while true do
         l: string := stream$getl(input)
         if ~string$empty(l) then array[string]$addh(text, l) end
-        end except when end_of_file: end
+    end except when end_of_file: end
     stream$close(input)
     for k: int in int$from_to_by(1, array[string]$size(text) - 1, 2) do
         row_clues: array[string] := words(text[k])
@@ -179,10 +179,10 @@ start_up = proc ()
         for c: string in array[string]$elements(row_clues) do
             array[lines]$addh(s.rows, placements(c, w))
             array[array[char]]$addh(s.grid, array[char]$fill(1, w, '?'))
-            end
+        end
         for c: string in array[string]$elements(col_clues) do
             array[lines]$addh(s.cols, placements(c, h))
-            end
+        end
         if k > 1 then stream$putl(po, "") end
         begin
             s := solve(s)
@@ -190,7 +190,7 @@ start_up = proc ()
                 line: string := ""
                 for c: char in array[char]$elements(r) do line := line || string$c2s(c) || " " end
                 stream$putl(po, line)
-                end
-            end except when no_solution: stream$putl(po, "No solution") end
-        end
-    end start_up
+            end
+        end except when no_solution: stream$putl(po, "No solution") end
+    end
+end start_up

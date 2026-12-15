@@ -11,7 +11,7 @@ pad = proc (n: int, width: int) returns (string)
     s: string := int$unparse(n)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 holidays = proc (year: int) returns (string)
     a: int := year // 19
@@ -37,11 +37,11 @@ holidays = proc (year: int) returns (string)
         while day > lengths[month] do
             day := day - lengths[month]
             month := month + 1
-            end
-        s := s || names[j] || ": " || pad(day, 2) || " " || months[month] || "  "
         end
+        s := s || names[j] || ": " || pad(day, 2) || " " || months[month] || "  "
+    end
     return (s)
-    end holidays
+end holidays
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -50,4 +50,4 @@ start_up = proc ()
     stream$putl(po, "")
     stream$putl(po, "Christian holidays, related to Easter, for years from 2010 to 2020 CE:")
     for y: int in int$from_to(2010, 2020) do stream$putl(po, holidays(y)) end
-    end start_up
+end start_up

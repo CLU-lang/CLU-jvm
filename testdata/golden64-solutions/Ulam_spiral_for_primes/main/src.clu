@@ -11,9 +11,9 @@ is_prime = proc (n: int) returns (bool)
     while d * d <= n do
         if n // d = 0 then return (false) end
         d := d + 1
-        end
+    end
     return (true)
-    end is_prime
+end is_prime
 
 spiral = proc (size: int) returns (array[array[int]])
     dr = sequence[int]$[0, -1, 0, 1]
@@ -21,7 +21,7 @@ spiral = proc (size: int) returns (array[array[int]])
     g: array[array[int]] := array[array[int]]$new()
     for i: int in int$from_to(1, size) do
         array[array[int]]$addh(g, array[int]$fill(1, size, 0))
-        end
+    end
     r: int := (size + 1) / 2
     c: int := r
     n: int := 1
@@ -36,13 +36,13 @@ spiral = proc (size: int) returns (array[array[int]])
                 c := c + dc[dir]
                 n := n + 1
                 g[r][c] := n
-                end
-            dir := dir // 4 + 1
             end
-        run := run + 1
+            dir := dir // 4 + 1
         end
+        run := run + 1
+    end
     return (g)
-    end spiral
+end spiral
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -61,10 +61,10 @@ start_up = proc ()
                         cell := int$unparse(row[i])
                         while string$size(cell) < 4 do cell := " " || cell end
                     end
-                    end
-                line := line || cell
                 end
-            stream$putl(po, line || "]")
+                line := line || cell
             end
+            stream$putl(po, line || "]")
         end
-    end start_up
+    end
+end start_up

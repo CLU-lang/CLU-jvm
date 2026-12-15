@@ -21,16 +21,16 @@ words_of = proc (line: string) returns (array[string])
             array[string]$addh(ws, w)
             w := ""
         end
-        end
+    end
     return (ws)
-    end words_of
+end words_of
 
 index = cluster is create, add, lookup, entries
     rep = array[entry]                   % sorted by word
 
     create = proc () returns (cvt)
         return (rep$new())
-        end create
+    end create
 
     % The position of w in the index, or places it belongs.
     find = proc (ix: rep, w: string) returns (int, bool)
@@ -42,9 +42,9 @@ index = cluster is create, add, lookup, entries
             elseif ix[mid].word < w then lo := mid + 1
             else hi := mid - 1
             end
-            end
+        end
         return (lo, false)
-        end find
+    end find
 
     add = proc (ix: cvt, w: string, p: posting)
         i: int, found: bool := find(ix, w)
@@ -52,27 +52,27 @@ index = cluster is create, add, lookup, entries
             rep$addh(ix, entry${word: w, places: array[posting]$new()})
             for j: int in int$from_to_by(rep$high(ix), i + 1, -1) do ix[j] := ix[j - 1] end
             ix[i] := entry${word: w, places: array[posting]$new()}
-            end
+        end
         array[posting]$addh(ix[i].places, p)
-        end add
+    end add
 
     lookup = proc (ix: cvt, w: string) returns (array[posting])
         i: int, found: bool := find(ix, w)
         if found then return (ix[i].places) end
         return (array[posting]$new())
-        end lookup
+    end lookup
 
     entries = iter (ix: cvt) yields (entry)
         for e: entry in rep$elements(ix) do yield (e) end
-        end entries
-    end index
+    end entries
+end index
 
 occurs = proc (ps: array[posting], file, pos: int) returns (bool)
     for p: posting in array[posting]$elements(ps) do
         if p.file = file cand (pos < 0 cor p.pos = pos) then return (true) end
-        end
+    end
     return (false)
-    end occurs
+end occurs
 
 start_up = proc ()
     files = sequence[string]$["T0.txt", "T1.txt", "T2.txt", "T3.txt"]
@@ -85,18 +85,18 @@ start_up = proc ()
             for w: string in array[string]$elements(words_of(stream$getl(input))) do
                 pos := pos + 1
                 index$add(ix, w, posting${file: f, pos: pos})
-                end
-            end except when end_of_file: end
+            end
+        end except when end_of_file: end
         stream$close(input)
-        end
+    end
     stream$putl(po, "Inverted index (file:word number):")
     for e: entry in index$entries(ix) do
         line: string := "  " || e.word || ":"
         for p: posting in array[posting]$elements(e.places) do
             line := line || " " || files[p.file] || ":" || int$unparse(p.pos)
-            end
-        stream$putl(po, line)
         end
+        stream$putl(po, line)
+    end
     stream$putl(po, "")
     pi: stream := stream$primary_input()
     while true do
@@ -115,28 +115,28 @@ start_up = proc ()
                             if ~occurs(index$lookup(ix, terms[k]), f, p.pos + k - 1) then
                                 ok := false
                                 break
-                                end
                             end
-                        if ok then break end
                         end
+                        if ok then break end
                     end
+                end
             else
                 ok := true
                 for t: string in array[string]$elements(terms) do
                     if ~occurs(index$lookup(ix, t), f, -1) then
                         ok := false
                         break
-                        end
                     end
+                end
             end
             if ok then array[string]$addh(found, files[f]) end
-            end
+        end
         result: string := ""
         for i: int in array[string]$indexes(found) do
             if i > 1 then result := result || ", " end
             result := result || found[i]
-            end
+        end
         if string$empty(result) then result := "(none)" end
         stream$putl(po, "Search for " || query || ": " || result)
-        end except when end_of_file: end
-    end start_up
+    end except when end_of_file: end
+end start_up

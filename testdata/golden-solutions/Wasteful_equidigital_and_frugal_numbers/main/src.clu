@@ -15,15 +15,15 @@ digits = proc (n, b: int) returns (int)
     while n >= b do
         n := n / b
         d := d + 1
-        end
+    end
     return (d)
-    end digits
+end digits
 
 pad = proc (n: int) returns (string)
     s: string := int$unparse(n)
     while string$size(s) < 4 do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     names = sequence[string]$["Wasteful", "Equidigital", "Frugal"]
@@ -35,10 +35,10 @@ start_up = proc ()
             if i <= limit / i then
                 for j: int in int$from_to_by(i * i, limit, i) do
                     if spf[j] = 0 then spf[j] := i end
-                    end
                 end
             end
         end
+    end
     for b: int in sequence[int]$elements(sequence[int]$[10, 11]) do
         stream$putl(po, "FOR BASE " || int$unparse(b) || ":")
         stream$putl(po, "")
@@ -62,7 +62,7 @@ start_up = proc ()
                 while m // p = 0 do
                     m := m / p
                     k := k + 1
-                    end
+                end
                 f: int := d[m] + digits(p, b)
                 if m = 1 then f := digits(p, b) end
                 if k > 1 then f := f + digits(k, b) end
@@ -77,21 +77,21 @@ start_up = proc ()
             if count[kind] <= 50 then array[int]$addh(first[kind], n) end
             if count[kind] = 10000 then tenk[kind] := n end
             if n < 1000000 then below[kind] := below[kind] + 1 end
-            end
+        end
         for kind: int in int$from_to(1, 3) do
             stream$putl(po, "First 50 " || names[kind] || " numbers:")
             for i: int in int$from_to(1, 50) do
                 stream$puts(po, pad(first[kind][i]))
                 if i // 10 = 0 then stream$putl(po, "") else stream$puts(po, " ") end
-                end
+            end
             stream$putl(po, "")
             stream$putl(po, "10000th " || names[kind] || " number: " || int$unparse(tenk[kind]))
             stream$putl(po, "")
-            end
+        end
         stream$putl(po, "For natural numbers less than 1000000, the breakdown is as follows:")
         stream$putl(po, "    Wasteful numbers    : " || int$unparse(below[1]))
         stream$putl(po, "    Equidigital numbers : " || int$unparse(below[2]))
         stream$putl(po, "    Frugal numbers      : " || int$unparse(below[3]))
         if b = 10 then stream$putl(po, "") end
-        end
-    end start_up
+    end
+end start_up

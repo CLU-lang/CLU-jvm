@@ -11,7 +11,7 @@ eca = cluster is create, step, show
         cells: array[bool] := array[bool]$fill(0, width, false)
         for i: int in sequence[int]$elements(alive) do cells[i] := true end
         return (rep${cells: cells, rule: rule})
-        end create
+    end create
 
     % The new state of a cell is bit (4 left + 2 self + right) of the rule.
     step = proc (a: cvt)
@@ -23,17 +23,17 @@ eca = cluster is create, step, show
             if old[i] then k := k + 2 end
             if old[(i + 1) // n] then k := k + 1 end
             a.cells[i] := (a.rule / 2 ** k) // 2 = 1
-            end
-        end step
+        end
+    end step
 
     show = proc (a: cvt) returns (string)
         s: array[char] := array[char]$[]
         for b: bool in array[bool]$elements(a.cells) do
             if b then array[char]$addh(s, '#') else array[char]$addh(s, '.') end
-            end
+        end
         return (string$ac2s(s))
-        end show
-    end eca
+    end show
+end eca
 
 run = proc (po: stream, rule: int, alive: sequence[int], generations: int)
     stream$putl(po, "Rule " || int$unparse(rule) || ":")
@@ -41,13 +41,13 @@ run = proc (po: stream, rule: int, alive: sequence[int], generations: int)
     for g: int in int$from_to(1, generations) do
         stream$putl(po, eca$show(a))
         eca$step(a)
-        end
+    end
     stream$putl(po, "")
-    end run
+end run
 
 start_up = proc ()
     po: stream := stream$primary_output()
     run(po, 90, sequence[int]$[32], 32)
     run(po, 30, sequence[int]$[16, 48], 32)
     run(po, 110, sequence[int]$[63], 32)
-    end start_up
+end start_up

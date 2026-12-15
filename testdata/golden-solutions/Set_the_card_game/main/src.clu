@@ -13,7 +13,7 @@ random = cluster is create, next_below
 
     create = proc (seed: int) returns (cvt)
         return (rep${seed: seed})
-        end create
+    end create
 
     % A number in [0, n).
     next_below = proc (g: cvt, n: int) returns (int)
@@ -21,8 +21,8 @@ random = cluster is create, next_below
         if s <= 0 then s := s + m end
         g.seed := s
         return (s // n)
-        end next_below
-    end random
+    end next_below
+end random
 
 card = struct[number, shading, colour, shape: int]
 
@@ -35,7 +35,7 @@ card_name = proc (c: card) returns (string)
                  || colours[c.colour + 1] || " " || shapes[c.shape + 1]
     if c.number > 0 then s := s || "s" end
     return (s)
-    end card_name
+end card_name
 
 new_pack = proc () returns (array[card])
     pack: array[card] := array[card]$[]
@@ -44,12 +44,12 @@ new_pack = proc () returns (array[card])
             for co: int in int$from_to(0, 2) do
                 for f: int in int$from_to(0, 2) do
                     array[card]$addh(pack, card${number: n, shading: sh, colour: co, shape: f})
-                    end
                 end
             end
         end
+    end
     return (pack)
-    end new_pack
+end new_pack
 
 % Fisher-Yates
 shuffle = proc (pack: array[card], g: random)
@@ -59,8 +59,8 @@ shuffle = proc (pack: array[card], g: random)
         c: card := pack[lo + i]
         pack[lo + i] := pack[lo + j]
         pack[lo + j] := c
-        end
-    end shuffle
+    end
+end shuffle
 
 % For each feature, three values in 0..2 are all the same or all different
 % exactly when their sum is a multiple of 3.
@@ -69,7 +69,7 @@ is_set = proc (a, b, c: card) returns (bool)
             cand (a.shading + b.shading + c.shading) // 3 = 0
             cand (a.colour + b.colour + c.colour) // 3 = 0
             cand (a.shape + b.shape + c.shape) // 3 = 0)
-    end is_set
+end is_set
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -80,7 +80,7 @@ start_up = proc ()
         stream$putl(po, "Cards dealt: " || int$unparse(count))
         for i: int in int$from_to(1, count) do
             stream$putl(po, "  " || card_name(pack[i]))
-            end
+        end
         stream$putl(po, "Sets found:")
         found: int := 0
         for i: int in int$from_to(1, count - 2) do
@@ -90,11 +90,11 @@ start_up = proc ()
                         stream$putl(po, "  " || card_name(pack[i]) || ", " || card_name(pack[j])
                                         || ", " || card_name(pack[k]))
                         found := found + 1
-                        end
                     end
                 end
             end
+        end
         if found = 0 then stream$putl(po, "  none") end
         stream$putl(po, "")
-        end
-    end start_up
+    end
+end start_up

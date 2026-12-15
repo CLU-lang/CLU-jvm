@@ -13,14 +13,14 @@ commas = proc (n: int) returns (string)
     while string$size(s) > 3 do
         r := "," || string$substr(s, string$size(s) - 2, 3) || r
         s := string$substr(s, 1, string$size(s) - 3)
-        end
+    end
     return (s || r)
-    end commas
+end commas
 
 pad = proc (s: string, n: int) returns (string)
     while string$size(s) < n do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     limit = 10000
@@ -30,11 +30,11 @@ start_up = proc ()
     sum: array[int] := array[int]$fill(0, m + 1, 0)
     for d: int in int$from_to(1, m / 2) do
         for k: int in int$from_to_by(2 * d, m, d) do sum[k] := sum[k] + d end
-        end
+    end
     seen: array[bool] := array[bool]$fill(0, m + 1, false)
     for k: int in int$from_to(6, m) do
         if sum[k] <= m then seen[sum[k]] := true end
-        end
+    end
     composite: array[bool] := array[bool]$fill(0, limit + 1, false)
     composite[0] := true
     composite[1] := true
@@ -42,14 +42,14 @@ start_up = proc ()
         if i * i > limit then break end
         if ~composite[i] then
             for j: int in int$from_to_by(i * i, limit, i) do composite[j] := true end
-            end
         end
+    end
     untouchable: array[int] := array[int]$[2, 5]
     for n: int in int$from_to_by(6, limit, 2) do
         if ~seen[n] cand composite[n - 1] cand composite[n - 3] then
             array[int]$addh(untouchable, n)
-            end
         end
+    end
     stream$putl(po, "List of untouchable numbers <= 2,000:")
     count: int := 0
     for n: int in array[int]$elements(untouchable) do
@@ -57,7 +57,7 @@ start_up = proc ()
         count := count + 1
         stream$puts(po, pad(commas(n), 6))
         if count // 10 = 0 then stream$putl(po, "") end
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "")
     stream$putl(po, pad(commas(count), 7) || " untouchable numbers were found  <=     2,000")
@@ -70,8 +70,8 @@ start_up = proc ()
                             pad(commas(p), 9))
             p := p * 10
             if p = limit then break end
-            end
         end
+    end
     stream$putl(po, pad(commas(array[int]$size(untouchable)), 7) ||
                     " untouchable numbers were found  <= " || commas(limit))
-    end start_up
+end start_up

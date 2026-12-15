@@ -21,11 +21,11 @@ ast = cluster is read, is_empty, kind, value, left, right
         if kd = ";" then return (rep$make_empty(nil)) end
         if ~string$empty(val) then
             return (rep$make_leaf(leaf${kind: kd, value: val}))
-            end
+        end
         l: ast := read(pi) resignal bad_format
         r: ast := read(pi) resignal bad_format
         return (rep$make_node(node${kind: kd, left: l, right: r}))
-        end read
+    end read
 
     % The first word, and the rest of the line without the blanks around it.
     split = proc (line: string) returns (string, string)
@@ -37,37 +37,37 @@ ast = cluster is read, is_empty, kind, value, left, right
         j: int := n
         while j >= i cand blank(line[j]) do j := j - 1 end
         return (first, string$substr(line, i, j - i + 1))
-        end split
+    end split
 
     blank = proc (c: char) returns (bool)
         return (c = ' ' cor c = '\t' cor c = '\r')
-        end blank
+    end blank
 
     is_empty = proc (t: cvt) returns (bool)
         return (rep$is_empty(t))
-        end is_empty
+    end is_empty
 
     kind = proc (t: cvt) returns (string)
         tagcase t
             tag empty: return (";")
             tag leaf (l: leaf): return (l.kind)
             tag node (x: node): return (x.kind)
-            end
-        end kind
+        end
+    end kind
 
     value = proc (t: cvt) returns (string) signals (wrong_tag)
         return (rep$value_leaf(t).value) except when wrong_tag: signal wrong_tag end
-        end value
+    end value
 
     left = proc (t: cvt) returns (ast) signals (wrong_tag)
         return (rep$value_node(t).left) except when wrong_tag: signal wrong_tag end
-        end left
+    end left
 
     right = proc (t: cvt) returns (ast) signals (wrong_tag)
         return (rep$value_node(t).right) except when wrong_tag: signal wrong_tag end
-        end right
+    end right
 
-    end ast
+end ast
 
 % One instruction: its mnemonic, its operand if it has one, its address.
 instr = record[op: string, arg: int, addr: int, wide: bool]
@@ -80,33 +80,33 @@ gen = cluster is create, generate, list
     create = proc () returns (cvt)
         return (rep${code: array[instr]$new(), size: 0,
                      vars: array[string]$new(), strings: array[string]$new()})
-        end create
+    end create
 
     emit = proc (g: rep, op: string) returns (int)
         array[instr]$addh(g.code, instr${op: op, arg: 0, addr: g.size, wide: false})
         g.size := g.size + 1
         return (array[instr]$high(g.code))
-        end emit
+    end emit
 
     emit_word = proc (g: rep, op: string, arg: int) returns (int)
         array[instr]$addh(g.code, instr${op: op, arg: arg, addr: g.size, wide: true})
         g.size := g.size + 5
         return (array[instr]$high(g.code))
-        end emit_word
+    end emit_word
 
     % Point the jump at index j to the current end of the code.
     patch = proc (g: rep, j: int)
         ins: instr := g.code[j]
         ins.arg := g.size - (ins.addr + 1)
-        end patch
+    end patch
 
     index = proc (a: array[string], s: string) returns (int)
         for i: int in array[string]$indexes(a) do
             if a[i] = s then return (i - 1) end
-            end
+        end
         array[string]$addh(a, s)
         return (array[string]$size(a) - 1)
-        end index
+    end index
 
     binary = proc (kind: string) returns (string) signals (not_found)
         names = sequence[string]$["Multiply", "Divide", "Mod", "Add", "Subtract",
@@ -116,9 +116,9 @@ gen = cluster is create, generate, list
                                 "gt", "ge", "eq", "ne", "and", "or"]
         for i: int in sequence[string]$indexes(names) do
             if names[i] = kind then return (ops[i]) end
-            end
+        end
         signal not_found
-        end binary
+    end binary
 
     generate = proc (g: cvt, t: ast) signals (bad_node(string))
         if ast$is_empty(t) then return end
@@ -179,12 +179,12 @@ gen = cluster is create, generate, list
             emit(g, op)
         end resignal bad_node
             except when wrong_tag: signal bad_node(k) end
-        end generate
+    end generate
 
     pad = proc (s: string, n: int) returns (string)
         while string$size(s) < n do s := " " || s end
         return (s)
-        end pad
+    end pad
 
     list = proc (g: cvt, po: stream)
         emit(g, "halt")
@@ -192,7 +192,7 @@ gen = cluster is create, generate, list
                         " Strings: " || int$unparse(array[string]$size(g.strings)))
         for s: string in array[string]$elements(g.strings) do
             stream$putl(po, s)
-            end
+        end
         for ins: instr in array[instr]$elements(g.code) do
             line: string := pad(int$unparse(ins.addr), 4) || " " || ins.op
             arg: string := int$unparse(ins.arg)
@@ -205,10 +205,10 @@ gen = cluster is create, generate, list
                         || "(" || arg || ") " || int$unparse(ins.addr + 1 + ins.arg)
             end
             stream$putl(po, line)
-            end
-        end list
+        end
+    end list
 
-    end gen
+end gen
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -216,4 +216,4 @@ start_up = proc ()
     g: gen := gen$create()
     gen$generate(g, t)
     gen$list(g, po)
-    end start_up
+end start_up

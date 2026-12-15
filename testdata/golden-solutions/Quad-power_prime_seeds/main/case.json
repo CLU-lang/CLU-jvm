@@ -1,0 +1,9 @@
+{
+ "task": "Quad-power prime seeds",
+ "url": "https://rosettacode.org/wiki/Quad-power_prime_seeds",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
+ "exit_status": 0,
+ "seconds": 29.94
+}

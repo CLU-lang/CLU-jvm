@@ -19,11 +19,11 @@ decode58 = proc (s: string) returns (bytes) signals (invalid)
             carry := carry + 58 * b[i]
             b[i] := carry // 256
             carry := carry / 256
-            end
-        if carry ~= 0 then signal invalid end
         end
+        if carry ~= 0 then signal invalid end
+    end
     return (b)
-    end decode58
+end decode58
 
 valid = proc (address: string) returns (bool)
     if string$size(address) < 26 cor string$size(address) > 35 then return (false) end
@@ -34,9 +34,9 @@ valid = proc (address: string) returns (bool)
     check: bytes := digest$sha256(digest$sha256(head))
     for i: int in int$from_to(1, 4) do
         if check[i] ~= b[21 + i] then return (false) end
-        end
+    end
     return (true)
-    end valid
+end valid
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -50,5 +50,5 @@ start_up = proc ()
         if valid(a) then stream$putl(po, a || " : true")
         else stream$putl(po, a || " : false")
         end
-        end
-    end start_up
+    end
+end start_up

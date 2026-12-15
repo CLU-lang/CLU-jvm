@@ -1,0 +1,10 @@
+Primorial prime  1 at primorial index:   1
+Primorial prime  2 at primorial index:   2
+Primorial prime  3 at primorial index:   3
+Primorial prime  4 at primorial index:   4
+Primorial prime  5 at primorial index:   5
+Primorial prime  6 at primorial index:   6
+Primorial prime  7 at primorial index:  11
+Primorial prime  8 at primorial index:  13
+Primorial prime  9 at primorial index:  24
+Primorial prime 10 at primorial index:  66

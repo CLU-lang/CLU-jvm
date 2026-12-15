@@ -14,9 +14,9 @@ isqrt = proc (n: int) returns (int)
     while lo < hi do
         m: int := (lo + hi + 1) / 2
         if m * m <= n then lo := m else hi := m - 1 end
-        end
+    end
     return (lo)
-    end isqrt
+end isqrt
 
 % Hero's formula: the area if it is an integer.
 hero = proc (a, b, c: int) returns (int) signals (not_integral)
@@ -27,23 +27,23 @@ hero = proc (a, b, c: int) returns (int) signals (not_integral)
     r: int := isqrt(q)
     if r * r ~= q cor r = 0 then signal not_integral end
     return (r)
-    end hero
+end hero
 
 gcd = proc (a, b: int) returns (int)
     while b ~= 0 do a, b := b, a // b end
     return (a)
-    end gcd
+end gcd
 
 before = proc (x, y: triangle) returns (bool)
     if x.area ~= y.area then return (x.area < y.area) end
     if x.perimeter ~= y.perimeter then return (x.perimeter < y.perimeter) end
     return (x.c < y.c)
-    end before
+end before
 
 show = proc (po: stream, t: triangle)
     stream$putl(po, int$unparse(t.a) || " x " || int$unparse(t.b) || " x " || int$unparse(t.c)
                     || "\t" || int$unparse(t.perimeter) || "\t\t" || int$unparse(t.area))
-    end show
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -61,11 +61,11 @@ start_up = proc ()
                 while i > 1 cand before(t, found[i - 1]) do
                     found[i] := found[i - 1]
                     i := i - 1
-                    end
-                found[i] := t
                 end
+                found[i] := t
             end
         end
+    end
     stream$putl(po, "Number of primitive Heronian triangles with sides up to 200: "
                     || int$unparse(array[triangle]$size(found)))
     stream$putl(po, "")
@@ -77,5 +77,5 @@ start_up = proc ()
     stream$putl(po, "Sides\t\tPerimeter\tArea")
     for t: triangle in array[triangle]$elements(found) do
         if t.area = 210 then show(po, t) end
-        end
-    end start_up
+    end
+end start_up

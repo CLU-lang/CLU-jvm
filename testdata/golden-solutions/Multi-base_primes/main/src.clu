@@ -20,8 +20,8 @@ start_up = proc ()
         if i * i >= limit then break end
         if ~composite[i] then
             for j: int in int$from_to_by(i * i, limit - 1, i) do composite[j] := true end
-            end
         end
+    end
     for len: int in int$from_to(1, max_len) do
         % count[key]: the number of bases in which the string with this key
         % (its digits read in base 36) is a prime
@@ -38,11 +38,11 @@ start_up = proc ()
                         key := key + n // b * scale
                         scale := scale * 36
                         n := n / b
-                        end
-                    count[key] := count[key] + 1
                     end
+                    count[key] := count[key] + 1
                 end
             end
+        end
         best: int := 0
         for c: int in array[int]$elements(count) do best := int$max(best, c) end
         stream$putl(po, int$unparse(len) || "-character strings which are prime in the most bases: " ||
@@ -57,7 +57,7 @@ start_up = proc ()
                     s := string$c2s(digits[n // 36 + 1]) || s
                     top := int$max(top, n // 36)
                     n := n / 36
-                    end
+                end
                 bases: string := ""
                 for b: int in int$from_to(top + 1, 36) do
                     v: int := 0
@@ -65,11 +65,11 @@ start_up = proc ()
                     if ~composite[v] then
                         if ~string$empty(bases) then bases := bases || ", " end
                         bases := bases || int$unparse(b)
-                        end
                     end
-                stream$putl(po, s || " -> [" || bases || "]")
                 end
+                stream$putl(po, s || " -> [" || bases || "]")
             end
-        stream$putl(po, "")
         end
-    end start_up
+        stream$putl(po, "")
+    end
+end start_up

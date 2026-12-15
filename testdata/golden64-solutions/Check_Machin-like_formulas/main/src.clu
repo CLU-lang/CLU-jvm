@@ -18,54 +18,54 @@ frac = cluster is make, add, mul, sub, div, minus, equal, unparse
         if b < zero then b := -b end
         while b ~= zero do a, b := b, a // b end
         return (a)
-        end gcd
+    end gcd
 
     make = proc (n, d: big) returns (cvt)
         if d < big$i2bi(0) then n, d := -n, -d end
         g: big := gcd(n, d)
         return (rep${n: n / g, d: d / g})
-        end make
+    end make
 
     add = proc (a, b: cvt) returns (frac)
         return (make(a.n * b.d + b.n * a.d, a.d * b.d))
-        end add
+    end add
 
     sub = proc (a, b: cvt) returns (frac)
         return (make(a.n * b.d - b.n * a.d, a.d * b.d))
-        end sub
+    end sub
 
     mul = proc (a, b: cvt) returns (frac)
         return (make(a.n * b.n, a.d * b.d))
-        end mul
+    end mul
 
     div = proc (a, b: cvt) returns (frac)
         return (make(a.n * b.d, a.d * b.n))
-        end div
+    end div
 
     minus = proc (a: cvt) returns (cvt)
         return (rep${n: -a.n, d: a.d})
-        end minus
+    end minus
 
     equal = proc (a, b: cvt) returns (bool)
         return (a.n = b.n cand a.d = b.d)
-        end equal
+    end equal
 
     unparse = proc (a: cvt) returns (string)
         if a.d = big$i2bi(1) then return (big$unparse(a.n)) end
         return (big$unparse(a.n) || " / " || big$unparse(a.d))
-        end unparse
-    end frac
+    end unparse
+end frac
 
 term = struct[coef, a, b: int]
 
 one = proc () returns (frac)
     return (frac$make(big$i2bi(1), big$i2bi(1)))
-    end one
+end one
 
 % tan(x + y) from tan x and tan y
 tan_sum = proc (x, y: frac) returns (frac)
     return ((x + y) / (one() - x * y))
-    end tan_sum
+end tan_sum
 
 % tan(n x) from t = tan x, for any integer n
 tan_mul = proc (t: frac, n: int) returns (frac)
@@ -75,9 +75,9 @@ tan_mul = proc (t: frac, n: int) returns (frac)
         if n // 2 = 1 then r := tan_sum(r, t) end
         t := tan_sum(t, t)
         n := n / 2
-        end
+    end
     return (r)
-    end tan_mul
+end tan_mul
 
 % The terms of "pi/4 = c1*arctan(a1/b1) + c2*arctan(a2/b2) - ...".
 parse = proc (s: string) returns (array[term]) signals (bad_formula)
@@ -86,7 +86,7 @@ parse = proc (s: string) returns (array[term]) signals (bad_formula)
     rest: string := ""
     for c: char in string$chars(string$rest(s, i + 1)) do
         if c ~= ' ' then rest := rest || string$c2s(c) end
-        end
+    end
     terms: array[term] := array[term]$new()
     i := 1
     while i <= string$size(rest) do
@@ -102,10 +102,10 @@ parse = proc (s: string) returns (array[term]) signals (bad_formula)
             while rest[i] >= '0' cand rest[i] <= '9' do
                 coef := coef * 10 + char$c2i(rest[i]) - char$c2i('0')
                 i := i + 1
-                end
+            end
             if rest[i] ~= '*' then signal bad_formula end
             i := i + 1
-            end
+        end
         if string$substr(rest, i, 7) ~= "arctan(" then signal bad_formula end
         i := i + 7
         close: int := i
@@ -117,9 +117,9 @@ parse = proc (s: string) returns (array[term]) signals (bad_formula)
         b: int := int$parse(string$rest(frac_text, slash + 1))
         array[term]$addh(terms, term${coef: sign * coef, a: a, b: b})
         i := close + 1
-        end except when bounds, bad_format, overflow: signal bad_formula end
+    end except when bounds, bad_format, overflow: signal bad_formula end
     return (terms)
-    end parse
+end parse
 
 start_up = proc ()
     formulas = sequence[string]$[
@@ -151,7 +151,7 @@ start_up = proc ()
             line := line || int$unparse(x.coef) || "*arctan(" || int$unparse(x.a) || "/" ||
                     int$unparse(x.b) || ")"
             t := tan_sum(t, tan_mul(frac$make(big$i2bi(x.a), big$i2bi(x.b)), x.coef))
-            end
-        stream$putl(po, line || " = " || frac$unparse(t))
         end
-    end start_up
+        stream$putl(po, line || " = " || frac$unparse(t))
+    end
+end start_up

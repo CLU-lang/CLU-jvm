@@ -12,22 +12,22 @@ gcd = proc (a, b: int) returns (int)
     b := int$abs(b)
     while b ~= 0 do a, b := b, a // b end
     return (a)
-    end gcd
+end gcd
 
 make = proc (n, d: int) returns (frac)
     if d < 0 then n, d := -n, -d end
     g: int := gcd(n, d)
     if g = 0 then g := 1 end
     return (frac${n: n / g, d: d / g})
-    end make
+end make
 
 sub = proc (a, b: frac) returns (frac)
     return (make(a.n * b.d - b.n * a.d, a.d * b.d))
-    end sub
+end sub
 
 mul = proc (a, b: frac) returns (frac)
     return (make(a.n * b.n, a.d * b.d))
-    end mul
+end mul
 
 % B(0) .. B(n) by the Akiyama-Tanigawa algorithm (it gives B(1) = +1/2).
 bernoulli = proc (n: int) returns (array[frac])
@@ -39,18 +39,18 @@ bernoulli = proc (n: int) returns (array[frac])
         array[frac]$addh(a, make(1, m + 1))
         for j: int in int$from_to_by(m, 1, -1) do
             a[j - 1] := mul(make(j, 1), sub(a[j - 1], a[j]))
-            end
-        array[frac]$addh(b, a[0])
         end
+        array[frac]$addh(b, a[0])
+    end
     if n >= 1 then b[1] := make(-1, 2) end
     return (b)
-    end bernoulli
+end bernoulli
 
 binomial = proc (n, k: int) returns (int)
     r: int := 1
     for i: int in int$from_to(1, k) do r := r * (n - k + i) / i end
     return (r)
-    end binomial
+end binomial
 
 faulhaber = proc (p: int, b: array[frac]) returns (string)
     s: string := ""
@@ -68,17 +68,17 @@ faulhaber = proc (p: int, b: array[frac]) returns (string)
         if m ~= 1 cor c.d ~= 1 then
             s := s || int$unparse(m)
             if c.d ~= 1 then s := s || "/" || int$unparse(c.d) end
-            end
+        end
         s := s || "n"
         if power > 1 then s := s || "^" || int$unparse(power) end
-        end
+    end
     return (s)
-    end faulhaber
+end faulhaber
 
 start_up = proc ()
     po: stream := stream$primary_output()
     b: array[frac] := bernoulli(9)
     for p: int in int$from_to(0, 9) do
         stream$putl(po, int$unparse(p) || " : " || faulhaber(p, b))
-        end
-    end start_up
+    end
+end start_up

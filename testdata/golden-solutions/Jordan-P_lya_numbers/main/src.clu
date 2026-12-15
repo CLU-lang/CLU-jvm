@@ -9,7 +9,7 @@
 
 bi = proc (n: int) returns (bigint)
     return (bigint$i2bi(n))
-    end bi
+end bi
 
 factorials = proc () returns (array[bigint])
     f: array[bigint] := array[bigint]$new()    % f[k] = k!
@@ -17,9 +17,9 @@ factorials = proc () returns (array[bigint])
     for k: int in int$from_to(1, 18) do
         x := x * bi(k)
         array[bigint]$addh(f, x)
-        end
+    end
     return (f)
-    end factorials
+end factorials
 
 collect = proc (f: array[bigint], max_k: int, product, limit: bigint, out: array[bigint])
     array[bigint]$addh(out, product)
@@ -27,8 +27,8 @@ collect = proc (f: array[bigint], max_k: int, product, limit: bigint, out: array
         p: bigint := product * f[k]
         if p >= limit then break end
         collect(f, k, p, limit, out)
-        end
-    end collect
+    end
+end collect
 
 % Bottom-up merge sort.
 sort = proc (a: array[bigint])
@@ -52,16 +52,16 @@ sort = proc (a: array[bigint])
                 else
                     dst[k] := src[r]
                     r := r + 1
-                    end
                 end
-            i := hi
             end
+            i := hi
+        end
         src, dst := dst, src
         width := 2 * width
-        end
+    end
     lo: int := array[bigint]$low(a)
     for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
-    end sort
+end sort
 
 % n as a product of factorials no larger than max_k!, largest first.
 decompose = proc (f: array[bigint], n: bigint, max_k: int) returns (array[int]) signals (none)
@@ -73,10 +73,10 @@ decompose = proc (f: array[bigint], n: bigint, max_k: int) returns (array[int]) 
             array[int]$addl(rest, k)
             array[int]$set_low(rest, 1)
             return (rest)
-            end
         end
+    end
     signal none
-    end decompose
+end decompose
 
 show_decomposition = proc (ks: array[int]) returns (string)
     s: string := ""
@@ -88,14 +88,14 @@ show_decomposition = proc (ks: array[int]) returns (string)
         s := s || int$unparse(ks[i]) || "!"
         if j > i then s := s || "^" || int$unparse(j - i + 1) end
         i := j + 1
-        end
+    end
     return (s)
-    end show_decomposition
+end show_decomposition
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -106,22 +106,22 @@ start_up = proc ()
     jp: array[bigint] := array[bigint]$new()
     for x: bigint in array[bigint]$elements(all) do
         if array[bigint]$empty(jp) cor array[bigint]$top(jp) ~= x then array[bigint]$addh(jp, x) end
-        end
+    end
     stream$putl(po, "The first 50 Jordan-Polya numbers:")
     for i: int in int$from_to(1, 50) do
         stream$puts(po, pad(bigint$unparse(jp[i]), 5))
         if i // 10 = 0 then stream$putl(po, "") end
-        end
+    end
     stream$putl(po, "")
     largest: bigint := bi(1)
     for x: bigint in array[bigint]$elements(jp) do
         if x < bi(100000000) then largest := x end
-        end
+    end
     stream$putl(po, "The largest Jordan-Polya number less than 100 million: " || bigint$unparse(largest))
     stream$putl(po, "")
     for n: int in sequence[int]$elements(sequence[int]$[800, 1050, 1800, 2800, 3800]) do
         x: bigint := jp[n]
         stream$putl(po, "The " || int$unparse(n) || "th Jordan-Polya number is: " || bigint$unparse(x)
                         || " = " || show_decomposition(decompose(f, x, 18)))
-        end
-    end start_up
+    end
+end start_up

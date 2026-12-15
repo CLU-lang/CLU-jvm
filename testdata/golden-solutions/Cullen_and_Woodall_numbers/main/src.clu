@@ -1,0 +1,110 @@
+% Rosetta Code: Cullen and Woodall numbers
+% https://rosettacode.org/wiki/Cullen_and_Woodall_numbers
+% Cullen and Woodall numbers as bigints. A candidate prime is divided by
+% the primes below 1000 and then tested with Miller-Rabin for the bases
+% 3, 5 and 7 (probably prime). Output as in the Wren solution: of the
+% stretch goal, the first 2 Cullen primes and the first 12 Woodall
+% primes; the third Cullen prime, at n = 4713, has 1423 digits.
+
+big = bigint
+
+cullen = proc (n: int) returns (big)
+    return (big$i2bi(n) * big$power(big$i2bi(2), big$i2bi(n)) + big$i2bi(1))
+end cullen
+
+woodall = proc (n: int) returns (big)
+    return (big$i2bi(n) * big$power(big$i2bi(2), big$i2bi(n)) - big$i2bi(1))
+end woodall
+
+% b ** e mod m.
+power_mod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := big$mod(b, m)
+    while e > zero do
+        if big$mod(e, two) ~= zero then r := big$mod(r * b, m) end
+        b := big$mod(b * b, m)
+        e := e / two
+    end
+    return (r)
+end power_mod
+
+% Whether n is (probably) prime; small holds the primes below 1000.
+is_prime = proc (n: big, small: array[int]) returns (bool)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    zero: big := big$i2bi(0)
+    if n <= one then return (false) end
+    for p: int in array[int]$elements(small) do
+        bp: big := big$i2bi(p)
+        if n = bp then return (true) end
+        if big$mod(n, bp) = zero then return (false) end
+    end
+    if n < big$i2bi(1000000) then return (true) end
+    d: big := n - one
+    s: int := 0
+    while big$mod(d, two) = zero do
+        d := d / two
+        s := s + 1
+    end
+    for a: int in array[int]$elements(array[int]$[3, 5, 7]) do
+        x: big := power_mod(big$i2bi(a), d, n)
+        if x ~= one cand x ~= n - one then
+            composite: bool := true
+            for i: int in int$from_to(1, s - 1) do
+                x := big$mod(x * x, n)
+                if x = n - one then
+                    composite := false
+                    break
+                end
+            end
+            if composite then return (false) end
+        end
+    end
+    return (true)
+end is_prime
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    small: array[int] := array[int]$new()
+    for p: int in int$from_to(2, 999) do
+        prime: bool := true
+        for q: int in array[int]$elements(small) do
+            if q * q > p then break end
+            if p // q = 0 then
+                prime := false
+                break
+            end
+        end
+        if prime then array[int]$addh(small, p) end
+    end
+    stream$putl(po, "First 20 Cullen numbers (n * 2^n + 1):")
+    for n: int in int$from_to(1, 20) do stream$puts(po, big$unparse(cullen(n)) || " ") end
+    stream$putl(po, "\n")
+    stream$putl(po, "First 20 Woodall numbers (n * 2^n - 1):")
+    for n: int in int$from_to(1, 20) do stream$puts(po, big$unparse(woodall(n)) || " ") end
+    stream$putl(po, "\n")
+    stream$putl(po, "First 2 Cullen primes (in terms of n):")
+    found: int := 0
+    n: int := 0
+    while found < 2 do
+        n := n + 1
+        if is_prime(cullen(n), small) then
+            stream$puts(po, int$unparse(n) || " ")
+            found := found + 1
+        end
+    end
+    stream$putl(po, "\n")
+    stream$putl(po, "First 12 Woodall primes (in terms of n):")
+    found := 0
+    n := 0
+    while found < 12 do
+        n := n + 1
+        if is_prime(woodall(n), small) then
+            stream$puts(po, int$unparse(n) || " ")
+            found := found + 1
+        end
+    end
+    stream$putl(po, "")
+end start_up

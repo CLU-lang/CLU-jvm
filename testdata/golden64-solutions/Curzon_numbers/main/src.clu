@@ -9,7 +9,7 @@
 mulmod = proc (a, b, m: int) returns (int)
     high: int := (a * (b / 1024)) // m
     return ((high * 1024 + a * (b // 1024)) // m)
-    end mulmod
+end mulmod
 
 powmod = proc (b, e, m: int) returns (int)
     r: int := 1 // m
@@ -18,14 +18,14 @@ powmod = proc (b, e, m: int) returns (int)
         if e // 2 = 1 then r := mulmod(r, b, m) end
         b := mulmod(b, b, m)
         e := e / 2
-        end
+    end
     return (r)
-    end powmod
+end powmod
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -41,11 +41,11 @@ start_up = proc ()
                 if count <= 50 then
                     stream$puts(po, pad(int$unparse(n), 4))
                     if count // 10 = 0 then stream$putl(po, "") else stream$puts(po, " ") end
-                    end
                 end
             end
+        end
         stream$putl(po, "1,000th Generalised Curzon number with base " || int$unparse(k) || ": "
                         || int$unparse(n))
         if k < 10 then stream$putl(po, "") end
-        end
-    end start_up
+    end
+end start_up

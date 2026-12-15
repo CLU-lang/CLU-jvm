@@ -12,7 +12,7 @@ op = struct[divide: bool, by: int]
 name = proc (o: op) returns (string)
     if o.divide then return ("Divisor " || int$unparse(o.by)) end
     return ("Subtractor " || int$unparse(o.by))
-    end name
+end name
 
 % steps[n] and the operation chosen at n, for n up to limit.
 solve = proc (ops: sequence[op], limit: int) returns (array[int], array[int])
@@ -26,8 +26,8 @@ solve = proc (ops: sequence[op], limit: int) returns (array[int], array[int])
             if (o.divide cand n = o.by) cor (~o.divide cand n - o.by = 1) then
                 steps[n] := 1
                 choice[n] := k
-                end
             end
+        end
         if steps[n] = 1 then continue end
         best: int := -1
         for k: int in sequence[op]$indexes(ops) do
@@ -41,28 +41,28 @@ solve = proc (ops: sequence[op], limit: int) returns (array[int], array[int])
             if m > 0 cand (best < 0 cor steps[m] + 1 < best) then
                 best := steps[m] + 1
                 choice[n] := k
-                end
             end
-        steps[n] := best
         end
+        steps[n] := best
+    end
     return (steps, choice)
-    end solve
+end solve
 
 join = proc (a: array[int]) returns (string)
     s: string := "["
     for i: int in array[int]$indexes(a) do
         if i > 1 then s := s || ", " end
         s := s || int$unparse(a[i])
-        end
+    end
     return (s || "]")
-    end join
+end join
 
 show = proc (po: stream, ops: sequence[op])
     s: string := "["
     for i: int in sequence[op]$indexes(ops) do
         if i > 1 then s := s || ", " end
         s := s || name(ops[i])
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "With functions:  " || s || "]")
     steps, choice: array[int] := solve(ops, 100000)
@@ -84,16 +84,16 @@ show = proc (po: stream, ops: sequence[op])
                 m := m - o.by
                 line := line || "-" || int$unparse(o.by) || " -> " || int$unparse(m)
             end
-            end
-        stream$putl(po, line || "]")
         end
+        stream$putl(po, line || "]")
+    end
     for limit: int in sequence[int]$elements(sequence[int]$[2000, 20000, 100000]) do
         most: int := 0
         for n: int in int$from_to(1, limit) do most := int$max(most, steps[n]) end
         which: array[int] := array[int]$new()
         for n: int in int$from_to(1, limit) do
             if steps[n] = most then array[int]$addh(which, n) end
-            end
+        end
         k: int := array[int]$size(which)
         if k = 1 then
             stream$puts(po, "  There is 1 number")
@@ -103,8 +103,8 @@ show = proc (po: stream, ops: sequence[op])
         stream$putl(po, " in the range 1-" || int$unparse(limit) ||
                         " that have maximum 'minimal steps' of " || int$unparse(most) || ":")
         stream$putl(po, "    " || join(which))
-        end
-    end show
+    end
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -114,4 +114,4 @@ start_up = proc ()
                            op${divide: false, by: 2}])
     show(po, sequence[op]$[op${divide: true, by: 2}, op${divide: true, by: 3},
                            op${divide: false, by: 2}, op${divide: false, by: 1}])
-    end start_up
+end start_up

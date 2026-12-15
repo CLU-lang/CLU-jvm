@@ -26,9 +26,9 @@ jaro = proc (s1, s2: string) returns (int, int, int)
                 used2[k] := true
                 m := m + 1
                 break
-                end
             end
         end
+    end
     if m = 0 then return (0, 0, 1) end
     t: int := 0
     k: int := 1
@@ -37,10 +37,10 @@ jaro = proc (s1, s2: string) returns (int, int, int)
             while ~used2[k] do k := k + 1 end
             if s1[i] ~= s2[k] then t := t + 1 end
             k := k + 1
-            end
         end
+    end
     return (m, 2 * m * m * (n1 + n2) + (2 * m - t) * n1 * n2, 6 * m * n1 * n2)
-    end jaro
+end jaro
 
 % 1 - (j + l/10 (1 - j)) = (10 - l)(1 - j) / 10 for the Jaro similarity j,
 % with l the number of equal characters among the first four.
@@ -48,22 +48,22 @@ distance = proc (s, t: string) returns (frac)
     l: int := 0
     for i: int in int$from_to(1, int$min(4, int$min(string$size(s), string$size(t)))) do
         if s[i] = t[i] then l := l + 1 end
-        end
+    end
     m, n, d: int := jaro(s, t)
     if m = 0 then return (frac${num: 10 - l, den: 10}) end
     return (frac${num: (10 - l) * (d - n), den: 10 * d})
-    end distance
+end distance
 
 less = proc (a, b: frac) returns (bool)
     return (bigint$i2bi(a.num) * bigint$i2bi(b.den) < bigint$i2bi(b.num) * bigint$i2bi(a.den))
-    end less
+end less
 
 % The fraction rounded to four decimal places, half up.
 four_places = proc (f: frac) returns (string)
     q: int := (2 * 10000 * f.num + f.den) / (2 * f.den)
     s: string := int$unparse(q // 10000 + 10000)
     return (int$unparse(q / 10000) || "." || string$rest(s, 2))
-    end four_places
+end four_places
 
 candidate = record[word: string, dist: frac]
 
@@ -76,7 +76,7 @@ start_up = proc ()
     while true do
         w: string := stream$getl(dict)
         if ~string$empty(w) then array[string]$addh(words, w) end
-        end except when end_of_file: end
+    end except when end_of_file: end
     stream$close(dict)
     for ms: string in sequence[string]$elements(misspelt) do
         close: array[candidate] := array[candidate]$new()
@@ -90,14 +90,14 @@ start_up = proc ()
                 while i > 1 cand less(d, close[i - 1].dist) do
                     close[i] := close[i - 1]
                     i := i - 1
-                    end
-                close[i] := c
                 end
+                close[i] := c
             end
+        end
         stream$putl(po, "Misspelt word: " || ms || ":")
         for i: int in int$from_to(1, int$min(6, array[candidate]$size(close))) do
             stream$putl(po, four_places(close[i].dist) || " " || close[i].word)
-            end
-        stream$putl(po, "")
         end
-    end start_up
+        stream$putl(po, "")
+    end
+end start_up

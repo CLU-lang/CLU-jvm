@@ -10,17 +10,17 @@
 
 is_space = proc (c: char) returns (bool)
     return (c = ' ' cor c = '\t' cor c = '\n' cor c = '\r')
-    end is_space
+end is_space
 
 is_name_char = proc (c: char) returns (bool)
     return ((c >= 'a' cand c <= 'z') cor (c >= 'A' cand c <= 'Z')
             cor (c >= '0' cand c <= '9') cor c = '_' cor is_space(c))
-    end is_name_char
+end is_name_char
 
 skip_spaces = proc (s: string, i: int) returns (int)
     while i <= string$size(s) cand is_space(s[i]) do i := i + 1 end
     return (i)
-    end skip_spaces
+end skip_spaces
 
 % If a tag to fix starts at s[i], its replacement and the index after it.
 fix_tag = proc (s: string, i: int) returns (string, int) signals (no_match)
@@ -29,7 +29,7 @@ fix_tag = proc (s: string, i: int) returns (string, int) signals (no_match)
         j: int := skip_spaces(s, i + 6)
         if j <= n cand s[j] = '>' then return ("</syntaxhighlight>", j + 1) end
         signal no_match
-        end
+    end
     if string$substr(s, i, 5) ~= "<lang" then signal no_match end
     j: int := skip_spaces(s, i + 5)
     if j <= n cand s[j] = '>' then return ("<syntaxhighlight lang=text>", j + 1) end
@@ -43,7 +43,7 @@ fix_tag = proc (s: string, i: int) returns (string, int) signals (no_match)
     if j <= n cand is_space(s[j]) then j := j + 1 end
     if j <= n cand s[j] = '>' then return ("<syntaxhighlight lang=" || name || ">", j + 1) end
     signal no_match
-    end fix_tag
+end fix_tag
 
 fix_tags = proc (s: string) returns (string)
     out: array[char] := array[char]$[]
@@ -61,10 +61,10 @@ fix_tags = proc (s: string) returns (string)
         else
             array[char]$addh(out, s[i])
             i := i + 1
-            end
         end
+    end
     return (string$ac2s(out))
-    end fix_tags
+end fix_tags
 
 start_up = proc ()
     input: stream := stream$primary_input()
@@ -75,6 +75,6 @@ start_up = proc ()
            except when end_of_file: break end
         for c: char in string$chars(line) do array[char]$addh(text, c) end
         array[char]$addh(text, '\n')
-        end
+    end
     stream$puts(po, fix_tags(string$ac2s(text)))
-    end start_up
+end start_up

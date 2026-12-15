@@ -13,7 +13,7 @@ big = bigint
 gcd = proc (a, b: big) returns (big)
     while b ~= big$i2bi(0) do a, b := b, a // b end
     return (a)
-    end gcd
+end gcd
 
 % The integer part and the denominators of the unit fractions.
 egyptian = proc (x, y: big) returns (big, array[big])
@@ -30,10 +30,10 @@ egyptian = proc (x, y: big) returns (big, array[big])
         if g ~= zero then
             x := x / g
             y := y / g
-            end
         end
+    end
     return (whole, ds)
-    end egyptian
+end egyptian
 
 show = proc (a, b: int) returns (string)
     whole: big, ds: array[big] := egyptian(big$i2bi(a), big$i2bi(b))
@@ -44,18 +44,18 @@ show = proc (a, b: int) returns (string)
     for i: int in array[string]$indexes(parts) do
         if i > 1 then s := s || " + " end
         s := s || parts[i]
-        end
+    end
     return (s)
-    end show
+end show
 
 list = proc (fs: array[string]) returns (string)
     s: string := "["
     for i: int in array[string]$indexes(fs) do
         if i > 1 then s := s || ", " end
         s := s || fs[i]
-        end
+    end
     return (s || "]")
-    end list
+end list
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -74,16 +74,16 @@ start_up = proc ()
             if n > most then
                 most := n
                 most_fs := array[string]$new()
-                end
+            end
             if n = most then array[string]$addh(most_fs, f) end
             d: big := array[big]$top(ds)
             if d > largest then
                 largest := d
                 largest_fs := array[string]$new()
-                end
-            if d = largest then array[string]$addh(largest_fs, f) end
             end
+            if d = largest then array[string]$addh(largest_fs, f) end
         end
+    end
     digits: string := big$unparse(largest)
     stream$putl(po, "")
     stream$putl(po, "For proper fractions with 1 or 2 digits:")
@@ -93,4 +93,4 @@ start_up = proc ()
                     string$substr(digits, 1, 20) || "..." ||
                     string$rest(digits, string$size(digits) - 19))
     stream$putl(po, "  fraction(s) with this denominator: " || list(largest_fs))
-    end start_up
+end start_up

@@ -15,9 +15,9 @@ funnel = proc (d: sequence[int], rule: int) returns (array[int])
         elseif rule = 3 then z := -(z + dz)
         else z := z + dz
         end
-        end
+    end
     return (out)
-    end funnel
+end funnel
 
 % n / 10000 with four decimals
 fixed = proc (n: int) returns (string)
@@ -25,17 +25,17 @@ fixed = proc (n: int) returns (string)
     if n < 0 then
         sign := "-"
         n := -n
-        end
+    end
     frac: string := int$unparse(n // 10000)
     while string$size(frac) < 4 do frac := "0" || frac end
     return (sign || int$unparse(n / 10000) || "." || frac)
-    end fixed
+end fixed
 
 % n / d rounded half away from zero (d > 0)
 round_div = proc (n, d: int) returns (int)
     if n >= 0 then return ((2 * n + d) / (2 * d)) end
     return (-((2 * (-n) + d) / (2 * d)))
-    end round_div
+end round_div
 
 % Mean and standard deviation, in units of 0.0001, of values in thousandths.
 stats = proc (xs: array[int]) returns (int, int)
@@ -45,13 +45,13 @@ stats = proc (xs: array[int]) returns (int, int)
     for x: int in array[int]$elements(xs) do
         s := s + x
         sq := sq + bigint$i2bi(x) * bigint$i2bi(x)
-        end
+    end
     mean: int := round_div(10 * s, n)
     % variance in thousandths squared: (n * sum x^2 - s^2) / n^2
     v: bigint := (bigint$i2bi(n) * sq - bigint$i2bi(s) * bigint$i2bi(s)) / bigint$i2bi(n * n)
     sd: int := real$r2i(10.0 * sqrt(real$i2r(bigint$bi2i(v))) + 0.5)
     return (mean, sd)
-    end stats
+end stats
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -78,5 +78,5 @@ start_up = proc ()
         stream$putl(po, "Mean x, y:    " || fixed(mx) || ", " || fixed(my))
         stream$putl(po, "Std dev x, y: " || fixed(sx) || ", " || fixed(sy))
         stream$putl(po, "")
-        end
-    end start_up
+    end
+end start_up

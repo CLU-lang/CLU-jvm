@@ -22,37 +22,37 @@ clean = proc (s: string) returns (string)
             space := false
             out := out || string$c2s(c)
         end
-        end
+    end
     return (out)
-    end clean
+end clean
 
 upper = proc (s: string) returns (string)
     a: array[char] := string$s2ac(s)
     for i: int in array[char]$indexes(a) do
         if a[i] >= 'a' cand a[i] <= 'z' then a[i] := char$i2c(char$c2i(a[i]) - 32) end
-        end
+    end
     return (string$ac2s(a))
-    end upper
+end upper
 
 % A line of the file as an entry; signals drop for a bare semicolon line.
 parse_line = proc (line: string) returns (entry) signals (drop)
     t: string := clean(line)
     if string$empty(t) cor t[1] = '#' then
         return (entry${comment: line, disabled: false, name: "", params: ""})
-        end
+    end
     disabled: bool := false
     while ~string$empty(t) cand t[1] = ';' do
         disabled := true
         t := clean(string$rest(t, 2))
-        end
+    end
     if string$empty(t) then signal drop end
     sp: int := string$indexc(' ', t)
     if sp = 0 then
         return (entry${comment: "", disabled: disabled, name: upper(t), params: ""})
-        end
+    end
     return (entry${comment: "", disabled: disabled, name: upper(string$substr(t, 1, sp - 1)),
                    params: string$rest(t, sp + 1)})
-    end parse_line
+end parse_line
 
 unparse = proc (e: entry) returns (string)
     if string$empty(e.name) then return (e.comment) end
@@ -60,14 +60,14 @@ unparse = proc (e: entry) returns (string)
     if ~string$empty(e.params) then s := s || " " || e.params end
     if e.disabled then s := "; " || s end
     return (s)
-    end unparse
+end unparse
 
 find = proc (es: array[entry], name: string) returns (entry) signals (not_found)
     for e: entry in array[entry]$elements(es) do
         if e.name = name then return (e) end
-        end
+    end
     signal not_found
-    end find
+end find
 
 % Sets an option (enabled or not, with params if given), adding it at
 % the end if the file does not have it.
@@ -76,10 +76,10 @@ set = proc (es: array[entry], name: string, enabled: bool, params: string, chang
         except when not_found:
             e := entry${comment: "", disabled: false, name: name, params: params}
             array[entry]$addh(es, e)
-            end
+        end
     e.disabled := ~enabled
     if change then e.params := params end
-    end set
+end set
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -94,7 +94,7 @@ start_up = proc ()
             find(es, e.name)                      % a duplicate is left out
                 except when not_found: array[entry]$addh(es, e) end
         end
-        end except when end_of_file: end
+    end except when end_of_file: end
     stream$close(input)
     set(es, "NEEDSPEELING", false, "", false)
     set(es, "SEEDSREMOVED", true, "", false)
@@ -107,4 +107,4 @@ start_up = proc ()
     while true do stream$putl(po, stream$getl(input)) end
         except when end_of_file: end
     stream$close(input)
-    end start_up
+end start_up

@@ -15,35 +15,35 @@ show_perimeter = proc (p: perimeter) returns (string)
     for i: int in perimeter$indexes(p) do
         if i > 1 then s := s || ", " end
         s := s || int$unparse(p[i])
-        end
+    end
     return (s || "]")
-    end show_perimeter
+end show_perimeter
 
 show_edges = proc (es: edges) returns (string)
     s: string := "["
     for i: int in edges$indexes(es) do
         if i > 1 then s := s || ", " end
         s := s || "(" || int$unparse(es[i].a) || ", " || int$unparse(es[i].b) || ")"
-        end
+    end
     return (s || "]")
-    end show_edges
+end show_edges
 
 % Is q, read from position k on (forwards or backwards, around), equal to p?
 matches = proc (p, q: perimeter, k: int, step: int) returns (bool)
     n: int := perimeter$size(q)
     for i: int in perimeter$indexes(p) do
         if p[i] ~= q[(k - 1 + step * (i - 1)) // n + 1] then return (false) end
-        end
+    end
     return (true)
-    end matches
+end matches
 
 same_face = proc (p, q: perimeter) returns (bool)
     if perimeter$size(p) ~= perimeter$size(q) cor perimeter$empty(p) then return (false) end
     for k: int in perimeter$indexes(q) do
         if q[k] = p[1] then return (matches(p, q, k, 1) cor matches(p, q, k, -1)) end
-        end
+    end
     return (false)
-    end same_face
+end same_face
 
 to_perimeter = proc (es: edges) returns (perimeter) signals (invalid)
     if edges$empty(es) then signal invalid end
@@ -57,22 +57,22 @@ to_perimeter = proc (es: edges) returns (perimeter) signals (invalid)
             if left[i].a = v cor left[i].b = v then
                 found := i
                 break
-                end
             end
+        end
         if found = 0 then signal invalid end
         e: edge := left[found]
         if e.a = v then v := e.b else v := e.a end
         result := perimeter$addh(result, v)
         for i: int in int$from_to(found, array[edge]$high(left) - 1) do left[i] := left[i + 1] end
         array[edge]$remh(left)
-        end
+    end
     if v ~= es[1].b then signal invalid end
     return (result)
-    end to_perimeter
+end to_perimeter
 
 e = proc (a, b: int) returns (edge)
     return (edge${a: a, b: b})
-    end e
+end e
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -95,10 +95,10 @@ start_up = proc ()
     for f: edges in sequence[edges]$elements(faces) do
         stream$putl(po, show_edges(f) || " => " || show_perimeter(to_perimeter(f)))
             except when invalid: stream$putl(po, show_edges(f) || " has invalid edge format") end
-        end
-    end start_up
+    end
+end start_up
 
 bool_text = proc (b: bool) returns (string)
     if b then return ("true") end
     return ("false")
-    end bool_text
+end bool_text

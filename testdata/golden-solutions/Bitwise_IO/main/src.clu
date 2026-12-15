@@ -11,7 +11,7 @@ bit_writer = cluster is create, write, flush, bytes
 
     create = proc () returns (cvt)
         return (rep${out: array[int]$new(), acc: 0, count: 0})
-        end create
+    end create
 
     % The low n bits of value, high bit first.
     write = proc (w: cvt, value, n: int) signals (too_many)
@@ -23,29 +23,29 @@ bit_writer = cluster is create, write, flush, bytes
                 array[int]$addh(w.out, w.acc)
                 w.acc := 0
                 w.count := 0
-                end
             end
-        end write
+        end
+    end write
 
     flush = proc (w: cvt)
         if w.count > 0 then
             array[int]$addh(w.out, w.acc * 2 ** (8 - w.count))
             w.acc := 0
             w.count := 0
-            end
-        end flush
+        end
+    end flush
 
     bytes = proc (w: cvt) returns (array[int])
         return (w.out)
-        end bytes
-    end bit_writer
+    end bytes
+end bit_writer
 
 bit_reader = cluster is create, read
     rep = record[data: array[int], pos, bit: int]   % bit: bits used of data[pos]
 
     create = proc (data: array[int]) returns (cvt)
         return (rep${data: data, pos: 1, bit: 0})
-        end create
+    end create
 
     read = proc (r: cvt, n: int) returns (int) signals (end_of_data, too_many)
         if n > 24 then signal too_many end
@@ -57,11 +57,11 @@ bit_reader = cluster is create, read
             if r.bit = 8 then
                 r.pos := r.pos + 1
                 r.bit := 0
-                end
             end
+        end
         return (v)
-        end read
-    end bit_reader
+    end read
+end bit_reader
 
 hex = proc (bytes: array[int]) returns (string)
     digits = "0123456789ABCDEF"
@@ -70,9 +70,9 @@ hex = proc (bytes: array[int]) returns (string)
         if i > 1 then s := s || " " end
         b: int := bytes[i]
         s := s || string$c2s(digits[b / 16 + 1]) || string$c2s(digits[b // 16 + 1])
-        end
+    end
     return (s)
-    end hex
+end hex
 
 % Seven bits per character.
 compress = proc (s: string) returns (array[int])
@@ -80,7 +80,7 @@ compress = proc (s: string) returns (array[int])
     for c: char in string$chars(s) do bit_writer$write(w, char$c2i(c), 7) end
     bit_writer$flush(w)
     return (bit_writer$bytes(w))
-    end compress
+end compress
 
 % Characters until the bits run out; a zero character is padding.
 decompress = proc (bytes: array[int]) returns (string)
@@ -90,9 +90,9 @@ decompress = proc (bytes: array[int]) returns (string)
         c: int := bit_reader$read(r, 7)
         if c = 0 then break end
         array[char]$addh(a, char$i2c(c))
-        end except when end_of_data: end
+    end except when end_of_data: end
     return (string$ac2s(a))
-    end decompress
+end decompress
 
 start_up = proc ()
     bits = "0101011101010"
@@ -101,7 +101,7 @@ start_up = proc ()
     w: bit_writer := bit_writer$create()
     for c: char in string$chars(bits) do
         bit_writer$write(w, char$c2i(c) - char$c2i('0'), 1)
-        end
+    end
     bit_writer$flush(w)
     stream$putl(po, "The 13 bits " || bits || " give the bytes " || hex(bit_writer$bytes(w)))
     stream$putl(po, "")
@@ -117,7 +117,7 @@ start_up = proc ()
         if back = text then stream$putl(po, "  unpacked: \"" || back || "\"")
         else stream$putl(po, "  unpacked wrongly: \"" || back || "\"")
         end
-        end
+    end
     stream$putl(po, "")
 
     w := bit_writer$create()
@@ -129,6 +129,6 @@ start_up = proc ()
     stream$puts(po, "and read back:")
     for i: int in int$from_to(1, sequence[int]$size(codes)) do
         stream$puts(po, " " || int$unparse(bit_reader$read(r, 9)))
-        end
+    end
     stream$putl(po, "")
-    end start_up
+end start_up

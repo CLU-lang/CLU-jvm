@@ -14,16 +14,16 @@ contains = proc (words: array[string], w: string) returns (int) signals (not_fou
         elseif words[mid] < w then lo := mid + 1
         else hi := mid - 1
         end
-        end
+    end
     signal not_found
-    end contains
+end contains
 
 % The shortest ladder from a to b, as a string "a -> ... -> b".
 ladder = proc (dict: array[string], a, b: string) returns (string) signals (none)
     words: array[string] := array[string]$[]
     for w: string in array[string]$elements(dict) do
         if string$size(w) = string$size(a) then array[string]$addh(words, w) end
-        end
+    end
     start: int := contains(words, a) except when not_found: signal none end
     goal: int := contains(words, b) except when not_found: signal none end
     parent: array[int] := array[int]$fill(1, array[string]$size(words), 0)
@@ -43,19 +43,19 @@ ladder = proc (dict: array[string], a, b: string) returns (string) signals (none
                 if parent[k] = 0 then
                     parent[k] := cur
                     array[int]$addh(queue, k)
-                    end
                 end
             end
         end
+    end
     if parent[goal] = 0 then signal none end
     path: string := b
     k: int := goal
     while k ~= start do
         k := parent[k]
         path := words[k] || " -> " || path
-        end
+    end
     return (path)
-    end ladder
+end ladder
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -64,7 +64,7 @@ start_up = proc ()
     while true do
         array[string]$addh(dict, stream$getl(input))
            except when end_of_file: break end
-        end
+    end
     stream$close(input)
     pairs: sequence[string] := sequence[string]$["boy", "man", "girl", "lady", "john", "jane",
                                                  "child", "adult", "cat", "dog", "lead", "gold",
@@ -74,5 +74,5 @@ start_up = proc ()
            except when none:
                stream$putl(po, "Cannot turn `" || pairs[i] || "` into `" || pairs[i + 1] || "`")
            end
-        end
-    end start_up
+    end
+end start_up

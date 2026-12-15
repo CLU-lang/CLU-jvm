@@ -1,0 +1,226 @@
+% Rosetta Code: Rare numbers
+% https://rosettacode.org/wiki/Rare_numbers
+% For n digits d1 .. dn, n - r is the sum over the outer pairs i of
+% (d(i) - d(n+1-i)) * (10^(n-i) - 10^(i-1)), and n + r the sum of
+% (d(i) + d(n+1-i)) * (10^(n-i) + 10^(i-1)), plus 2 * 10^(n/2) times the
+% middle digit if n is odd. So the differences of the pairs are chosen
+% first, and only if n - r is a square are the sums tried. Values up to
+% 2 * 10^12 are kept exactly as two ints in base 10^6; the residues mod
+% 64, 63, 65 and 11 rule out most non-squares before the square root is
+% taken. Output of its own: the first 8 rare numbers (the optional part),
+% found among the numbers of up to 12 digits.
+
+mega = 1000000
+
+% Moduli for the quick test, and which residues are squares.
+filter = record[mods: array[int], square: array[array[bool]]]
+
+make_filter = proc () returns (filter)
+    mods: array[int] := array[int]$[64, 63, 65, 11]
+    square: array[array[bool]] := array[array[bool]]$new()
+    for m: int in array[int]$elements(mods) do
+        s: array[bool] := array[bool]$fill(0, m, false)
+        for x: int in int$from_to(0, m - 1) do s[x * x // m] := true end
+        array[array[bool]]$addh(square, s)
+    end
+    return (filter${mods: mods, square: square})
+end make_filter
+
+% hi * 10^6 + lo for a whole number 0 <= v < 10^13, as an int pair.
+pair = record[hi, lo: int]
+
+% Whether hi * 10^6 + lo (lo < 10^6) is a square.
+is_square = proc (hi, lo: int) returns (bool)
+    r: int := real$trunc(sqrt(real$i2r(hi) * 1.0e6 + real$i2r(lo)))
+    while square_above(r, hi, lo) do r := r - 1 end
+    while ~square_above(r + 1, hi, lo) do r := r + 1 end
+    return (square_equal(r, hi, lo))
+end is_square
+
+% r * r as a pair, for 0 <= r < 3,000,000.
+square_of = proc (r: int) returns (pair)
+    a: int := r / 1000
+    b: int := r // 1000
+    t: int := 2 * a * b
+    hi: int := a * a + t / 1000
+    lo: int := t // 1000 * 1000 + b * b
+    return (pair${hi: hi + lo / mega, lo: lo // mega})
+end square_of
+
+square_above = proc (r, hi, lo: int) returns (bool)
+    if r < 0 then return (false) end
+    s: pair := square_of(r)
+    return (s.hi > hi cor (s.hi = hi cand s.lo > lo))
+end square_above
+
+square_equal = proc (r, hi, lo: int) returns (bool)
+    s: pair := square_of(r)
+    return (s.hi = hi cand s.lo = lo)
+end square_equal
+
+% The search for one number of digits.
+search = record[n, h: int,                  % digits, pairs
+                minus, plus: array[pair],   % 10^(n-i) -+ 10^(i-1) for i = 1 .. h
+                minus_res, plus_res: array[array[int]],   % the same mod each modulus
+                mid: pair,                  % 2 * 10^h, for the middle digit
+                mid_res: array[int],
+                dif, sum: array[int],       % the chosen pair differences and sums
+                f: filter,
+                found: array[string]]
+
+power10 = proc (k: int) returns (pair)
+    if k < 6 then return (pair${hi: 0, lo: 10 ** k}) end
+    return (pair${hi: 10 ** (k - 6), lo: 0})
+end power10
+
+% a * k + b, k a small int (possibly negative); the result may have hi < 0.
+add_times = proc (a: pair, k: int, b: pair) returns (pair)
+    lo: int := a.lo * k + b.lo
+    hi: int := a.hi * k + b.hi + lo / mega
+    lo := lo // mega
+    if lo < 0 then
+        lo := lo + mega
+        hi := hi - 1
+    end
+    return (pair${hi: hi, lo: lo})
+end add_times
+
+make_search = proc (n: int, f: filter, found: array[string]) returns (search)
+    h: int := n / 2
+    minus: array[pair] := array[pair]$new()
+    plus: array[pair] := array[pair]$new()
+    minus_res: array[array[int]] := array[array[int]]$new()
+    plus_res: array[array[int]] := array[array[int]]$new()
+    zero: pair := pair${hi: 0, lo: 0}
+    for i: int in int$from_to(1, h) do
+        big: pair := power10(n - i)
+        small: pair := power10(i - 1)
+        array[pair]$addh(minus, add_times(small, -1, big))
+        array[pair]$addh(plus, add_times(small, 1, big))
+    end
+    for m: int in array[int]$elements(f.mods) do
+        mr: array[int] := array[int]$new()
+        pr: array[int] := array[int]$new()
+        for i: int in int$from_to(1, h) do
+            array[int]$addh(mr, ((minus[i].hi // m) * (mega // m) + minus[i].lo) // m)
+            array[int]$addh(pr, ((plus[i].hi // m) * (mega // m) + plus[i].lo) // m)
+        end
+        array[array[int]]$addh(minus_res, mr)
+        array[array[int]]$addh(plus_res, pr)
+    end
+    mid: pair := add_times(power10(h), 2, zero)
+    mid_res: array[int] := array[int]$new()
+    for m: int in array[int]$elements(f.mods) do
+        array[int]$addh(mid_res, ((mid.hi // m) * (mega // m) + mid.lo) // m)
+    end
+    return (search${n: n, h: h, minus: minus, plus: plus, minus_res: minus_res,
+                    plus_res: plus_res, mid: mid, mid_res: mid_res,
+                    dif: array[int]$fill(1, h, 0), sum: array[int]$fill(1, h, 0),
+                    f: f, found: found})
+end make_search
+
+% Whether residues res are squares for all moduli.
+passes = proc (f: filter, res: array[int]) returns (bool)
+    for k: int in array[int]$indexes(res) do
+        if ~f.square[k][res[k] // f.mods[k]] then return (false) end
+    end
+    return (true)
+end passes
+
+% Choose the difference of pair i, given v = n - r so far and its residues.
+differences = proc (s: search, i: int, v: pair, res: array[int], positive: bool)
+    if i > s.h then
+        if positive cand passes(s.f, res) cand v.hi >= 0 cand is_square(v.hi, v.lo) then
+            sums(s, 1, pair${hi: 0, lo: 0}, array[int]$fill(1, array[int]$size(res), 0))
+        end
+        return
+    end
+    low: int := -9
+    if i = 1 then low := 0 end
+    for d: int in int$from_to(low, 9) do
+        if positive cor d >= 0 then
+            s.dif[i] := d
+            r: array[int] := array[int]$copy(res)
+            for k: int in array[int]$indexes(r) do r[k] := r[k] + d * s.minus_res[k][i] end
+            differences(s, i + 1, add_times(s.minus[i], d, v), r, positive cor d > 0)
+        end
+    end
+end differences
+
+% Choose the sum of pair i, given v = n + r so far and its residues.
+sums = proc (s: search, i: int, v: pair, res: array[int])
+    if i > s.h then
+        if s.n // 2 = 0 then
+            check(s, v, res, -1)
+        else
+            for m: int in int$from_to(0, 9) do
+                r: array[int] := array[int]$copy(res)
+                for k: int in array[int]$indexes(r) do r[k] := r[k] + m * s.mid_res[k] end
+                check(s, add_times(s.mid, m, v), r, m)
+            end
+        end
+        return
+    end
+    d: int := int$abs(s.dif[i])
+    low: int := d
+    if i = 1 cand low < 2 - s.dif[i] then low := 2 - s.dif[i] end   % first digit >= 1
+    for t: int in int$from_to_by(low, 18 - d, 2) do
+        s.sum[i] := t
+        r: array[int] := array[int]$copy(res)
+        for k: int in array[int]$indexes(r) do r[k] := r[k] + t * s.plus_res[k][i] end
+        sums(s, i + 1, add_times(s.plus[i], t, v), r)
+    end
+end sums
+
+% If n + r is a square, the number is rare: record its digits.
+check = proc (s: search, v: pair, res: array[int], middle: int)
+    if ~passes(s.f, res) cor ~is_square(v.hi, v.lo) then return end
+    digits: array[char] := array[char]$fill(1, s.n, '0')
+    for i: int in int$from_to(1, s.h) do
+        digits[i] := char$i2c(char$c2i('0') + (s.sum[i] + s.dif[i]) / 2)
+        digits[s.n + 1 - i] := char$i2c(char$c2i('0') + (s.sum[i] - s.dif[i]) / 2)
+    end
+    if middle >= 0 then digits[s.h + 1] := char$i2c(char$c2i('0') + middle) end
+    array[string]$addh(s.found, string$ac2s(digits))
+end check
+
+% n with commas between groups of three digits.
+commas = proc (s: string) returns (string)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+    end
+    return (s || r)
+end commas
+
+start_up = proc ()
+    wanted = 8
+    po: stream := stream$primary_output()
+    f: filter := make_filter()
+    rare: array[string] := array[string]$new()
+    n: int := 1
+    while array[string]$size(rare) < wanted do
+        n := n + 1
+        found: array[string] := array[string]$new()
+        differences(make_search(n, f, found), 1, pair${hi: 0, lo: 0},
+                    array[int]$fill(1, array[int]$size(f.mods), 0), false)
+        % same length: sort as strings
+        for i: int in int$from_to(2, array[string]$size(found)) do
+            x: string := found[i]
+            j: int := i - 1
+            while j >= 1 cand found[j] > x do
+                found[j + 1] := found[j]
+                j := j - 1
+            end
+            found[j + 1] := x
+        end
+        for x: string in array[string]$elements(found) do array[string]$addh(rare, x) end
+    end
+    stream$putl(po, "The first " || int$unparse(wanted) || " rare numbers:")
+    for i: int in int$from_to(1, wanted) do
+        k: string := int$unparse(i)
+        if i < 10 then k := " " || k end
+        stream$putl(po, k || ": " || commas(rare[i]))
+    end
+end start_up

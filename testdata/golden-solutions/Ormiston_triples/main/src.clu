@@ -1,0 +1,97 @@
+% Rosetta Code: Ormiston triples
+% https://rosettacode.org/wiki/Ormiston_triples
+% The primes come from a segmented sieve of the odd numbers. Two numbers
+% with the same digits have the same digit sum, so they differ by a
+% multiple of 9, and two odd primes by a multiple of 18: only then are
+% the digits compared. Output as in the Wren solution; the stretch goal,
+% up to 10,000,000,000, is beyond a 32-bit int.
+
+% Whether a and b have the same decimal digits.
+anagrams = proc (a, b: int, count: array[int]) returns (bool)
+    for d: int in int$from_to(0, 9) do count[d] := 0 end
+    while a > 0 do
+        count[a // 10] := count[a // 10] + 1
+        a := a / 10
+    end
+    while b > 0 do
+        count[b // 10] := count[b // 10] - 1
+        b := b / 10
+    end
+    for d: int in int$from_to(0, 9) do
+        if count[d] ~= 0 then return (false) end
+    end
+    return (true)
+end anagrams
+
+% n with commas between groups of three digits.
+commas = proc (n: int) returns (string)
+    s: string := int$unparse(n)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+    end
+    return (s || r)
+end commas
+
+start_up = proc ()
+    limit = 1000000000
+    size = 65536        % odd numbers per segment
+    root = 31623        % above the square root of the last segment's end
+    po: stream := stream$primary_output()
+    small: array[bool] := array[bool]$fill(0, root + 1, true)
+    base: array[int] := array[int]$new()
+    nxt: array[int] := array[int]$new()
+    for q: int in int$from_to_by(3, root, 2) do
+        if small[q] then
+            array[int]$addh(base, q)
+            array[int]$addh(nxt, q * q)
+            for m: int in int$from_to_by(q * q, root, 2 * q) do small[m] := false end
+        end
+    end
+    seg: array[bool] := array[bool]$fill(0, size, true)
+    count: array[int] := array[int]$fill(0, 10, 0)
+    p1: int := 3    % the last two primes before p
+    p2: int := 5
+    pair: bool := false   % whether p1 and p2 are anagrams
+    found: int := 0
+    stream$putl(po, "Smallest members of first 25 Ormiston triples:")
+    lo: int := 7
+    while p1 < limit do
+        % sieve the odd numbers lo, lo + 2, .. lo + 2 * (size - 1)
+        for k: int in int$from_to(0, size - 1) do seg[k] := true end
+        hi: int := lo + 2 * size
+        for i: int in array[int]$indexes(base) do
+            q: int := base[i]
+            if q * q >= hi then break end
+            j: int := nxt[i]
+            while j < hi do
+                seg[(j - lo) / 2] := false
+                j := j + 2 * q
+            end
+            nxt[i] := j
+        end
+        for k: int in int$from_to(0, size - 1) do
+            if seg[k] then
+                p: int := lo + 2 * k
+                next_pair: bool := (p - p2) // 18 = 0 cand anagrams(p2, p, count)
+                if pair cand next_pair then
+                    if p1 >= limit then break end
+                    found := found + 1
+                    if found <= 25 then
+                        s: string := commas(p1)
+                        while string$size(s) < 10 do s := " " || s end
+                        stream$puts(po, s || "  ")
+                        if found // 5 = 0 then stream$putl(po, "") end
+                    end
+                end
+                p1 := p2
+                p2 := p
+                pair := next_pair
+            end
+        end
+        lo := hi
+    end
+    stream$putl(po, "")
+    stream$putl(po, int$unparse(found) || " Ormiston triples before " || commas(limit))
+end start_up

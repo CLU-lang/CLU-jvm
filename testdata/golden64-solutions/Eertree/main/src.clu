@@ -17,14 +17,14 @@ eertree = cluster is create, add, palindromes
         nodes: array[node] := array[node]$[node${len: -1, suffix: 1, edges: array[edge]$[]},
                                             node${len: 0, suffix: 1, edges: array[edge]$[]}]
         return (rep${nodes: nodes, text: "", last: 2})
-        end create
+    end create
 
     child = proc (t: rep, n: int, c: char) returns (int) signals (none)
         for e: edge in array[edge]$elements(t.nodes[n].edges) do
             if e.c = c then return (e.to) end
-            end
+        end
         signal none
-        end child
+    end child
 
     % The longest suffix palindrome X of the text, starting from node n,
     % such that cXc is a suffix after appending the character at position i.
@@ -33,8 +33,8 @@ eertree = cluster is create, add, palindromes
             k: int := t.nodes[n].len
             if i - k - 1 >= 1 cand t.text[i - k - 1] = t.text[i] then return (n) end
             n := t.nodes[n].suffix
-            end
-        end suffix_for
+        end
+    end suffix_for
 
     add = proc (t: cvt, c: char)
         t.text := t.text || string$c2s(c)
@@ -54,11 +54,11 @@ eertree = cluster is create, add, palindromes
                while j > array[edge]$low(es) cand es[j - 1].c > c do
                    es[j] := es[j - 1]
                    j := j - 1
-                   end
+               end
                es[j] := edge${c: c, to: n}
                t.last := n
            end
-        end add
+    end add
 
     walk = iter (t: rep, n: int, s: string) yields (string)
         for e: edge in array[edge]$elements(t.nodes[n].edges) do
@@ -68,14 +68,14 @@ eertree = cluster is create, add, palindromes
             end
             yield (p)
             for q: string in walk(t, e.to, p) do yield (q) end
-            end
-        end walk
+        end
+    end walk
 
     palindromes = iter (t: cvt) yields (string)
         for p: string in walk(t, 2, "") do yield (p) end
         for p: string in walk(t, 1, "") do yield (p) end
-        end palindromes
-    end eertree
+    end palindromes
+end eertree
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -89,7 +89,7 @@ start_up = proc ()
             if ~first then line := line || ", " end
             line := line || p
             first := false
-            end
-        stream$putl(po, line || "]")
         end
-    end start_up
+        stream$putl(po, line || "]")
+    end
+end start_up

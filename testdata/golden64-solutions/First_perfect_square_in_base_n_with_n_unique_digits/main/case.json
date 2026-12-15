@@ -1,0 +1,9 @@
+{
+ "task": "First perfect square in base n with n unique digits",
+ "url": "https://rosettacode.org/wiki/First_perfect_square_in_base_n_with_n_unique_digits",
+ "unit": "main",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "098664fbb39edeb38e069aeab69b79785c3f1b18",
+ "exit_status": 0,
+ "seconds": 0.74
+}

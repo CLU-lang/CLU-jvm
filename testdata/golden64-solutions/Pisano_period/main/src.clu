@@ -14,8 +14,8 @@ period = proc (m: int) returns (int)
         a, b := b, (a + b) // m
         n := n + 1
         if a = 0 cand b = 1 then return (n) end
-        end
-    end period
+    end
+end period
 
 is_prime = proc (n: int) returns (bool)
     if n < 2 then return (false) end
@@ -23,24 +23,24 @@ is_prime = proc (n: int) returns (bool)
     while d * d <= n do
         if n // d = 0 then return (false) end
         d := d + 1
-        end
+    end
     return (true)
-    end is_prime
+end is_prime
 
 gcd = proc (a, b: int) returns (int)
     while b ~= 0 do a, b := b, a // b end
     return (a)
-    end gcd
+end gcd
 
 lcm = proc (a, b: int) returns (int)
     return (a / gcd(a, b) * b)
-    end lcm
+end lcm
 
 % pisano(p^k) = p^(k-1) pisano(p), for a prime p and k >= 1.
 pisano_prime = proc (p, k: int) returns (int) signals (not_prime)
     if ~is_prime(p) then signal not_prime end
     return (p ** (k - 1) * period(p))
-    end pisano_prime
+end pisano_prime
 
 % The lcm of the periods of the prime powers in m.
 pisano = proc (m: int) returns (int)
@@ -51,21 +51,21 @@ pisano = proc (m: int) returns (int)
         while m // p = 0 do
             m := m / p
             k := k + 1
-            end
+        end
         if k > 0 then r := lcm(r, pisano_prime(p, k)) end
         p := p + 1
         if p * p > m cand m > 1 then
             r := lcm(r, pisano_prime(m, 1))
             m := 1
-            end
-        end except when not_prime: signal failure("not a prime") end
+        end
+    end except when not_prime: signal failure("not a prime") end
     return (r)
-    end pisano
+end pisano
 
 pad = proc (s: string, n: int) returns (string)
     while string$size(s) < n do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -74,20 +74,20 @@ start_up = proc ()
         if is_prime(p) then
             stream$putl(po, "pisano(" || int$unparse(p * p) || ") = " ||
                             int$unparse(pisano_prime(p, 2)))
-            end
         end
+    end
     stream$putl(po, "")
     stream$putl(po, "Print pisano(p) for every prime p lower than 180")
     for p: int in int$from_to(2, 179) do
         if is_prime(p) then
             stream$putl(po, "pisano(" || int$unparse(p) || ") = " ||
                             int$unparse(pisano_prime(p, 1)))
-            end
         end
+    end
     stream$putl(po, "")
     stream$putl(po, "Print pisano(n) for every integer from 1 to 180")
     for n: int in int$from_to(1, 180) do
         stream$puts(po, pad(int$unparse(pisano(n)), 3) || "  ")
         if n // 10 = 0 then stream$putl(po, "") end
-        end
-    end start_up
+    end
+end start_up

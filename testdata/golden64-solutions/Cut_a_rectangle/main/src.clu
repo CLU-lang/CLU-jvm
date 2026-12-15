@@ -15,17 +15,17 @@ walk = proc (s: state, y, x: int)
     if y = 0 cor y = s.h cor x = 0 cor x = s.w then
         s.count := s.count + 2
         return
-        end
+    end
     t: int := y * (s.w + 1) + x
     g: array[int] := s.grid
     g[t] := g[t] + 1
     g[s.last - t] := g[s.last - t] + 1
     for i: int in int$from_to(1, 4) do
         if g[t + s.next[i]] = 0 then walk(s, y + dy[i], x + dx[i]) end
-        end
+    end
     g[t] := g[t] - 1
     g[s.last - t] := g[s.last - t] - 1
-    end walk
+end walk
 
 % The number of cuts; with first false, the count of the transposed
 % rectangle is added to s.count (the cuts that start vertically).
@@ -50,7 +50,7 @@ solve = proc (s: state, hh, ww: int, first: bool) returns (int)
         s.grid[t] := 1
         s.grid[s.last - t] := 1
         walk(s, cy - 1, x)
-        end
+    end
     s.count := s.count + 1
     if h = w then
         s.count := s.count * 2
@@ -58,7 +58,7 @@ solve = proc (s: state, hh, ww: int, first: bool) returns (int)
         s.count := solve(s, w, h, false)
     end
     return (s.count)
-    end solve
+end solve
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -69,7 +69,7 @@ start_up = proc ()
             if (x // 2 = 0 cor y // 2 = 0) cand x * y <= 80 then
                 stream$putl(po, int$unparse(y) || " x " || int$unparse(x) || ": " ||
                                 int$unparse(solve(s, y, x, true)))
-                end
             end
         end
-    end start_up
+    end
+end start_up

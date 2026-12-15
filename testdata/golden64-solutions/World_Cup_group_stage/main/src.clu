@@ -14,7 +14,7 @@ start_up = proc ()
     histogram: array[array[int]] := array[array[int]]$new()
     for place: int in int$from_to(1, 4) do
         array[array[int]]$addh(histogram, array[int]$fill(0, 10, 0))
-        end
+    end
     for outcome: int in int$from_to(0, 728) do
         points: array[int] := array[int]$fill(1, 4, 0)
         code: int := outcome
@@ -27,7 +27,7 @@ start_up = proc ()
                 points[g[2]] := points[g[2]] + 1
             else points[g[2]] := points[g[2]] + 3
             end
-            end
+        end
         % descending insertion sort
         for i: int in int$from_to(2, 4) do
             j: int := i
@@ -36,20 +36,20 @@ start_up = proc ()
                 points[j] := points[j - 1]
                 points[j - 1] := t
                 j := j - 1
-                end
             end
+        end
         for place: int in int$from_to(1, 4) do
             h: array[int] := histogram[place]
             h[points[place]] := h[points[place]] + 1
-            end
         end
+    end
     names: sequence[string] := sequence[string]$["First", "Second", "Third", "Fourth"]
     for place: int in int$from_to(1, 4) do
         line: string := names[place] || " place: ["
         for p: int in int$from_to(0, 9) do
             if p > 0 then line := line || ", " end
             line := line || int$unparse(histogram[place][p])
-            end
-        stream$putl(po, line || "]")
         end
-    end start_up
+        stream$putl(po, line || "]")
+    end
+end start_up

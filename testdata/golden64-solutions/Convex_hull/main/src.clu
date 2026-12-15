@@ -8,11 +8,11 @@ point = struct[x, y: int]
 
 cross = proc (o, a, b: point) returns (int)
     return ((a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x))
-    end cross
+end cross
 
 less = proc (a, b: point) returns (bool)
     return (a.x < b.x cor (a.x = b.x cand a.y < b.y))
-    end less
+end less
 
 convex_hull = proc (ps: sequence[point]) returns (array[point])
     p: array[point] := sequence[point]$s2a(ps)
@@ -23,8 +23,8 @@ convex_hull = proc (ps: sequence[point]) returns (array[point])
             p[j] := p[j - 1]
             p[j - 1] := t
             j := j - 1
-            end
         end
+    end
     hull: array[point] := array[point]$new()
     % lower chain, then upper chain
     for pass: int in int$from_to(1, 2) do
@@ -35,13 +35,13 @@ convex_hull = proc (ps: sequence[point]) returns (array[point])
             while array[point]$size(hull) >= start + 2
                   cand cross(hull[array[point]$high(hull) - 1], array[point]$top(hull), q) <= 0 do
                 array[point]$remh(hull)
-                end
-            array[point]$addh(hull, q)
             end
-        array[point]$remh(hull)    % the last point starts the other chain
+            array[point]$addh(hull, q)
         end
+        array[point]$remh(hull)    % the last point starts the other chain
+    end
     return (hull)
-    end convex_hull
+end convex_hull
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -57,6 +57,6 @@ start_up = proc ()
         if ~first then s := s || ", " end
         s := s || "(" || int$unparse(q.x) || ", " || int$unparse(q.y) || ")"
         first := false
-        end
+    end
     stream$putl(po, s || "]")
-    end start_up
+end start_up

@@ -17,40 +17,40 @@ sort_chars = proc (a: array[char]) returns (string)
         while j > 1 cand a[j - 1] > c do
             a[j] := a[j - 1]
             j := j - 1
-            end
-        a[j] := c
         end
+        a[j] := c
+    end
     return (string$ac2s(a))
-    end sort_chars
+end sort_chars
 
 sorted = proc (s: string) returns (string)
     return (sort_chars(string$s2ac(s)))
-    end sorted
+end sorted
 
 % The combinations of n of the positions 1..m, in lexicographic order.
 combinations = iter (m, n: int) yields (array[int])
     c: array[int] := array[int]$new()
     for x: array[int] in extend(c, 1, m, n) do yield (x) end
-    end combinations
+end combinations
 
 extend = iter (c: array[int], from, m, n: int) yields (array[int])
     if array[int]$size(c) = n then
         yield (c)
         return
-        end
+    end
     for i: int in int$from_to(from, m - (n - array[int]$size(c)) + 1) do
         array[int]$addh(c, i)
         for x: array[int] in extend(c, i + 1, m, n) do yield (x) end
         array[int]$remh(c)
-        end
-    end extend
+    end
+end extend
 
 generate = proc (po: stream, dict: words, text: string)
     letters: array[char] := array[char]$new()
     for c: char in string$chars(text) do
         if c >= 'A' cand c <= 'Z' then c := char$i2c(char$c2i(c) + 32) end
         if c >= 'a' cand c <= 'z' then array[char]$addh(letters, c) end
-        end
+    end
     m: int := array[char]$size(letters)
     if m < 2 then return end
     tried: seen := seen$create(1021, hash, string$equal)
@@ -67,7 +67,7 @@ generate = proc (po: stream, dict: words, text: string)
                 else
                     array[char]$addh(rest, letters[i])
                 end
-                end
+            end
             key1: string := sort_chars(chosen)
             if seen$exists(tried, key1) then continue end
             seen$bind(tried, key1, true)
@@ -77,17 +77,17 @@ generate = proc (po: stream, dict: words, text: string)
             if same_length then
                 if seen$exists(tried, key2) then continue end
                 seen$bind(tried, key2, true)
-                end
+            end
             second: array[string] := words$lookup(dict, key2)
                 except when not_found: continue end
             for w1: string in array[string]$elements(first) do
                 for w2: string in array[string]$elements(second) do
                     stream$putl(po, "  " || w1 || " " || w2)
-                    end
                 end
             end
         end
-    end generate
+    end
+end generate
 
 start_up = proc ()
     tests = sequence[string]$["Rosettacode", "PureFox", "Petelomax", "Wherrera",
@@ -101,12 +101,12 @@ start_up = proc ()
             key: string := sorted(w)
             array[string]$addh(words$lookup(dict, key), w)
                 except when not_found: words$bind(dict, key, array[string]$[w]) end
-            end
-        end except when end_of_file: end
+        end
+    end except when end_of_file: end
     stream$close(input)
     for i: int in sequence[string]$indexes(tests) do
         if i > 1 then stream$putl(po, "") end
         stream$putl(po, tests[i] || ":")
         generate(po, dict, tests[i])
-        end
-    end start_up
+    end
+end start_up

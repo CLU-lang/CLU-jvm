@@ -15,7 +15,7 @@ suffix_tree = cluster is build, longest_repeats
     sym = proc (c: char) returns (int)
         if c = '$' then return (10) end
         return (char$c2i(c) - char$c2i('0'))
-        end sym
+    end sym
 
     new_node = proc (t: rep, start, stop: int) returns (int)
         array[int]$addh(t.start, start)
@@ -24,21 +24,21 @@ suffix_tree = cluster is build, longest_repeats
         array[int]$addh(t.index, -1)
         for k: int in int$from_to(1, 11) do array[int]$addh(t.child, -1) end
         return (array[int]$high(t.start))
-        end new_node
+    end new_node
 
     child = proc (t: rep, n, c: int) returns (int)
         return (t.child[11 * n + c])
-        end child
+    end child
 
     set_child = proc (t: rep, n, c, m: int)
         t.child[11 * n + c] := m
-        end set_child
+    end set_child
 
     edge_length = proc (t: rep, n: int) returns (int)
         e: int := t.stop[n]
         if e = leaf_end then e := t.global_end end
         return (e - t.start[n] + 1)
-        end edge_length
+    end edge_length
 
     build = proc (s: string) returns (cvt)
         text: array[int] := array[int]$new()
@@ -71,7 +71,7 @@ suffix_tree = cluster is build, longest_repeats
                     if last_new >= 0 then
                         t.link[last_new] := active_node
                         last_new := -1
-                        end
+                    end
                 else
                     len: int := edge_length(t, next)
                     if active_length >= len then
@@ -80,15 +80,15 @@ suffix_tree = cluster is build, longest_repeats
                         active_length := active_length - len
                         active_node := next
                         continue
-                        end
+                    end
                     if text[t.start[next] + active_length] = text[pos] then
                         if last_new >= 0 cand active_node ~= root then
                             t.link[last_new] := active_node
                             last_new := -1
-                            end
+                        end
                         active_length := active_length + 1
                         break
-                        end
+                    end
                     split: int := new_node(t, t.start[next], t.start[next] + active_length - 1)
                     set_child(t, active_node, c, split)
                     set_child(t, split, text[pos], new_node(t, pos, leaf_end))
@@ -96,18 +96,18 @@ suffix_tree = cluster is build, longest_repeats
                     set_child(t, split, text[t.start[next]], next)
                     if last_new >= 0 then t.link[last_new] := split end
                     last_new := split
-                    end
+                end
                 remaining := remaining - 1
                 if active_node = root cand active_length > 0 then
                     active_length := active_length - 1
                     active_edge := pos - remaining + 1
                 elseif active_node ~= root then
                     active_node := t.link[active_node]
-                    end
                 end
             end
+        end
         return (t)
-        end build
+    end build
 
     % The longest substrings that occur at least twice, each with the
     % positions where it starts (from 0).
@@ -128,10 +128,10 @@ suffix_tree = cluster is build, longest_repeats
                     leaf := false
                     depth[w] := depth[v] + edge_length(t, w)
                     array[int]$addh(stack, w)
-                    end
                 end
-            if ~leaf cand v ~= 0 cand depth[v] > best then best := depth[v] end
             end
+            if ~leaf cand v ~= 0 cand depth[v] > best then best := depth[v] end
+        end
         % the deepest internal nodes, in alphabetical order of their labels
         for v: int in array[int]$elements(order) do
             if v = 0 cor depth[v] ~= best cor t.stop[v] = leaf_end then continue end
@@ -142,10 +142,10 @@ suffix_tree = cluster is build, longest_repeats
             label: array[char] := array[char]$new()
             for i: int in int$from_to(p, p + best - 1) do
                 array[char]$addh(label, char$i2c(char$c2i('0') + t.text[i]))
-                end
-            yield (string$ac2s(label), positions)
             end
-        end longest_repeats
+            yield (string$ac2s(label), positions)
+        end
+    end longest_repeats
 
     leaves_below = proc (t: rep, v, d: int, depth: array[int], out: array[int])
         n: int := array[int]$size(t.text)
@@ -155,9 +155,9 @@ suffix_tree = cluster is build, longest_repeats
                 if t.stop[w] = leaf_end then array[int]$addh(out, n - depth[w])
                 else leaves_below(t, w, depth[w], depth, out)
                 end
-                end
             end
-        end leaves_below
+        end
+    end leaves_below
 
     sort = proc (a: array[int])
         for i: int in array[int]$indexes(a) do
@@ -167,10 +167,10 @@ suffix_tree = cluster is build, longest_repeats
                 a[j] := a[j - 1]
                 a[j - 1] := x
                 j := j - 1
-                end
             end
-        end sort
-    end suffix_tree
+        end
+    end sort
+end suffix_tree
 
 result = struct[label: string, positions: array[int]]
 
@@ -189,18 +189,18 @@ start_up = proc ()
             while i > 1 cand found[i - 1].label > label do
                 found[i] := found[i - 1]
                 i := i - 1
-                end
-            found[i] := result${label: label, positions: positions}
             end
+            found[i] := result${label: label, positions: positions}
+        end
         stream$putl(po, "First " || int$unparse(n) || " digits of pi has longest repeated characters:")
         for r: result in array[result]$elements(found) do
             line: string := "    '" || r.label || "' starting at index "
             for k: int in array[int]$indexes(r.positions) do
                 if k > array[int]$low(r.positions) then line := line || " and " end
                 line := line || int$unparse(r.positions[k])
-                end
-            stream$putl(po, line)
             end
-        stream$putl(po, "")
+            stream$putl(po, line)
         end
-    end start_up
+        stream$putl(po, "")
+    end
+end start_up

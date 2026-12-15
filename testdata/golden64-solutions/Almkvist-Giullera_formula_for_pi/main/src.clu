@@ -14,13 +14,13 @@ factorial = proc (n: int) returns (big)
     f: big := big$i2bi(1)
     for i: int in int$from_to(2, n) do f := f * big$i2bi(i) end
     return (f)
-    end factorial
+end factorial
 
 integer_part = proc (n: int) returns (big)
     f: big := factorial(n)
     return (big$i2bi(32) * factorial(6 * n) * big$i2bi(532 * n * n + 126 * n + 9) /
             (big$i2bi(3) * f ** big$i2bi(6)))
-    end integer_part
+end integer_part
 
 isqrt = proc (n: big) returns (big)
     one: big := big$i2bi(1)
@@ -29,9 +29,9 @@ isqrt = proc (n: big) returns (big)
     while y < x do
         x := y
         y := (x + n / x) / big$i2bi(2)
-        end
+    end
     return (x)
-    end isqrt
+end isqrt
 
 start_up = proc ()
     terms = 60
@@ -42,7 +42,7 @@ start_up = proc ()
         s: string := big$unparse(integer_part(n))
         while string$size(s) < 47 do s := " " || s end
         stream$putl(po, int$unparse(n) || s)
-        end
+    end
     % the exact sum num / den, all terms over den = 3 terms!^6 10^(6 terms + 3)
     ten: big := big$i2bi(10)
     six: big := big$i2bi(6)
@@ -51,11 +51,11 @@ start_up = proc ()
     for n: int in int$from_to(0, terms) do
         num := num + big$i2bi(32) * factorial(6 * n) * big$i2bi(532 * n * n + 126 * n + 9) *
                      (tf / factorial(n)) ** six * ten ** big$i2bi(6 * (terms - n))
-        end
+    end
     den: big := big$i2bi(3) * tf ** six * ten ** big$i2bi(6 * terms + 3)
     pi: big := isqrt(ten ** big$i2bi(150) * den / num)       % pi * 10^75
     digits: string := big$unparse(pi)
     stream$putl(po, "")
     stream$putl(po, "pi to 70 decimal places:")
     stream$putl(po, string$substr(digits, 1, 1) || "." || string$substr(digits, 2, 70))
-    end start_up
+end start_up

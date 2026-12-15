@@ -17,12 +17,12 @@ odd_sieve = proc (limit: int) returns (array[bool])
             while j < half do
                 composite[j] := true
                 j := j + p
-                end
             end
-        i := i + 1
         end
+        i := i + 1
+    end
     return (composite)
-    end odd_sieve
+end odd_sieve
 
 % The digits of n in descending order, as a number.
 signature = proc (n: int) returns (int)
@@ -30,13 +30,13 @@ signature = proc (n: int) returns (int)
     while n > 0 do
         counts[n // 10] := counts[n // 10] + 1
         n := n / 10
-        end
+    end
     s: int := 0
     for d: int in int$from_to_by(9, 0, -1) do
         for k: int in int$from_to(1, counts[d]) do s := s * 10 + d end
-        end
+    end
     return (s)
-    end signature
+end signature
 
 % Stable LSD radix sort of the primes by their signatures (digits digits).
 sort_by_signature = proc (primes, sigs: array[int], digits: int)
@@ -49,21 +49,21 @@ sort_by_signature = proc (primes, sigs: array[int], digits: int)
         for i: int in int$from_to(0, n - 1) do
             d: int := (sigs[i] / div) // 10
             start[d + 1] := start[d + 1] + 1
-            end
+        end
         for d: int in int$from_to(1, 10) do start[d] := start[d] + start[d - 1] end
         for i: int in int$from_to(0, n - 1) do
             d: int := (sigs[i] / div) // 10
             p2[start[d]] := primes[i]
             s2[start[d]] := sigs[i]
             start[d] := start[d] + 1
-            end
+        end
         for i: int in int$from_to(0, n - 1) do
             primes[i] := p2[i]
             sigs[i] := s2[i]
-            end
-        div := div * 10
         end
-    end sort_by_signature
+        div := div * 10
+    end
+end sort_by_signature
 
 start_up = proc ()
     max_digits = 7
@@ -79,8 +79,8 @@ start_up = proc ()
             if ~composite[p / 2] then
                 array[int]$addh(primes, p)
                 array[int]$addh(sigs, signature(p))
-                end
             end
+        end
         sort_by_signature(primes, sigs, digits)
         % the largest groups, by their smallest member
         best: int := 0
@@ -96,13 +96,13 @@ start_up = proc ()
                 best := size
                 firsts := array[int]$[]
                 lasts := array[int]$[]
-                end
+            end
             if size = best then
                 array[int]$addh(firsts, primes[i])
                 array[int]$addh(lasts, primes[j])
-                end
-            i := j + 1
             end
+            i := j + 1
+        end
         % order the groups by their first members (insertion sort; few groups)
         for a: int in array[int]$indexes(firsts) do
             b: int := a
@@ -114,14 +114,14 @@ start_up = proc ()
                 lasts[b - 1] := lasts[b]
                 lasts[b] := l
                 b := b - 1
-                end
             end
+        end
         stream$putl(po, "Largest group(s) of anaprimes less than " || int$unparse(10 * lo)
                         || " has " || int$unparse(best) || " members:")
         for k: int in array[int]$indexes(firsts) do
             stream$putl(po, "    First: " || int$unparse(firsts[k]) || ", Last: "
                             || int$unparse(lasts[k]))
-            end
-        stream$putl(po, "")
         end
-    end start_up
+        stream$putl(po, "")
+    end
+end start_up

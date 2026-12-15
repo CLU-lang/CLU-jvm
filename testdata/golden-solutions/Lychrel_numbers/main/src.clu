@@ -14,9 +14,9 @@ from_int = proc (n: int) returns (digits)
     while n > 0 do
         digits$addh(d, n // 10)
         n := n / 10
-        end
+    end
     return (d)
-    end from_int
+end from_int
 
 reverse_add = proc (d: digits) returns (digits)
     n: int := digits$size(d)
@@ -26,32 +26,32 @@ reverse_add = proc (d: digits) returns (digits)
         s: int := d[i] + d[n + 1 - i] + carry
         digits$addh(r, s // 10)
         carry := s / 10
-        end
+    end
     if carry > 0 then digits$addh(r, carry) end
     return (r)
-    end reverse_add
+end reverse_add
 
 is_palindrome = proc (d: digits) returns (bool)
     n: int := digits$size(d)
     for i: int in int$from_to(1, n / 2) do
         if d[i] ~= d[n + 1 - i] then return (false) end
-        end
+    end
     return (true)
-    end is_palindrome
+end is_palindrome
 
 text = proc (d: digits) returns (string)
     c: array[char] := array[char]$new()
     for i: int in int$from_to_by(digits$size(d), 1, -1) do
         array[char]$addh(c, char$i2c(char$c2i('0') + d[i]))
-        end
+    end
     return (string$ac2s(c))
-    end text
+end text
 
 % Shorter numbers first, then by digits: the order of their values.
 less = proc (a, b: string) returns (bool)
     if string$size(a) ~= string$size(b) then return (string$size(a) < string$size(b)) end
     return (a < b)
-    end less
+end less
 
 position = proc (s: array[string], x: string) returns (int, bool)
     lo: int := 1
@@ -60,9 +60,9 @@ position = proc (s: array[string], x: string) returns (int, bool)
         mid: int := (lo + hi) / 2
         if s[mid] = x then return (mid, true) end
         if less(s[mid], x) then lo := mid + 1 else hi := mid - 1 end
-        end
+    end
     return (lo, false)
-    end position
+end position
 
 insert = proc (s: array[string], x: string)
     i: int, found: bool := position(s, x)
@@ -70,16 +70,16 @@ insert = proc (s: array[string], x: string)
     array[string]$addh(s, x)
     for k: int in int$from_to_by(array[string]$high(s), i + 1, -1) do s[k] := s[k - 1] end
     s[i] := x
-    end insert
+end insert
 
 show = proc (a: array[int]) returns (string)
     s: string := "["
     for i: int in array[int]$indexes(a) do
         if i > 1 then s := s || ", " end
         s := s || int$unparse(a[i])
-        end
+    end
     return (s || "]")
-    end show
+end show
 
 start_up = proc ()
     limit = 500
@@ -96,22 +96,22 @@ start_up = proc ()
             if is_palindrome(d) then
                 lychrel := false
                 break
-                end
-            array[string]$addh(series, text(d))
             end
+            array[string]$addh(series, text(d))
+        end
         if ~lychrel then continue end
         is_related: bool := false
         for s: string in array[string]$elements(series) do
             i: int, found: bool := position(seen, s)
             if found then is_related := true break end
-            end
+        end
         if is_related then
             array[int]$addh(related, n)
         else
             array[int]$addh(seeds, n)
             for s: string in array[string]$elements(series) do insert(seen, s) end
-            end
         end
+    end
     stream$putl(po, int$unparse(array[int]$size(seeds)) || " Lychrel seeds: " || show(seeds))
     stream$putl(po, int$unparse(array[int]$size(related)) || " Lychrel related")
     palindromes: array[int] := array[int]$new()
@@ -119,11 +119,11 @@ start_up = proc ()
         if is_palindrome(from_int(n)) then
             for x: int in array[int]$elements(seeds) do
                 if x = n then array[int]$addh(palindromes, n) end
-                end
+            end
             for x: int in array[int]$elements(related) do
                 if x = n then array[int]$addh(palindromes, n) end
-                end
             end
         end
+    end
     stream$putl(po, int$unparse(array[int]$size(palindromes)) || " Lychrel palindromes: " || show(palindromes))
-    end start_up
+end start_up

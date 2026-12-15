@@ -20,7 +20,7 @@ md5 = proc (msg: array[int]) returns (array[int])
             "f4292244", "432aff97", "ab9423a7", "fc93a039", "655b59c3", "8f0ccc92", "ffeff47d", "85845dd1",
             "6fa87e4f", "fe2ce6e0", "a3014314", "4e0811a1", "f7537e82", "bd3af235", "2ad7d2bb", "eb86d391"]) do
         array[word32]$addh(k, word32$parse(s))
-        end
+    end
     shifts: sequence[int] := sequence[int]$[7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21]
     h: array[word32] := array[word32]$[word32$parse("67452301"), word32$parse("efcdab89"),
                                        word32$parse("98badcfe"), word32$parse("10325476")]
@@ -30,7 +30,7 @@ md5 = proc (msg: array[int]) returns (array[int])
         for t: int in int$from_to(0, 15) do
             i: int := block + 4 * t
             array[word32]$addh(x, word32$from_bytes(m[i + 3], m[i + 2], m[i + 1], m[i]))
-            end
+        end
         a: word32 := h[1]
         b: word32 := h[2]
         c: word32 := h[3]
@@ -56,18 +56,18 @@ md5 = proc (msg: array[int]) returns (array[int])
             c := b
             b := b + word32$rotl(a + f + k[i + 1] + x[g + 1], shifts[i / 16 * 4 + i // 4 + 1])
             a := t
-            end
+        end
         h[1] := h[1] + a
         h[2] := h[2] + b
         h[3] := h[3] + c
         h[4] := h[4] + d
-        end
+    end
     out: array[int] := array[int]$new()
     for v: word32 in array[word32]$elements(h) do
         for j: int in int$from_to(0, 3) do array[int]$addh(out, word32$byte(v, j)) end
-        end
+    end
     return (out)
-    end md5
+end md5
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -77,5 +77,5 @@ start_up = proc ()
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
             "12345678901234567890123456789012345678901234567890123456789012345678901234567890"]) do
         stream$putl(po, digest$hex(md5(digest$string_bytes(s))) || "  \"" || s || "\"")
-        end
-    end start_up
+    end
+end start_up

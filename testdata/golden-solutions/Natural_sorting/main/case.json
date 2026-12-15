@@ -3,7 +3,7 @@
  "url": "https://rosettacode.org/wiki/Natural_sorting",
  "unit": "main",
  "oracle": "oracle32",
- "oracle_commit": "009c7064c7044fc3edfd0ae5ac84307356230e75",
+ "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
  "exit_status": 0,
- "seconds": 0.66
+ "seconds": 0.47
 }

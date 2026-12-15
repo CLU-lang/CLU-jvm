@@ -11,27 +11,27 @@ digit_product = proc (n, base: int) returns (int)
     while n > 0 do
         p := p * (n // base)
         n := n / base
-        end
+    end
     return (p)
-    end digit_product
+end digit_product
 
 prime_factor_sum = proc (n: int) returns (int)
     s: int := 0
     while n // 2 = 0 do
         s := s + 2
         n := n / 2
-        end
+    end
     p: int := 3
     while p * p <= n do
         while n // p = 0 do
             s := s + p
             n := n / p
-            end
-        p := p + 2
         end
+        p := p + 2
+    end
     if n > 1 then s := s + n end
     return (s)
-    end prime_factor_sum
+end prime_factor_sum
 
 is_prime = proc (n: int) returns (bool)
     if n < 2 then return (false) end
@@ -39,14 +39,14 @@ is_prime = proc (n: int) returns (bool)
     while d * d <= n do
         if n // d = 0 then return (false) end
         d := d + 1
-        end
+    end
     return (true)
-    end is_prime
+end is_prime
 
 is_rhonda = proc (n, base: int) returns (bool)
     p: int := digit_product(n, base)
     return (p > 0 cand p // base = 0 cand p = base * prime_factor_sum(n))
-    end is_rhonda
+end is_rhonda
 
 in_base = proc (n, base: int) returns (string)
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -55,8 +55,8 @@ in_base = proc (n, base: int) returns (string)
         s := string$c2s(digits[n // base + 1]) || s
         n := n / base
         if n = 0 then return (s) end
-        end
-    end in_base
+    end
+end in_base
 
 start_up = proc ()
     limit = 15
@@ -68,18 +68,18 @@ start_up = proc ()
             while array[int]$size(found) < limit do
                 n := n + 1
                 if is_rhonda(n, base) then array[int]$addh(found, n) end
-                end
+            end
             stream$putl(po, "First " || int$unparse(limit) || " Rhonda numbers to base " ||
                             int$unparse(base) || ":")
             stream$puts(po, "In base 10:")
             for x: int in array[int]$elements(found) do
                 stream$puts(po, " " || int$unparse(x))
-                end
+            end
             stream$puts(po, "\nIn base " || int$unparse(base) || ":")
             for x: int in array[int]$elements(found) do
                 stream$puts(po, " " || in_base(x, base))
-                end
-            stream$putl(po, "\n")
             end
+            stream$putl(po, "\n")
         end
-    end start_up
+    end
+end start_up

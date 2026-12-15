@@ -16,10 +16,10 @@ sorted_letters = proc (w: string) returns (string)
             a[j] := a[j - 1]
             a[j - 1] := c
             j := j - 1
-            end
         end
+    end
     return (string$ac2s(a))
-    end sorted_letters
+end sorted_letters
 
 % Bottom-up merge sort by key, then word.
 sort = proc (a: array[entry])
@@ -44,23 +44,23 @@ sort = proc (a: array[entry])
                 else
                     dst[k] := src[r]
                     r := r + 1
-                    end
                 end
-            i := hi
             end
+            i := hi
+        end
         src, dst := dst, src
         width := 2 * width
-        end
+    end
     lo: int := array[entry]$low(a)
     for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
-    end sort
+end sort
 
 deranged = proc (a, b: string) returns (bool)
     for i: int in int$from_to(1, string$size(a)) do
         if a[i] = b[i] then return (false) end
-        end
+    end
     return (true)
-    end deranged
+end deranged
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -70,7 +70,7 @@ start_up = proc ()
         w: string := stream$getl(input)
            except when end_of_file: break end
         array[entry]$addh(entries, entry${key: sorted_letters(w), word: w})
-        end
+    end
     stream$close(input)
     sort(entries)
     best_a: string := ""
@@ -87,11 +87,11 @@ start_up = proc ()
                        string$size(entries[x].word) > string$size(best_a) then
                         best_a := entries[x].word
                         best_b := entries[y].word
-                        end
                     end
                 end
             end
-        i := j + 1
         end
+        i := j + 1
+    end
     stream$putl(po, best_a || " " || best_b)
-    end start_up
+end start_up

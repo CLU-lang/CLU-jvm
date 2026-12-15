@@ -14,7 +14,7 @@ gcd = proc (a, b: big) returns (big)
     if a < zero then a := -a end
     while b ~= zero do a, b := b, a // b end
     return (a)
-    end gcd
+end gcd
 
 start_up = proc ()
     limit = 60
@@ -27,33 +27,33 @@ start_up = proc ()
         next: array[big] := array[big]$[big$i2bi(1)]
         for k: int in int$from_to(1, array[big]$size(row) - 1) do
             array[big]$addh(next, row[k] + row[k + 1])
-            end
+        end
         array[big]$addh(next, big$i2bi(1))
         row := next
         if m = 0 then
             array[frac]$addh(b, frac${n: big$i2bi(1), d: big$i2bi(1)})
             continue
-            end
+        end
         if m > 1 cand m // 2 = 1 then
             array[frac]$addh(b, frac${n: zero, d: big$i2bi(1)})
             continue
-            end
+        end
         l: big := big$i2bi(1)
         for f: frac in array[frac]$elements(b) do l := l / gcd(l, f.d) * f.d end
         s: big := zero
         for k: int in int$from_to(0, m - 1) do
             f: frac := b[k + 1]
             s := s + row[k + 1] * f.n * (l / f.d)
-            end
+        end
         n: big := -s
         d: big := l * big$i2bi(m + 1)
         g: big := gcd(n, d)
         array[frac]$addh(b, frac${n: n / g, d: d / g})
-        end
+    end
     width: int := 0
     for f: frac in array[frac]$elements(b) do
         width := int$max(width, string$size(big$unparse(f.n)))
-        end
+    end
     for m: int in int$from_to(0, limit) do
         f: frac := b[m + 1]
         if m = 1 then f := frac${n: -f.n, d: f.d} end    % B(1) = +1/2
@@ -64,6 +64,6 @@ start_up = proc ()
             while string$size(num) < width do num := " " || num end
             if f.d ~= big$i2bi(1) then num := num || " / " || big$unparse(f.d) end
             stream$putl(po, "B(" || idx || ") = " || num)
-            end
         end
-    end start_up
+    end
+end start_up

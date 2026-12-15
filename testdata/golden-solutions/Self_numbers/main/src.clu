@@ -1,0 +1,66 @@
+% Rosetta Code: Self numbers
+% https://rosettacode.org/wiki/Self_numbers
+% g + digitsum(g) is never a self number. The numbers g are visited in
+% increasing order, with the digit sum kept up to date as g is counted
+% up. As a digit sum below 1,100,000,000 is at most 1 + 81, a number n
+% can only be reached from g in n - 90 .. n: whether n is reached is
+% known once g passes n, so a ring of 128 marks replaces a sieve up to
+% the 100,000,000th self number. Output as in the Java solution.
+
+% n with commas between groups of three digits.
+commas = proc (n: int) returns (string)
+    s: string := int$unparse(n)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+    end
+    return (s || r)
+end commas
+
+pad = proc (s: string, w: int) returns (string)
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end pad
+
+start_up = proc ()
+    ring = 128
+    limit = 100000000
+    po: stream := stream$primary_output()
+    reached: array[bool] := array[bool]$fill(0, ring, false)
+    digits: array[int] := array[int]$fill(0, 10, 0)   % of g, least significant first
+    sum: int := 0                                    % digitsum(g)
+    count: int := 0
+    next_index: int := 1
+    rows: array[string] := array[string]$new()
+    stream$putl(po, "The first 50 self numbers are:")
+    g: int := 0
+    while true do
+        reached[(g + sum) // ring] := true
+        if ~reached[g // ring] then
+            count := count + 1
+            if count <= 50 then
+                stream$puts(po, int$unparse(g) || " ")
+                if count = 50 then stream$putl(po, "\n") end
+            end
+            if count = next_index then
+                array[string]$addh(rows, pad(commas(count), 12) || pad(commas(g), 16))
+                if count = limit then break end
+                next_index := next_index * 10
+            end
+        end
+        reached[g // ring] := false
+        % g := g + 1, and its digit sum with it
+        i: int := 0
+        while digits[i] = 9 do
+            digits[i] := 0
+            sum := sum - 9
+            i := i + 1
+        end
+        digits[i] := digits[i] + 1
+        sum := sum + 1
+        g := g + 1
+    end
+    stream$putl(po, "       Index     Self number")
+    for row: string in array[string]$elements(rows) do stream$putl(po, row) end
+end start_up

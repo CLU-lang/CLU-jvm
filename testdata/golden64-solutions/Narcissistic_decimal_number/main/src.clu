@@ -12,10 +12,10 @@ digit_counts = proc (n, m: int) returns (array[int]) signals (wrong_length)
     for k: int in int$from_to(1, m) do
         c[n // 10 + 1] := c[n // 10 + 1] + 1
         n := n / 10
-        end
+    end
     if n ~= 0 then signal wrong_length end
     return (c)
-    end digit_counts
+end digit_counts
 
 % Chooses how often each digit from d down to 0 occurs, with left digits
 % still to place, and records the narcissistic sums.
@@ -27,16 +27,16 @@ choose = proc (d, left, m, sum: int, counts: array[int], powers: array[int],
             except when wrong_length: return end
         for i: int in int$from_to(1, 10) do
             if c[i] ~= counts[i] then return end
-            end
+        end
         if m = 1 cor sum >= 10 ** (m - 1) then array[int]$addh(found, sum) end
         return
-        end
+    end
     for k: int in int$from_to(0, left) do
         counts[d + 1] := k
         choose(d - 1, left - k, m, sum + k * powers[d + 1], counts, powers, found)
-        end
+    end
     counts[d + 1] := 0
-    end choose
+end choose
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -55,12 +55,12 @@ start_up = proc ()
             while j > 1 cand these[j - 1] > x do
                 these[j] := these[j - 1]
                 j := j - 1
-                end
-            these[j] := x
             end
-        for x: int in array[int]$elements(these) do array[int]$addh(found, x) end
+            these[j] := x
         end
+        for x: int in array[int]$elements(these) do array[int]$addh(found, x) end
+    end
     line: string := ""
     for i: int in int$from_to(1, 25) do line := line || int$unparse(found[i]) || " " end
     stream$putl(po, line)
-    end start_up
+end start_up

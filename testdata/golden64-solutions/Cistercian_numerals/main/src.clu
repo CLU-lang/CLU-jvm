@@ -14,7 +14,7 @@ mark = proc (g: canvas, place, r, c: int)
     if place = 2 cor place = 4 then c := 10 - c end
     if place = 3 cor place = 4 then r := 14 - r end
     g[r][c] := 'x'
-    end mark
+end mark
 
 % The strokes 1 (top bar), 2 (lower bar), 3 (falling diagonal),
 % 4 (rising diagonal) and 6 (right bar) of the ones quadrant.
@@ -26,8 +26,8 @@ stroke = proc (g: canvas, place, s: int)
         elseif s = 4 then mark(g, place, 4 - i, 6 + i)
         elseif s = 6 then mark(g, place, i, 10)
         end
-        end
-    end stroke
+    end
+end stroke
 
 draw_digit = proc (g: canvas, place, d: int)
     strokes = sequence[sequence[int]]$[sequence[int]$[1], sequence[int]$[2],
@@ -35,7 +35,7 @@ draw_digit = proc (g: canvas, place, d: int)
         sequence[int]$[1, 6], sequence[int]$[2, 6], sequence[int]$[1, 2, 6]]
     if d = 0 then return end
     for s: int in sequence[int]$elements(strokes[d]) do stroke(g, place, s) end
-    end draw_digit
+end draw_digit
 
 cistercian = proc (n: int) returns (canvas)
     g: canvas := canvas$new()
@@ -43,14 +43,14 @@ cistercian = proc (n: int) returns (canvas)
         row: array[char] := array[char]$fill(0, 15, ' ')
         row[5] := 'x'
         canvas$addh(g, row)
-        end
+    end
     canvas$set_low(g, 0)
     for place: int in int$from_to(1, 4) do
         draw_digit(g, place, n // 10)
         n := n / 10
-        end
+    end
     return (g)
-    end cistercian
+end cistercian
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -58,7 +58,7 @@ start_up = proc ()
         stream$putl(po, int$unparse(n) || ":")
         for row: array[char] in canvas$elements(cistercian(n)) do
             stream$putl(po, string$ac2s(row))
-            end
-        stream$putl(po, "")
         end
-    end start_up
+        stream$putl(po, "")
+    end
+end start_up

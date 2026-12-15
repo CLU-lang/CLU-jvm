@@ -22,12 +22,12 @@ small_primes = proc () returns (array[int])
             if i // p = 0 then
                 prime := false
                 break
-                end
             end
-        if prime then array[int]$addh(ps, i) end
         end
+        if prime then array[int]$addh(ps, i) end
+    end
     return (ps)
-    end small_primes
+end small_primes
 
 powmod_int = proc (b, e, m: int) returns (int)
     r: int := 1 // m
@@ -36,9 +36,9 @@ powmod_int = proc (b, e, m: int) returns (int)
         if e // 2 = 1 then r := r * b // m end
         b := b * b // m
         e := e / 2
-        end
+    end
     return (r)
-    end powmod_int
+end powmod_int
 
 powmod = proc (b, e, m: big) returns (big)
     zero: big := big$i2bi(0)
@@ -49,9 +49,9 @@ powmod = proc (b, e, m: big) returns (big)
         if e // two ~= zero then r := r * b // m end
         b := b * b // m
         e := e / two
-        end
+    end
     return (r)
-    end powmod
+end powmod
 
 % Is 2^u 3^v + sign (sign = 1 or -1) prime?
 is_prime = proc (s: smooth, sign: int, ps: array[int]) returns (bool)
@@ -60,8 +60,8 @@ is_prime = proc (s: smooth, sign: int, ps: array[int]) returns (bool)
     for p: int in array[int]$elements(ps) do
         if (powmod_int(2, s.u, p) * powmod_int(3, s.v, p) + sign) // p = 0 then
             return (n = big$i2bi(p))
-            end
         end
+    end
     if n < big$i2bi(1000000) then return (true) end   % no factor below 1000
     one: big := big$i2bi(1)
     d: big := n - one
@@ -69,7 +69,7 @@ is_prime = proc (s: smooth, sign: int, ps: array[int]) returns (bool)
     while d // big$i2bi(2) = big$i2bi(0) do
         d := d / big$i2bi(2)
         r := r + 1
-        end
+    end
     for i: int in int$from_to(1, 5) do
         x: big := powmod(big$i2bi(ps[i]), d, n)
         if x = one cor x = n - one then continue end
@@ -79,12 +79,12 @@ is_prime = proc (s: smooth, sign: int, ps: array[int]) returns (bool)
             if x = n - one then
                 composite := false
                 break
-                end
             end
-        if composite then return (false) end
         end
+        if composite then return (false) end
+    end
     return (true)
-    end is_prime
+end is_prime
 
 commas = proc (n: big) returns (string)
     s: string := big$unparse(n)
@@ -92,9 +92,9 @@ commas = proc (n: big) returns (string)
     while string$size(s) > 3 do
         r := "," || string$substr(s, string$size(s) - 2, 3) || r
         s := string$substr(s, 1, string$size(s) - 3)
-        end
+    end
     return (s || r)
-    end commas
+end commas
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -109,10 +109,10 @@ start_up = proc ()
         s: smooth := h[k]
         if array[big]$size(first) < 250 cand is_prime(s, 1, ps) then
             array[big]$addh(first, s.n + big$i2bi(1))
-            end
+        end
         if array[big]$size(second) < 250 cand is_prime(s, -1, ps) then
             array[big]$addh(second, s.n - big$i2bi(1))
-            end
+        end
         % the next 3-smooth number
         a: smooth := smooth${n: h[i2].n * big$i2bi(2), u: h[i2].u + 1, v: h[i2].v}
         b: smooth := smooth${n: h[i3].n * big$i2bi(3), u: h[i3].u, v: h[i3].v + 1}
@@ -128,24 +128,24 @@ start_up = proc ()
             i3 := i3 + 1
         end
         k := k + 1
-        end
+    end
     for kind: int in int$from_to(1, 2) do
         list: array[big] := first
         name: string := "first"
         if kind = 2 then
             list := second
             name := "second"
-            end
+        end
         stream$putl(po, "First 50 Pierpont primes of the " || name || " kind:")
         for i: int in int$from_to(1, 50) do
             s: string := commas(list[i])
             while string$size(s) < 10 do s := " " || s end
             stream$puts(po, s || "  ")
             if i // 10 = 0 then stream$putl(po, "") end
-            end
-        stream$putl(po, "")
         end
+        stream$putl(po, "")
+    end
     stream$putl(po, "250th Pierpont prime of the first kind:     " || commas(first[250]))
     stream$putl(po, "")
     stream$putl(po, "250th Pierpont prime of the second kind: " || commas(second[250]))
-    end start_up
+end start_up

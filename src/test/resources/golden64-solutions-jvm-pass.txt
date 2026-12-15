@@ -30,6 +30,7 @@ Burrows_Wheeler_transform/main
 Calkin-Wilf_sequence/main
 Chaocipher/main
 Check_Machin-like_formulas/main
+Chernick_s_Carmichael_numbers/main
 Cheryl_s_birthday/main
 Cistercian_numerals/main
 Closest-pair_problem/main
@@ -43,10 +44,12 @@ Compiler_virtual_machine_interpreter/main
 Composite_numbers_k_with_no_single_digit_factors_whose_factors_are_all_substrings_of_k/main
 Continued_fraction_Arithmetic_Construct_from_rational_number/main
 Convex_hull/main
+Cullen_and_Woodall_numbers/main
 Curzon_numbers/main
 Cut_a_rectangle/main
 Cycles_of_a_permutation/main
 Cyclops_numbers/main
+Cyclotomic_polynomial/main
 Deming_s_funnel/main
 Determinant_and_permanent/main
 Determine_if_two_triangles_overlap/main
@@ -59,13 +62,17 @@ Eertree/main
 Elementary_cellular_automaton/main
 Elementary_cellular_automaton_Infinite_length/main
 Engel_expansion/main
+Erd_s-Nicolas_numbers/main
+Erd_s_Woods_numbers/main
 Esthetic_numbers/main
+Euclid-Mullin_sequence/main
 Extensible_prime_generator/main
 Faces_from_a_mesh/main
 Factorial_base_numbers_indexing_permutations_of_a_collection/main
 Factorial_primes/main
 Faulhaber_s_formula/main
 Fermat_pseudoprimes/main
+First_perfect_square_in_base_n_with_n_unique_digits/main
 Four_is_magic/main
 Four_is_the_number_of_letters_in_the/main
 Fraction_reduction/main
@@ -76,6 +83,7 @@ Greedy_algorithm_for_Egyptian_fractions/main
 Heronian_triangles/main
 Hex_dump/main
 Holidays_related_to_Easter/main
+Home_primes/main
 Hopcroft-Karp_Algorithm/main
 I_m_a_software_engineer_get_me_out_of_here/main
 Imaginary_base_numbers/main
@@ -99,6 +107,7 @@ Lah_numbers/main
 Langton_s_ant/main
 Latin_Squares_in_reduced_form/main
 Latin_Squares_in_reduced_form_Randomizing_using_Jacobson_and_Matthews_technique/main
+Left_factorials/main
 Legendre_prime_counting_function/main
 List_rooted_trees/main
 Long_multiplication/main
@@ -146,6 +155,8 @@ Pi/main
 Pierpont_primes/main
 Pisano_period/main
 Polynomial_regression/main
+Prime_numbers_whose_neighboring_pairs_are_tetraprimes/main
+Prime_triangle/main
 Primes_-_allocate_descendants_to_their_ancestors/main
 Pseudo-random_numbers_Combined_recursive_generator_MRG32k3a/main
 Quine_McCluskey_algorithm/main
@@ -160,8 +171,10 @@ SHA-256/main
 Same_fringe/main
 Schieber-Vishkin_algorithm/main
 Sequence_nth_number_with_exactly_n_divisors/main
+Sequence_of_primorial_primes/main
 Set_puzzle/main
 Set_the_card_game/main
+Smarandache-Wellin_primes/main
 Solve_a_Hidato_puzzle/main
 Solve_the_no_connection_puzzle/main
 Sort_an_outline_at_every_level/main
@@ -176,8 +189,10 @@ Stirling_numbers_of_the_second_kind/main
 Strassen_s_algorithm/main
 Subtractive_generator/main
 Super-Poulet_numbers/main
+Superpermutation_minimisation/main
 Taxicab_numbers/main
 Teacup_rim_text/main
+Topswops/main
 Tree_datastructures/main
 Tupper_s_self-referential_formula/main
 Twelve_statements/main
@@ -186,6 +201,7 @@ URL_parser/main
 Ukkonen_s_suffix_tree_construction/main
 Ulam_spiral_for_primes/main
 Universal_Lambda_Machine/main
+Unprimeable_numbers/main
 Untouchable_numbers/main
 Update_a_configuration_file/main
 Vampire_number/main

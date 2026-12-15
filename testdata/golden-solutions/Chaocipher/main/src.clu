@@ -11,12 +11,12 @@
 to_middle = proc (s: string, from: int) returns (string)
     return (string$substr(s, 1, from - 1) || string$substr(s, from + 1, 14 - from) ||
             string$c2s(s[from]) || string$rest(s, 15))
-    end to_middle
+end to_middle
 
 % Rotates s so that place i comes first.
 rotate = proc (s: string, i: int) returns (string)
     return (string$rest(s, i) || string$substr(s, 1, i - 1))
-    end rotate
+end rotate
 
 chao = proc (po: stream, text: string, encrypt, show: bool) returns (string)
     left: string := "HXUCZVAMDSLKPEFJRIGTWOBNYQ"
@@ -35,9 +35,9 @@ chao = proc (po: stream, text: string, encrypt, show: bool) returns (string)
         if k = string$size(text) then break end
         left := to_middle(rotate(left, i), 2)
         right := to_middle(rotate(rotate(right, i), 2), 3)
-        end
+    end
     return (string$ac2s(out))
-    end chao
+end chao
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -50,4 +50,4 @@ start_up = proc ()
     stream$putl(po, "The cipher text is : " || cipher)
     stream$putl(po, "")
     stream$putl(po, "The recovered plaintext is : " || chao(po, cipher, false, false))
-    end start_up
+end start_up

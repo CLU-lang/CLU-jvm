@@ -16,19 +16,19 @@ day_number = proc (y, m, d: int) returns (int)
     if m < 3 then
         y := y - 1
         m := m + 12
-        end
+    end
     return (365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 1)
-    end day_number
+end day_number
 
 two = proc (n: int) returns (string)
     if n < 10 then return ("0" || int$unparse(n)) end
     return (int$unparse(n))
-    end two
+end two
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := s || " " end
     return (s)
-    end pad
+end pad
 
 % "2012-12-21" -> its row of the table
 mayan = proc (date: string) returns (string)
@@ -42,7 +42,7 @@ mayan = proc (date: string) returns (string)
         if ~string$empty(long) then long := long || "." end
         long := long || two(count / unit)
         count := count // unit
-        end
+    end
     tz: string := int$unparse((3 + days) // 13 + 1) || " " || tzolkin[(19 + days) // 20 + 1]
     p: int := (263 + days) // 365    % 3 K'ank'in is day 3 of month 13 (from 0)
     h: string
@@ -51,7 +51,7 @@ mayan = proc (date: string) returns (string)
     end
     lord: string := "G" || int$unparse((8 + days) // 9 + 1)
     return (pad(date, 15) || pad(long, 19) || pad(tz, 12) || pad(h, 18) || lord)
-    end mayan
+end mayan
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -61,5 +61,5 @@ start_up = proc ()
             "2004-06-19", "2012-12-18", "2012-12-21", "2019-01-19", "2019-03-27",
             "2020-02-29", "2020-03-01", "2071-05-16", "2020-02-02"]) do
         stream$putl(po, mayan(date))
-        end
-    end start_up
+    end
+end start_up

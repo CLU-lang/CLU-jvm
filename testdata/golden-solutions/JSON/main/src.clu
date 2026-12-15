@@ -21,32 +21,32 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
 
     null_ = proc () returns (cvt)
         return (rep$make_null_(nil))
-        end null_
+    end null_
 
     bool_ = proc (b: bool) returns (cvt)
         return (rep$make_bool_(b))
-        end bool_
+    end bool_
 
     number = proc (i: int) returns (cvt)
         return (rep$make_number(int$unparse(i)))
-        end number
+    end number
 
     text = proc (s: string) returns (cvt)
         return (rep$make_text(s))
-        end text
+    end text
 
     list = proc () returns (cvt)
         return (rep$make_list(array[json]$new()))
-        end list
+    end list
 
     object = proc () returns (cvt)
         return (rep$make_object(array[member]$new()))
-        end object
+    end object
 
     addh = proc (j: cvt, v: json) signals (wrong_kind)
         array[json]$addh(rep$value_list(j), v)
             except when wrong_tag: signal wrong_kind end
-        end addh
+    end addh
 
     % Sets the member key of an object, replacing an earlier value.
     put = proc (j: cvt, key: string, v: json) signals (wrong_kind)
@@ -56,10 +56,10 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             if m.key = key then
                 m.value := v
                 return
-                end
             end
+        end
         array[member]$addh(ms, member${key: key, value: v})
-        end put
+    end put
 
     % ---------------------------------------------------------- inspecting
 
@@ -68,9 +68,9 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             except when wrong_tag: signal wrong_kind end
         for m: member in array[member]$elements(ms) do
             if m.key = key then return (m.value) end
-            end
+        end
         signal not_found
-        end get
+    end get
 
     % Element i of a list, counting from 1.
     fetch = proc (j: cvt, i: int) returns (json) signals (wrong_kind, bounds)
@@ -78,15 +78,15 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             except when wrong_tag: signal wrong_kind
                    when bounds: signal bounds
             end
-        end fetch
+    end fetch
 
     size = proc (j: cvt) returns (int) signals (wrong_kind)
         tagcase j
             tag list (a: array[json]): return (array[json]$size(a))
             tag object (ms: array[member]): return (array[member]$size(ms))
             others: signal wrong_kind
-            end
-        end size
+        end
+    end size
 
     kind = proc (j: cvt) returns (string)
         tagcase j
@@ -96,18 +96,18 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             tag text: return ("string")
             tag list: return ("array")
             tag object: return ("object")
-            end
-        end kind
+        end
+    end kind
 
     value_int = proc (j: cvt) returns (int) signals (wrong_kind)
         return (int$parse(rep$value_number(j)))
             except when wrong_tag, bad_format, overflow: signal wrong_kind end
-        end value_int
+    end value_int
 
     value_text = proc (j: cvt) returns (string) signals (wrong_kind)
         return (rep$value_text(j))
             except when wrong_tag: signal wrong_kind end
-        end value_text
+    end value_text
 
     % ---------------------------------------------------------- parsing
 
@@ -118,33 +118,33 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             skip(inp)
             if inp.pos <= string$size(s) then fail(inp, "unexpected text after the value") end
             return (v)
-            end resignal bad_json
-        end parse
+        end resignal bad_json
+    end parse
 
     fail = proc (inp: input, why: string) signals (bad_json(string))
         signal bad_json(why || " at position " || int$unparse(inp.pos))
-        end fail
+    end fail
 
     skip = proc (inp: input)
         while inp.pos <= string$size(inp.s) do
             c: char := inp.s[inp.pos]
             if c ~= ' ' cand c ~= '\t' cand c ~= '\n' cand c ~= '\r' then return end
             inp.pos := inp.pos + 1
-            end
-        end skip
+        end
+    end skip
 
     % The current character; char 0 at the end of the input.
     peek = proc (inp: input) returns (char)
         if inp.pos > string$size(inp.s) then return (char$i2c(0)) end
         return (inp.s[inp.pos])
-        end peek
+    end peek
 
     expect = proc (inp: input, c: char) signals (bad_json(string))
         if peek(inp) ~= c then
             fail(inp, "expected '" || string$c2s(c) || "'") resignal bad_json
-            end
+        end
         inp.pos := inp.pos + 1
-        end expect
+    end expect
 
     parse_value = proc (inp: input) returns (json) signals (bad_json(string))
         begin
@@ -160,8 +160,8 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             elseif c = char$i2c(0) then fail(inp, "unexpected end of input")
             else fail(inp, "unexpected character '" || string$c2s(c) || "'")
             end
-            end resignal bad_json
-        end parse_value
+        end resignal bad_json
+    end parse_value
 
     % Consumes w if it comes next.
     word = proc (inp: input, w: string) returns (bool)
@@ -169,7 +169,7 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
         if string$substr(inp.s, inp.pos, n) ~= w then return (false) end
         inp.pos := inp.pos + n
         return (true)
-        end word
+    end word
 
     parse_object = proc (inp: input) returns (json) signals (bad_json(string))
         begin
@@ -179,7 +179,7 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             if peek(inp) = '}' then
                 inp.pos := inp.pos + 1
                 return (up(rep$make_object(ms)))
-                end
+            end
             while true do
                 skip(inp)
                 if peek(inp) ~= '"' then fail(inp, "expected a string as key") end
@@ -189,17 +189,17 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
                 v: json := parse_value(inp)
                 for m: member in array[member]$elements(ms) do
                     if m.key = key then fail(inp, "duplicate key \"" || key || "\"") end
-                    end
+                end
                 array[member]$addh(ms, member${key: key, value: v})
                 skip(inp)
                 if peek(inp) = '}' then
                     inp.pos := inp.pos + 1
                     return (up(rep$make_object(ms)))
-                    end
-                expect(inp, ',')
                 end
-            end resignal bad_json
-        end parse_object
+                expect(inp, ',')
+            end
+        end resignal bad_json
+    end parse_object
 
     parse_list = proc (inp: input) returns (json) signals (bad_json(string))
         begin
@@ -209,27 +209,27 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             if peek(inp) = ']' then
                 inp.pos := inp.pos + 1
                 return (up(rep$make_list(a)))
-                end
+            end
             while true do
                 array[json]$addh(a, parse_value(inp))
                 skip(inp)
                 if peek(inp) = ']' then
                     inp.pos := inp.pos + 1
                     return (up(rep$make_list(a)))
-                    end
-                expect(inp, ',')
                 end
-            end resignal bad_json
-        end parse_list
+                expect(inp, ',')
+            end
+        end resignal bad_json
+    end parse_list
 
     digits = proc (inp: input) returns (int)
         n: int := 0
         while peek(inp) >= '0' cand peek(inp) <= '9' do
             inp.pos := inp.pos + 1
             n := n + 1
-            end
+        end
         return (n)
-        end digits
+    end digits
 
     % -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?
     parse_number = proc (inp: input) returns (json) signals (bad_json(string))
@@ -245,15 +245,15 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             if peek(inp) = '.' then
                 inp.pos := inp.pos + 1
                 if digits(inp) = 0 then fail(inp, "expected a digit") end
-                end
+            end
             if peek(inp) = 'e' cor peek(inp) = 'E' then
                 inp.pos := inp.pos + 1
                 if peek(inp) = '+' cor peek(inp) = '-' then inp.pos := inp.pos + 1 end
                 if digits(inp) = 0 then fail(inp, "expected a digit") end
-                end
+            end
             return (up(rep$make_number(string$substr(inp.s, start, inp.pos - start))))
-            end resignal bad_json
-        end parse_number
+        end resignal bad_json
+    end parse_number
 
     hex4 = proc (inp: input) returns (int) signals (bad_json(string))
         begin
@@ -268,10 +268,10 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
                 end
                 n := n * 16 + d
                 inp.pos := inp.pos + 1
-                end
+            end
             return (n)
-            end resignal bad_json
-        end hex4
+        end resignal bad_json
+    end hex4
 
     % The UTF-8 bytes of a code point.
     utf8 = proc (a: array[char], cp: int)
@@ -290,7 +290,7 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             array[char]$addh(a, char$i2c(128 + cp / 64 // 64))
             array[char]$addh(a, char$i2c(128 + cp // 64))
         end
-        end utf8
+    end utf8
 
     parse_string = proc (inp: input) returns (string) signals (bad_json(string))
         begin
@@ -322,7 +322,7 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
                             lo: int := hex4(inp)
                             if lo < 56320 cor lo >= 57344 then fail(inp, "expected a low surrogate") end
                             cp := 65536 + (cp - 55296) * 1024 + (lo - 56320)
-                            end
+                        end
                         utf8(a, cp)
                     else
                         inp.pos := inp.pos - 1
@@ -332,9 +332,9 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
                     array[char]$addh(a, c)
                     inp.pos := inp.pos + 1
                 end
-                end
-            end resignal bad_json
-        end parse_string
+            end
+        end resignal bad_json
+    end parse_string
 
     % ---------------------------------------------------------- writing
 
@@ -362,10 +362,10 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
             else
                 array[char]$addh(a, c)
             end
-            end
+        end
         array[char]$addh(a, '"')
         return (string$ac2s(a))
-        end quote
+    end quote
 
     unparse = proc (j: cvt) returns (string)
         tagcase j
@@ -378,23 +378,23 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
                 for i: int in array[json]$indexes(a) do
                     if i > 1 then s := s || "," end
                     s := s || unparse(a[i])
-                    end
+                end
                 return (s || "]")
             tag object (ms: array[member]):
                 s: string := "{"
                 for i: int in array[member]$indexes(ms) do
                     if i > 1 then s := s || "," end
                     s := s || quote(ms[i].key) || ":" || unparse(ms[i].value)
-                    end
+                end
                 return (s || "}")
-            end
-        end unparse
+        end
+    end unparse
 
     % Indented by two spaces per level; empty arrays and objects stay on
     % one line.
     pretty = proc (j: cvt) returns (string)
         return (indent(up(j), ""))
-        end pretty
+    end pretty
 
     indent = proc (j: json, margin: string) returns (string)
         inner: string := margin || "  "
@@ -406,7 +406,7 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
                     s := s || inner || indent(a[i], inner)
                     if i < array[json]$high(a) then s := s || "," end
                     s := s || "\n"
-                    end
+                end
                 return (s || margin || "]")
             tag object (ms: array[member]):
                 if array[member]$empty(ms) then return ("{}") end
@@ -415,14 +415,14 @@ json = cluster is parse, null_, bool_, number, text, list, object, addh, put,
                     s := s || inner || quote(ms[i].key) || ": " || indent(ms[i].value, inner)
                     if i < array[member]$high(ms) then s := s || "," end
                     s := s || "\n"
-                    end
+                end
                 return (s || margin || "}")
             others:
                 return (unparse(j))
-            end
-        end indent
+        end
+    end indent
 
-    end json
+end json
 
 start_up = proc ()
     bad = sequence[string]$["{\"a\": 1,}", "[1 2]", "\"open", "{\"a\" 1}", "01",
@@ -439,7 +439,7 @@ start_up = proc ()
         e: json := json$fetch(bar, i)
         stream$putl(po, "bar[" || int$unparse(i) || "] is a " || json$kind(e) ||
                         ": " || json$unparse(e))
-        end
+    end
     stream$putl(po, "written back: " || json$unparse(data))
     stream$putl(po, "")
 
@@ -478,6 +478,6 @@ start_up = proc ()
         begin
             json$parse(s)
             stream$putl(po, "accepted")
-            end except when bad_json (why: string): stream$putl(po, why) end
-        end
-    end start_up
+        end except when bad_json (why: string): stream$putl(po, why) end
+    end
+end start_up

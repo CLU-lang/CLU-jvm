@@ -19,11 +19,11 @@ ast = cluster is read, is_empty, kind, value, left, right
         if kd = ";" then return (rep$make_empty(nil)) end
         if ~string$empty(val) then
             return (rep$make_leaf(leaf${kind: kd, value: val}))
-            end
+        end
         l: ast := read(pi) resignal bad_format
         r: ast := read(pi) resignal bad_format
         return (rep$make_node(node${kind: kd, left: l, right: r}))
-        end read
+    end read
 
     split = proc (line: string) returns (string, string)
         n: int := string$size(line)
@@ -34,36 +34,36 @@ ast = cluster is read, is_empty, kind, value, left, right
         j: int := n
         while j >= i cand blank(line[j]) do j := j - 1 end
         return (first, string$substr(line, i, j - i + 1))
-        end split
+    end split
 
     blank = proc (c: char) returns (bool)
         return (c = ' ' cor c = '\t' cor c = '\r')
-        end blank
+    end blank
 
     is_empty = proc (t: cvt) returns (bool)
         return (rep$is_empty(t))
-        end is_empty
+    end is_empty
 
     kind = proc (t: cvt) returns (string)
         tagcase t
             tag empty: return (";")
             tag leaf (l: leaf): return (l.kind)
             tag node (x: node): return (x.kind)
-            end
-        end kind
+        end
+    end kind
 
     value = proc (t: cvt) returns (string)
         return (rep$value_leaf(t).value)
-        end value
+    end value
 
     left = proc (t: cvt) returns (ast)
         return (rep$value_node(t).left)
-        end left
+    end left
 
     right = proc (t: cvt) returns (ast)
         return (rep$value_node(t).right)
-        end right
-    end ast
+    end right
+end ast
 
 variable = record[name: string, value: int]
 
@@ -72,11 +72,11 @@ state = record[vars: array[variable], out: stream]
 lookup = proc (s: state, name: string) returns (variable)
     for v: variable in array[variable]$elements(s.vars) do
         if v.name = name then return (v) end
-        end
+    end
     v: variable := variable${name: name, value: 0}
     array[variable]$addh(s.vars, v)
     return (v)
-    end lookup
+end lookup
 
 % A string literal without its quotes, with \n and \\ replaced.
 unquote = proc (s: string) returns (string)
@@ -87,23 +87,23 @@ unquote = proc (s: string) returns (string)
         if c = '\\' cand i + 1 < string$size(s) then
             i := i + 1
             if s[i] = 'n' then c := '\n' else c := s[i] end
-            end
+        end
         array[char]$addh(out, c)
         i := i + 1
-        end
+    end
     return (string$ac2s(out))
-    end unquote
+end unquote
 
 truth = proc (b: bool) returns (int)
     if b then return (1) end
     return (0)
-    end truth
+end truth
 
 cdiv = proc (a, b: int) returns (int)
     q: int := int$abs(a) / int$abs(b)
     if (a < 0) ~= (b < 0) then q := -q end
     return (q)
-    end cdiv
+end cdiv
 
 eval = proc (s: state, t: ast) returns (int) signals (bad_node(string))
     begin
@@ -135,8 +135,8 @@ eval = proc (s: state, t: ast) returns (int) signals (bad_node(string))
         elseif k = "NotEqual" then return (truth(a ~= b))
         end
         signal bad_node(k)
-        end resignal bad_node
-    end eval
+    end resignal bad_node
+end eval
 
 exec = proc (s: state, t: ast) signals (bad_node(string))
     begin
@@ -162,12 +162,12 @@ exec = proc (s: state, t: ast) signals (bad_node(string))
         else
             signal bad_node(k)
         end
-        end resignal bad_node
-    end exec
+    end resignal bad_node
+end exec
 
 start_up = proc ()
     po: stream := stream$primary_output()
     t: ast := ast$read(stream$primary_input())
     exec(state${vars: array[variable]$new(), out: po}, t)
         except when bad_node (k: string): stream$putl(po, "error: unknown node " || k) end
-    end start_up
+end start_up

@@ -19,9 +19,9 @@ hex_value = proc (s: string) returns (int) signals (bad)
         else signal bad
         end
         n := n * 16 + d
-        end
+    end
     return (n)
-    end hex_value
+end hex_value
 
 dec_value = proc (s: string, max: int) returns (int) signals (bad)
     if string$empty(s) cor string$size(s) > 5 then signal bad end
@@ -29,10 +29,10 @@ dec_value = proc (s: string, max: int) returns (int) signals (bad)
     for c: char in string$chars(s) do
         if c < '0' cor c > '9' then signal bad end
         n := n * 10 + char$c2i(c) - char$c2i('0')
-        end
+    end
     if n > max then signal bad end
     return (n)
-    end dec_value
+end dec_value
 
 % The parts of s between the separator c.
 split = proc (s: string, c: char) returns (array[string])
@@ -42,10 +42,10 @@ split = proc (s: string, c: char) returns (array[string])
         if i > string$size(s) cor s[i] = c then
             array[string]$addh(parts, string$substr(s, start, i - start))
             start := i + 1
-            end
         end
+    end
     return (parts)
-    end split
+end split
 
 % Dotted IPv4 as two 16-bit groups.
 ipv4 = proc (s: string) returns (array[int]) signals (bad_address(string))
@@ -55,9 +55,9 @@ ipv4 = proc (s: string) returns (array[int]) signals (bad_address(string))
     for p: string in array[string]$elements(parts) do
         array[int]$addh(b, dec_value(p, 255))
             except when bad: signal bad_address("\"" || p || "\" is not a number from 0 to 255") end
-        end
+    end
     return (array[int]$[b[1] * 256 + b[2], b[3] * 256 + b[4]])
-    end ipv4
+end ipv4
 
 % Groups of an IPv6 address without the "::"; a dotted IPv4 address may
 % come last.
@@ -73,9 +73,9 @@ groups6 = proc (s: string) returns (array[int]) signals (bad_address(string))
             array[int]$addh(g, hex_value(p))
                 except when bad: signal bad_address("\"" || p || "\" is not a 16-bit hex group") end
         end
-        end resignal bad_address
+    end resignal bad_address
     return (g)
-    end groups6
+end groups6
 
 ipv6 = proc (s: string) returns (array[int]) signals (bad_address(string))
     begin
@@ -84,13 +84,13 @@ ipv6 = proc (s: string) returns (array[int]) signals (bad_address(string))
             if s[k] = ':' cand s[k + 1] = ':' then
                 if i > 0 then signal bad_address("\"::\" may appear only once") end
                 i := k
-                end
             end
+        end
         if i = 0 then
             g: array[int] := groups6(s)
             if array[int]$size(g) ~= 8 then signal bad_address("an IPv6 address has eight groups") end
             return (g)
-            end
+        end
         head: array[int] := groups6(string$substr(s, 1, i - 1))
         tail: array[int] := groups6(string$rest(s, i + 2))
         zeros: int := 8 - array[int]$size(head) - array[int]$size(tail)
@@ -98,8 +98,8 @@ ipv6 = proc (s: string) returns (array[int]) signals (bad_address(string))
         for k: int in int$from_to(1, zeros) do array[int]$addh(head, 0) end
         for x: int in array[int]$elements(tail) do array[int]$addh(head, x) end
         return (head)
-        end resignal bad_address
-    end ipv6
+    end resignal bad_address
+end ipv6
 
 parse = proc (s: string) returns (address) signals (bad_address(string))
     begin
@@ -112,13 +112,13 @@ parse = proc (s: string) returns (address) signals (bad_address(string))
                 if rest[1] ~= ':' then signal bad_address("expected \":port\" after ']'") end
                 port := dec_value(string$rest(rest, 2), 65535)
                     except when bad: signal bad_address("bad port") end
-                end
-            return (address${v6: true, groups: ipv6(string$substr(s, 2, close - 2)), port: port})
             end
+            return (address${v6: true, groups: ipv6(string$substr(s, 2, close - 2)), port: port})
+        end
         colons: int := 0
         for c: char in string$chars(s) do
             if c = ':' then colons := colons + 1 end
-            end
+        end
         if colons <= 1 cand string$indexc('.', s) > 0 then
             a: string := s
             if colons = 1 then
@@ -126,12 +126,12 @@ parse = proc (s: string) returns (address) signals (bad_address(string))
                 a := string$substr(s, 1, k - 1)
                 port := dec_value(string$rest(s, k + 1), 65535)
                     except when bad: signal bad_address("bad port") end
-                end
-            return (address${v6: false, groups: ipv4(a), port: port})
             end
+            return (address${v6: false, groups: ipv4(a), port: port})
+        end
         return (address${v6: true, groups: ipv6(s), port: port})
-        end resignal bad_address
-    end parse
+    end resignal bad_address
+end parse
 
 hex = proc (a: address) returns (string)
     digits = "0123456789ABCDEF"
@@ -139,23 +139,23 @@ hex = proc (a: address) returns (string)
     for g: int in array[int]$elements(a.groups) do
         for shift: int in int$from_to_by(12, 0, -4) do
             s := s || string$c2s(digits[g / 2 ** shift // 16 + 1])
-            end
         end
+    end
     return (s)
-    end hex
+end hex
 
 decimal = proc (a: address) returns (string)
     n: bigint := bigint$i2bi(0)
     for g: int in array[int]$elements(a.groups) do
         n := n * bigint$i2bi(65536) + bigint$i2bi(g)
-        end
+    end
     return (bigint$unparse(n))
-    end decimal
+end decimal
 
 pad = proc (s: string, n: int) returns (string)
     while string$size(s) < n do s := s || " " end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     tests = sequence[string]$["127.0.0.1", "127.0.0.1:80", "::1", "[::1]:80",
@@ -174,8 +174,8 @@ start_up = proc ()
             if a.port >= 0 then line := line || int$unparse(a.port) else line := line || "-" end
             stream$putl(po, line)
             stream$putl(po, pad("", 38) || "= " || decimal(a))
-            end except when bad_address (why: string):
+        end except when bad_address (why: string):
                            stream$putl(po, line || "invalid: " || why)
-                       end
         end
-    end start_up
+    end
+end start_up

@@ -14,51 +14,51 @@ rat = cluster is make, from_int, add, sub, mul, equal, unparse
         b := int$abs(b)
         while b ~= 0 do a, b := b, a // b end
         return (a)
-        end gcd
+    end gcd
 
     make = proc (n, d: int) returns (cvt)
         if d < 0 then n, d := -n, -d end
         g: int := gcd(n, d)
         if g = 0 then g := 1 end
         return (rep${n: n / g, d: d / g})
-        end make
+    end make
 
     from_int = proc (n: int) returns (cvt)
         return (rep${n: n, d: 1})
-        end from_int
+    end from_int
 
     add = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.d + b.n * a.d, a.d * b.d))
-        end add
+    end add
 
     sub = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.d - b.n * a.d, a.d * b.d))
-        end sub
+    end sub
 
     mul = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.n, a.d * b.d))
-        end mul
+    end mul
 
     equal = proc (a, b: cvt) returns (bool)
         return (a.n = b.n cand a.d = b.d)
-        end equal
+    end equal
 
     unparse = proc (a: cvt) returns (string)
         if a.d = 1 then return (int$unparse(a.n)) end
         return (int$unparse(a.n) || "/" || int$unparse(a.d))
-        end unparse
-    end rat
+    end unparse
+end rat
 
 coefs = sequence[rat]
 
 r = proc (n, d: int) returns (rat)
     return (rat$make(n, d))
-    end r
+end r
 
 % (1) monomial a0 + a1 x + a2 x^2 to degree-2 Bernstein coefficients
 tobern2 = proc (a: coefs) returns (coefs)
     return (coefs$[a[1], a[1] + r(1, 2) * a[2], a[1] + a[2] + a[3]])
-    end tobern2
+end tobern2
 
 % (2) de Casteljau for degree 2
 evalbern2 = proc (b: coefs, t: rat) returns (rat)
@@ -66,13 +66,13 @@ evalbern2 = proc (b: coefs, t: rat) returns (rat)
     b01: rat := s * b[1] + t * b[2]
     b12: rat := s * b[2] + t * b[3]
     return (s * b01 + t * b12)
-    end evalbern2
+end evalbern2
 
 % (3) monomial of degree <= 3 to degree-3 Bernstein coefficients
 tobern3 = proc (a: coefs) returns (coefs)
     return (coefs$[a[1], a[1] + r(1, 3) * a[2], a[1] + r(2, 3) * a[2] + r(1, 3) * a[3],
                    a[1] + a[2] + a[3] + a[4]])
-    end tobern3
+end tobern3
 
 % (4) de Casteljau for degree 3
 evalbern3 = proc (b: coefs, t: rat) returns (rat)
@@ -83,33 +83,33 @@ evalbern3 = proc (b: coefs, t: rat) returns (rat)
     b012: rat := s * b01 + t * b12
     b123: rat := s * b12 + t * b23
     return (s * b012 + t * b123)
-    end evalbern3
+end evalbern3
 
 % (5) degree elevation from 2 to 3
 bern2to3 = proc (q: coefs) returns (coefs)
     return (coefs$[q[1], r(1, 3) * q[1] + r(2, 3) * q[2], r(2, 3) * q[2] + r(1, 3) * q[3], q[3]])
-    end bern2to3
+end bern2to3
 
 horner = proc (a: coefs, t: rat) returns (rat)
     v: rat := rat$from_int(0)
     for i: int in int$from_to_by(coefs$size(a), 1, -1) do v := v * t + a[i] end
     return (v)
-    end horner
+end horner
 
 show = proc (c: coefs) returns (string)
     s: string := "["
     for i: int in coefs$indexes(c) do
         if i > 1 then s := s || ", " end
         s := s || rat$unparse(c[i])
-        end
+    end
     return (s || "]")
-    end show
+end show
 
 ints = proc (s: sequence[int]) returns (coefs)
     c: coefs := coefs$new()
     for x: int in sequence[int]$elements(s) do c := coefs$addh(c, rat$from_int(x)) end
     return (c)
-    end ints
+end ints
 
 start_up = proc ()
     names = "pqr"
@@ -123,7 +123,7 @@ start_up = proc ()
     stream$putl(po, "Subprogram (1) examples:")
     for a: coefs in sequence[coefs]$elements(sequence[coefs]$[p2, q2]) do
         stream$putl(po, "    monomial " || show(a) || " --> bernstein " || show(tobern2(a)))
-        end
+    end
     stream$putl(po, "Subprogram (2) examples:")
     polys2: sequence[coefs] := sequence[coefs]$[p2, q2]
     for i: int in sequence[coefs]$indexes(polys2) do
@@ -131,24 +131,24 @@ start_up = proc ()
             stream$putl(po, "    " || string$c2s(names[i]) || "(" || rat$unparse(t) || ") = " ||
                             rat$unparse(evalbern2(tobern2(polys2[i]), t)) || " ( mono: " ||
                             rat$unparse(horner(polys2[i], t)) || " )")
-            end
         end
+    end
     stream$putl(po, "Subprogram (3) examples:")
     polys3: sequence[coefs] := sequence[coefs]$[p3, q3, r3]
     for a: coefs in sequence[coefs]$elements(polys3) do
         stream$putl(po, "    monomial " || show(a) || " --> bernstein " || show(tobern3(a)))
-        end
+    end
     stream$putl(po, "Subprogram (4) examples:")
     for i: int in sequence[coefs]$indexes(polys3) do
         for t: rat in coefs$elements(points) do
             stream$putl(po, "    " || string$c2s(names[i]) || "(" || rat$unparse(t) || ") = " ||
                             rat$unparse(evalbern3(tobern3(polys3[i]), t)) || " ( mono: " ||
                             rat$unparse(horner(polys3[i], t)) || " )")
-            end
         end
+    end
     stream$putl(po, "Subprogram (5) examples:")
     for a: coefs in sequence[coefs]$elements(polys2) do
         b: coefs := tobern2(a)
         stream$putl(po, "    bernstein " || show(b) || " --> bernstein " || show(bern2to3(b)))
-        end
-    end start_up
+    end
+end start_up

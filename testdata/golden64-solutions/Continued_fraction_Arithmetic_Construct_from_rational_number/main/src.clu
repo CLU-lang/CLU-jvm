@@ -12,27 +12,27 @@ floor_divmod = proc (n, d: int) returns (int, int)
     if r < 0 then
         q := q - 1
         r := r + d
-        end
+    end
     return (q, r)
-    end floor_divmod
+end floor_divmod
 
 r2cf = iter (n, d: int) yields (int)
     while d ~= 0 do
         q, r: int := floor_divmod(n, d)
         yield (q)
         n, d := d, r
-        end
-    end r2cf
+    end
+end r2cf
 
 pad_left = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad_left
+end pad_left
 
 pad_right = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := s || " " end
     return (s)
-    end pad_right
+end pad_right
 
 show = proc (po: stream, n, d, width: int)
     s: string := pad_left(int$unparse(n), width) || " / " || pad_right(int$unparse(d), width)
@@ -45,9 +45,9 @@ show = proc (po: stream, n, d, width: int)
         end
         s := s || int$unparse(t)
         first := false
-        end
+    end
     stream$putl(po, s || "]")
-    end show
+end show
 
 start_up = proc ()
     pair = struct[n, d: int]
@@ -57,14 +57,14 @@ start_up = proc ()
                                          pair${n: 13, d: 11}, pair${n: 22, d: 7},
                                          pair${n: -151, d: 77}]) do
         show(po, p.n, p.d, 4)
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "Sqrt(2) ->")
     for p: pair in pairs$elements(pairs$[pair${n: 14142, d: 10000}, pair${n: 141421, d: 100000},
                                          pair${n: 1414214, d: 1000000},
                                          pair${n: 14142136, d: 10000000}]) do
         show(po, p.n, p.d, 8)
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "Pi ->")
     for p: pair in pairs$elements(pairs$[pair${n: 31, d: 10}, pair${n: 314, d: 100},
@@ -74,5 +74,5 @@ start_up = proc ()
                                          pair${n: 31428571, d: 10000000},
                                          pair${n: 314285714, d: 100000000}]) do
         show(po, p.n, p.d, 9)
-        end
-    end start_up
+    end
+end start_up

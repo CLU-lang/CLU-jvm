@@ -20,14 +20,14 @@ day_number = proc (y, m, d: int) returns (int)
     if m < 3 then
         y := y - 1
         m := m + 12
-        end
+    end
     return (365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 1)
-    end day_number
+end day_number
 
 % Days from 1 March of year 0 to 1 March of year y.
 year_start = proc (y: int) returns (int)
     return (365 * y + y / 4 - y / 100 + y / 400)
-    end year_start
+end year_start
 
 from_day_number = proc (n: int) returns (int, int, int)
     y: int := n / 366
@@ -38,7 +38,7 @@ from_day_number = proc (n: int) returns (int, int, int)
     y := y + (mi + 2) / 12
     d: int := rest - (mi * 306 + 5) / 10 + 1
     return (y, m, d)
-    end from_day_number
+end from_day_number
 
 extra_days = proc (year: int) returns (int)
     if year > 11 then return (3)
@@ -46,11 +46,11 @@ extra_days = proc (year: int) returns (int)
     elseif year > 3 then return (1)
     else return (0)
     end
-    end extra_days
+end extra_days
 
 start_day = proc () returns (int)
     return (day_number(1792, 9, 22))
-    end start_day
+end start_day
 
 words = proc (s: string) returns (array[string])
     out: array[string] := array[string]$[]
@@ -59,17 +59,17 @@ words = proc (s: string) returns (array[string])
         if i > string$size(s) cor s[i] = ' ' then
             array[string]$addh(out, string$substr(s, start, i - start))
             start := i + 1
-            end
         end
+    end
     return (out)
-    end words
+end words
 
 index_of = proc (names: sequence[string], s: string) returns (int) signals (not_found)
     for i: int in sequence[string]$indexes(names) do
         if names[i] = s then return (i) end
-        end
+    end
     signal not_found
-    end index_of
+end index_of
 
 % "23 September 1803" -> "Fete de la Revolution 11"
 to_republican = proc (date: string) returns (string) signals (out_of_range)
@@ -82,12 +82,12 @@ to_republican = proc (date: string) returns (string) signals (out_of_range)
     if days < 1 then
         year := year - 1
         days := days + 366
-        end
+    end
     if days < 361 then
         return (int$unparse(days // 30) || " " || months[days / 30 + 1] || " " || int$unparse(year))
-        end
+    end
     return (complementary[days - 360] || " " || int$unparse(year))
-    end to_republican
+end to_republican
 
 % "Fete de la Revolution 11" -> "23 September 1803"
 to_gregorian = proc (date: string) returns (string)
@@ -98,16 +98,16 @@ to_gregorian = proc (date: string) returns (string)
         month := index_of(months, w[2])
            except when not_found: month := 0 end
         day := int$parse(w[1])
-        end
+    end
     if array[string]$size(w) ~= 3 cor month = 0 then
         name: string := string$substr(date, 1, string$size(date) - string$size(w[array[string]$high(w)]) - 1)
         month := 13
         day := index_of(complementary, name)
-        end
+    end
     n: int := start_day() + (year - 1) * 365 + extra_days(year) + (month - 1) * 30 + day - 1
     y, m, d: int := from_day_number(n)
     return (int$unparse(d) || " " || gregorian_months[m] || " " || int$unparse(y))
-    end to_gregorian
+end to_gregorian
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -119,9 +119,9 @@ start_up = proc ()
         r: string := to_republican(g)
         array[string]$addh(republican, r)
         stream$putl(po, g || " => " || r)
-        end
+    end
     stream$putl(po, "")
     for r: string in array[string]$elements(republican) do
         stream$putl(po, r || " => " || to_gregorian(r))
-        end
-    end start_up
+    end
+end start_up

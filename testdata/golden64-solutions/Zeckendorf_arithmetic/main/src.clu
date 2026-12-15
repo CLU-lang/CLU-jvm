@@ -18,7 +18,7 @@ zeck = cluster is parse, unparse, add, sub, mul, divmod, lt, equal, inc, dec
         d: rep := rep$new()
         rep$set_low(d, 0)
         return (d)
-        end empty
+    end empty
 
     parse = proc (s: string) returns (cvt) signals (bad_format)
         d: rep := empty()
@@ -27,29 +27,29 @@ zeck = cluster is parse, unparse, add, sub, mul, divmod, lt, equal, inc, dec
             elseif s[i] = '1' then rep$addh(d, 1)
             else signal bad_format
             end
-            end
+        end
         normalize(d)
         return (d)
-        end parse
+    end parse
 
     unparse = proc (z: cvt) returns (string)
         if rep$empty(z) then return ("0") end
         s: array[char] := array[char]$[]
         for i: int in int$from_to_by(rep$high(z), 0, -1) do
             if z[i] = 1 then array[char]$addh(s, '1') else array[char]$addh(s, '0') end
-            end
+        end
         return (string$ac2s(s))
-        end unparse
+    end unparse
 
     digit = proc (d: rep, i: int) returns (int)
         if i > rep$high(d) then return (0) end
         return (d[i])
-        end digit
+    end digit
 
     bump = proc (d: rep, i, by: int)
         while rep$high(d) < i do rep$addh(d, 0) end
         d[i] := d[i] + by
-        end bump
+    end bump
 
     % Rewrite non-negative digits into the normal form: digits 0 and 1, no
     % two 1s side by side.
@@ -70,18 +70,18 @@ zeck = cluster is parse, unparse, add, sub, mul, divmod, lt, equal, inc, dec
                     d[i + 1] := d[i + 1] - 1
                     bump(d, i + 2, 1)
                     changed := true
-                    end
                 end
             end
+        end
         while ~rep$empty(d) cand rep$top(d) = 0 do rep$remh(d) end
-        end normalize
+    end normalize
 
     add = proc (a, b: cvt) returns (cvt)
         d: rep := rep$copy(a)
         for i: int in rep$indexes(b) do bump(d, i, b[i]) end
         normalize(d)
         return (d)
-        end add
+    end add
 
     sub = proc (a, b: cvt) returns (cvt) signals (negative)
         if lt(up(a), up(b)) then signal negative end
@@ -90,24 +90,24 @@ zeck = cluster is parse, unparse, add, sub, mul, divmod, lt, equal, inc, dec
             if digit(d, i + 1) = 0 then
                 bump(d, i, 1)
                 if lt(up(a), add(up(b), up(d))) then d[i] := 0 end
-                end
             end
+        end
         while ~rep$empty(d) cand rep$top(d) = 0 do rep$remh(d) end
         return (d)
-        end sub
+    end sub
 
     % Normal forms compare like their digit strings.
     lt = proc (a, b: cvt) returns (bool)
         if rep$size(a) ~= rep$size(b) then return (rep$size(a) < rep$size(b)) end
         for i: int in int$from_to_by(rep$high(a), 0, -1) do
             if a[i] ~= b[i] then return (a[i] < b[i]) end
-            end
+        end
         return (false)
-        end lt
+    end lt
 
     equal = proc (a, b: cvt) returns (bool)
         return (~lt(up(a), up(b)) cand ~lt(up(b), up(a)))
-        end equal
+    end equal
 
     % F(2) * b, F(3) * b, F(4) * b, ...: the multiplication table of b.
     table = iter (b: zeck) yields (zeck)
@@ -116,8 +116,8 @@ zeck = cluster is parse, unparse, add, sub, mul, divmod, lt, equal, inc, dec
         while true do
             yield (x)
             x, y := y, add(x, y)
-            end
-        end table
+        end
+    end table
 
     mul = proc (a, b: cvt) returns (cvt)
         r: zeck := up(empty())
@@ -126,9 +126,9 @@ zeck = cluster is parse, unparse, add, sub, mul, divmod, lt, equal, inc, dec
             if i > rep$high(a) then break end
             if a[i] = 1 then r := add(r, t) end
             i := i + 1
-            end
+        end
         return (down(r))
-        end mul
+    end mul
 
     % Long division: subtract the largest entries of the table of b that fit.
     divmod = proc (a, b: cvt) returns (cvt, cvt) signals (zero_divide)
@@ -137,32 +137,32 @@ zeck = cluster is parse, unparse, add, sub, mul, divmod, lt, equal, inc, dec
         for t: zeck in table(up(b)) do
             if lt(up(a), t) then break end
             array[zeck]$addh(rows, t)
-            end
+        end
         q: rep := empty()
         r: zeck := up(a)
         for i: int in int$from_to_by(array[zeck]$size(rows), 1, -1) do
             if ~lt(r, rows[i]) then
                 r := sub(r, rows[i])
                 bump(q, i - 1, 1)
-                end
             end
+        end
         normalize(q)
         return (q, down(r))
-        end divmod
+    end divmod
 
     inc = proc (a: cvt) returns (cvt)
         return (down(add(up(a), up(rep$[0: 1]))))
-        end inc
+    end inc
 
     dec = proc (a: cvt) returns (cvt) signals (negative)
         return (down(sub(up(a), up(rep$[0: 1]))))
            resignal negative
-        end dec
-    end zeck
+    end dec
+end zeck
 
 z = proc (s: string) returns (zeck)
     return (zeck$parse(s))
-    end z
+end z
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -172,7 +172,7 @@ start_up = proc ()
     for s: string in sequence[string]$elements(sequence[string]$["10", "1001", "1000", "10101"]) do
         g := g + z(s)
         stream$putl(po, zeck$unparse(g))
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "Subtraction:")
     stream$putl(po, zeck$unparse(z("1000") - z("101")))
@@ -194,12 +194,12 @@ start_up = proc ()
     for i: int in int$from_to(1, 12) do
         c := zeck$inc(c)
         line := line || " " || zeck$unparse(c)
-        end
+    end
     stream$putl(po, line)
     line := ""
     for i: int in int$from_to(1, 12) do
         c := zeck$dec(c)
         line := line || " " || zeck$unparse(c)
-        end
+    end
     stream$putl(po, line)
-    end start_up
+end start_up

@@ -987,8 +987,9 @@ it calls back have their own), and the tests turn the checks on
 - The debug-attribute stripping test (section 11).
 
 **Performance:**
-- A benchmark set from the corpus and the solutions, plus the 18 Rosetta tasks
-  that were excluded as too slow for the interpreter.
+- A benchmark set from the corpus and the solutions, plus the Rosetta tasks
+  that were excluded as too slow for the interpreter (27 in the end; 26 of
+  them are now solutions, M9c).
 - Each benchmark is compared with PCLU (native), the interpreter and, for a
   few, hand-written Java.
 - Measurements run interleaved: round by round every variant once, one JVM at a
@@ -1026,7 +1027,13 @@ this section): checks for an interrupt off by default, one comparison for
 the bounds of an array index, `int` constants computed when compiling,
 division by constants without a call. M9b done: counted loops in the shape
 C2 recognizes, increments of counters without the overflow check where they
-cannot overflow, runtime methods on the hot path small enough to inline. M6 done. M6b (see section 6, "The library compiled at build
+cannot overflow, runtime methods on the hot path small enough to inline. M9c
+done: the 27 Rosetta tasks once rejected as too slow for the interpreter were
+judged again; 26 are now solutions with golden cases (`tasks/README.md` and
+`tasks/compute.tsv` of the oracle harness), Parallel brute force stays
+rejected. The prototypes of appendix A were not measured again: the
+decisions they supported are borne out by the benchmarks of the generated
+code above. M6 done. M6b (see section 6, "The library compiled at build
 time"): the build compiles the library modules written in CLU; a program on
 the JVM is checked against their interfaces and takes their classes. M6a
 (see section 6, "Compiled units"): units are compiled
@@ -1295,8 +1302,9 @@ variants ran interleaved:
   (A.1 flat iterators, A.3). The other workload was heavier during this second
   pass, and the spread did not shrink. The medians of the two passes agree to
   within about 0.2. The decisions rest only on differences much larger than
-  that (factors of 1.5 to 25). Before the tuning work of M9, the benchmarks
-  should run again on an idle machine.
+  that (factors of 1.5 to 25). They were not run again on an idle machine:
+  the benchmarks of the generated code (section 14) confirm the decisions
+  directly.
 
 ### A.1 Iterators
 

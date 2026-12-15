@@ -19,16 +19,16 @@ palindromes = iter (d: int) yields (string)
             tail: string := ""
             for i: int in int$from_to_by(len / 2, 1, -1) do tail := tail || string$c2s(half[i]) end
             yield (half || tail)
-            end
-        len := len + 1
         end
-    end palindromes
+        len := len + 1
+    end
+end palindromes
 
 divisible = proc (s: string, m: int) returns (bool)
     r: int := 0
     for c: char in string$chars(s) do r := (r * 10 + char$c2i(c) - char$c2i('0')) // m end
     return (r = 0)
-    end divisible
+end divisible
 
 % The gapful palindromes ending in d, numbers first .. last of them.
 gapful = proc (d, first, last: int) returns (string)
@@ -40,27 +40,27 @@ gapful = proc (d, first, last: int) returns (string)
             if count >= first then
                 if count > first then s := s || ", " end
                 s := s || p
-                end
-            if count = last then break end
             end
+            if count = last then break end
         end
+    end
     return (s || "]")
-    end gapful
+end gapful
 
 start_up = proc ()
     po: stream := stream$primary_output()
     stream$putl(po, "First 20 palindromic gapful numbers ending in:")
     for d: int in int$from_to(1, 9) do
         stream$putl(po, int$unparse(d) || " : " || gapful(d, 1, 20))
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "Last 15 of first 100 palindromic gapful numbers ending in:")
     for d: int in int$from_to(1, 9) do
         stream$putl(po, int$unparse(d) || " : " || gapful(d, 86, 100))
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "Last 10 of first 1000 palindromic gapful numbers ending in:")
     for d: int in int$from_to(1, 9) do
         stream$putl(po, int$unparse(d) || " : " || gapful(d, 991, 1000))
-        end
-    end start_up
+    end
+end start_up

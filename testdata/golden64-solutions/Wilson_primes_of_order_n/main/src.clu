@@ -12,14 +12,14 @@ residue = struct[lo, hi: int]
 times = proc (x: residue, i, p: int) returns (residue)
     t: int := x.lo * i
     return (residue${lo: t // p, hi: (t / p + x.hi * i) // p})
-    end times
+end times
 
 % x y modulo p^2.
 product = proc (x, y: residue, p: int) returns (residue)
     t: int := x.lo * y.lo
     hi: int := (t / p + (x.lo * y.hi) // p + (x.hi * y.lo) // p) // p
     return (residue${lo: t // p, hi: hi})
-    end product
+end product
 
 primes_below = proc (limit: int) returns (array[int])
     composite: array[bool] := array[bool]$fill(0, limit, false)
@@ -28,10 +28,10 @@ primes_below = proc (limit: int) returns (array[int])
         if ~composite[i] then
             array[int]$addh(ps, i)
             for j: int in int$from_to_by(i * i, limit - 1, i) do composite[j] := true end
-            end
         end
+    end
     return (ps)
-    end primes_below
+end primes_below
 
 start_up = proc ()
     limit = 11000
@@ -46,21 +46,21 @@ start_up = proc ()
         for k: int in int$from_to(1, p - 1) do
             f := times(f, k, p)
             if k < orders cor k >= p - orders then fact[k] := f end
-            end
+        end
         for n: int in int$from_to(1, int$min(orders, p)) do
             r: residue := product(fact[n - 1], fact[p - n], p)
             % (-1)^n modulo p^2: 1, or p - 1 + (p - 1) p
             if (n // 2 = 0 cand r.lo = 1 // p cand r.hi = 0) cor
                (n // 2 = 1 cand r.lo = p - 1 cand r.hi = p - 1) then
                 found[n] := found[n] || " " || int$unparse(p)
-                end
             end
         end
+    end
     stream$putl(po, " n | Wilson primes")
     stream$putl(po, "--------------------")
     for n: int in int$from_to(1, orders) do
         s: string := int$unparse(n)
         if n < 10 then s := " " || s end
         stream$putl(po, s || " |" || found[n])
-        end
-    end start_up
+    end
+end start_up

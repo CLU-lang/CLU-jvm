@@ -23,19 +23,19 @@ new_board = proc () returns (board)
         row: array[int] := array[int]$fill(0, size, 0)
         for c: int in int$from_to(0, size - 1) do
             if r < 2 cor r > size - 3 cor c < 2 cor c > size - 3 then row[c] := -1 end
-            end
-        g[r] := row
         end
+        g[r] := row
+    end
     return (g)
-    end new_board
+end new_board
 
 degree = proc (g: board, r, c: int) returns (int)
     n: int := 0
     for k: int in int$from_to(1, 8) do
         if g[r + dr[k]][c + dc[k]] = 0 then n := n + 1 end
-        end
+    end
     return (n)
-    end degree
+end degree
 
 % The free neighbors of (r, c) as rows and columns, by degree (stable).
 neighbors = proc (g: board, r, c: int) returns (array[int], array[int])
@@ -56,14 +56,14 @@ neighbors = proc (g: board, r, c: int) returns (array[int], array[int])
                 cs[i] := cs[i - 1]
                 ds[i] := ds[i - 1]
                 i := i - 1
-                end
+            end
             rs[i] := nr
             cs[i] := nc
             ds[i] := d
-            end
         end
+    end
     return (rs, cs)
-    end neighbors
+end neighbors
 
 % Does a free neighbor of (r, c) have no free neighbor of its own?
 orphan = proc (g: board, count, r, c: int) returns (bool)
@@ -71,9 +71,9 @@ orphan = proc (g: board, count, r, c: int) returns (bool)
     rs, cs: array[int] := neighbors(g, r, c)
     for i: int in array[int]$indexes(rs) do
         if degree(g, rs[i], cs[i]) = 0 then return (true) end
-        end
+    end
     return (false)
-    end orphan
+end orphan
 
 solve = proc (g: board, r, c, count: int) returns (bool)
     if count > total then return (true) end
@@ -82,22 +82,22 @@ solve = proc (g: board, r, c, count: int) returns (bool)
         g[rs[i]][cs[i]] := count
         if ~orphan(g, count, rs[i], cs[i]) cand solve(g, rs[i], cs[i], count + 1) then
             return (true)
-            end
-        g[rs[i]][cs[i]] := 0
         end
+        g[rs[i]][cs[i]] := 0
+    end
     return (false)
-    end solve
+end solve
 
 square = proc (r, c: int) returns (string)
     return (string$c2s(char$i2c(char$c2i('a') + c - 2)) || int$unparse(10 - r))
-    end square
+end square
 
 tour = proc (po: stream, start: string)
     if string$size(start) ~= 2 cor start[1] < 'a' cor start[1] > 'h' cor
        start[2] < '1' cor start[2] > '8' then
         stream$putl(po, "not a square: " || start)
         return
-        end
+    end
     g: board := new_board()
     c: int := char$c2i(start[1]) - char$c2i('a') + 2
     r: int := 10 - (char$c2i(start[2]) - char$c2i('0'))
@@ -106,7 +106,7 @@ tour = proc (po: stream, start: string)
     if ~solve(g, r, c, 2) then
         stream$putl(po, "no tour")
         return
-        end
+    end
     where_: array[string] := array[string]$fill(1, total, "")
     for i: int in int$from_to(2, 9) do
         line: string := ""
@@ -116,20 +116,20 @@ tour = proc (po: stream, start: string)
             s: string := int$unparse(n)
             if n < 10 then s := " " || s end
             line := line || s || " "
-            end
-        stream$putl(po, line)
         end
+        stream$putl(po, line)
+    end
     for k: int in int$from_to(1, total) do
         if k // 16 = 1 then stream$puts(po, where_[k]) else stream$puts(po, " " || where_[k]) end
         if k // 16 = 0 then stream$putl(po, "") end
-        end
+    end
     stream$putl(po, "")
-    end tour
+end tour
 
 start_up = proc ()
     pi: stream := stream$primary_input()
     po: stream := stream$primary_output()
     while true do
         tour(po, stream$getl(pi))
-        end except when end_of_file: end
-    end start_up
+    end except when end_of_file: end
+end start_up

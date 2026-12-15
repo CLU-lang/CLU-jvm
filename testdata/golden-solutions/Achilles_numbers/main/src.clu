@@ -19,19 +19,19 @@ factorize = proc (n: int) returns (factors)
             while n // p = 0 do
                 n := n / p
                 e := e + 1
-                end
-            factors$addh(fs, factor${p: p, e: e})
             end
-        if p = 2 then p := 3 else p := p + 2 end
+            factors$addh(fs, factor${p: p, e: e})
         end
+        if p = 2 then p := 3 else p := p + 2 end
+    end
     if n > 1 then factors$addh(fs, factor${p: n, e: 1}) end
     return (fs)
-    end factorize
+end factorize
 
 gcd = proc (a, b: int) returns (int)
     while b ~= 0 do a, b := b, a // b end
     return (a)
-    end gcd
+end gcd
 
 is_achilles = proc (n: int) returns (bool)
     if n < 2 then return (false) end
@@ -39,24 +39,24 @@ is_achilles = proc (n: int) returns (bool)
     for f: factor in factors$elements(factorize(n)) do
         if f.e < 2 then return (false) end
         g := gcd(g, f.e)
-        end
+    end
     return (g = 1)
-    end is_achilles
+end is_achilles
 
 totient = proc (n: int) returns (int)
     t: int := 1
     for f: factor in factors$elements(factorize(n)) do
         t := t * (f.p - 1) * f.p ** (f.e - 1)
-        end
+    end
     return (t)
-    end totient
+end totient
 
 is_squarefree = proc (n: int) returns (bool)
     for f: factor in factors$elements(factorize(n)) do
         if f.e > 1 then return (false) end
-        end
+    end
     return (true)
-    end is_squarefree
+end is_squarefree
 
 % Insertion sort is too slow for 20,000 numbers; a bottom-up merge sort.
 sort = proc (a: array[int])
@@ -80,21 +80,21 @@ sort = proc (a: array[int])
                 else
                     dst[k] := src[r]
                     r := r + 1
-                    end
                 end
-            i := hi
             end
+            i := hi
+        end
         src, dst := dst, src
         width := 2 * width
-        end
+    end
     lo: int := array[int]$low(a)
     for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
-    end sort
+end sort
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     limit = 100000000
@@ -108,17 +108,17 @@ start_up = proc ()
                 n: int := a * a * b * b * b
                 if is_achilles(n) then array[int]$addh(achilles, n) end
                 a := a + 1
-                end
             end
-        b := b + 1
         end
+        b := b + 1
+    end
     sort(achilles)
 
     stream$putl(po, "First 50 Achilles numbers:")
     for i: int in int$from_to(1, 50) do
         stream$puts(po, pad(int$unparse(achilles[i]), 4) || " ")
         if i // 10 = 0 then stream$putl(po, "") end
-        end
+    end
     stream$putl(po, "")
 
     stream$putl(po, "First 30 strong Achilles numbers:")
@@ -129,8 +129,8 @@ start_up = proc ()
             stream$puts(po, pad(int$unparse(n), 5) || " ")
             if count // 10 = 0 then stream$putl(po, "") end
             if count = 30 then break end
-            end
         end
+    end
     stream$putl(po, "")
 
     stream$putl(po, "Number of Achilles numbers with:")
@@ -139,8 +139,8 @@ start_up = proc ()
         c: int := 0
         for n: int in array[int]$elements(achilles) do
             if n >= lo cand n < 10 * lo then c := c + 1 end
-            end
-        stream$putl(po, pad(int$unparse(digits), 2) || " digits: " || int$unparse(c))
         end
+        stream$putl(po, pad(int$unparse(digits), 2) || " digits: " || int$unparse(c))
+    end
     stream$putl(po, "")
-    end start_up
+end start_up

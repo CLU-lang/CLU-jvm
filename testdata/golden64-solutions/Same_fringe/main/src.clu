@@ -11,47 +11,47 @@ tree = cluster is leaf, node, left_only, right_only, is_leaf, data, children
 
     leaf = proc (d: int) returns (cvt)
         return (rep${data: d, left: link$make_none(nil), right: link$make_none(nil)})
-        end leaf
+    end leaf
 
     node = proc (d: int, l, r: tree) returns (cvt)
         return (rep${data: d, left: link$make_some(l), right: link$make_some(r)})
-        end node
+    end node
 
     left_only = proc (d: int, l: tree) returns (cvt)
         return (rep${data: d, left: link$make_some(l), right: link$make_none(nil)})
-        end left_only
+    end left_only
 
     right_only = proc (d: int, r: tree) returns (cvt)
         return (rep${data: d, left: link$make_none(nil), right: link$make_some(r)})
-        end right_only
+    end right_only
 
     is_leaf = proc (t: cvt) returns (bool)
         return (link$is_none(t.left) cand link$is_none(t.right))
-        end is_leaf
+    end is_leaf
 
     data = proc (t: cvt) returns (int)
         return (t.data)
-        end data
+    end data
 
     % The children, left first.
     children = iter (t: cvt) yields (tree)
         tagcase t.left
             tag some (l: tree): yield (l)
             others:
-            end
+        end
         tagcase t.right
             tag some (r: tree): yield (r)
             others:
-            end
-        end children
-    end tree
+        end
+    end children
+end tree
 
 fringe = cluster is create, next
     rep = array[tree]    % the subtrees still to visit, the next one on top
 
     create = proc (t: tree) returns (cvt)
         return (rep$[t])
-        end create
+    end create
 
     % The next leaf; signals done when there is none.
     next = proc (f: cvt) returns (int) signals (done)
@@ -62,11 +62,11 @@ fringe = cluster is create, next
             for k: tree in tree$children(t) do array[tree]$addh(kids, k) end
             for i: int in int$from_to_by(array[tree]$high(kids), array[tree]$low(kids), -1) do
                 rep$addh(f, kids[i])
-                end
             end
+        end
         signal done
-        end next
-    end fringe
+    end next
+end fringe
 
 same_fringe = proc (a, b: tree) returns (bool)
     fa: fringe := fringe$create(a)
@@ -79,8 +79,8 @@ same_fringe = proc (a, b: tree) returns (bool)
            end
         y: int := fringe$next(fb) except when done: return (false) end
         if x ~= y then return (false) end
-        end
-    end same_fringe
+    end
+end same_fringe
 
 show = proc (po: stream, name: string, t: tree)
     stream$puts(po, "Leaves for set " || name || ": ")
@@ -88,9 +88,9 @@ show = proc (po: stream, name: string, t: tree)
     while true do
         stream$puts(po, int$unparse(fringe$next(f)) || " ")
            except when done: break end
-        end
+    end
     stream$putl(po, "")
-    end show
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -111,4 +111,4 @@ start_up = proc ()
     if same_fringe(t2, t3) then stream$putl(po, "areLeavesSame(2, 3)? true")
     else stream$putl(po, "areLeavesSame(2, 3)? false")
     end
-    end start_up
+end start_up

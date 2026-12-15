@@ -15,30 +15,30 @@ rat = cluster is make, add, sub, mul, equal, unparse
         b := int$abs(b)
         while b ~= 0 do a, b := b, a // b end
         return (a)
-        end gcd
+    end gcd
 
     make = proc (n, d: int) returns (cvt)
         if d < 0 then n, d := -n, -d end
         g: int := gcd(n, d)
         if g = 0 then g := 1 end
         return (rep${n: n / g, d: d / g})
-        end make
+    end make
 
     add = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.d + b.n * a.d, a.d * b.d))
-        end add
+    end add
 
     sub = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.d - b.n * a.d, a.d * b.d))
-        end sub
+    end sub
 
     mul = proc (a, b: cvt) returns (rat)
         return (make(a.n * b.n, a.d * b.d))
-        end mul
+    end mul
 
     equal = proc (a, b: cvt) returns (bool)
         return (a.n = b.n cand a.d = b.d)
-        end equal
+    end equal
 
     % As a decimal with the given number of places (-1: like Java's
     % Double.toString for whole numbers); only whole numbers occur here.
@@ -48,8 +48,8 @@ rat = cluster is make, add, sub, mul, equal, unparse
         if places < 0 then return (s || ".0") end
         if places = 0 then return (s) end
         return (s || "." || string$substr("000000000", 1, places))
-        end unparse
-    end rat
+    end unparse
+end rat
 
 matrix = array[array[rat]]
 
@@ -64,11 +64,11 @@ ordinary = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
             s: t := a[i][1] * b[1][j]
             for k: int in int$from_to(2, array[t]$size(a[i])) do s := s + a[i][k] * b[k][j] end
             array[t]$addh(row, s)
-            end
-        array[array[t]]$addh(c, row)
         end
+        array[array[t]]$addh(c, row)
+    end
     return (c)
-    end ordinary
+end ordinary
 
 % The h x h block of a starting after row r and column c.
 block = proc [t: type] (a: array[array[t]], r, c, h: int) returns (array[array[t]])
@@ -77,9 +77,9 @@ block = proc [t: type] (a: array[array[t]], r, c, h: int) returns (array[array[t
         row: array[t] := array[t]$new()
         for j: int in int$from_to(1, h) do array[t]$addh(row, a[r + i][c + j]) end
         array[array[t]]$addh(q, row)
-        end
+    end
     return (q)
-    end block
+end block
 
 plus = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
         where t has add: proctype (t, t) returns (t)
@@ -88,9 +88,9 @@ plus = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
         row: array[t] := array[t]$new()
         for j: int in array[t]$indexes(a[i]) do array[t]$addh(row, a[i][j] + b[i][j]) end
         array[array[t]]$addh(c, row)
-        end
+    end
     return (c)
-    end plus
+end plus
 
 minus = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
         where t has sub: proctype (t, t) returns (t)
@@ -99,9 +99,9 @@ minus = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
         row: array[t] := array[t]$new()
         for j: int in array[t]$indexes(a[i]) do array[t]$addh(row, a[i][j] - b[i][j]) end
         array[array[t]]$addh(c, row)
-        end
+    end
     return (c)
-    end minus
+end minus
 
 % The product of two n x n matrices, n a power of 2.
 strassen = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
@@ -134,14 +134,14 @@ strassen = proc [t: type] (a, b: array[array[t]]) returns (array[array[t]])
         row: array[t] := array[t]$copy1(c11[i])
         for x: t in array[t]$elements(c12[i]) do array[t]$addh(row, x) end
         mt$addh(c, row)
-        end
+    end
     for i: int in int$from_to(1, h) do
         row: array[t] := array[t]$copy1(c21[i])
         for x: t in array[t]$elements(c22[i]) do array[t]$addh(row, x) end
         mt$addh(c, row)
-        end
+    end
     return (c)
-    end strassen
+end strassen
 
 % A matrix from rows of numerators over a common denominator.
 from_ints = proc (rows: sequence[sequence[int]], d: int) returns (matrix)
@@ -150,9 +150,9 @@ from_ints = proc (rows: sequence[sequence[int]], d: int) returns (matrix)
         row: array[rat] := array[rat]$new()
         for x: int in sequence[int]$elements(r) do array[rat]$addh(row, rat$make(x, d)) end
         matrix$addh(m, row)
-        end
+    end
     return (m)
-    end from_ints
+end from_ints
 
 show = proc (m: matrix, places: int) returns (string)
     s: string := ""
@@ -161,11 +161,11 @@ show = proc (m: matrix, places: int) returns (string)
         for j: int in array[rat]$indexes(m[i]) do
             if j > 1 then s := s || ", " end
             s := s || rat$unparse(m[i][j], places)
-            end
-        s := s || "]\n"
         end
+        s := s || "]\n"
+    end
     return (s)
-    end show
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -196,4 +196,4 @@ start_up = proc ()
     stream$putl(po, "  a * b = " || show(strassen[rat](a, b), -1))
     stream$putl(po, "  c * d = " || show(strassen[rat](c, d), 6))
     stream$putl(po, "  e * f = " || show(strassen[rat](e, f), -1))
-    end start_up
+end start_up

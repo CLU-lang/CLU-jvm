@@ -17,13 +17,13 @@ bellman_ford = proc (n: int, edges: array[edge], source: int) returns (array[int
     for k: int in int$from_to(1, n - 1) do
         for e: edge in array[edge]$elements(edges) do
             if dist[e.u] < inf cand dist[e.u] + e.w < dist[e.v] then dist[e.v] := dist[e.u] + e.w end
-            end
         end
+    end
     for e: edge in array[edge]$elements(edges) do
         if dist[e.u] < inf cand dist[e.u] + e.w < dist[e.v] then signal negative_cycle end
-        end
+    end
     return (dist)
-    end bellman_ford
+end bellman_ford
 
 dijkstra = proc (n: int, adj: array[array[edge]], source: int) returns (array[int])
     dist: array[int] := array[int]$fill(0, n, inf)
@@ -33,15 +33,15 @@ dijkstra = proc (n: int, adj: array[array[edge]], source: int) returns (array[in
         u: int := -1
         for i: int in int$from_to(0, n - 1) do
             if ~done[i] cand dist[i] < inf cand (u < 0 cor dist[i] < dist[u]) then u := i end
-            end
+        end
         if u < 0 then break end
         done[u] := true
         for e: edge in array[edge]$elements(adj[u]) do
             if dist[u] + e.w < dist[e.v] then dist[e.v] := dist[u] + e.w end
-            end
         end
+    end
     return (dist)
-    end dijkstra
+end dijkstra
 
 johnson = proc (n: int, edges: array[edge]) returns (array[array[int]]) signals (negative_cycle)
     augmented: array[edge] := array[edge]$copy(edges)
@@ -52,17 +52,17 @@ johnson = proc (n: int, edges: array[edge]) returns (array[array[int]]) signals 
     for v: int in int$from_to(0, n - 1) do array[array[edge]]$addh(adj, array[edge]$new()) end
     for e: edge in array[edge]$elements(edges) do
         array[edge]$addh(adj[e.u], edge${u: e.u, v: e.v, w: e.w + h[e.u] - h[e.v]})
-        end
+    end
     d: array[array[int]] := array[array[int]]$new()
     for u: int in int$from_to(0, n - 1) do
         row: array[int] := dijkstra(n, adj, u)
         for v: int in int$from_to(0, n - 1) do
             if row[v] < inf then row[v] := row[v] - h[u] + h[v] end
-            end
-        array[array[int]]$addh(d, row)
         end
+        array[array[int]]$addh(d, row)
+    end
     return (d)
-    end johnson
+end johnson
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -75,12 +75,12 @@ start_up = proc ()
         for v: int in array[int]$indexes(row) do
             if v > 0 then line := line || ", " end
             if row[v] >= inf then line := line || "'INF'" else line := line || int$unparse(row[v]) end
-            end
-        stream$putl(po, line || "]")
         end
+        stream$putl(po, line || "]")
+    end
     stream$putl(po, "")
     stream$putl(po, "With a negative cycle (2 -> 3 -> 2):")
     array[edge]$addh(edges, edge${u: 3, v: 2, w: -2})
     johnson(4, edges)
        except when negative_cycle: stream$putl(po, "The graph has a negative cycle.") end
-    end start_up
+end start_up

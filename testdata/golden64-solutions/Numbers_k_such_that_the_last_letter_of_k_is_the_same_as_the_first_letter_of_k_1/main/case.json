@@ -3,7 +3,7 @@
  "url": "https://rosettacode.org/wiki/Numbers_k_such_that_the_last_letter_of_k_is_the_same_as_the_first_letter_of_k%2B1",
  "unit": "main",
  "oracle": "oracle64-jon",
- "oracle_commit": "256db4d75cd45e5e70a5f08b74754f60900f1296",
+ "oracle_commit": "098664fbb39edeb38e069aeab69b79785c3f1b18",
  "exit_status": 0,
- "seconds": 5.14
+ "seconds": 4.24
 }

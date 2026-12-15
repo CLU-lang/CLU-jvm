@@ -1,0 +1,97 @@
+% Rosetta Code: Sequence of primorial primes
+% https://rosettacode.org/wiki/Sequence_of_primorial_primes
+% The primorials as bigints; primorial(n) - 1 and primorial(n) + 1 have
+% no prime factor up to the n-th prime, so they go straight to the
+% Miller-Rabin test for the bases 2, 3, 5, 7 and 11 (probably prime).
+% Output as in the Python solution, for the first ten members; the
+% optional twenty reach primorials of 1400 digits.
+
+big = bigint
+
+% b ** e mod m.
+power_mod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := big$mod(b, m)
+    while e > zero do
+        if big$mod(e, two) ~= zero then r := big$mod(r * b, m) end
+        b := big$mod(b * b, m)
+        e := e / two
+    end
+    return (r)
+end power_mod
+
+% Whether n > 0 is (probably) prime.
+probable_prime = proc (n: big) returns (bool)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    zero: big := big$i2bi(0)
+    if n < big$i2bi(1000) then   % small: by trial division
+        k: int := big$bi2i(n)
+        if k < 2 then return (false) end
+        for q: int in int$from_to(2, k - 1) do
+            if q * q > k then break end
+            if k // q = 0 then return (false) end
+        end
+        return (true)
+    end
+    d: big := n - one
+    s: int := 0
+    while big$mod(d, two) = zero do
+        d := d / two
+        s := s + 1
+    end
+    for a: int in array[int]$elements(array[int]$[2, 3, 5, 7, 11]) do
+        x: big := power_mod(big$i2bi(a), d, n)
+        if x ~= one cand x ~= n - one then
+            composite: bool := true
+            for i: int in int$from_to(1, s - 1) do
+                x := big$mod(x * x, n)
+                if x = n - one then
+                    composite := false
+                    break
+                end
+            end
+            if composite then return (false) end
+        end
+    end
+    return (true)
+end probable_prime
+
+pad = proc (n, w: int) returns (string)
+    s: string := int$unparse(n)
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end pad
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    one: big := big$i2bi(1)
+    primorial: big := one
+    found: int := 0
+    n: int := 0
+    p: int := 1
+    while found < 10 do
+        p := p + 1   % the next prime
+        while true do
+            composite: bool := false
+            for q: int in int$from_to(2, p - 1) do
+                if q * q > p then break end
+                if p // q = 0 then
+                    composite := true
+                    break
+                end
+            end
+            if ~composite then break end
+            p := p + 1
+        end
+        n := n + 1
+        primorial := primorial * big$i2bi(p)
+        if probable_prime(primorial - one) cor probable_prime(primorial + one) then
+            found := found + 1
+            stream$putl(po, "Primorial prime " || pad(found, 2) || " at primorial index: " ||
+                            pad(n, 3))
+        end
+    end
+end start_up

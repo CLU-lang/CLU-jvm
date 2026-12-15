@@ -14,7 +14,7 @@ locate = proc (b: bifid, c: char) returns (int, int)
     if b.n = 5 cand c = 'J' then c := 'I' end
     i: int := string$indexc(c, b.square) - 1
     return (i / b.n, i // b.n)
-    end locate
+end locate
 
 encrypt = proc (b: bifid, text: string) returns (string)
     coords: array[int] := array[int]$new()
@@ -23,14 +23,14 @@ encrypt = proc (b: bifid, text: string) returns (string)
         r, k: int := locate(b, c)
         array[int]$addh(coords, r)
         array[int]$addh(cols, k)
-        end
+    end
     for k: int in array[int]$elements(cols) do array[int]$addh(coords, k) end
     out: array[char] := array[char]$new()
     for i: int in int$from_to_by(1, array[int]$size(coords), 2) do
         array[char]$addh(out, b.square[coords[i] * b.n + coords[i + 1] + 1])
-        end
+    end
     return (string$ac2s(out))
-    end encrypt
+end encrypt
 
 decrypt = proc (b: bifid, text: string) returns (string)
     coords: array[int] := array[int]$new()
@@ -38,14 +38,14 @@ decrypt = proc (b: bifid, text: string) returns (string)
         r, k: int := locate(b, c)
         array[int]$addh(coords, r)
         array[int]$addh(coords, k)
-        end
+    end
     m: int := string$size(text)
     out: array[char] := array[char]$new()
     for i: int in int$from_to(1, m) do
         array[char]$addh(out, b.square[coords[i] * b.n + coords[m + i] + 1])
-        end
+    end
     return (string$ac2s(out))
-    end decrypt
+end decrypt
 
 show = proc (po: stream, b: bifid, message: string)
     stream$putl(po, "Using Polybius square:")
@@ -54,14 +54,14 @@ show = proc (po: stream, b: bifid, message: string)
         for c: int in int$from_to(1, b.n) do
             if c > 1 then line := line || ", " end
             line := line || string$c2s(b.square[r * b.n + c])
-            end
-        stream$putl(po, line || "]")
         end
+        stream$putl(po, line || "]")
+    end
     e: string := encrypt(b, message)
     stream$putl(po, "Message:   " || message)
     stream$putl(po, "Encrypted: " || e)
     stream$putl(po, "Decrypted: " || decrypt(b, e))
-    end show
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -80,6 +80,6 @@ start_up = proc ()
     for c: char in string$chars("The invasion will start on the first of January") do
         if c >= 'a' cand c <= 'z' then c := char$i2c(char$c2i(c) - 32) end
         if c ~= ' ' then message := message || string$c2s(c) end
-        end
+    end
     show(po, b3, message)
-    end start_up
+end start_up

@@ -11,26 +11,26 @@ permutations = iter (n: int) yields (array[int])
     p: array[int] := array[int]$fill(1, n, 0)
     used: array[bool] := array[bool]$fill(1, n, false)
     for x: array[int] in place(p, used, 1) do yield (x) end
-    end permutations
+end permutations
 
 place = iter (p: array[int], used: array[bool], i: int) yields (array[int])
     if i > array[int]$size(p) then
         yield (p)
         return
-        end
+    end
     for h: int in array[bool]$indexes(used) do
         if ~used[h] then
             used[h] := true
             p[i] := h
             for x: array[int] in place(p, used, i + 1) do yield (x) end
             used[h] := false
-            end
         end
-    end place
+    end
+end place
 
 next_to = proc (a, b: int) returns (bool)
     return (int$abs(a - b) = 1)
-    end next_to
+end next_to
 
 start_up = proc ()
     % the values of each attribute, in order
@@ -74,45 +74,45 @@ start_up = proc ()
             for dr: array[int] in permutations(5) do
                 if nat[dane] ~= dr[tea] cor dr[coffee] ~= col[green] cor dr[milk] ~= 3 then
                     continue
-                    end
+                end
                 for sm: array[int] in permutations(5) do
                     if col[yellow] ~= sm[dunhill] cor sm[blue_master] ~= dr[beer] cor
                        nat[german] ~= sm[prince] cor ~next_to(dr[water], sm[blend]) then
                         continue
-                        end
+                    end
                     for pet: array[int] in permutations(5) do
                         if nat[swede] ~= pet[dog] cor sm[pall_mall] ~= pet[bird] cor
                            ~next_to(sm[blend], pet[cat]) cor ~next_to(pet[horse], sm[dunhill]) then
                             continue
-                            end
+                        end
                         solutions := solutions + 1
                         show(po, col, nat, dr, sm, pet, colors, nations, drinks, smokes, pets)
                         for n: int in int$from_to(1, 5) do
                             if nat[n] = pet[zebra] then
                                 stream$putl(po, "The " || nations[n] || " owns the zebra.")
-                                end
                             end
-                        stream$putl(po, "")
                         end
+                        stream$putl(po, "")
                     end
                 end
             end
         end
+    end
     stream$putl(po, "Number of solutions: " || int$unparse(solutions))
-    end start_up
+end start_up
 
 column = proc (s: string) returns (string)
     while string$size(s) < 13 do s := s || " " end
     return (s)
-    end column
+end column
 
 % The name of the value that is in house h.
 at = proc (p: array[int], names: sequence[string], h: int) returns (string)
     for v: int in array[int]$indexes(p) do
         if p[v] = h then return (names[v]) end
-        end
+    end
     return ("?")
-    end at
+end at
 
 show = proc (po: stream, col, nat, dr, sm, pet: array[int],
              colors, nations, drinks, smokes, pets: sequence[string])
@@ -122,6 +122,6 @@ show = proc (po: stream, col, nat, dr, sm, pet: array[int],
         stream$putl(po, column(int$unparse(h)) || column(at(col, colors, h)) ||
                         column(at(nat, nations, h)) || column(at(dr, drinks, h)) ||
                         column(at(sm, smokes, h)) || at(pet, pets, h))
-        end
+    end
     stream$putl(po, "")
-    end show
+end show

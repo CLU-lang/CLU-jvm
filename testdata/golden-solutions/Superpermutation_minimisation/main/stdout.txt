@@ -1,0 +1,10 @@
+superperm( 0) len = 0
+superperm( 1) len = 1
+superperm( 2) len = 3
+superperm( 3) len = 9
+superperm( 4) len = 33
+superperm( 5) len = 153
+superperm( 6) len = 873
+superperm( 7) len = 5913
+superperm( 8) len = 46233
+superperm( 9) len = 409113

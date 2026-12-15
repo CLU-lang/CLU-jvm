@@ -10,12 +10,12 @@ lexer = cluster is create, next
 
     create = proc (text: string) returns (cvt)
         return (rep${text: text, pos: 1, line: 1, col: 1})
-        end create
+    end create
 
     peek = proc (l: rep, k: int) returns (char)
         if l.pos + k > string$size(l.text) then return ('\000') end
         return (l.text[l.pos + k])
-        end peek
+    end peek
 
     advance = proc (l: rep) returns (char)
         c: char := l.text[l.pos]
@@ -25,21 +25,21 @@ lexer = cluster is create, next
             l.col := 1
         else
             l.col := l.col + 1
-            end
+        end
         return (c)
-        end advance
+    end advance
 
     at_end = proc (l: rep) returns (bool)
         return (l.pos > string$size(l.text))
-        end at_end
+    end at_end
 
     is_alpha = proc (c: char) returns (bool)
         return ((c >= 'a' cand c <= 'z') cor (c >= 'A' cand c <= 'Z') cor c = '_')
-        end is_alpha
+    end is_alpha
 
     is_digit = proc (c: char) returns (bool)
         return (c >= '0' cand c <= '9')
-        end is_digit
+    end is_digit
 
     % Skip white space and comments.
     skip = proc (l: rep) signals (error(string))
@@ -56,14 +56,14 @@ lexer = cluster is create, next
                         advance(l)
                         advance(l)
                         break
-                        end
-                    advance(l)
                     end
+                    advance(l)
+                end
             else
                 return
-                end
             end
-        end skip
+        end
+    end skip
 
     % An escape sequence after a backslash: \n or \\.
     escape = proc (l: rep) returns (char) signals (error(string))
@@ -71,7 +71,7 @@ lexer = cluster is create, next
         if c = 'n' then return ('\n') end
         if c = '\\' then return ('\\') end
         signal error("Unknown escape sequence \\" || string$c2s(c))
-        end escape
+    end escape
 
     % The next token: line, column, name and value ("" if none).
     next = proc (l: cvt) returns (int, int, string, string) signals (error(string))
@@ -109,9 +109,9 @@ lexer = cluster is create, next
                 if d = '\n' then signal error("EOL while scanning string literal") end
                 s := s || string$c2s(d)
                 if d = '"' then break end
-                end
-            return (line, col, "String", s)
             end
+            return (line, col, "String", s)
+        end
         two: string := string$c2s(c) || string$c2s(peek(l, 0))
         names: sequence[string] := sequence[string]$["<=", "Op_lessequal", ">=", "Op_greaterequal",
             "==", "Op_equal", "!=", "Op_notequal", "&&", "Op_and", "||", "Op_or"]
@@ -119,8 +119,8 @@ lexer = cluster is create, next
             if names[i] = two then
                 advance(l)
                 return (line, col, names[i + 1], "")
-                end
             end
+        end
         singles: string := "*/%+-<>=!(){};,"
         single_names: sequence[string] := sequence[string]$["Op_multiply", "Op_divide", "Op_mod",
             "Op_add", "Op_subtract", "Op_less", "Op_greater", "Op_assign", "Op_not", "LeftParen",
@@ -128,18 +128,18 @@ lexer = cluster is create, next
         k: int := string$indexc(c, singles)
         if k > 0 then return (line, col, single_names[k], "") end
         signal error("Unrecognized character '" || string$c2s(c) || "'")
-        end next
-    end lexer
+    end next
+end lexer
 
 pad_left = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad_left
+end pad_left
 
 pad_right = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := s || " " end
     return (s)
-    end pad_right
+end pad_right
 
 start_up = proc ()
     input: stream := stream$primary_input()
@@ -148,7 +148,7 @@ start_up = proc ()
     while true do
         text := text || stream$getl(input) || "\n"
            except when end_of_file: break end
-        end
+    end
     l: lexer := lexer$create(text)
     while true do
         line, col: int, name, value: string := lexer$next(l)
@@ -163,5 +163,5 @@ start_up = proc ()
         end
         stream$putl(po, out)
         if name = "End_of_input" then break end
-        end
-    end start_up
+    end
+end start_up

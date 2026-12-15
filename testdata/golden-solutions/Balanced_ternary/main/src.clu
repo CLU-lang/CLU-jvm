@@ -15,7 +15,7 @@ bt = cluster is parse, from_int, to_int, to_bigint, unparse, add, minus, sub, mu
     trim = proc (r: rep) returns (rep)
         while ~rep$empty(r) cand rep$top(r) = 0 do rep$remh(r) end
         return (r)
-        end trim
+    end trim
 
     parse = proc (s: string) returns (cvt) signals (bad_format)
         r: rep := rep$new()
@@ -26,9 +26,9 @@ bt = cluster is parse, from_int, to_int, to_bigint, unparse, add, minus, sub, mu
             elseif c = '0' then rep$addh(r, 0)
             else signal bad_format
             end
-            end
+        end
         return (trim(r))
-        end parse
+    end parse
 
     from_int = proc (n: int) returns (cvt)
         r: rep := rep$new()
@@ -41,26 +41,26 @@ bt = cluster is parse, from_int, to_int, to_bigint, unparse, add, minus, sub, mu
                 rep$addh(r, d)
                 n := n / 3
             end
-            end
+        end
         return (r)
-        end from_int
+    end from_int
 
     to_int = proc (a: cvt) returns (int) signals (overflow)
         n: int := 0
         for i: int in int$from_to_by(rep$high(a), rep$low(a), -1) do
             n := n * 3 + a[i]
-            end resignal overflow
+        end resignal overflow
         return (n)
-        end to_int
+    end to_int
 
     to_bigint = proc (a: cvt) returns (bigint)
         n: bigint := bigint$i2bi(0)
         three: bigint := bigint$i2bi(3)
         for i: int in int$from_to_by(rep$high(a), rep$low(a), -1) do
             n := n * three + bigint$i2bi(a[i])
-            end
+        end
         return (n)
-        end to_bigint
+    end to_bigint
 
     unparse = proc (a: cvt) returns (string)
         if rep$empty(a) then return ("0") end
@@ -70,13 +70,13 @@ bt = cluster is parse, from_int, to_int, to_bigint, unparse, add, minus, sub, mu
             elseif a[i] = -1 then array[char]$addh(s, '-')
             else array[char]$addh(s, '0')
             end
-            end
+        end
         return (string$ac2s(s))
-        end unparse
+    end unparse
 
     digit = proc (a: rep, i: int) returns (int)
         return (a[i]) except when bounds: return (0) end
-        end digit
+    end digit
 
     add = proc (a, b: cvt) returns (cvt)
         r: rep := rep$new()
@@ -92,20 +92,20 @@ bt = cluster is parse, from_int, to_int, to_bigint, unparse, add, minus, sub, mu
                 carry := -1
             end
             rep$addh(r, s)
-            end
+        end
         if carry ~= 0 then rep$addh(r, carry) end
         return (trim(r))
-        end add
+    end add
 
     minus = proc (a: cvt) returns (cvt)
         r: rep := rep$new()
         for d: int in rep$elements(a) do rep$addh(r, -d) end
         return (r)
-        end minus
+    end minus
 
     sub = proc (a, b: bt) returns (bt)
         return (a + -b)
-        end sub
+    end sub
 
     % Long multiplication: a times each digit of b is a, -a or 0.
     mul = proc (a, b: bt) returns (bt)
@@ -117,9 +117,9 @@ bt = cluster is parse, from_int, to_int, to_bigint, unparse, add, minus, sub, mu
             if d = 1 then r := r + a
             elseif d = -1 then r := r + neg
             end
-            end
+        end
         return (r)
-        end mul
+    end mul
 
     % a times 3.
     shift = proc (a: cvt) returns (cvt)
@@ -128,14 +128,14 @@ bt = cluster is parse, from_int, to_int, to_bigint, unparse, add, minus, sub, mu
         rep$addl(r, 0)
         rep$set_low(r, 1)
         return (r)
-        end shift
+    end shift
 
-    end bt
+end bt
 
 show_int = proc (x: bt) returns (string)
     return (int$unparse(bt$to_int(x)))
         except when overflow: return ("overflow") end
-    end show_int
+end show_int
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -156,11 +156,11 @@ start_up = proc ()
     for v: bt in array[bt]$elements(array[bt]$[x, y, y * y * -x]) do
         stream$putl(po, bt$unparse(v))
         stream$putl(po, "  = " || bigint$unparse(bt$to_bigint(v)) || ", as int: " || show_int(v))
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "Round trips through int:")
     for n: int in array[int]$elements(array[int]$[0, 1, -1, 2, 13, -13, 2147483647, -2147483647]) do
         t: bt := bt$from_int(n)
         stream$putl(po, int$unparse(n) || " = " || bt$unparse(t) || " -> " || show_int(t))
-        end
-    end start_up
+    end
+end start_up

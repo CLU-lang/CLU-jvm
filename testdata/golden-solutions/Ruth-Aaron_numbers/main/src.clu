@@ -1,0 +1,113 @@
+% Rosetta Code: Ruth-Aaron numbers
+% https://rosettacode.org/wiki/Ruth-Aaron_numbers
+% The sums of the prime factors (with repetitions) and of the prime
+% divisors (without) are found segment by segment: the primes up to the
+% square root of the segment's end are divided out, and what remains
+% above 1 is a prime. So the search reaches the first triple of divisor
+% sums, near 90,000,000, without tables that large. Output as in the
+% Wren solution, with the stretch goal.
+
+sums = record[lo: int,                       % the segment is lo .. lo + size - 1
+              rest, factors, divisors: array[int]]
+
+% The sums for the segment at s.lo; primes are the primes up to 46340.
+fill = proc (s: sums, primes: array[int])
+    size: int := array[int]$size(s.rest)
+    for i: int in int$from_to(0, size - 1) do
+        s.rest[i] := s.lo + i
+        s.factors[i] := 0
+        s.divisors[i] := 0
+    end
+    hi: int := s.lo + size
+    for p: int in array[int]$elements(primes) do
+        if p > hi / p then break end
+        first: int := (s.lo + p - 1) / p * p
+        for m: int in int$from_to_by(first, hi - 1, p) do
+            i: int := m - s.lo
+            s.divisors[i] := s.divisors[i] + p
+            r: int := s.rest[i]
+            while r // p = 0 do
+                r := r / p
+                s.factors[i] := s.factors[i] + p
+            end
+            s.rest[i] := r
+        end
+    end
+    for i: int in int$from_to(0, size - 1) do
+        r: int := s.rest[i]
+        if r > 1 then
+            s.factors[i] := s.factors[i] + r
+            s.divisors[i] := s.divisors[i] + r
+        end
+    end
+end fill
+
+show = proc (po: stream, title: string, a: array[int])
+    stream$putl(po, title)
+    line: string := ""
+    for n: int in array[int]$elements(a) do
+        if ~string$empty(line) then line := line || " " end
+        line := line || int$unparse(n)
+    end
+    stream$putl(po, line)
+end show
+
+start_up = proc ()
+    size = 65536
+    root = 46340
+    po: stream := stream$primary_output()
+    composite: array[bool] := array[bool]$fill(0, root + 1, false)
+    primes: array[int] := array[int]$new()
+    for p: int in int$from_to(2, root) do
+        if ~composite[p] then
+            array[int]$addh(primes, p)
+            for m: int in int$from_to_by(p * p, root, p) do composite[m] := true end
+        end
+    end
+    s: sums := sums${lo: 0, rest: array[int]$fill(0, size, 0),
+                     factors: array[int]$fill(0, size, 0),
+                     divisors: array[int]$fill(0, size, 0)}
+    by_factors: array[int] := array[int]$new()
+    by_divisors: array[int] := array[int]$new()
+    triple_factors: int := 0
+    triple_divisors: int := 0
+    f1: int := 0    % the sums of 1, before n = 2
+    d1: int := 0
+    f2: int := -1   % no number before 1
+    d2: int := -1
+    n: int := 2
+    while triple_factors = 0 cor triple_divisors = 0 do
+        s.lo := n
+        fill(s, primes)
+        for i: int in int$from_to(0, size - 1) do
+            f: int := s.factors[i]
+            d: int := s.divisors[i]
+            if f = f1 then
+                if array[int]$size(by_factors) < 30 then
+                    array[int]$addh(by_factors, n + i - 1)
+                end
+                if f = f2 cand triple_factors = 0 then triple_factors := n + i - 2 end
+            end
+            if d = d1 then
+                if array[int]$size(by_divisors) < 30 then
+                    array[int]$addh(by_divisors, n + i - 1)
+                end
+                if d = d2 cand triple_divisors = 0 then triple_divisors := n + i - 2 end
+            end
+            f2 := f1
+            f1 := f
+            d2 := d1
+            d1 := d
+        end
+        n := n + size
+    end
+    show(po, "First 30 Ruth-Aaron numbers (factors):", by_factors)
+    stream$putl(po, "")
+    show(po, "First 30 Ruth-Aaron numbers (divisors):", by_divisors)
+    stream$putl(po, "")
+    stream$putl(po, "First Ruth-Aaron triple (factors):")
+    stream$putl(po, int$unparse(triple_factors))
+    stream$putl(po, "")
+    stream$putl(po, "First Ruth-Aaron triple (divisors):")
+    stream$putl(po, int$unparse(triple_divisors))
+end start_up

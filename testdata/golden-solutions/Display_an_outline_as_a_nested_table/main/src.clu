@@ -17,13 +17,13 @@ indent_of = proc (s: string) returns (int)
     i: int := 0
     while i < string$size(s) cand (s[i + 1] = ' ' cor s[i + 1] = '\t') do i := i + 1 end
     return (i)
-    end indent_of
+end indent_of
 
 new_node = proc (t: tree, text: string, level: int) returns (int)
     tree$addh(t, node${text: text, level: level, width: 0, color: "",
                        children: array[int]$new()})
     return (tree$high(t))
-    end new_node
+end new_node
 
 % The lines of the outline (with their indents as levels) and the sorted
 % set of indents.
@@ -41,13 +41,13 @@ read_outline = proc (pi: stream) returns (tree, array[int])
                 array[int]$addh(indents, 0)
                 for j: int in int$from_to_by(array[int]$high(indents), i + 1, -1) do
                     indents[j] := indents[j - 1]
-                    end
-                indents[i] := k
                 end
+                indents[i] := k
             end
-        end except when end_of_file: end
+        end
+    end except when end_of_file: end
     return (t, indents)
-    end read_outline
+end read_outline
 
 % Ranks the indents into levels and links each node to the last node
 % before it of a lower level. Node 1 is the root.
@@ -56,21 +56,21 @@ build = proc (t: tree, indents: array[int])
     for x: node in tree$elements(t) do
         for i: int in array[int]$indexes(indents) do
             if indents[i] = x.level then x.level := i end
-            end
         end
+    end
     path: array[int] := array[int]$[1]
     for i: int in int$from_to(2, n) do
         while t[array[int]$top(path)].level >= t[i].level do array[int]$remh(path) end
         array[int]$addh(t[array[int]$top(path)].children, i)
         array[int]$addh(path, i)
-        end
-    end build
+    end
+end build
 
 depth = proc (t: tree, v: int) returns (int)
     d: int := t[v].level
     for c: int in array[int]$elements(t[v].children) do d := int$max(d, depth(t, c)) end
     return (d)
-    end depth
+end depth
 
 % Pads with empty nodes down to level max, sets the widths, and colors the
 % subtrees below level two (the padding stays uncolored).
@@ -78,7 +78,7 @@ prepare = proc (t: tree, v, max: int)
     x: node := t[v]
     if array[int]$empty(x.children) cand x.level < max then
         array[int]$addh(x.children, new_node(t, "", x.level + 1))
-        end
+    end
     x.width := 0
     for i: int in array[int]$indexes(x.children) do
         c: node := t[x.children[i]]
@@ -89,20 +89,20 @@ prepare = proc (t: tree, v, max: int)
         end
         prepare(t, x.children[i], max)
         x.width := x.width + c.width
-        end
+    end
     if array[int]$empty(x.children) then x.width := 1 end
-    end prepare
+end prepare
 
 % The nodes of a level, from left to right.
 row = iter (t: tree, v, level: int) yields (node)
     if t[v].level = level then
         yield (t[v])
         return
-        end
+    end
     for c: int in array[int]$elements(t[v].children) do
         for x: node in row(t, c, level) do yield (x) end
-        end
-    end row
+    end
+end row
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -119,7 +119,7 @@ start_up = proc ()
             if ~string$empty(x.color) then attrs := "style=\"background: " || x.color || "; \"" end
             if x.width > 1 then attrs := attrs || " colspan=" || int$unparse(x.width) end
             stream$putl(po, "| " || attrs || " | " || x.text)
-            end
         end
+    end
     stream$putl(po, "|}")
-    end start_up
+end start_up

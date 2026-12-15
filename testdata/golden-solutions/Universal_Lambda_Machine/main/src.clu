@@ -39,20 +39,20 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
         m.zero_thunk := constant_thunk(m, new_term(m, atom, 0, 0))
         m.one_thunk := constant_thunk(m, new_term(m, atom, 1, 0))
         return (m)
-        end create
+    end create
 
     new_term = proc (m: rep, k, x, y: int) returns (int)
         array[int]$addh(m.kind, k)
         array[int]$addh(m.tx, x)
         array[int]$addh(m.ty, y)
         return (array[int]$high(m.kind))
-        end new_term
+    end new_term
 
     new_env = proc (m: rep, first, rest: int) returns (int)
         array[int]$addh(m.efirst, first)
         array[int]$addh(m.erest, rest)
         return (array[int]$high(m.efirst))
-        end new_env
+    end new_env
 
     % state 0: not evaluated; 1: a closure (v1 term, v2 env); 2: a pair (v1 head, v2 tail)
     new_thunk = proc (m: rep, t, e: int) returns (int)
@@ -62,37 +62,37 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
         array[int]$addh(m.tv1, 0)
         array[int]$addh(m.tv2, 0)
         return (array[int]$high(m.tterm))
-        end new_thunk
+    end new_thunk
 
     constant_thunk = proc (m: rep, t: int) returns (int)
         th: int := new_thunk(m, t, 0)
         m.tstate[th] := 1
         m.tv1[th] := t
         return (th)
-        end constant_thunk
+    end constant_thunk
 
     % ---- reading programs
 
     next_bit = proc (m: rep) returns (char)
         m.pos := m.pos + 1
         return (m.bits[m.pos])
-        end next_bit
+    end next_bit
 
     read_term = proc (m: rep) returns (int)
         if next_bit(m) = '0' then
             if next_bit(m) = '0' then return (new_term(m, lam, read_term(m), 0)) end
             f: int := read_term(m)
             return (new_term(m, app, f, read_term(m)))
-            end
+        end
         i: int := 1
         while next_bit(m) = '1' do i := i + 1 end
         return (new_term(m, var, i, 0))
-        end read_term
+    end read_term
 
     cons = proc (m: rep, head, tail: int) returns (int)
         return (new_term(m, lam, new_term(m, app, new_term(m, app, new_term(m, var, 1, 0), head),
                                           tail), 0))
-        end cons
+    end cons
 
     % A program in bits ('0' and '1'), followed by its input bits.
     parse_bits = proc (m: cvt, program: string) returns (int)
@@ -104,16 +104,16 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
             if program[i] = '0' then input := cons(m, m.true_term, input)
             else input := cons(m, m.false_term, input)
             end
-            end
+        end
         return (new_thunk(m, new_term(m, app, t, input), 0))
-        end parse_bits
+    end parse_bits
 
     % A program in bytes (given in hexadecimal), followed by its input bytes.
     parse_bytes = proc (m: cvt, hex, input: string) returns (int)
         bytes: array[int] := array[int]$new()
         for i: int in int$from_to_by(1, string$size(hex), 2) do
             array[int]$addh(bytes, 16 * hex_digit(hex[i]) + hex_digit(hex[i + 1]))
-            end
+        end
         for c: char in string$chars(input) do array[int]$addh(bytes, char$c2i(c)) end
         bits: array[char] := array[char]$new()
         for b: int in array[int]$elements(bytes) do
@@ -121,8 +121,8 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
                 if (b / 2 ** k) // 2 = 1 then array[char]$addh(bits, '1')
                 else array[char]$addh(bits, '0')
                 end
-                end
             end
+        end
         m.bits := string$ac2s(bits)
         m.pos := 0
         t: int := read_term(m)
@@ -134,16 +134,16 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
                 if (bytes[i] / 2 ** k) // 2 = 0 then byte := cons(m, m.true_term, byte)
                 else byte := cons(m, m.false_term, byte)
                 end
-                end
-            list := cons(m, byte, list)
             end
+            list := cons(m, byte, list)
+        end
         return (new_thunk(m, new_term(m, app, t, list), 0))
-        end parse_bytes
+    end parse_bytes
 
     hex_digit = proc (c: char) returns (int)
         if c >= '0' cand c <= '9' then return (char$c2i(c) - char$c2i('0')) end
         return (char$c2i(c) - char$c2i('a') + 10)
-        end hex_digit
+    end hex_digit
 
     % ---- evaluation
 
@@ -155,15 +155,15 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
             m.tstate[th] := state
             m.tv1[th] := v1
             m.tv2[th] := v2
-            end
-        end settle
+        end
+    end settle
 
     % Evaluate thunk start applied to the given argument thunks.
     evaluate = proc (m: rep, start: int, args: sequence[int]) returns (int, int, int)
         stack: array[int] := array[int]$new()
         for i: int in int$from_to_by(sequence[int]$size(args), 1, -1) do
             array[int]$addh(stack, args[i])
-            end
+        end
         th0: int := new_thunk(m, 0, 0)
         term: int := new_term(m, var, 1, 0)
         env: int := new_env(m, start, 0)
@@ -192,7 +192,7 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
                     array[int]$addh(stack, -th)
                     term := m.tterm[th]
                     env := m.tenv[th]
-                    end
+                end
             elseif k = atom then
                 settle(m, stack, 1, term, 0)
                 return (constant, m.tx[term], 0)
@@ -201,9 +201,9 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
                 tail: int := array[int]$remh(stack)
                 settle(m, stack, 2, head, tail)
                 return (cons_cell, head, tail)
-                end
             end
-        end evaluate
+        end
+    end evaluate
 
     % The first items (at most limit) of the list in thunk t.
     items = proc (m: rep, t, limit: int) returns (array[int])
@@ -213,22 +213,22 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
             if k ~= cons_cell then break end
             array[int]$addh(out, head)
             t := tail
-            end
+        end
         return (out)
-        end items
+    end items
 
     bit_of = proc (m: rep, t: int) returns (int)
         k, value, x: int := evaluate(m, t, sequence[int]$[m.zero_thunk, m.one_thunk])
         return (value)
-        end bit_of
+    end bit_of
 
     run_bits = proc (m: cvt, t, limit: int) returns (string)
         out: array[char] := array[char]$new()
         for b: int in array[int]$elements(items(m, t, limit)) do
             array[char]$addh(out, char$i2c(char$c2i('0') + bit_of(m, b)))
-            end
+        end
         return (string$ac2s(out))
-        end run_bits
+    end run_bits
 
     run_bytes = proc (m: cvt, t, limit: int) returns (string)
         out: array[char] := array[char]$new()
@@ -236,10 +236,10 @@ machine = cluster is create, parse_bits, parse_bytes, run_bits, run_bytes
             v: int := 0
             for b: int in array[int]$elements(items(m, byte, 8)) do v := 2 * v + bit_of(m, b) end
             array[char]$addh(out, char$i2c(v))
-            end
+        end
         return (string$ac2s(out))
-        end run_bytes
-    end machine
+    end run_bytes
+end machine
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -270,7 +270,7 @@ start_up = proc ()
         stream$putl(po, bit_titles[i])
         stream$putl(po, machine$run_bits(m, machine$parse_bits(m, bit_programs[i]), bit_limits[i]))
         stream$putl(po, "")
-        end
+    end
     bf: string := "++++++++++[>+++++++>++++++++++>+++>+<<<<-]>++.>+.+++++++..+++.>++."
                   || "<<+++++++++++++++.>.+++.------.--------.>+.>.]"
     symbolic_input: string := "010000011100111001110100000011100111010"
@@ -300,5 +300,5 @@ start_up = proc ()
         stream$putl(po, machine$run_bytes(m, machine$parse_bytes(m, byte_programs[i], byte_inputs[i]),
                                           byte_limits[i]))
         stream$putl(po, "")
-        end
-    end start_up
+    end
+end start_up

@@ -10,5 +10,5 @@ start_up = proc ()
     for s: string in sequence[string]$elements(sequence[string]$["Rosetta code", "", "abc",
             "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"]) do
         stream$putl(po, digest$hex(digest$sha256(digest$string_bytes(s))) || "  \"" || s || "\"")
-        end
-    end start_up
+    end
+end start_up

@@ -22,7 +22,7 @@ md4 = proc (msg: string) returns (string)
         for t: int in int$from_to(0, 15) do
             i: int := block + 4 * t
             array[word32]$addh(x, word32$from_bytes(m[i + 3], m[i + 2], m[i + 1], m[i]))
-            end
+        end
         v: array[word32] := array[word32]$copy(h)
         array[word32]$set_low(v, 0)
         for j: int in int$from_to(0, 47) do
@@ -43,15 +43,15 @@ md4 = proc (msg: string) returns (string)
                 s := s3[j // 4 + 1]
             end
             v[(64 - j) // 4] := word32$rotl(a + f, s)
-            end
-        for i: int in int$from_to(0, 3) do h[i + 1] := h[i + 1] + v[i] end
         end
+        for i: int in int$from_to(0, 3) do h[i + 1] := h[i + 1] + v[i] end
+    end
     out: array[int] := array[int]$new()
     for x: word32 in array[word32]$elements(h) do
         for j: int in int$from_to(0, 3) do array[int]$addh(out, word32$byte(x, j)) end
-        end
+    end
     return (digest$hex(out))
-    end md4
+end md4
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -63,5 +63,5 @@ start_up = proc ()
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
             "12345678901234567890123456789012345678901234567890123456789012345678901234567890"]) do
         stream$putl(po, md4(s) || "  \"" || s || "\"")
-        end
-    end start_up
+    end
+end start_up

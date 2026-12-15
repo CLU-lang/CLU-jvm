@@ -12,7 +12,7 @@ problem = record[cost: array[array[int]], supply, demand: array[int]]
 pad = proc (s: string, n: int) returns (string)
     while string$size(s) < n do s := " " || s end
     return (s)
-    end pad
+end pad
 
 % Penalty and cheapest cell of row i (by_row) or column i.
 penalty = proc (p: problem, i: int, by_row: bool) returns (int, int, int)
@@ -39,11 +39,11 @@ penalty = proc (p: problem, i: int, by_row: bool) returns (int, int, int)
             elseif min2 < 0 cor c < min2 then
                 min2 := c
             end
-            end
         end
+    end
     if min2 < 0 then return (min1, min1, at) end
     return (min2 - min1, min1, at)
-    end penalty
+end penalty
 
 vam = proc (po: stream, p: problem, tasks, workers: string)
     rows: int := array[int]$size(p.supply)
@@ -51,7 +51,7 @@ vam = proc (po: stream, p: problem, tasks, workers: string)
     alloc: array[array[int]] := array[array[int]]$new()
     for r: int in int$from_to(1, rows) do
         array[array[int]]$addh(alloc, array[int]$fill(1, cols, 0))
-        end
+    end
     header: string := " "
     for c: char in string$chars(tasks || workers) do header := header || pad(string$c2s(c), 8) end
     stream$putl(po, header)
@@ -80,11 +80,11 @@ vam = proc (po: stream, p: problem, tasks, workers: string)
                     best := pen
                     best_min := low
                     if by_row then r, c := i, at else r, c := at, i end
-                    end
+                end
             else
                 line := line || pad("-", 8)
             end
-            end
+        end
         q: int := int$min(p.supply[r], p.demand[c])
         p.supply[r] := p.supply[r] - q
         p.demand[c] := p.demand[c] - q
@@ -93,7 +93,7 @@ vam = proc (po: stream, p: problem, tasks, workers: string)
         left := left - q
         stream$putl(po, line || "   " || string$c2s(tasks[c]) || "-" || string$c2s(workers[r]) ||
                         "(" || int$unparse(q) || ")")
-        end
+    end
     stream$putl(po, "")
     line: string := " "
     for ch: char in string$chars(tasks) do line := line || pad(string$c2s(ch), 3) end
@@ -104,15 +104,15 @@ vam = proc (po: stream, p: problem, tasks, workers: string)
             if alloc[r][c] > 0 then line := line || pad(int$unparse(alloc[r][c]), 3)
             else line := line || "   "
             end
-            end
+        end
         while line[string$size(line)] = ' ' do
             line := string$substr(line, 1, string$size(line) - 1)
-            end
-        stream$putl(po, line)
         end
+        stream$putl(po, line)
+    end
     stream$putl(po, "")
     stream$putl(po, "Total cost: " || int$unparse(total))
-    end vam
+end vam
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -124,4 +124,4 @@ start_up = proc ()
         supply: array[int]$[50, 60, 50, 50],
         demand: array[int]$[30, 20, 70, 30, 60]}
     vam(po, p, "ABCDE", "WXYZ")
-    end start_up
+end start_up

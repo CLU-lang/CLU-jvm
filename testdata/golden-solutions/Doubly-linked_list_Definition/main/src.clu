@@ -12,28 +12,28 @@ dnode = cluster [t: type] is create, get_value, get_prev, get_next, set_prev, se
 
     create = proc (v: t) returns (cvt)
         return (rep${value: v, prev: link$make_none(nil), next: link$make_none(nil)})
-        end create
+    end create
 
     get_value = proc (n: cvt) returns (t)
         return (n.value)
-        end get_value
+    end get_value
 
     get_prev = proc (n: cvt) returns (link)
         return (n.prev)
-        end get_prev
+    end get_prev
 
     get_next = proc (n: cvt) returns (link)
         return (n.next)
-        end get_next
+    end get_next
 
     set_prev = proc (n: cvt, l: link)
         n.prev := l
-        end set_prev
+    end set_prev
 
     set_next = proc (n: cvt, l: link)
         n.next := l
-        end set_next
-    end dnode
+    end set_next
+end dnode
 
 dlist = cluster [t: type] is create, size, add_first, add_last, insert_after,
                              remove_first, elements, backward
@@ -43,11 +43,11 @@ dlist = cluster [t: type] is create, size, add_first, add_last, insert_after,
 
     create = proc () returns (cvt)
         return (rep${head: link$make_none(nil), tail: link$make_none(nil), count: 0})
-        end create
+    end create
 
     size = proc (l: cvt) returns (int)
         return (l.count)
-        end size
+    end size
 
     add_first = proc (l: cvt, v: t)
         n: node := node$create(v)
@@ -55,10 +55,10 @@ dlist = cluster [t: type] is create, size, add_first, add_last, insert_after,
         tagcase l.head
             tag none: l.tail := link$make_some(n)
             tag some (h: node): h.prev := link$make_some(n)
-            end
+        end
         l.head := link$make_some(n)
         l.count := l.count + 1
-        end add_first
+    end add_first
 
     add_last = proc (l: cvt, v: t)
         n: node := node$create(v)
@@ -66,10 +66,10 @@ dlist = cluster [t: type] is create, size, add_first, add_last, insert_after,
         tagcase l.tail
             tag none: l.head := link$make_some(n)
             tag some (tl: node): tl.next := link$make_some(n)
-            end
+        end
         l.tail := link$make_some(n)
         l.count := l.count + 1
-        end add_last
+    end add_last
 
     % Insert v after the element at position i (0 is the first element).
     insert_after = proc (l: cvt, i: int, v: t) signals (bounds)
@@ -77,7 +77,7 @@ dlist = cluster [t: type] is create, size, add_first, add_last, insert_after,
         cur: node := link$value_some(l.head)
         for k: int in int$from_to(1, i) do
             cur := link$value_some(cur.next)
-            end
+        end
         tagcase cur.next
             tag none: add_last(up(l), v)
             tag some (after: node):
@@ -87,8 +87,8 @@ dlist = cluster [t: type] is create, size, add_first, add_last, insert_after,
                 cur.next := link$make_some(n)
                 after.prev := link$make_some(n)
                 l.count := l.count + 1
-            end
-        end insert_after
+        end
+    end insert_after
 
     % Remove the first element equal to v; false if there is none.
     remove_first = proc (l: cvt, v: t) returns (bool)
@@ -102,18 +102,18 @@ dlist = cluster [t: type] is create, size, add_first, add_last, insert_after,
                         tagcase n.prev
                             tag none: l.head := n.next
                             tag some (p: node): p.next := n.next
-                            end
+                        end
                         tagcase n.next
                             tag none: l.tail := n.prev
                             tag some (s: node): s.prev := n.prev
-                            end
+                        end
                         l.count := l.count - 1
                         return (true)
-                        end
+                    end
                     cur := n.next
-                end
             end
-        end remove_first
+        end
+    end remove_first
 
     elements = iter (l: cvt) yields (t)
         cur: link := l.head
@@ -123,9 +123,9 @@ dlist = cluster [t: type] is create, size, add_first, add_last, insert_after,
                 tag some (n: node):
                     yield (n.value)
                     cur := n.next
-                end
             end
-        end elements
+        end
+    end elements
 
     backward = iter (l: cvt) yields (t)
         cur: link := l.tail
@@ -135,10 +135,10 @@ dlist = cluster [t: type] is create, size, add_first, add_last, insert_after,
                 tag some (n: node):
                     yield (n.value)
                     cur := n.prev
-                end
             end
-        end backward
-    end dlist
+        end
+    end backward
+end dlist
 
 traverse = proc (po: stream, l: dlist[string])
     stream$putl(po, "Traverse List:")
@@ -146,9 +146,9 @@ traverse = proc (po: stream, l: dlist[string])
     for v: string in dlist[string]$elements(l) do
         stream$putl(po, "Element number " || int$unparse(i) || " - Element value = '" || v || "'")
         i := i + 1
-        end
+    end
     stream$putl(po, "")
-    end traverse
+end traverse
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -169,6 +169,6 @@ start_up = proc ()
     stream$putl(po, "Backwards:")
     for v: string in dlist[string]$backward(list) do
         stream$putl(po, "'" || v || "'")
-        end
+    end
     stream$putl(po, "Size: " || int$unparse(dlist[string]$size(list)))
-    end start_up
+end start_up

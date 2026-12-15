@@ -15,7 +15,7 @@ random = cluster is create, next_below
 
     create = proc (seed: int) returns (cvt)
         return (rep${seed: seed})
-        end create
+    end create
 
     % A number in [0, n).
     next_below = proc (g: cvt, n: int) returns (int)
@@ -23,8 +23,8 @@ random = cluster is create, next_below
         if s <= 0 then s := s + m end
         g.seed := s
         return (s // n)
-        end next_below
-    end random
+    end next_below
+end random
 
 grid = cluster is create, make, percolate, show
     cols = 10
@@ -35,7 +35,7 @@ grid = cluster is create, make, percolate, show
         n: int := cols * (rows + 2)
         return (rep${filled: array[bool]$fill(0, n, false), right: array[bool]$fill(0, n, false),
                      lower: array[bool]$fill(0, n, false), end_of_row: cols})
-        end create
+    end create
 
     % A new grid; each wall is present with probability tenths / 10.
     make = proc (gr: cvt, tenths: int, g: random)
@@ -43,24 +43,24 @@ grid = cluster is create, make, percolate, show
             gr.filled[i] := false
             gr.right[i] := false
             gr.lower[i] := false
-            end
+        end
         for i: int in int$from_to(0, cols - 1) do
             gr.lower[i] := true
             gr.right[i] := true
-            end
+        end
         k: int := cols
         for r: int in int$from_to(1, rows) do
             for c: int in int$from_to(1, cols - 1) do
                 gr.lower[k] := random$next_below(g, 10) < tenths
                 gr.right[k] := random$next_below(g, 10) < tenths
                 k := k + 1
-                end
+            end
             gr.right[k] := true
             gr.lower[k] := random$next_below(g, 10) < tenths
             k := k + 1
-            end
+        end
         gr.end_of_row := k
-        end make
+    end make
 
     fill = proc (gr: rep, i: int) returns (bool)
         if gr.filled[i] then return (false) end
@@ -70,14 +70,14 @@ grid = cluster is create, make, percolate, show
                 cor (~gr.right[i] cand fill(gr, i + 1))
                 cor (~gr.right[i - 1] cand fill(gr, i - 1))
                 cor (~gr.lower[i - cols] cand fill(gr, i - cols)))
-        end fill
+    end fill
 
     percolate = proc (gr: cvt) returns (bool)
         for i: int in int$from_to(0, cols - 1) do
             if fill(gr, cols + i) then return (true) end
-            end
+        end
         return (false)
-        end percolate
+    end percolate
 
     show = proc (gr: cvt, po: stream)
         line: string := ""
@@ -89,19 +89,19 @@ grid = cluster is create, make, percolate, show
                 k: int := r * cols + c + cols
                 if gr.filled[k] then line := line || "[]" else line := line || "  " end
                 if gr.right[k] then line := line || "|" else line := line || " " end
-                end
+            end
             stream$putl(po, line)
             if r < rows then
                 line := ""
                 for c: int in int$from_to(0, cols - 1) do
                     if gr.lower[r * cols + c + cols] then line := line || "+--" else line := line || "+  " end
-                    end
-                stream$putl(po, line || "+")
                 end
+                stream$putl(po, line || "+")
             end
+        end
         stream$putl(po, "")
-        end show
-    end grid
+    end show
+end grid
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -117,8 +117,8 @@ start_up = proc ()
         for i: int in int$from_to(1, 10000) do
             grid$make(gr, p, g)
             if grid$percolate(gr) then count := count + 1 end
-            end
+        end
         stream$putl(po, "p = 0." || int$unparse(p) || ":  "
                         || f_form(real$i2r(count) / 10000.0, 1, 4))
-        end
-    end start_up
+    end
+end start_up

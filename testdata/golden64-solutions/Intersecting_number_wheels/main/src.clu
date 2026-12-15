@@ -15,12 +15,12 @@ next_number = proc (group: array[wheel], w: wheel) returns (int)
         if c >= 'A' cand c <= 'Z' then
             for other: wheel in array[wheel]$elements(group) do
                 if other.name = c then return (next_number(group, other)) end
-                end
+            end
         else
             return (int$parse(v))
-            end
         end
-    end next_number
+    end
+end next_number
 
 % "A: 1 B 2" -> a wheel
 parse_wheel = proc (s: string) returns (wheel)
@@ -30,10 +30,10 @@ parse_wheel = proc (s: string) returns (wheel)
         if i > string$size(s) cor s[i] = ' ' then
             if i > start then array[string]$addh(values, string$substr(s, start, i - start)) end
             start := i + 1
-            end
         end
+    end
     return (wheel${name: s[1], values: values, pos: 1})
-    end parse_wheel
+end parse_wheel
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -48,12 +48,12 @@ start_up = proc ()
         for s: string in sequence[string]$elements(g) do
             stream$putl(po, "  " || s)
             array[wheel]$addh(group, parse_wheel(s))
-            end
+        end
         line: string := "  Generates:\n   "
         for i: int in int$from_to(1, 20) do
             line := line || " " || int$unparse(next_number(group, group[1]))
-            end
+        end
         stream$putl(po, line || " ...")
         stream$putl(po, "")
-        end
-    end start_up
+    end
+end start_up

@@ -9,7 +9,7 @@ item = struct[name: string, weight, value: int]
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := s || " " end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     capacity = 400
@@ -39,17 +39,17 @@ start_up = proc ()
         for w: int in int$from_to(it.weight, capacity) do
             v: int := prev[w - it.weight] + it.value
             if v > row[w] then row[w] := v end
-            end
-        array[array[int]]$addh(best, row)
         end
+        array[array[int]]$addh(best, row)
+    end
     chosen: array[item] := array[item]$new()
     w: int := capacity
     for i: int in int$from_to_by(n, 1, -1) do
         if best[i][w] ~= best[i - 1][w] then
             array[item]$addl(chosen, items[i])
             w := w - items[i].weight
-            end
         end
+    end
     total: int := 0
     for it: item in array[item]$elements(chosen) do total := total + it.weight end
     stream$putl(po, "Maximal weight           = " || int$unparse(capacity) || " dag")
@@ -60,5 +60,5 @@ start_up = proc ()
     for it: item in array[item]$elements(chosen) do
         stream$putl(po, pad(it.name, 24) || pad(int$unparse(it.weight), 4) || "dag   (value = "
                         || int$unparse(it.value) || ")")
-        end
-    end start_up
+    end
+end start_up

@@ -9,7 +9,7 @@
 
 bi = proc (n: int) returns (bigint)
     return (bigint$i2bi(n))
-    end bi
+end bi
 
 % "3.14159" -> (314159, 100000)
 parse_decimal = proc (s: string) returns (bigint, bigint)
@@ -17,7 +17,7 @@ parse_decimal = proc (s: string) returns (bigint, bigint)
     if dot = 0 then return (bigint$parse(s), bi(1)) end
     digits: string := string$substr(s, 1, dot - 1) || string$rest(s, dot + 1)
     return (bigint$parse(digits), bi(10) ** bi(string$size(s) - dot))
-    end parse_decimal
+end parse_decimal
 
 engel = proc (p, q: bigint) returns (array[bigint])
     terms: array[bigint] := array[bigint]$new()
@@ -25,9 +25,9 @@ engel = proc (p, q: bigint) returns (array[bigint])
         a: bigint := (q + p - bi(1)) / p
         array[bigint]$addh(terms, a)
         p := p * a - q
-        end
+    end
     return (terms)
-    end engel
+end engel
 
 % The rational number n / d of an Engel expansion.
 from_engel = proc (terms: array[bigint]) returns (bigint, bigint)
@@ -35,9 +35,9 @@ from_engel = proc (terms: array[bigint]) returns (bigint, bigint)
     d: bigint := bi(1)
     for i: int in int$from_to_by(array[bigint]$high(terms), array[bigint]$low(terms), -1) do
         n, d := d + n, d * terms[i]
-        end
+    end
     return (n, d)
-    end from_engel
+end from_engel
 
 % n / d as a decimal number with f digits after the point (exact here).
 to_decimal = proc (n, d: bigint, f: int) returns (string)
@@ -45,7 +45,7 @@ to_decimal = proc (n, d: bigint, f: int) returns (string)
     if f = 0 then return (s) end
     while string$size(s) <= f do s := "0" || s end
     return (string$substr(s, 1, string$size(s) - f) || "." || string$rest(s, string$size(s) - f + 1))
-    end to_decimal
+end to_decimal
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -63,11 +63,11 @@ start_up = proc ()
         for i: int in int$from_to(1, int$min(30, array[bigint]$size(terms))) do
             if i > 1 then line := line || ", " end
             line := line || bigint$unparse(terms[i])
-            end
+        end
         n, d: bigint := from_engel(terms)
         stream$putl(po, "Rational number : " || s)
         stream$putl(po, "Engel expansion : " || line || "]")
         stream$putl(po, "Number of terms : " || int$unparse(array[bigint]$size(terms)))
         stream$putl(po, "Back to rational: " || to_decimal(n, d, string$size(s) - string$indexc('.', s)))
-        end
-    end start_up
+    end
+end start_up

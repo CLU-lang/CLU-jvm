@@ -14,11 +14,11 @@ mod_small = proc (s: string, p: int) returns (int)
     r: int := 0
     for c: char in string$chars(s) do r := (10 * r + char$c2i(c) - char$c2i('0')) // p end
     return (r)
-    end mod_small
+end mod_small
 
 bi = proc (n: int) returns (bigint)
     return (bigint$i2bi(n))
-    end bi
+end bi
 
 powmod = proc (b, e, m: bigint) returns (bigint)
     r: bigint := bi(1)
@@ -29,15 +29,15 @@ powmod = proc (b, e, m: bigint) returns (bigint)
         if e // two = bi(1) then r := (r * b) // m end
         b := (b * b) // m
         e := e / two
-        end
+    end
     return (r)
-    end powmod
+end powmod
 
 is_prime = proc (s: string) returns (bool)
     if s = "1" then return (false) end
     for p: int in sequence[int]$elements(small_primes) do
         if mod_small(s, p) = 0 then return (s = int$unparse(p)) end
-        end
+    end
     n: bigint := bigint$parse(s)
     if n < bi(10000) then return (true) end
     d: bigint := n - bi(1)
@@ -45,7 +45,7 @@ is_prime = proc (s: string) returns (bool)
     while d // bi(2) = bi(0) do
         d := d / bi(2)
         r := r + 1
-        end
+    end
     for i: int in int$from_to(1, 13) do
         x: bigint := powmod(bi(small_primes[i]), d, n)
         if x = bi(1) cor x = n - bi(1) then continue end
@@ -55,12 +55,12 @@ is_prime = proc (s: string) returns (bool)
             if x = n - bi(1) then
                 composite := false
                 break
-                end
             end
-        if composite then return (false) end
         end
+        if composite then return (false) end
+    end
     return (true)
-    end is_prime
+end is_prime
 
 % The smallest prime with n digits, all 1 or 2.
 smallest = proc (n: int) returns (string)
@@ -73,20 +73,20 @@ smallest = proc (n: int) returns (string)
         while i > 0 cand digits[i] = '2' do
             digits[i] := '1'
             i := i - 1
-            end
+        end
         if i = 0 then return ("none") end
         digits[i] := '2'
-        end
-    end smallest
+    end
+end smallest
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     po: stream := stream$primary_output()
     for n: int in int$from_to(1, 20) do
         stream$putl(po, pad(int$unparse(n), 4) || ": " || smallest(n))
-        end
-    end start_up
+    end
+end start_up

@@ -10,7 +10,7 @@ zero_free = iter (k: int) yields (int)
     if k = 0 then
         yield (0)
         return
-        end
+    end
     d: array[int] := array[int]$fill(1, k, 1)
     while true do
         n: int := 0
@@ -20,11 +20,11 @@ zero_free = iter (k: int) yields (int)
         while i > 0 cand d[i] = 9 do
             d[i] := 1
             i := i - 1
-            end
+        end
         if i = 0 then return end
         d[i] := d[i] + 1
-        end
-    end zero_free
+    end
+end zero_free
 
 % The cyclops numbers in increasing order, with their halves.
 cyclops = iter () yields (int, int, int, int)
@@ -34,11 +34,11 @@ cyclops = iter () yields (int, int, int, int)
         for left: int in zero_free(k) do
             for right: int in zero_free(k) do
                 yield (left * scale * 10 + right, left, right, scale)
-                end
             end
-        k := k + 1
         end
-    end cyclops
+        k := k + 1
+    end
+end cyclops
 
 primes_upto = proc (n: int) returns (array[int])
     composite: array[bool] := array[bool]$fill(0, n + 1, false)
@@ -47,28 +47,28 @@ primes_upto = proc (n: int) returns (array[int])
         if ~composite[i] then
             array[int]$addh(ps, i)
             for j: int in int$from_to_by(i * i, n, i) do composite[j] := true end
-            end
         end
+    end
     return (ps)
-    end primes_upto
+end primes_upto
 
 is_prime = proc (n: int, ps: array[int]) returns (bool)
     if n < 2 then return (false) end
     for p: int in array[int]$elements(ps) do
         if p * p > n then return (true) end
         if n // p = 0 then return (n = p) end
-        end
+    end
     return (true)
-    end is_prime
+end is_prime
 
 reverse = proc (n: int) returns (int)
     r: int := 0
     while n > 0 do
         r := r * 10 + n // 10
         n := n / 10
-        end
+    end
     return (r)
-    end reverse
+end reverse
 
 % Collects the first 50 numbers of a kind and the first one beyond ten
 % million, with its zero-based index.
@@ -79,9 +79,9 @@ note = proc (k: kind, n: int)
     if k.beyond = 0 cand n > 10000000 then
         k.beyond := n
         k.index := k.count
-        end
+    end
     k.count := k.count + 1
-    end note
+end note
 
 show = proc (po: stream, title, name: string, k: kind, width: int)
     stream$putl(po, "The first 50 " || title || ":")
@@ -89,12 +89,12 @@ show = proc (po: stream, title, name: string, k: kind, width: int)
         s: string := int$unparse(k.first[i])
         stream$puts(po, string$substr("         ", 1, width - string$size(s)) || s)
         if i // 10 = 0 then stream$putl(po, "") end
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "The first " || name || " greater than ten million is " ||
                     int$unparse(k.beyond) || " at zero based index " || int$unparse(k.index))
     stream$putl(po, "")
-    end show
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -109,11 +109,11 @@ start_up = proc ()
             note(prime, n)
             if is_prime(left * scale + right, ps) then note(blind, n) end
             if reverse(left) = right then note(palin, n) end
-            end
-        if palin.beyond > 0 cand blind.beyond > 0 cand prime.beyond > 0 then break end
         end
+        if palin.beyond > 0 cand blind.beyond > 0 cand prime.beyond > 0 then break end
+    end
     show(po, "Cyclops numbers", "cyclops number", plain, 6)
     show(po, "prime Cyclops numbers", "prime cyclops number", prime, 7)
     show(po, "blind prime Cyclops numbers", "blind prime cyclops number", blind, 7)
     show(po, "palindromic prime Cyclops numbers", "palindromic prime cyclops number", palin, 9)
-    end start_up
+end start_up

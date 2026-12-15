@@ -1,0 +1,142 @@
+% Rosetta Code: Sisyphus sequence
+% https://rosettacode.org/wiki/Sisyphus_sequence
+% The primes come from a segmented sieve of the odd numbers, so no table
+% up to 640,000,000 is needed. The numbers below 250 are listed in the
+% order of their first occurrence, which is the order of the Python
+% solution. Output as in the Python solution, the extreme stretch goal
+% (the term 36) left out.
+
+primes = cluster is create, next
+    seg_size = 65536
+    rep = record[seg: array[bool],     % seg[k]: lo + 2k is prime
+                 lo, pos: int,
+                 base, nxt: array[int], % odd primes q with q * q < 2^31, next odd multiple
+                 two: bool]             % 2 still to come
+
+    create = proc () returns (cvt)
+        root = 46340   % root * root < 2^31 < (root + 1) ** 2
+        small: array[bool] := array[bool]$fill(0, root + 1, true)
+        base: array[int] := array[int]$new()
+        nxt: array[int] := array[int]$new()
+        for q: int in int$from_to_by(3, root, 2) do
+            if small[q] then
+                array[int]$addh(base, q)
+                array[int]$addh(nxt, q * q)
+                for m: int in int$from_to_by(q * q, root, 2 * q) do small[m] := false end
+            end
+        end
+        r: rep := rep${seg: array[bool]$fill(0, seg_size, true), lo: 3, pos: 0,
+                       base: base, nxt: nxt, two: true}
+        sieve(r)
+        return (r)
+    end create
+
+    % Strike the multiples of the base primes from the segment at r.lo.
+    sieve = proc (r: rep)
+        seg: array[bool] := r.seg
+        for k: int in int$from_to(0, seg_size - 1) do seg[k] := true end
+        lo: int := r.lo
+        hi: int := lo + 2 * seg_size
+        for i: int in array[int]$indexes(r.base) do
+            q: int := r.base[i]
+            if q * q >= hi then break end
+            j: int := r.nxt[i]
+            while j < hi do
+                seg[(j - lo) / 2] := false
+                j := j + 2 * q
+            end
+            r.nxt[i] := j
+        end
+    end sieve
+
+    next = proc (r: cvt) returns (int)
+        if r.two then
+            r.two := false
+            return (2)
+        end
+        while true do
+            while r.pos < seg_size do
+                k: int := r.pos
+                r.pos := k + 1
+                if r.seg[k] then return (r.lo + 2 * k) end
+            end
+            r.lo := r.lo + 2 * seg_size
+            r.pos := 0
+            sieve(r)
+        end
+    end next
+end primes
+
+% n with commas between groups of three digits, right-aligned in w.
+commas = proc (n, w: int) returns (string)
+    s: string := int$unparse(n)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+    end
+    s := s || r
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end commas
+
+start_up = proc ()
+    terms = 100000000
+    po: stream := stream$primary_output()
+    gen: primes := primes$create()
+    count: array[int] := array[int]$fill(1, 249, 0)     % occurrences below 250
+    order: array[int] := array[int]$new()              % in order of first occurrence
+    n: int := 1
+    p: int := 0
+    next_mark: int := 1000
+    stream$putl(po, "The first 100 members of the Sisyphus sequence are:")
+    for i: int in int$from_to(1, terms) do
+        if i > 1 then
+            if n // 2 = 1 then
+                p := primes$next(gen)
+                n := n + p
+            else
+                n := n / 2
+            end
+        end
+        if n < 250 then
+            if count[n] = 0 then array[int]$addh(order, n) end
+            count[n] := count[n] + 1
+        end
+        if i <= 100 then
+            s: string := int$unparse(n)
+            while string$size(s) < 3 do s := " " || s end
+            if i // 10 = 1 then stream$puts(po, s) else stream$puts(po, "  " || s) end
+            if i // 10 = 0 then stream$putl(po, "") end
+            if i = 100 then stream$putl(po, "") end
+        elseif i = next_mark then
+            stream$putl(po, commas(i, 11) || "th number: " || commas(n, 13) ||
+                            "   highest prime needed: " || commas(p, 11))
+            if next_mark < terms then next_mark := next_mark * 10 end
+        end
+    end
+    stream$putl(po, "")
+    stream$putl(po, "These numbers under 250 do not occur in the first 100,000,000 terms:")
+    line: string := "  ["
+    for k: int in int$from_to(1, 249) do
+        if count[k] = 0 then
+            if string$size(line) > 3 then line := line || ", " end
+            line := line || int$unparse(k)
+        end
+    end
+    stream$putl(po, line || "]")
+    stream$putl(po, "")
+    most: int := 0
+    for k: int in int$from_to(1, 249) do
+        if count[k] > most then most := count[k] end
+    end
+    stream$putl(po, "These numbers under 250 occur the most in the first 100,000,000 terms:")
+    line := "  ["
+    for k: int in array[int]$elements(order) do
+        if count[k] = most then
+            if string$size(line) > 3 then line := line || ", " end
+            line := line || int$unparse(k)
+        end
+    end
+    stream$putl(po, line || "] all occur " || int$unparse(most) || " times.")
+end start_up

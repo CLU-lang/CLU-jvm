@@ -12,7 +12,7 @@ new_matrix = proc (n: int) returns (matrix)
     matrix$set_low(m, 0)
     for i: int in int$from_to(1, n) do matrix$addh(m, array[int]$fill(0, n, 0)) end
     return (m)
-    end new_matrix
+end new_matrix
 
 odd_square = proc (n: int) returns (matrix)
     m: matrix := new_matrix(n)
@@ -25,7 +25,7 @@ odd_square = proc (n: int) returns (matrix)
             else
                 r := n - 1
                 c := c + 1
-                end
+            end
         elseif c = n - 1 then
             r := r - 1
             c := 0
@@ -34,10 +34,10 @@ odd_square = proc (n: int) returns (matrix)
             c := c + 1
         else
             r := r + 1
-            end
         end
+    end
     return (m)
-    end odd_square
+end odd_square
 
 singly_even_square = proc (n: int) returns (matrix) signals (bad_size)
     if n < 6 cor (n - 2) // 4 ~= 0 then signal bad_size end
@@ -50,8 +50,8 @@ singly_even_square = proc (n: int) returns (matrix) signals (bad_size)
         for c: int in int$from_to(0, n - 1) do
             q: int := (r / half) * 2 + c / half
             m[r][c] := sub[r // half][c // half] + factors[q + 1] * quadrant_size
-            end
         end
+    end
     left: int := half / 2
     right: int := left - 1
     for r: int in int$from_to(0, half - 1) do
@@ -61,16 +61,16 @@ singly_even_square = proc (n: int) returns (matrix) signals (bad_size)
                 t: int := m[r][c]
                 m[r][c] := m[r + half][c]
                 m[r + half][c] := t
-                end
             end
         end
+    end
     return (m)
-    end singly_even_square
+end singly_even_square
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -78,7 +78,7 @@ start_up = proc ()
     for row: array[int] in matrix$elements(singly_even_square(n)) do
         for x: int in array[int]$elements(row) do stream$puts(po, pad(int$unparse(x), 2) || " ") end
         stream$putl(po, "")
-        end
+    end
     stream$putl(po, "")
     stream$puts(po, "Magic constant: " || int$unparse((n * n + 1) * n / 2) || " ")
-    end start_up
+end start_up

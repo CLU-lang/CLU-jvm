@@ -16,11 +16,11 @@ ends_in_89 = proc (n: int) returns (bool)
         while n > 0 do
             s := s + (n // 10) * (n // 10)
             n := n / 10
-            end
-        n := s
         end
+        n := s
+    end
     return (n = 89)
-    end ends_in_89
+end ends_in_89
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -37,15 +37,15 @@ start_up = proc ()
             if count[s] ~= big$i2bi(0) then
                 for d: int in int$from_to(0, 9) do
                     next[s + d * d] := next[s + d * d] + count[s]
-                    end
                 end
             end
+        end
         count := next
         total: big := big$i2bi(0)
         for s: int in int$from_to(1, 81 * k) do
             if leads[s] then total := total + count[s] end
-            end
+        end
         stream$putl(po, "1 <= n < 10^" || int$unparse(k) || ": " || big$unparse(total) ||
                         " chains end with 89")
-        end
-    end start_up
+    end
+end start_up

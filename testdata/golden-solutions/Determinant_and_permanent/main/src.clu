@@ -31,8 +31,8 @@ permutations = iter (n: int) yields (array[int], int)
             c[i] := 0
             i := i + 1
         end
-        end
-    end permutations
+    end
+end permutations
 
 det_perm = proc (a: matrix) returns (bigint, bigint)
     n: int := matrix$size(a)
@@ -42,37 +42,37 @@ det_perm = proc (a: matrix) returns (bigint, bigint)
         prod: bigint := bigint$i2bi(1)
         for i: int in int$from_to(1, n) do
             prod := prod * bigint$i2bi(a[i][p[i]])
-            end
+        end
         perm := perm + prod
         if sign > 0 then det := det + prod else det := det - prod end
-        end
+    end
     return (det, perm)
-    end det_perm
+end det_perm
 
 pad = proc (s: string, n: int) returns (string)
     while string$size(s) < n do s := " " || s end
     return (s)
-    end pad
+end pad
 
 show = proc (po: stream, a: matrix)
     width: int := 1
     for row: array[int] in matrix$elements(a) do
         for x: int in array[int]$elements(row) do
             width := int$max(width, string$size(int$unparse(x)))
-            end
         end
+    end
     for row: array[int] in matrix$elements(a) do
         line: string := ""
         for x: int in array[int]$elements(row) do
             line := line || " " || pad(int$unparse(x), width)
-            end
-        stream$putl(po, line)
         end
+        stream$putl(po, line)
+    end
     det, perm: bigint := det_perm(a)
     stream$putl(po, "determinant: " || bigint$unparse(det) ||
                     "   permanent: " || bigint$unparse(perm))
     stream$putl(po, "")
-    end show
+end show
 
 % The n x n matrix with rows r, r + step, ... starting at first.
 ramp = proc (n, first, step: int) returns (matrix)
@@ -81,11 +81,11 @@ ramp = proc (n, first, step: int) returns (matrix)
         row: array[int] := array[int]$new()
         for j: int in int$from_to(0, n - 1) do
             array[int]$addh(row, first + i * step + j)
-            end
-        matrix$addh(a, row)
         end
+        matrix$addh(a, row)
+    end
     return (a)
-    end ramp
+end ramp
 
 % The matrix whose rows are the unit vectors e[p[1]], ..., e[p[n]].
 basis = proc (p: sequence[int]) returns (matrix)
@@ -95,9 +95,9 @@ basis = proc (p: sequence[int]) returns (matrix)
         row: array[int] := array[int]$fill(1, n, 0)
         row[k] := 1
         matrix$addh(a, row)
-        end
+    end
     return (a)
-    end basis
+end basis
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -116,4 +116,4 @@ start_up = proc ()
     show(po, basis(sequence[int]$[2, 3, 1]))
     show(po, basis(sequence[int]$[2, 1, 3]))
     show(po, basis(sequence[int]$[4, 1, 3, 2]))
-    end start_up
+end start_up

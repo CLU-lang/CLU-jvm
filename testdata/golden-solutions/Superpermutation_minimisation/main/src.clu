@@ -1,0 +1,77 @@
+% Rosetta Code: Superpermutation minimisation
+% https://rosettacode.org/wiki/Superpermutation_minimisation
+% The recursive construction of the C solution, whose length is
+% 1! + 2! + ... + n! (OEIS A007489, not minimal from n = 6 on). For the
+% task's range, n = 1 .. 7, the program checks that every permutation of
+% the n digits occurs in the string. Output as in the C solution, for
+% n = 0 .. 9 (the C solution goes on to 11, with 44 million digits).
+
+state = record[s: array[int],     % the superpermutation, from 0
+               pos: int,          % its length so far
+               cnt: array[int]]
+
+r = proc (st: state, n: int) returns (bool)
+    if n = 0 then return (false) end
+    c: int := st.s[st.pos - n]
+    st.cnt[n] := st.cnt[n] - 1
+    if st.cnt[n] = 0 then
+        st.cnt[n] := n
+        if ~r(st, n - 1) then return (false) end
+    end
+    st.s[st.pos] := c
+    st.pos := st.pos + 1
+    return (true)
+end r
+
+superperm = proc (n: int) returns (array[int])
+    len: int := 0
+    f: int := 1
+    for k: int in int$from_to(1, n) do
+        f := f * k
+        len := len + f
+    end
+    st: state := state${s: array[int]$fill(0, len, 0), pos: n,
+                        cnt: array[int]$fill(0, n + 1, 0)}
+    for i: int in int$from_to(0, n) do st.cnt[i] := i end
+    for i: int in int$from_to(1, n) do st.s[i - 1] := i end
+    while r(st, n) do end
+    return (st.s)
+end superperm
+
+% Whether every permutation of 1 .. n occurs in s.
+complete = proc (s: array[int], n: int) returns (bool)
+    total: int := 1
+    for k: int in int$from_to(1, n) do total := total * k end
+    seen: array[bool] := array[bool]$fill(0, total, false)
+    found: int := 0
+    for i: int in int$from_to(0, array[int]$size(s) - n) do
+        rank: int := 0   % the window's rank in the factorial number system
+        ok: bool := true
+        for j: int in int$from_to(0, n - 1) do
+            smaller: int := 0
+            for k: int in int$from_to(j + 1, n - 1) do
+                if s[i + k] = s[i + j] then ok := false end
+                if s[i + k] < s[i + j] then smaller := smaller + 1 end
+            end
+            rank := rank * (n - j) + smaller
+        end
+        if ok cand ~seen[rank] then
+            seen[rank] := true
+            found := found + 1
+        end
+    end
+    return (found = total)
+end complete
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for n: int in int$from_to(0, 9) do
+        s: array[int] := superperm(n)
+        if n >= 1 cand n <= 7 cand ~complete(s, n) then
+            signal failure("not a superpermutation for n = " || int$unparse(n))
+        end
+        k: string := int$unparse(n)
+        if n < 10 then k := " " || k end
+        stream$putl(po, "superperm(" || k || ") len = " || int$unparse(array[int]$size(s)))
+    end
+end start_up

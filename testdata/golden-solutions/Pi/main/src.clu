@@ -37,8 +37,8 @@ pi_digits = iter () yields (int)
             n := nn
             r := nr
         end
-        end
-    end pi_digits
+    end
+end pi_digits
 
 start_up = proc ()
     count = 500
@@ -50,6 +50,6 @@ start_up = proc ()
         if i > 0 cand i // 50 = 0 then stream$putl(po, "") end
         i := i + 1
         if i > count then break end
-        end
+    end
     stream$putl(po, "")
-    end start_up
+end start_up

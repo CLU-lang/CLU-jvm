@@ -13,11 +13,11 @@ tens = sequence[string]$["", "", "twenty", "thirty", "forty", "fifty", "sixty", 
 
 first_char = proc (s: string) returns (char)
     return (s[1])
-    end first_char
+end first_char
 
 last_char = proc (s: string) returns (char)
     return (s[string$size(s)])
-    end last_char
+end last_char
 
 % The first letter of the name of n: that of its leading group of three
 % digits, which starts with its hundreds, its tens or its units word.
@@ -26,7 +26,7 @@ first_letter = proc (n: int) returns (char)
     if n >= 100 then return (first_char(small[n / 100 + 1])) end
     if n >= 20 then return (first_char(tens[n / 10 + 1])) end
     return (first_char(small[n + 1]))
-    end first_letter
+end first_letter
 
 % The last letter of the name of n: that of its last word.
 last_letter = proc (n: int) returns (char)
@@ -36,17 +36,17 @@ last_letter = proc (n: int) returns (char)
         if r < 20 then return (last_char(small[r + 1])) end
         if r // 10 > 0 then return (last_char(small[r // 10 + 1])) end
         return ('y')                      % twenty ... ninety
-        end
+    end
     if n // 1000 > 0 then return ('d') end    % hundred
     n := n / 1000
     if n // 1000 > 0 then return ('d') end    % thousand
     return ('n')                          % million, billion
-    end last_letter
+end last_letter
 
 pad = proc (s: string, width: int) returns (string)
     while string$size(s) < width do s := " " || s end
     return (s)
-    end pad
+end pad
 
 breakdown = proc (po: stream, counts: array[int], total: int)
     stream$putl(po, "Breakdown by last digit of first " || int$unparse(total) || " numbers:")
@@ -57,11 +57,11 @@ breakdown = proc (po: stream, counts: array[int], total: int)
         line: string := int$unparse(d) || ": "
         for i: int in int$from_to(1, 60) do
             if i <= bar then line := line || "#" else line := line || " " end
-            end
-        stream$putl(po, line || " " || int$unparse(counts[d]))
         end
+        stream$putl(po, line || " " || int$unparse(counts[d]))
+    end
     stream$putl(po, "")
-    end breakdown
+end breakdown
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -81,15 +81,15 @@ start_up = proc ()
                 if found // 10 = 0 then
                     stream$putl(po, line)
                     line := ""
-                    end
-                if found = 50 then stream$putl(po, "") end
                 end
+                if found = 50 then stream$putl(po, "") end
+            end
             if found = next then
                 stream$putl(po, "The " || int$unparse(found) || "th number is " || int$unparse(k) || ".")
                 breakdown(po, counts, found)
                 next := next * 10
-                end
             end
-        k := k + 1
         end
-    end start_up
+        k := k + 1
+    end
+end start_up

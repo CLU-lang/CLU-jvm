@@ -29,12 +29,12 @@ start_up = proc ()
             if value > best then
                 best := value
                 found := array[sequence[int]]$[]
-                end
+            end
             if value = best then
                 array[sequence[int]]$addh(found, sequence[int]$[na, nb, nc])
-                end
             end
         end
+    end
     stream$putl(po, "Maximum value achievable is " || int$unparse(best) || ", with:")
     for n: sequence[int] in array[sequence[int]]$elements(found) do
         w: int := 0
@@ -45,8 +45,8 @@ start_up = proc ()
             if i < 3 then line := line || "," end
             w := w + n[i] * items[i].weight
             v := v + n[i] * items[i].volume
-            end
+        end
         stream$putl(po, line || "; weight " || f_form(real$i2r(w) / 10.0, 2, 1)
                         || ", volume " || f_form(real$i2r(v) / 1000.0, 1, 3))
-        end
-    end start_up
+    end
+end start_up

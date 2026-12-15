@@ -19,19 +19,19 @@ read_picture = proc (pi: stream) returns (picture)
         for c: char in string$chars(line) do array[bool]$addh(row, c = '#') end
         picture$addh(p, row)
         width := int$max(width, array[bool]$size(row))
-        end except when end_of_file: end
+    end except when end_of_file: end
     for row: array[bool] in picture$elements(p) do
         while array[bool]$size(row) < width do array[bool]$addh(row, false) end
-        end
+    end
     return (p)
-    end read_picture
+end read_picture
 
 dr = sequence[int]$[-1, -1, 0, 1, 1, 1, 0, -1]      % P2 .. P9
 dc = sequence[int]$[0, 1, 1, 1, 0, -1, -1, -1]
 
 black = proc (p: picture, r, c: int) returns (bool)
     return (p[r][c]) except when bounds: return (false) end
-    end black
+end black
 
 % Pixels removed by one sub-step (step 1 or 2).
 marked = proc (p: picture, step: int) returns (array[int], array[int])
@@ -43,15 +43,15 @@ marked = proc (p: picture, step: int) returns (array[int], array[int])
                 n: array[bool] := array[bool]$new()
                 for k: int in int$from_to(1, 8) do
                     array[bool]$addh(n, black(p, r + dr[k], c + dc[k]))
-                    end
+                end
                 count: int := 0
                 for b: bool in array[bool]$elements(n) do
                     if b then count := count + 1 end
-                    end
+                end
                 transitions: int := 0
                 for k: int in int$from_to(1, 8) do
                     if ~n[k] cand n[k // 8 + 1] then transitions := transitions + 1 end
-                    end
+                end
                 % n[1] = P2, n[3] = P4, n[5] = P6, n[7] = P8
                 ok: bool
                 if step = 1 then
@@ -62,12 +62,12 @@ marked = proc (p: picture, step: int) returns (array[int], array[int])
                 if count >= 2 cand count <= 6 cand transitions = 1 cand ok then
                     array[int]$addh(rs, r)
                     array[int]$addh(cs, c)
-                    end
                 end
             end
         end
+    end
     return (rs, cs)
-    end marked
+end marked
 
 thin = proc (p: picture)
     changed: bool := true
@@ -77,9 +77,9 @@ thin = proc (p: picture)
             rs, cs: array[int] := marked(p, step)
             for i: int in array[int]$indexes(rs) do p[rs[i]][cs[i]] := false end
             if ~array[int]$empty(rs) then changed := true end
-            end
         end
-    end thin
+    end
+end thin
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -89,7 +89,7 @@ start_up = proc ()
         s: array[char] := array[char]$new()
         for b: bool in array[bool]$elements(row) do
             if b then array[char]$addh(s, '#') else array[char]$addh(s, ' ') end
-            end
-        stream$putl(po, string$ac2s(s))
         end
-    end start_up
+        stream$putl(po, string$ac2s(s))
+    end
+end start_up

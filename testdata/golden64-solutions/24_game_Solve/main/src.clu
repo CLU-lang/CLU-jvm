@@ -11,7 +11,7 @@ gcd = proc (a, b: int) returns (int)
     b := int$abs(b)
     while b ~= 0 do a, b := b, a // b end
     return (a)
-    end gcd
+end gcd
 
 make = proc (n, d: int) returns (rat)
     if d = 0 then return (rat${n: 0, d: 0}) end
@@ -19,7 +19,7 @@ make = proc (n, d: int) returns (rat)
     g: int := gcd(n, d)
     if g = 0 then g := 1 end
     return (rat${n: n / g, d: d / g})
-    end make
+end make
 
 apply = proc (op: char, x, y: rat) returns (rat)
     if x.d = 0 cor y.d = 0 then return (rat${n: 0, d: 0}) end
@@ -28,7 +28,7 @@ apply = proc (op: char, x, y: rat) returns (rat)
     elseif op = '*' then return (make(x.n * y.n, x.d * y.d))
     else return (make(x.n * y.d, x.d * y.n))
     end
-    end apply
+end apply
 
 % The expression for one bracket pattern, and its value.
 pattern = proc (k: int, a, b, c, d: int, o1, o2, o3: char) returns (string, rat)
@@ -59,25 +59,25 @@ pattern = proc (k: int, a, b, c, d: int, o1, o2, o3: char) returns (string, rat)
         return (sa || p || "(" || sb || q || "(" || sc || r || sd || "))",
                 apply(o1, ra, apply(o2, rb, apply(o3, rc, rd))))
     end
-    end pattern
+end pattern
 
 swap = proc (a: array[int], i, j: int)
     t: int := a[i]
     a[i] := a[j]
     a[j] := t
-    end swap
+end swap
 
 permutations = iter (a: array[int], k: int) yields (array[int])
     if k > array[int]$high(a) then
         yield (a)
         return
-        end
+    end
     for i: int in int$from_to(k, array[int]$high(a)) do
         swap(a, k, i)
         for p: array[int] in permutations(a, k + 1) do yield (p) end
         swap(a, k, i)
-        end
-    end permutations
+    end
+end permutations
 
 solve = proc (digits: sequence[int]) returns (string) signals (none)
     ops: string := "+-*/"
@@ -91,13 +91,13 @@ solve = proc (digits: sequence[int]) returns (string) signals (none)
                         v: rat
                         s, v := pattern(k, p[1], p[2], p[3], p[4], o1, o2, o3)
                         if v.d = 1 cand v.n = 24 then return (s) end
-                        end
                     end
                 end
             end
         end
+    end
     signal none
-    end solve
+end solve
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -109,8 +109,8 @@ start_up = proc ()
         for i: int in sequence[int]$indexes(ds) do
             if i > 1 then line := line || ", " end
             line := line || int$unparse(ds[i])
-            end
+        end
         stream$putl(po, line || "]: " || solve(ds) || " = 24")
            except when none: stream$putl(po, line || "]: no solution") end
-        end
-    end start_up
+    end
+end start_up

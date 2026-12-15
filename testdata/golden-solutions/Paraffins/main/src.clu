@@ -32,17 +32,17 @@ tree = proc (s: state, br, n, l, sum: int, cnt: big)
         if b < branches then s.rooted[sum] := s.rooted[sum] + s.c[br] end
         for m: int in int$from_to_by(n - 1, 1, -1) do
             tree(s, b, m, l, sum, s.c[br])
-            end
         end
-    end tree
+    end
+end tree
 
 % The trees with two centers: two rooted trees of half the size.
 bicenter = proc (s: state, n: int)
     if n // 2 = 0 then
         r: big := s.rooted[n / 2]
         s.unrooted[n] := s.unrooted[n] + (r + big$i2bi(1)) * r / big$i2bi(2)
-        end
-    end bicenter
+    end
+end bicenter
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -53,10 +53,10 @@ start_up = proc ()
     for i: int in int$from_to(0, 1) do
         s.rooted[i] := big$i2bi(1)
         s.unrooted[i] := big$i2bi(1)
-        end
+    end
     for n: int in int$from_to(1, n_max) do
         tree(s, 0, n, n, 1, big$i2bi(1))
         bicenter(s, n)
         stream$putl(po, int$unparse(n) || ": " || big$unparse(s.unrooted[n]))
-        end
-    end start_up
+    end
+end start_up

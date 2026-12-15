@@ -13,9 +13,9 @@ prefs = array[array[int]]
 index_of = proc (a: names, s: string) returns (int)
     for i: int in names$indexes(a) do
         if a[i] = s then return (i) end
-        end
+    end
     signal failure("unknown name " || s)
-    end index_of
+end index_of
 
 % Preference lists as indexes into the other sex; a list starts with the
 % name it belongs to.
@@ -28,24 +28,24 @@ read_prefs = proc (these, other: names, lists: sequence[string]) returns (prefs)
             if i > string$size(line) cor line[i] = ' ' then
                 if i > start then array[string]$addh(words, string$substr(line, start, i - start)) end
                 start := i + 1
-                end
             end
+        end
         ranks: array[int] := array[int]$new()
         for k: int in int$from_to(2, names$size(words)) do
             array[int]$addh(ranks, index_of(other, words[k]))
-            end
-        p[index_of(these, words[1])] := ranks
         end
+        p[index_of(these, words[1])] := ranks
+    end
     return (p)
-    end read_prefs
+end read_prefs
 
 % The position of x in the list a (the lower, the better).
 rank = proc (a: array[int], x: int) returns (int)
     for i: int in array[int]$indexes(a) do
         if a[i] = x then return (i) end
-        end
+    end
     return (array[int]$size(a) + 1)
-    end rank
+end rank
 
 % husband[w] for every woman w.
 match = proc (guy_prefs, girl_prefs: prefs) returns (array[int])
@@ -64,10 +64,10 @@ match = proc (guy_prefs, girl_prefs: prefs) returns (array[int])
                 husband[w] := m
                 break
             end
-            end
         end
+    end
     return (husband)
-    end match
+end match
 
 stable = proc (po: stream, husband: array[int], guys, girls: names,
                guy_prefs, girl_prefs: prefs) returns (bool)
@@ -84,8 +84,8 @@ stable = proc (po: stream, husband: array[int], guys, girls: names,
                                 " and " || guys[m] || " likes " || girls[w] ||
                                 " better than their current partner")
                 return (false)
-                end
             end
+        end
         he: array[int] := guy_prefs[h]
         for i: int in int$from_to(1, rank(he, w) - 1) do
             g: int := he[i]
@@ -94,17 +94,17 @@ stable = proc (po: stream, husband: array[int], guys, girls: names,
                                 " and " || girls[g] || " likes " || guys[h] ||
                                 " better than their current partner")
                 return (false)
-                end
             end
         end
+    end
     return (true)
-    end stable
+end stable
 
 report = proc (po: stream, ok: bool)
     if ok then stream$putl(po, "Marriages are stable")
     else stream$putl(po, "Marriages are unstable")
     end
-    end report
+end report
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -135,11 +135,11 @@ start_up = proc ()
     husband: array[int] := match(guy_prefs, girl_prefs)
     for w: int in array[int]$indexes(husband) do
         stream$putl(po, girls[w] || " is engaged to " || guys[husband[w]])
-        end
+    end
     report(po, stable(po, husband, guys, girls, guy_prefs, girl_prefs))
     t: int := husband[1]
     husband[1] := husband[2]
     husband[2] := t
     stream$putl(po, girls[1] || " and " || girls[2] || " have switched partners")
     report(po, stable(po, husband, guys, girls, guy_prefs, girl_prefs))
-    end start_up
+end start_up

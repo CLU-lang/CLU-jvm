@@ -8,7 +8,7 @@
 
 bi = proc (n: int) returns (bigint)
     return (bigint$i2bi(n))
-    end bi
+end bi
 
 padic = record[p, order: int, unit: bigint]    % unit modulo p^digits
 
@@ -16,7 +16,7 @@ digits = 30
 
 modulus = proc (p: int) returns (bigint)
     return (bi(p) ** bi(digits))
-    end modulus
+end modulus
 
 % The square root of a/b (a, b not divisible by p) modulo p^digits.
 unit_root = proc (p, a, b: int) returns (bigint) signals (no_root)
@@ -33,30 +33,30 @@ unit_root = proc (p, a, b: int) returns (bigint) signals (no_root)
             while f // bi(2) = bi(0) do
                 f := f / bi(2)
                 v := v + 1
-                end
+            end
             if v - 1 >= digits + 1 then break end
             x := x + bi(2) ** bi(v - 1)
-            end
-        return (x // m)
         end
+        return (x // m)
+    end
     % odd p: a first digit, then Newton's (Hensel's) lifting one digit at a time
     x1: int := 0
     for i: int in int$from_to(1, p - 1) do
         if (b * i * i - a) // p = 0 then x1 := i break end
-        end
+    end
     if x1 = 0 then signal no_root end
     c: int := 0    % the inverse of f'(x1) = 2 b x1 modulo p
     for i: int in int$from_to(1, p - 1) do
         if (2 * b * x1 * i) // p = 1 then c := i break end
-        end
+    end
     x: bigint := bi(x1)
     pk: bigint := bi(p)
     for k: int in int$from_to(2, digits) do
         pk := pk * bi(p)
         x := (x - bi(c) * (bi(b) * x * x - bi(a))) // pk
-        end
+    end
     return (x)
-    end unit_root
+end unit_root
 
 square_root = proc (p, a, b: int) returns (padic) signals (no_root)
     order: int := 0
@@ -65,15 +65,15 @@ square_root = proc (p, a, b: int) returns (padic) signals (no_root)
     if order // 2 ~= 0 then signal no_root end
     return (padic${p: p, order: order / 2, unit: unit_root(p, a, b)})
        resignal no_root
-    end square_root
+end square_root
 
 negate = proc (x: padic) returns (padic)
     return (padic${p: x.p, order: x.order, unit: (bi(0) - x.unit) // modulus(x.p)})
-    end negate
+end negate
 
 multiply = proc (x, y: padic) returns (padic)
     return (padic${p: x.p, order: x.order + y.order, unit: (x.unit * y.unit) // modulus(x.p)})
-    end multiply
+end multiply
 
 % The digits, most significant first, with the p-adic point.
 show = proc (x: padic) returns (string)
@@ -83,22 +83,22 @@ show = proc (x: padic) returns (string)
         d: int := bigint$bi2i(u // bi(x.p))
         array[char]$addl(ds, "0123456789"[d + 1])
         u := u / bi(x.p)
-        end
+    end
     s: string := string$ac2s(ds)
     if x.order >= 0 then
         for i: int in int$from_to(1, x.order) do s := s || "0" end
         return ("..." || s || ".0")
-        end
+    end
     n: int := string$size(s)
     s := string$substr(s, 1, n + x.order) || "." || string$rest(s, n + x.order + 1)
     while s[string$size(s)] = '0' do s := string$substr(s, 1, string$size(s) - 1) end
     return ("..." || s)
-    end show
+end show
 
 % round(a / b) for b > 0
 round_div = proc (a, b: bigint) returns (bigint)
     return ((bi(2) * a + b) / (bi(2) * b))
-    end round_div
+end round_div
 
 % The rational number x / y with x = y * unit (mod p^digits) and the
 % shortest (x, y): Gauss's reduction of the lattice basis (M, 0), (unit, 1).
@@ -115,19 +115,19 @@ to_rational = proc (z: padic) returns (string)
             ux, vx := vx, ux
             uy, vy := vy, uy
             nu, nv := nv, nu
-            end
+        end
         q: bigint := round_div(ux * vx + uy * vy, nu)
         if q = bi(0) then break end
         vx := vx - q * ux
         vy := vy - q * uy
-        end
+    end
     x: bigint := ux
     y: bigint := uy
     if y < bi(0) then x := bi(0) - x y := bi(0) - y end
     if z.order > 0 then x := x * bi(z.p) ** bi(z.order) end
     if z.order < 0 then y := y * bi(z.p) ** bi(-z.order) end
     return (bigint$unparse(x) || " / " || bigint$unparse(y))
-    end to_rational
+end to_rational
 
 start_up = proc ()
     test = struct[p, a, b: int]
@@ -151,5 +151,5 @@ start_up = proc ()
         stream$putl(po, "The p-adic value is " || show(sq))
         stream$putl(po, "The rational value is " || to_rational(sq))
         stream$putl(po, "")
-        end
-    end start_up
+    end
+end start_up

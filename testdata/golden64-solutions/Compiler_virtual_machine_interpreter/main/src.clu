@@ -14,7 +14,7 @@ trim = proc (s: string) returns (string)
     while i <= j cand s[i] = ' ' do i := i + 1 end
     while j >= i cand (s[j] = ' ' cor s[j] = '\r') do j := j - 1 end
     return (string$substr(s, i, j - i + 1))
-    end trim
+end trim
 
 words = proc (s: string) returns (array[string])
     ws: array[string] := array[string]$new()
@@ -26,9 +26,9 @@ words = proc (s: string) returns (array[string])
         else
             w := w || string$c2s(c)
         end
-        end
+    end
     return (ws)
-    end words
+end words
 
 % A string constant of the listing, without quotes, escapes replaced.
 unquote = proc (s: string) returns (string)
@@ -40,24 +40,24 @@ unquote = proc (s: string) returns (string)
         if c = '\\' cand i + 1 < string$size(s) then
             i := i + 1
             if s[i] = 'n' then c := '\n' else c := s[i] end
-            end
+        end
         array[char]$addh(out, c)
         i := i + 1
-        end
+    end
     return (string$ac2s(out))
-    end unquote
+end unquote
 
 % C's / and % for ints.
 cdiv = proc (a, b: int) returns (int)
     q: int := int$abs(a) / int$abs(b)
     if (a < 0) ~= (b < 0) then q := -q end
     return (q)
-    end cdiv
+end cdiv
 
 truth = proc (b: bool) returns (int)
     if b then return (1) end
     return (0)
-    end truth
+end truth
 
 run = proc (pi, po: stream) signals (bad_listing(string))
     header: array[string] := words(stream$getl(pi))
@@ -65,7 +65,7 @@ run = proc (pi, po: stream) signals (bad_listing(string))
     pool: array[string] := array[string]$new()
     for i: int in int$from_to(1, int$parse(header[4])) do
         array[string]$addh(pool, unquote(stream$getl(pi)))
-        end
+    end
     code: array[instr] := array[instr]$new()       % indexed by address
     array[instr]$set_low(code, 0)
     while true do
@@ -76,9 +76,9 @@ run = proc (pi, po: stream) signals (bad_listing(string))
         if array[string]$size(w) > 2 then arg := int$parse(array[string]$top(w)) end
         while array[instr]$size(code) <= addr do
             array[instr]$addh(code, instr${op: "", arg: 0})
-            end
+        end
         code[addr] := instr${op: w[2], arg: arg}
-        end except when end_of_file: end
+    end except when end_of_file: end
     stack: array[int] := array[int]$new()
     pc: int := 0
     while true do
@@ -132,11 +132,11 @@ run = proc (pi, po: stream) signals (bad_listing(string))
             end
             array[int]$addh(stack, r)
         end
-        end
-    end run
+    end
+end run
 
 start_up = proc ()
     po: stream := stream$primary_output()
     run(stream$primary_input(), po)
         except when bad_listing (why: string): stream$putl(po, "error: " || why) end
-    end start_up
+end start_up

@@ -6,7 +6,7 @@
 
 bi = proc (n: int) returns (bigint)
     return (bigint$i2bi(n))
-    end bi
+end bi
 
 powmod = proc (b, e, m: bigint) returns (bigint)
     r: bigint := bi(1)
@@ -15,24 +15,24 @@ powmod = proc (b, e, m: bigint) returns (bigint)
         if e // bi(2) = bi(1) then r := (r * b) // m end
         b := (b * b) // m
         e := e / bi(2)
-        end
+    end
     return (r)
-    end powmod
+end powmod
 
 encode = proc (s: string) returns (bigint)
     n: bigint := bi(0)
     for c: char in string$chars(s) do n := n * bi(256) + bi(char$c2i(c)) end
     return (n)
-    end encode
+end encode
 
 decode = proc (n: bigint) returns (string)
     out: array[char] := array[char]$new()
     while n > bi(0) do
         array[char]$addl(out, char$i2c(bigint$bi2i(n // bi(256))))
         n := n / bi(256)
-        end
+    end
     return (string$ac2s(out))
-    end decode
+end decode
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -47,7 +47,7 @@ start_up = proc ()
             stream$putl(po, "           is too long for the key (blocks are not supported)")
             stream$putl(po, "")
             continue
-            end
+        end
         c: bigint := powmod(m, e, n)
         p: bigint := powmod(c, d, n)
         stream$putl(po, "As number: " || bigint$unparse(m))
@@ -55,5 +55,5 @@ start_up = proc ()
         stream$putl(po, "Decrypted: " || bigint$unparse(p))
         stream$putl(po, "As text:   " || decode(p))
         stream$putl(po, "")
-        end
-    end start_up
+    end
+end start_up

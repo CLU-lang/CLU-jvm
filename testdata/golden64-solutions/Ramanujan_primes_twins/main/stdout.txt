@@ -1,0 +1,5 @@
+The 100,000th Ramanujan prime is 2,916,539
+There are 8,732 twins in the first 100,000 Ramanujan primes.
+
+The 1,000,000th Ramanujan prime is 34,072,993
+There are 74,973 twins in the first 1,000,000 Ramanujan primes.

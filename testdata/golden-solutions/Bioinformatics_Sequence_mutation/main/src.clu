@@ -16,7 +16,7 @@ random = cluster is create, next_below
 
     create = proc (seed: int) returns (cvt)
         return (rep${seed: seed})
-        end create
+    end create
 
     % A number in [0, n); Schrage's method keeps the products in 32 bits.
     next_below = proc (g: cvt, n: int) returns (int)
@@ -24,19 +24,19 @@ random = cluster is create, next_below
         if s <= 0 then s := s + m end
         g.seed := s
         return (s // n)
-        end next_below
-    end random
+    end next_below
+end random
 
 bases = "ACGT"
 
 random_base = proc (g: random) returns (char)
     return (bases[random$next_below(g, 4) + 1])
-    end random_base
+end random_base
 
 pad_left = proc (s: string, n: int) returns (string)
     while string$size(s) < n do s := " " || s end
     return (s)
-    end pad_left
+end pad_left
 
 % The counts of A, C, G and T in s.
 counts = proc (s: string) returns (array[int])
@@ -44,26 +44,26 @@ counts = proc (s: string) returns (array[int])
     for ch: char in string$chars(s) do
         for i: int in int$from_to(1, 4) do
             if ch = bases[i] then c[i] := c[i] + 1 end
-            end
         end
+    end
     return (c)
-    end counts
+end counts
 
 show_counts = proc (c: array[int]) returns (string)
     s: string := "["
     for i: int in int$from_to(1, 4) do
         if i > 1 then s := s || ", " end
         s := s || string$c2s(bases[i]) || " " || pad_left(int$unparse(c[i]), 2)
-        end
+    end
     return (s || "]")
-    end show_counts
+end show_counts
 
 % 100 n / total rounded to two decimal places.
 percent = proc (n, total: int) returns (string)
     hundredths: int := (20000 * n + total) / (2 * total)
     frac: string := int$unparse(hundredths // 100 + 100)
     return (int$unparse(hundredths / 100) || "." || string$rest(frac, 2) || "%")
-    end percent
+end percent
 
 pretty = proc (po: stream, seq: array[char])
     s: string := string$ac2s(seq)
@@ -75,7 +75,7 @@ pretty = proc (po: stream, seq: array[char])
                                       50 - string$size(part)) ||
                         " " || show_counts(counts(part)))
         line := line + 1
-        end
+    end
     stream$putl(po, "")
     c: array[int] := counts(s)
     total: int := string$size(s)
@@ -83,8 +83,8 @@ pretty = proc (po: stream, seq: array[char])
     for i: int in int$from_to(1, 4) do
         stream$putl(po, string$c2s(bases[i]) || " " || pad_left(int$unparse(c[i]), 3) ||
                         " (" || percent(c[i], total) || ")")
-        end
-    end pretty
+    end
+end pretty
 
 % Mutates seq n times; the weights are those of swap, delete and insert.
 mutate = proc (po: stream, g: random, seq: array[char], n: int, weights: sequence[int])
@@ -97,7 +97,7 @@ mutate = proc (po: stream, g: random, seq: array[char], n: int, weights: sequenc
         while pick >= weights[kind] do
             pick := pick - weights[kind]
             kind := kind + 1
-            end
+        end
         line: string := pad_left(int$unparse(k), 2) || ". "
         if kind = 1 then
             b: char := random_base(g)
@@ -117,8 +117,8 @@ mutate = proc (po: stream, g: random, seq: array[char], n: int, weights: sequenc
             seq[i] := b
         end
         stream$putl(po, line)
-        end
-    end mutate
+    end
+end mutate
 
 run = proc (po: stream, g: random, weights: sequence[int])
     seq: array[char] := array[char]$new()
@@ -132,7 +132,7 @@ run = proc (po: stream, g: random, weights: sequence[int])
     stream$putl(po, "")
     stream$putl(po, "After mutation")
     pretty(po, seq)
-    end run
+end run
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -142,4 +142,4 @@ start_up = proc ()
     stream$putl(po, "==========")
     stream$putl(po, "")
     run(po, g, sequence[int]$[8, 1, 1])
-    end start_up
+end start_up

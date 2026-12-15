@@ -15,9 +15,9 @@ count = 15
 index_of = proc (a: line, x: int) returns (int)
     for i: int in line$indexes(a) do
         if a[i] = x then return (i) end
-        end
+    end
     return (0)
-    end index_of
+end index_of
 
 % The permutation that turns source into destination, in one line form.
 one_line = proc (source, destination: string) returns (line)
@@ -25,7 +25,7 @@ one_line = proc (source, destination: string) returns (line)
     for c: char in string$chars(destination) do line$addh(r, string$indexc(c, source)) end
     while ~line$empty(r) cand line$top(r) = line$size(r) do line$remh(r) end
     return (r)
-    end one_line
+end one_line
 
 to_cycles = proc (a: line) returns (cycles)
     cs: cycles := cycles$new()
@@ -40,20 +40,20 @@ to_cycles = proc (a: line) returns (cycles)
                 while number ~= idx do
                     line$addh(c, idx)
                     idx := index_of(a, idx)
-                    end
+                end
                 if line$size(c) > 1 then cycles$addh(cs, c) end
                 for x: int in line$elements(c) do
                     if ~used[x] then
                         used[x] := true
                         nused := nused + 1
-                        end
                     end
                 end
             end
-        number := number + 1
         end
+        number := number + 1
+    end
     return (cs)
-    end to_cycles
+end to_cycles
 
 cycles_inverse = proc (cs: cycles) returns (cycles)
     r: cycles := cycles$new()
@@ -65,24 +65,24 @@ cycles_inverse = proc (cs: cycles) returns (cycles)
         e: line := line$new()
         for i: int in int$from_to_by(line$size(d), 1, -1) do line$addh(e, d[i]) end
         cycles$addh(r, e)
-        end
+    end
     return (r)
-    end cycles_inverse
+end cycles_inverse
 
 one_line_inverse = proc (a: line) returns (line)
     r: line := line$new()
     for n: int in int$from_to(1, line$size(a)) do line$addh(r, index_of(a, n)) end
     return (r)
-    end one_line_inverse
+end one_line_inverse
 
 % Where the cycles take n.
 next = proc (n: int, cs: cycles) returns (int)
     for c: line in cycles$elements(cs) do
         i: int := index_of(c, n)
         if i > 0 then return (c[i // line$size(c) + 1]) end
-        end
+    end
     return (n)
-    end next
+end next
 
 combined = proc (one, two: cycles) returns (cycles)
     cs: cycles := cycles$new()
@@ -96,40 +96,40 @@ combined = proc (one, two: cycles) returns (cycles)
             while number ~= x do
                 line$addh(c, x)
                 x := next(next(x, one), two)
-                end
+            end
             if line$size(c) > 1 then cycles$addh(cs, c) end
             for y: int in line$elements(c) do
                 used[y] := true
                 nused := nused + 1
-                end
             end
-        number := number + 1
         end
+        number := number + 1
+    end
     return (cs)
-    end combined
+end combined
 
 permute_line = proc (text: string, a: line) returns (string)
     s: string := ""
     for i: int in line$elements(a) do s := s || string$c2s(text[i]) end
     return (s || string$rest(text, line$size(a) + 1))
-    end permute_line
+end permute_line
 
 permute_cycles = proc (text: string, cs: cycles) returns (string)
     p: array[char] := string$s2ac(text)
     for c: line in cycles$elements(cs) do
         for n: int in line$elements(c) do p[next(n, cs)] := text[n] end
-        end
+    end
     return (string$ac2s(p))
-    end permute_cycles
+end permute_cycles
 
 signature = proc (a: line) returns (string)
     even: int := 0
     for c: line in cycles$elements(to_cycles(a)) do
         if line$size(c) // 2 = 0 then even := even + 1 end
-        end
+    end
     if even // 2 = 0 then return ("+1") end
     return ("-1")
-    end signature
+end signature
 
 order = proc (a: line) returns (int)
     r: int := 1
@@ -138,33 +138,33 @@ order = proc (a: line) returns (int)
         y: int := line$size(c)
         while y ~= 0 do x, y := y, x // y end
         r := r * (line$size(c) / x)
-        end
+    end
     return (r)
-    end order
+end order
 
 show_line = proc (a: line) returns (string)
     s: string := "["
     for i: int in line$indexes(a) do
         if i > 1 then s := s || ", " end
         s := s || int$unparse(a[i])
-        end
+    end
     return (s || "]")
-    end show_line
+end show_line
 
 show_cycles = proc (cs: cycles) returns (string)
     s: string := "["
     for i: int in cycles$indexes(cs) do
         if i > 1 then s := s || ", " end
         s := s || show_line(cs[i])
-        end
+    end
     return (s || "]")
-    end show_cycles
+end show_cycles
 
 label = proc (day: string) returns (string)
     s: string := day || ": "
     while string$size(s) < 11 do s := " " || s end
     return (s)
-    end label
+end label
 
 start_up = proc ()
     names = sequence[string]$["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY",
@@ -202,7 +202,7 @@ start_up = proc ()
         prev: string := letters[(d + 5) // 7 + 1]
         stream$putl(po, label(names[d]) || permute_line(prev, one_line(prev, letters[d])))
         if d = 6 then stream$putl(po, "") end
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "To go from Wednesday to Friday in a single step they should use these cycles:")
     c_thu_fri: cycles := to_cycles(one_line(thu, fri))
@@ -214,14 +214,14 @@ start_up = proc ()
     stream$putl(po, "")
     for d: int in int$from_to(1, 7) do
         stream$putl(po, label(names[d]) || signature(one_line(letters[(d + 5) // 7 + 1], letters[d])))
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "These are the orders of the permutations:")
     stream$putl(po, "")
     for d: int in int$from_to(1, 7) do
         stream$putl(po, label(names[d]) ||
                         int$unparse(order(one_line(letters[(d + 5) // 7 + 1], letters[d]))))
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, "Applying the Friday cycle to a string 10 times:")
     word: string := "STOREDAILYPUNCH"
@@ -234,5 +234,5 @@ start_up = proc ()
         if i < 10 then s := " " || s end
         stream$putl(po, s || " " || word)
         if i = 9 then stream$putl(po, "") end
-        end
-    end start_up
+    end
+end start_up

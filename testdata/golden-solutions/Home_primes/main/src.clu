@@ -1,0 +1,141 @@
+% Rosetta Code: Home primes
+% https://rosettacode.org/wiki/Home_primes
+% The numbers of the chains reach 19 digits, so they are bigints. They are
+% factored by trial division up to 1000, the Miller-Rabin test for the
+% bases 2 to 41 (exact below 3 * 10^24) and Pollard's rho method. Output
+% as in the Python solution; the stretch goal, HP65, needs factors of up
+% to 17 digits of 33-digit numbers and is left out.
+
+big = bigint
+
+% b ** e mod m.
+power_mod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := big$mod(b, m)
+    while e > zero do
+        if big$mod(e, two) ~= zero then r := big$mod(r * b, m) end
+        b := big$mod(b * b, m)
+        e := e / two
+    end
+    return (r)
+end power_mod
+
+% Whether n > 1000 with no prime factor below 1000 is prime.
+is_prime = proc (n: big) returns (bool)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    zero: big := big$i2bi(0)
+    d: big := n - one
+    s: int := 0
+    while big$mod(d, two) = zero do
+        d := d / two
+        s := s + 1
+    end
+    for a: int in array[int]$elements(array[int]$[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41]) do
+        x: big := power_mod(big$i2bi(a), d, n)
+        if x ~= one cand x ~= n - one then
+            composite: bool := true
+            for i: int in int$from_to(1, s - 1) do
+                x := big$mod(x * x, n)
+                if x = n - one then
+                    composite := false
+                    break
+                end
+            end
+            if composite then return (false) end
+        end
+    end
+    return (true)
+end is_prime
+
+gcd = proc (a, b: big) returns (big)
+    zero: big := big$i2bi(0)
+    while b ~= zero do
+        t: big := big$mod(a, b)
+        a := b
+        b := t
+    end
+    return (a)
+end gcd
+
+% A factor 1 < d < n of the composite n, by Pollard's rho method.
+rho = proc (n: big) returns (big)
+    one: big := big$i2bi(1)
+    c: big := one
+    while true do
+        x: big := big$i2bi(2)
+        y: big := x
+        d: big := one
+        while d = one do
+            x := big$mod(x * x + c, n)
+            y := big$mod(y * y + c, n)
+            y := big$mod(y * y + c, n)
+            d := gcd(big$abs(x - y), n)
+        end
+        if d ~= n then return (d) end
+        c := c + one
+    end
+end rho
+
+% Adds the prime factors of n > 1 without factors below 1000 to fs.
+split = proc (n: big, fs: array[big])
+    if is_prime(n) then
+        array[big]$addh(fs, n)
+    else
+        d: big := rho(n)
+        split(d, fs)
+        split(n / d, fs)
+    end
+end split
+
+% The prime factors of n > 1 in increasing order, with repetitions.
+factors = proc (n: big) returns (array[big])
+    fs: array[big] := array[big]$new()
+    zero: big := big$i2bi(0)
+    one: big := big$i2bi(1)
+    for p: int in int$from_to(2, 999) do
+        bp: big := big$i2bi(p)
+        while big$mod(n, bp) = zero do
+            array[big]$addh(fs, bp)
+            n := n / bp
+        end
+    end
+    if n ~= one then split(n, fs) end
+    % insertion sort
+    for i: int in int$from_to(2, array[big]$high(fs)) do
+        f: big := fs[i]
+        j: int := i - 1
+        while j >= 1 cand fs[j] > f do
+            fs[j + 1] := fs[j]
+            j := j - 1
+        end
+        fs[j + 1] := f
+    end
+    return (fs)
+end factors
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for n: int in int$from_to(2, 20) do
+        chain: array[big] := array[big]$[big$i2bi(n)]
+        while true do
+            fs: array[big] := factors(array[big]$top(chain))
+            if array[big]$size(fs) = 1 then break end
+            s: string := ""
+            for f: big in array[big]$elements(fs) do s := s || big$unparse(f) end
+            array[big]$addh(chain, big$parse(s))
+        end
+        k: int := array[big]$size(chain)
+        line: string := ""
+        if k = 1 then
+            line := "HP" || int$unparse(n) || "(1) = "
+        else
+            for i: int in int$from_to(1, k - 1) do
+                line := line || "HP" || big$unparse(chain[i]) || "(" || int$unparse(k - i) || ") = "
+            end
+        end
+        stream$putl(po, line || big$unparse(chain[k]))
+    end
+end start_up

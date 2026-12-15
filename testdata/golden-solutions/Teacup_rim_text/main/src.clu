@@ -26,16 +26,16 @@ sort = proc (a: array[string])
                 else
                     dst[k] := src[r]
                     r := r + 1
-                    end
                 end
-            i := hi
             end
+            i := hi
+        end
         src, dst := dst, src
         width := 2 * width
-        end
+    end
     lo: int := array[string]$low(a)
     for i: int in int$from_to(0, n - 1) do a[lo + i] := src[i] end
-    end sort
+end sort
 
 contains = proc (words: array[string], w: string) returns (bool)
     lo: int := array[string]$low(words)
@@ -46,13 +46,13 @@ contains = proc (words: array[string], w: string) returns (bool)
         elseif words[mid] < w then lo := mid + 1
         else hi := mid - 1
         end
-        end
+    end
     return (false)
-    end contains
+end contains
 
 rotate = proc (w: string) returns (string)
     return (string$rest(w, 2) || string$c2s(w[1]))
-    end rotate
+end rotate
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -61,7 +61,7 @@ start_up = proc ()
     while true do
         array[string]$addh(words, stream$getl(input))
            except when end_of_file: break end
-        end
+    end
     stream$close(input)
     sort(words)
     for w: string in array[string]$elements(words) do
@@ -70,7 +70,7 @@ start_up = proc ()
         same: bool := true
         for c: char in string$chars(w) do
             if c ~= w[1] then same := false break end
-            end
+        end
         if same then continue end
         line: string := w
         r: string := w
@@ -79,7 +79,7 @@ start_up = proc ()
             r := rotate(r)
             if r < w cor ~contains(words, r) then ok := false break end
             line := line || " " || r
-            end
-        if ok then stream$putl(po, line) end
         end
-    end start_up
+        if ok then stream$putl(po, line) end
+    end
+end start_up

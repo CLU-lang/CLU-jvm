@@ -14,26 +14,26 @@ points = array[point]
 % p.y - k p.x compared for slope k = num/den (den > 0)
 height = proc (p: point, num, den: int) returns (int)
     return (p.y * den - num * p.x)
-    end height
+end height
 
 % A slope as a fraction num/den with den > 0 (p.x < q.x).
 slope = proc (p, q: point) returns (int, int)
     return (q.y - p.y, q.x - p.x)
-    end slope
+end slope
 
 % Compare slopes a/b and c/d (b, d > 0): -1, 0 or 1.
 compare = proc (a, b, c, d: int) returns (int)
     l: int := a * d
     r: int := c * b
     if l < r then return (-1) elseif l > r then return (1) else return (0) end
-    end compare
+end compare
 
 % Exchange a[j - 1] and a[j].
 swap = proc (a: array[int], j: int)
     t: int := a[j]
     a[j] := a[j - 1]
     a[j - 1] := t
-    end swap
+end swap
 
 % The upper bridge of s across the vertical line at x = a2 / 2.
 bridge = proc (s: points, a2: int) returns (point, point)
@@ -42,7 +42,7 @@ bridge = proc (s: points, a2: int) returns (point, point)
         q: point := s[2]
         if q.x < p.x then p, q := q, p end
         return (p, q)
-        end
+    end
     candidates: points := points$new()
     pairs: points := points$new()    % p1, q1, p2, q2, ... with p.x < q.x
     i: int := 1
@@ -55,14 +55,14 @@ bridge = proc (s: points, a2: int) returns (point, point)
         else
             points$addh(pairs, p)
             points$addh(pairs, q)
-            end
-        i := i + 2
         end
+        i := i + 2
+    end
     if i = points$size(s) then points$addh(candidates, s[i]) end
     if points$empty(pairs) then
         l, r: point := bridge(candidates, a2)
         return (l, r)
-        end
+    end
     % the median slope (insertion sort of the slopes)
     nums: array[int] := array[int]$new()
     dens: array[int] := array[int]$new()
@@ -75,8 +75,8 @@ bridge = proc (s: points, a2: int) returns (point, point)
             swap(nums, j)
             swap(dens, j)
             j := j - 1
-            end
         end
+    end
     m: int := (array[int]$size(nums) + 1) / 2
     kn: int := nums[m]
     kd: int := dens[m]
@@ -91,8 +91,8 @@ bridge = proc (s: points, a2: int) returns (point, point)
             if first cor p.x < pk.x then pk := p end
             if first cor p.x > pm.x then pm := p end
             first := false
-            end
         end
+    end
     if 2 * pk.x <= a2 cand 2 * pm.x > a2 then return (pk, pm) end
     for k: int in int$from_to_by(1, points$size(pairs), 2) do
         p: point := pairs[k]
@@ -104,25 +104,25 @@ bridge = proc (s: points, a2: int) returns (point, point)
             else
                 points$addh(candidates, p)
                 points$addh(candidates, q)
-                end
+            end
         else                          % the bridge is to the left
             if c <= 0 then points$addh(candidates, p)
             else
                 points$addh(candidates, p)
                 points$addh(candidates, q)
-                end
             end
         end
+    end
     l, r: point := bridge(candidates, a2)
     return (l, r)
-    end bridge
+end bridge
 
 % The upper hull from pmin to pmax (inclusive) of the points t.
 upper_part = proc (pmin, pmax: point, t: points, out: points)
     if pmin = pmax then
         points$addh(out, pmin)
         return
-        end
+    end
     xs: array[int] := array[int]$new()
     for p: point in points$elements(t) do
         array[int]$addh(xs, p.x)
@@ -130,32 +130,32 @@ upper_part = proc (pmin, pmax: point, t: points, out: points)
         while j > 1 cand xs[j] < xs[j - 1] do
             swap(xs, j)
             j := j - 1
-            end
         end
+    end
     % a split with points on both sides: below the median x, or just above it
     m: int := (array[int]$size(xs) + 1) / 2
     lo: int := xs[m]
     hi: int := lo
     for x: int in array[int]$elements(xs) do
         if x > lo cand (hi = lo cor x < hi) then hi := x end
-        end
+    end
     if hi = lo then    % the median is the largest x: split below it instead
         hi := lo
         lo := xs[1]
         for x: int in array[int]$elements(xs) do
             if x < hi cand x > lo then lo := x end
-            end
         end
+    end
     pl, pr: point := bridge(t, lo + hi)
     left: points := points$[pmin, pl]
     right: points := points$[pr, pmax]
     for p: point in points$elements(t) do
         if p.x < pl.x then points$addh(left, p) end
         if p.x > pr.x then points$addh(right, p) end
-        end
+    end
     upper_part(pmin, pl, left, out)
     upper_part(pr, pmax, right, out)
-    end upper_part
+end upper_part
 
 % The upper hull of s, left to right.
 upper_hull = proc (s: points) returns (points)
@@ -164,11 +164,11 @@ upper_hull = proc (s: points) returns (points)
     for p: point in points$elements(s) do
         if p.x < pmin.x cor (p.x = pmin.x cand p.y > pmin.y) then pmin := p end
         if p.x > pmax.x cor (p.x = pmax.x cand p.y > pmax.y) then pmax := p end
-        end
+    end
     out: points := points$new()
     upper_part(pmin, pmax, s, out)
     return (out)
-    end upper_hull
+end upper_hull
 
 % The convex hull, clockwise from the leftmost point: the upper hull left to
 % right, then the lower hull right to left.
@@ -180,18 +180,18 @@ hull = proc (s: points) returns (points)
     for k: int in points$indexes(lower) do
         p: point := point${x: -lower[k].x, y: -lower[k].y}
         if p ~= points$top(out) cand p ~= out[1] then points$addh(out, p) end
-        end
+    end
     return (out)
-    end hull
+end hull
 
 show = proc (s: points) returns (string)
     r: string := ""
     for p: point in points$elements(s) do
         if ~string$empty(r) then r := r || " " end
         r := r || "(" || int$unparse(p.x) || ", " || int$unparse(p.y) || ")"
-        end
+    end
     return (r)
-    end show
+end show
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -203,9 +203,9 @@ start_up = proc ()
         s: points := points$new()
         for i: int in int$from_to_by(1, sequence[int]$size(t), 2) do
             points$addh(s, point${x: t[i], y: t[i + 1]})
-            end
+        end
         stream$putl(po, "Input points:     " || show(s))
         stream$putl(po, "Convex hull:      " || show(hull(s)))
         stream$putl(po, "")
-        end
-    end start_up
+    end
+end start_up

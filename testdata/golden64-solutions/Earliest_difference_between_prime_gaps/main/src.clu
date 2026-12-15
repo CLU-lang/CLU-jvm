@@ -23,11 +23,11 @@ primes = iter () yields (int)
                 if next_base // p = 0 then
                     prime := false
                     break
-                    end
                 end
+            end
             if prime then array[int]$addh(base, next_base) end
             next_base := next_base + 2
-            end
+        end
         composite: array[bool] := array[bool]$fill(0, seg, false)
         for p: int in array[int]$elements(base) do
             if p * p >= hi then break end
@@ -36,14 +36,14 @@ primes = iter () yields (int)
             if m // 2 = 0 then m := m + p end
             for k: int in int$from_to_by((m - lo) / 2, seg - 1, p) do
                 composite[k] := true
-                end
             end
+        end
         for k: int in int$from_to(0, seg - 1) do
             if ~composite[k] then yield (lo + 2 * k) end
-            end
-        lo := hi
         end
-    end primes
+        lo := hi
+    end
+end primes
 
 commas = proc (n: int) returns (string)
     s: string := int$unparse(n)
@@ -51,9 +51,9 @@ commas = proc (n: int) returns (string)
     while string$size(s) > 3 do
         r := "," || string$substr(s, string$size(s) - 2, 3) || r
         s := string$substr(s, 1, string$size(s) - 3)
-        end
+    end
     return (s || r)
-    end commas
+end commas
 
 start_up = proc ()
     limit = 100000000
@@ -66,7 +66,7 @@ start_up = proc ()
         if prev > 0 then
             g: int := p - prev
             if start[g] = 0 then start[g] := prev end
-            end
+        end
         prev := p
         % report every magnitude that the known gap starts settle
         while start[gap] > 0 cand start[gap + 2] > 0 do
@@ -83,6 +83,6 @@ start_up = proc ()
             else
                 gap := gap + 2
             end
-            end
         end
-    end start_up
+    end
+end start_up

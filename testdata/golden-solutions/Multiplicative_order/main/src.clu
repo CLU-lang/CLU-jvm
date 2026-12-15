@@ -13,11 +13,11 @@ factor = record[p: big, k: int]
 
 zero = proc () returns (big)
     return (big$i2bi(0))
-    end zero
+end zero
 
 one = proc () returns (big)
     return (big$i2bi(1))
-    end one
+end one
 
 % The prime factorization of n > 0, by trial division.
 factorize = proc (n: big) returns (array[factor])
@@ -30,34 +30,34 @@ factorize = proc (n: big) returns (array[factor])
                 if dd * dd > n then
                     array[factor]$addh(fs, factor${p: n, k: 1})
                     break
-                    end
+                end
                 k: int := 0
                 while n // dd = zero() do
                     n := n / dd
                     k := k + 1
-                    end
+                end
                 if k > 0 then array[factor]$addh(fs, factor${p: dd, k: k}) end
                 d := d + 1
                 continue
-                end
+            end
         % the rest fits in an int
         while small > 1 do
             if d > small / d then
                 array[factor]$addh(fs, factor${p: big$i2bi(small), k: 1})
                 break
-                end
+            end
             k: int := 0
             while small // d = 0 do
                 small := small / d
                 k := k + 1
-                end
+            end
             if k > 0 then array[factor]$addh(fs, factor${p: big$i2bi(d), k: k}) end
             d := d + 1
-            end
-        break
         end
+        break
+    end
     return (fs)
-    end factorize
+end factorize
 
 power_mod = proc (b, e, m: big) returns (big)
     two: big := big$i2bi(2)
@@ -67,14 +67,14 @@ power_mod = proc (b, e, m: big) returns (big)
         if e // two ~= zero() then r := r * b // m end
         b := b * b // m
         e := e / two
-        end
+    end
     return (r)
-    end power_mod
+end power_mod
 
 gcd = proc (a, b: big) returns (big)
     while b ~= zero() do a, b := b, a // b end
     return (a)
-    end gcd
+end gcd
 
 % The order of a modulo p^k.
 order_prime_power = proc (a: big, p: big, k: int) returns (big)
@@ -86,10 +86,10 @@ order_prime_power = proc (a: big, p: big, k: int) returns (big)
         for i: int in int$from_to(1, f.k) do
             if power_mod(a, t / f.p, pk) ~= one() then break end
             t := t / f.p
-            end
         end
+    end
     return (t)
-    end order_prime_power
+end order_prime_power
 
 order = proc (a, m: big) returns (big) signals (undefined)
     if gcd(a // m, m) ~= one() then signal undefined end
@@ -97,21 +97,21 @@ order = proc (a, m: big) returns (big) signals (undefined)
     for f: factor in array[factor]$elements(factorize(m)) do
         t: big := order_prime_power(a, f.p, f.k)
         r := r / gcd(r, t) * t
-        end
+    end
     return (r)
-    end order
+end order
 
 show = proc (n: big) returns (string)
     s: string := big$unparse(n)
     if string$size(s) > 30 then return ("[big]") end
     return (s)
-    end show
+end show
 
 test = proc (po: stream, a, m: big)
     stream$puts(po, "ord(" || show(a) || ") mod " || show(m) || " = ")
     stream$putl(po, big$unparse(order(a, m)))
         except when undefined: stream$putl(po, "undefined (not coprime)") end
-    end test
+end test
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -129,4 +129,4 @@ start_up = proc ()
     test(po, big$i2bi(10), big$i2bi(4459))
     test(po, big$i2bi(3), big$parse("1000000000000"))
     test(po, big$i2bi(6), big$i2bi(9))
-    end start_up
+end start_up

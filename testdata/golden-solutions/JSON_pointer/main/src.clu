@@ -14,22 +14,22 @@ json = cluster is parse, unparse, resolve
         v, i := value(s, skip(s, 1)) resignal bad_json
         if skip(s, i) <= string$size(s) then signal bad_json("text after the value") end
         return (down(v))
-        end parse
+    end parse
 
     skip = proc (s: string, i: int) returns (int)
         while i <= string$size(s) cand (s[i] = ' ' cor s[i] = '\n' cor s[i] = '\t' cor s[i] = '\r') do
             i := i + 1
-            end
+        end
         return (i)
-        end skip
+    end skip
 
     expect = proc (s: string, i: int, c: char) returns (int) signals (bad_json(string))
         i := skip(s, i)
         if i > string$size(s) cor s[i] ~= c then
             signal bad_json("expected " || string$c2s(c) || " at " || int$unparse(i))
-            end
+        end
         return (i + 1)
-        end expect
+    end expect
 
     % A string literal at s[i] (the opening quote): its text and the index after it.
     str_lit = proc (s: string, i: int) returns (string, int) signals (bad_json(string))
@@ -43,12 +43,12 @@ json = cluster is parse, unparse, resolve
                 i := i + 1
                 c := s[i]
                 if c = 'n' then c := '\n' elseif c = 't' then c := '\t' end
-                end
+            end
             array[char]$addh(out, c)
             i := i + 1
-            end
+        end
         return (string$ac2s(out), i + 1)
-        end str_lit
+    end str_lit
 
     value = proc (s: string, i: int) returns (json, int) signals (bad_json(string))
         if i > string$size(s) then signal bad_json("unexpected end") end
@@ -68,7 +68,7 @@ json = cluster is parse, unparse, resolve
                 i := skip(s, i)
                 if s[i] = '}' then return (up(rep$make_object(members)), i + 1) end
                 i := skip(s, expect(s, i, ',')) resignal bad_json
-                end
+            end
         elseif c = '[' then
             items: array[json] := array[json]$new()
             i := skip(s, i + 1)
@@ -80,17 +80,17 @@ json = cluster is parse, unparse, resolve
                 i := skip(s, i)
                 if s[i] = ']' then return (up(rep$make_list(items)), i + 1) end
                 i := skip(s, expect(s, i, ',')) resignal bad_json
-                end
+            end
         elseif c = '"' then
             t: string
             t, i := str_lit(s, i) resignal bad_json
             return (up(rep$make_str(t)), i)
-            end
+        end
         j: int := i
         while j <= string$size(s) cand string$indexc(s[j], " \n\t\r,]}") = 0 do j := j + 1 end
         if j = i then signal bad_json("unexpected " || string$c2s(c)) end
         return (up(rep$make_atom(string$substr(s, i, j - i))), j)
-        end value
+    end value
 
     unparse = proc (v: cvt) returns (string)
         tagcase v
@@ -99,28 +99,28 @@ json = cluster is parse, unparse, resolve
                 for k: int in array[member]$indexes(members) do
                     if k > 1 then s := s || ", " end
                     s := s || quote(members[k].name) || ": " || unparse(members[k].value)
-                    end
+                end
                 return (s || "}")
             tag list (items: array[json]):
                 s: string := "["
                 for k: int in array[json]$indexes(items) do
                     if k > 1 then s := s || ", " end
                     s := s || unparse(items[k])
-                    end
+                end
                 return (s || "]")
             tag str (t: string): return (quote(t))
             tag atom (t: string): return (t)
-            end
-        end unparse
+        end
+    end unparse
 
     quote = proc (t: string) returns (string)
         s: string := "\""
         for c: char in string$chars(t) do
             if c = '"' cor c = '\\' then s := s || "\\" end
             s := s || string$c2s(c)
-            end
+        end
         return (s || "\"")
-        end quote
+    end quote
 
     % RFC 6901: the value the pointer p selects in v.
     resolve = proc (v: cvt, p: string) returns (cvt) signals (no_value(string))
@@ -133,7 +133,7 @@ json = cluster is parse, unparse, resolve
                        except when not_index: signal no_value("\"" || token || "\" is not an array index") end
                     if n >= array[json]$size(items) then
                         signal no_value("index " || token || " is out of range")
-                        end
+                    end
                     v := down(items[n + 1])
                 tag object (members: array[member]):
                     found: bool := false
@@ -142,15 +142,15 @@ json = cluster is parse, unparse, resolve
                             v := down(m.value)
                             found := true
                             break
-                            end
                         end
+                    end
                     if ~found then signal no_value("no member \"" || token || "\"") end
                 others:
                     signal no_value("\"" || token || "\" selects inside a value that is not an object or array")
-                end
             end
+        end
         return (v)
-        end resolve
+    end resolve
 
     % The decoded tokens of the pointer (after its first /).
     tokens = iter (p: string) yields (string)
@@ -168,19 +168,19 @@ json = cluster is parse, unparse, resolve
                 i := i + 1
             else
                 array[char]$addh(t, p[i])
-                end
-            i := i + 1
             end
-        end tokens
+            i := i + 1
+        end
+    end tokens
 
     index = proc (t: string) returns (int) signals (not_index)
         if string$empty(t) cor (string$size(t) > 1 cand t[1] = '0') then signal not_index end
         for c: char in string$chars(t) do
             if c < '0' cor c > '9' then signal not_index end
-            end
+        end
         return (int$parse(t)) except when overflow: signal not_index end
-        end index
-    end json
+    end index
+end json
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -196,5 +196,5 @@ start_up = proc ()
            except when no_value (why: string):
                stream$putl(po, "\"" || p || "\" -> error: " || why)
            end
-        end
-    end start_up
+    end
+end start_up
