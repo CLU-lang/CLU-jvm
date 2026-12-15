@@ -162,7 +162,7 @@ final class ProgramRunner {
         World world = new World(new ByteArrayInputStream(stdin), out, err, directory, arguments);
         int status;
         if (backend.isJvm()) {
-            JvmProgram.Options jvm = JvmProgram.Options.of(options).withVerify(true)
+            JvmProgram.Options jvm = JvmProgram.Options.of(options).withCancellable(true).withVerify(true)
                     .withDecode(backend == Backend.JVM_KEYS)
                     .withBundled(backend != Backend.JVM_KEYS && backend != Backend.JVM_CUT)
                     .withCutEvery(backend == Backend.JVM_CUT);

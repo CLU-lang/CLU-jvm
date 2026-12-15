@@ -82,18 +82,39 @@ public final class ArrayOps {
      * when it started: if the body of the loop has shrunk the array, the program fails.
      */
     public static long elementL(CluArray a, long index) {
-        if (index < a.low() || index > a.high()) {
+        // one comparison checks both bounds, as in CluArray
+        long k = index - a.low();
+        if (Long.compareUnsigned(k, a.size()) >= 0) {
             throw CluSignal.failure("array bounds exception");
         }
-        return a.fetchL(index);
+        return a.atL((int) k);
+    }
+
+    /** {@link #elementL} for a program with 32-bit int. */
+    public static long elementL32(CluArray a, int index) {
+        int k = index - (int) a.low();
+        if (Integer.compareUnsigned(k, a.size()) >= 0) {
+            throw CluSignal.failure("array bounds exception");
+        }
+        return a.atL(k);
     }
 
     /** As {@link #elementL}, for an array that stores objects. */
     public static Object elementO(CluArray a, long index) {
-        if (index < a.low() || index > a.high()) {
+        long k = index - a.low();
+        if (Long.compareUnsigned(k, a.size()) >= 0) {
             throw CluSignal.failure("array bounds exception");
         }
-        return a.fetchO(index);
+        return a.atO((int) k);
+    }
+
+    /** {@link #elementO} for a program with 32-bit int. */
+    public static Object elementO32(CluArray a, int index) {
+        int k = index - (int) a.low();
+        if (Integer.compareUnsigned(k, a.size()) >= 0) {
+            throw CluSignal.failure("array bounds exception");
+        }
+        return a.atO(k);
     }
 
     /** {@code value_t} of a oneof or variant: its value if it has the tag, else {@code wrong_tag}. */

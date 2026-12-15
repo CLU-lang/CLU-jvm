@@ -919,10 +919,23 @@ back end does not translate yet is reported before the program writes
 anything. Instances made by polymorphic recursion are translated when first
 invoked.
 
-**Stopping a program.** With the option `cancellable` (on by default, as in
-the interpreter) every routine entry and loop iteration checks whether the
-thread has been interrupted. This lets the tests stop a program that does
-not end; measurements of its cost and a switch to turn it off belong to M9.
+**Stopping a program.** With the option `cancellable`, every routine entry
+checks whether the thread has been interrupted, and so do the loops, once
+in 4096 iterations: each class counts the iterations of its loops in a
+static field `$poll`. A count shared by the loops of a class also reaches a
+check in nested loops of few iterations each; one in a static field of the
+class, not of the runtime, keeps programs that run in parallel apart.
+This lets the tests stop a program that does not end. It costs: a check in
+every iteration (a volatile read) made a loop over `array$elements` five
+times slower, because the JIT compiler then reloads the fields of the array
+in every iteration and keeps every bounds check; the counted check still
+costs a factor of three there, since the call of the check stays in the
+loop. So the option is off by default: the command line runs programs
+without checks (Ctrl+C ends the whole JVM), the library compiled at build
+time has none (its loops end by themselves, and the loops of a program that
+it calls back have their own), and the tests turn the checks on
+(`ProgramRunner`; `-Dclu.jvm.cancellable=true` on the command line).
+`CancellationTest` interrupts programs in every kind of loop.
 
 **Startup:**
 - The launcher creates the `CluLoader` and runs `start_up` on a thread with
@@ -1005,7 +1018,10 @@ M6b, the library compiled at build time with the same means.
 cut in measured rounds, large displays of constants are decoded from string
 constants, and `--backend=jvm` is the default of the command line. Every
 golden case and every conformance test runs on the bytecode back end; the
-golden sets also run with every statement cut. M9, performance, is next. M6 done. M6b (see section 6, "The library compiled at build
+golden sets also run with every statement cut. M9a done (see the end of
+this section): checks for an interrupt off by default, one comparison for
+the bounds of an array index, `int` constants computed when compiling,
+division by constants without a call. M6 done. M6b (see section 6, "The library compiled at build
 time"): the build compiles the library modules written in CLU; a program on
 the JVM is checked against their interfaces and takes their classes. M6a
 (see section 6, "Compiled units"): units are compiled
@@ -1063,6 +1079,69 @@ a loop over `array$elements` that compares each element with a value: each
 iteration checks for an interrupt (a volatile read, after which the JIT
 compiler reloads the fields of the array), checks the bounds of the loop and
 then the bounds of `fetch` again. These are the first targets of M9.
+
+**M9a, the first round of performance work** (each step measured
+interleaved, with JFR to find where the time goes):
+
+- The checks for an interrupt are off by default and counted per class when
+  on (section 12, "Stopping a program").
+- One comparison checks both bounds of an array index (`CluArray.index`):
+  `i - low`, taken as an unsigned number, is below the size exactly when the
+  index is in bounds, because the high bound of every array fits in the
+  width of `int` (`ArrayOps.checkArray`). With 32-bit `int` the index stays
+  an `int` (`fetchL32`, `storeL32`, `elementL32` and so on), which the JIT
+  compiler handles better than a `long`: in a Java model of
+  `Peaceful_chess_queen_armies` the checks cost 19 s instead of 26 s, against
+  17 s without any check. `AggregateOpsTest.boundsAtTheEdges` checks fetch,
+  store and the element loop with bounds at both ends of the range of `int`
+  against results computed in the test, since both back ends share the
+  array class.
+- Operators on `int` constants, such as `2**14` in an equate of `bigint`,
+  are computed when the IR is made (`Lower.intConstant`), as `real`
+  constants already were; an expression whose computation signals is left
+  to the program. Before, `bigint` spent most of its time in `int$power`.
+- Division and remainder by a constant above zero need no call: a shift or
+  a mask for a power of two, `Math.floorDiv` and `Math.floorMod` otherwise
+  (neither `zero_divide` nor `overflow` can happen, and the quotient of
+  `int` is the floor then). `PrimOpsTest` covers such constants, among them
+  1, 2, 7, `2**14`, a negative one and zero.
+
+After M9a, measured as after M4 (median and range of 3 rounds, 2 for the
+last three programs; every output equal to the golden output):
+
+| Program | Reference | Bytecode back end | Ratio |
+|---|---|---|---|
+| a program that prints one line | 0.01 s | 0.34 s (0.33–0.38) | |
+| `Amicable_pairs` | 1.12 s (1.11–1.12) | 0.91 s (0.90–0.91) | 0.81 |
+| `Cut_a_rectangle` | 1.55 s (1.54–1.56) | 0.88 s (0.88–0.92) | 0.57 |
+| `Pancake_numbers` | 1.09 s (1.08–1.09) | 1.11 s (1.09–1.13) | 1.02 |
+| `Pierpont_primes` | 1.02 s (1.00–1.03) | 1.13 s (1.12–1.22) | 1.11 |
+| `Factorial_primes` | 0.57 s (0.57–0.59) | 0.87 s (0.81–0.88) | 1.53 |
+| `Legendre_prime_counting_function` | 0.40 s (0.40–0.40) | 0.54 s (0.54–0.54) | 1.37 |
+| `Paraffins` | 2.79 s (2.77–2.83) | 2.06 s (2.05–2.06) | 0.74 |
+| `Recaman_s_sequence` | 16.8 s (16.8–16.8) | 8.9 s (8.9–8.9) | 0.53 |
+| `Peaceful_chess_queen_armies` | 26.3 s (26.3–26.4) | 49.8 s (49.7–49.9) | 1.89 |
+| `Chowla_numbers` | 37.3 s (35.9–38.6) | 18.9 s (18.9–19.0) | 0.51 |
+
+The programs that run for less than a second are behind by the start: about
+0.3 s for the JVM, the front end and the code generation, of which an AOT
+cache of JDK 25 saves a third (one that a run of a program of one line made:
+0.23 s instead of 0.33 s). The cache depends on the path of the jar and on
+the JDK, so it belongs to a start script, not to the jar:
+
+```
+java -XX:AOTCacheOutput=clu.aot -jar clu-jvm.jar hello.clu    # once
+java -XX:AOTCache=clu.aot -jar clu-jvm.jar program.clu
+```
+
+`Peaceful_chess_queen_armies` is the open case. Its time goes to array
+elements that it reaches through a record (`q.board[v]`): with the array in
+a local variable the program takes 37 s instead of 50 s. Java models of the
+generated code did not show the cause: a record class with typed fields
+instead of `CluRecord` gained nothing there, and neither did one cast of
+the record instead of one per access; a hand-written Java version takes
+11.6 s, the model of the generated code 34 s. This is left for the next
+round of M9.
 
 | Milestone | Content |
 |---|---|

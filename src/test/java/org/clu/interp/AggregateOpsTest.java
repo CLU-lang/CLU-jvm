@@ -3,6 +3,7 @@ package org.clu.interp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigInteger;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -225,6 +226,83 @@ class AggregateOpsTest {
                     end
                 """);
         assertNoDifferences();
+    }
+
+    /**
+     * Fetch, store and the loop over the elements of arrays whose bounds lie at the ends of the
+     * range of int, with indexes on both sides of them. Both back ends share the array class,
+     * so the expected results are computed here, not taken from the interpreter.
+     */
+    @Test
+    void boundsAtTheEdges() {
+        for (int bits : new int[] { 32, 64 }) {
+            BigInteger max = BigInteger.TWO.pow(bits - 1).subtract(BigInteger.ONE);
+            BigInteger min = max.negate().subtract(BigInteger.ONE);
+            List<BigInteger> lows = List.of(min, min.add(BigInteger.ONE), BigInteger.valueOf(-1), BigInteger.ZERO,
+                    BigInteger.ONE, max.subtract(BigInteger.TWO), max);
+            StringBuilder p = new StringBuilder("""
+                    probe = proc (a: array[int], i: int) returns (string)
+                        begin
+                            v: int := a[i]
+                            a[i] := v + 1
+                            return (int$unparse(a[i]))
+                        end except when bounds: return ("!") end
+                    end probe
+
+                    count = proc (a: array[int]) returns (int)
+                        n: int := 0
+                        for x: int in array[int]$elements(a) do n := n + x end
+                        return (n)
+                    end count
+
+                    start_up = proc ()
+                        po: stream := stream$primary_output()
+                    """);
+            StringBuilder expected = new StringBuilder();
+            for (BigInteger low : lows) {
+                for (int size : new int[] { 0, 1, 3 }) {
+                    BigInteger high = low.add(BigInteger.valueOf(size - 1));
+                    if (high.compareTo(max) > 0) {
+                        continue;
+                    }
+                    // fill with no elements at the least int is a failure, as in PCLU: create
+                    p.append(size == 0 ? "    a := array[int]$create(" + literal(low, min) + ")\n"
+                            : "    a := array[int]$fill(" + literal(low, min) + ", " + size + ", 7)\n");
+                    p.append("    stream$puts(po, int$unparse(count(a)))\n");
+                    expected.append(7 * size);
+                    List<BigInteger> indexes = new ArrayList<>(List.of(min, min.add(BigInteger.ONE),
+                            BigInteger.valueOf(-1), BigInteger.ZERO, BigInteger.ONE, max.subtract(BigInteger.ONE), max,
+                            low.subtract(BigInteger.ONE), low, high, high.add(BigInteger.ONE)));
+                    for (BigInteger i : indexes) {
+                        if (i.compareTo(min) < 0 || i.compareTo(max) > 0) {
+                            continue;
+                        }
+                        p.append("    stream$puts(po, \" \" || probe(a, ").append(literal(i, min)).append("))\n");
+                        boolean in = i.compareTo(low) >= 0 && i.compareTo(high) <= 0;
+                        expected.append(' ').append(in ? "8" : "!");
+                        // a store made the element 8; put it back
+                        if (in) {
+                            p.append("    a[").append(literal(i, min)).append("] := 7\n");
+                        }
+                    }
+                    p.append("    stream$putl(po, \"\")\n");
+                    expected.append('\n');
+                }
+            }
+            p.insert(p.indexOf("    po: stream"), "    a: array[int]\n");
+            p.append("end start_up\n");
+            String program = p.toString();
+            for (ProgramRunner.Backend backend : ProgramRunner.Backend.basic()) {
+                ProgramRunner.Result r = ProgramRunner.run(new SourceText("test.clu", program), List.of(), Path.of("."),
+                        new LanguageOptions(bits), new byte[0], List.of(), backend);
+                assertEquals(expected.toString(), r.outText(), backend + ", " + bits + " bits: " + r.errText());
+            }
+        }
+    }
+
+    /** An int literal, with the least int written as an expression. */
+    private static String literal(BigInteger v, BigInteger min) {
+        return v.equals(min) ? "(" + min.add(BigInteger.ONE) + " - 1)" : v.signum() < 0 ? "(" + v + ")" : v.toString();
     }
 
     /** Edges that end the program: each in a program of its own. */

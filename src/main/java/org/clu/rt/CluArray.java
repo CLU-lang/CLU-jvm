@@ -60,13 +60,50 @@ public final class CluArray {
         return prim ? p.length : o.length;
     }
 
+    /*
+     * The bounds of every array satisfy low + size - 1 <= Long.MAX_VALUE, and with 32-bit int
+     * both bounds are ints (ArrayOps.checkArray for every operation that changes them). Then
+     * i - low, computed modulo 2^64 (or modulo 2^32 for 32-bit int), is below size as an
+     * unsigned number exactly when low <= i <= high: a wrapped difference that lands in
+     * [0, size) would need low + size - 1 to pass the largest value. So one comparison checks
+     * both bounds.
+     */
+
     private int index(long i) {
-        // i - low is below 2^64 when i >= low, so an unsigned comparison is exact
         long k = i - low;
-        if (i < low || Long.compareUnsigned(k, size) >= 0) {
+        if (Long.compareUnsigned(k, size) >= 0) {
             throw new CluSignal("bounds");
         }
         return off + (int) k;
+    }
+
+    /** {@link #index(long)} for an array of a program with 32-bit int. */
+    private int index32(int i) {
+        int k = i - (int) low;
+        if (Integer.compareUnsigned(k, size) >= 0) {
+            throw new CluSignal("bounds");
+        }
+        return off + k;
+    }
+
+    /** {@link #fetchL(long)} for a program with 32-bit int. */
+    public long fetchL32(int i) {
+        return p[index32(i)];
+    }
+
+    /** {@link #fetchO(long)} for a program with 32-bit int. */
+    public Object fetchO32(int i) {
+        return o[index32(i)];
+    }
+
+    /** {@link #storeL(long, long)} for a program with 32-bit int. */
+    public void storeL32(int i, long v) {
+        p[index32(i)] = v;
+    }
+
+    /** {@link #storeO(long, Object)} for a program with 32-bit int. */
+    public void storeO32(int i, Object v) {
+        o[index32(i)] = v;
     }
 
     public long fetchL(long i) {

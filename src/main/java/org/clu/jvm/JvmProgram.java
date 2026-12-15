@@ -55,7 +55,10 @@ public final class JvmProgram {
      *
      * @param language    the language options
      * @param cancellable whether the code checks for an interrupt of its thread in loops and
-     *                    invocations, so that a program that does not end can be stopped
+     *                    invocations, so that a program that does not end can be stopped; the
+     *                    checks cost a hot loop up to three times its time, so the default is
+     *                    {@code false} (property {@code clu.jvm.cancellable}), and only a host
+     *                    that stops programs it keeps running, such as a test, turns them on
      * @param verify      whether every generated class is checked by the class-file verifier
      *                    before it is defined
      * @param dump        a directory to write the generated classes to, or {@code null}
@@ -70,10 +73,16 @@ public final class JvmProgram {
 
         public static Options of(LanguageOptions language) {
             String dump = System.getProperty("clu.jvm.dump");
-            return new Options(language, true, Boolean.getBoolean("clu.jvm.verify"),
+            return new Options(language,
+                    Boolean.getBoolean("clu.jvm.cancellable"),
+                    Boolean.getBoolean("clu.jvm.verify"),
                     dump == null ? null : Path.of(dump), Boolean.getBoolean("clu.jvm.decode"),
                     !"false".equals(System.getProperty("clu.jvm.bundled")),
                     "every".equals(System.getProperty("clu.cut")));
+        }
+
+        public Options withCancellable(boolean c) {
+            return new Options(language, c, verify, dump, decode, bundled, cutEvery);
         }
 
         public Options withVerify(boolean v) {

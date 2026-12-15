@@ -341,6 +341,7 @@ final class Gen {
                 body(params.size());
             });
             parts(clb);
+            pollField(clb);
             for (int i = 1; i < function.results().size(); i++) {
                 clb.withField("r" + i, desc(function.results().get(i)), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
             }
@@ -377,6 +378,7 @@ final class Gen {
                 body(0);
             });
             parts(clb);
+            pollField(clb);
             constants(clb, null);
         });
     }
@@ -396,6 +398,7 @@ final class Gen {
             clb.withInterfaceSymbols(iface);
             clb.with(java.lang.classfile.attribute.SourceFileAttribute.of(sourceFileName()));
             clb.withField("INSTANCE", self, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL);
+            pollField(clb);
             clb.withMethodBody("<init>", MethodTypeDesc.of(CD_void), ClassFile.ACC_PRIVATE, b -> {
                 b.aload(0);
                 b.invokespecial(CD_Object, "<init>", MethodTypeDesc.of(CD_void));
@@ -459,6 +462,7 @@ final class Gen {
                 body(body.yields().size());
             });
             parts(clb);
+            pollField(clb);
             for (Ir.Var v : body.shared()) {
                 clb.withField(body.field(v), desc(v.kind()), ClassFile.ACC_PUBLIC);
             }
@@ -1592,10 +1596,40 @@ final class Gen {
         cb.labelBinding(join);
     }
 
-    private void cancelCheck() {
+    /** How many iterations of loops pass between two checks for an interrupt, less one. */
+    static final int POLL_MASK = (1 << 12) - 1;
+
+    /**
+     * The static field of a generated class that counts the iterations of its loops in a
+     * cancellable program. A check for an interrupt in every iteration reads a volatile field
+     * there, which keeps the JIT from moving loads out of the loop and from removing bounds
+     * checks; a count shared by all loops of the class, unlike one for each loop, also reaches
+     * a check in nested loops of few iterations each.
+     */
+    static final String POLL_FIELD = "$poll";
+
+    private void pollField(java.lang.classfile.ClassBuilder clb) {
         if (realm.options().cancellable()) {
-            cb.invokestatic(CD_CANCELLED, "check", MethodTypeDesc.of(CD_void));
+            clb.withField(POLL_FIELD, CD_int, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC);
         }
+    }
+
+    /** Checks for an interrupt once in {@code POLL_MASK + 1} iterations of the loops of the class. */
+    private void cancelCheck() {
+        if (!realm.options().cancellable()) {
+            return;
+        }
+        Label skip = cb.newLabel();
+        cb.getstatic(self, POLL_FIELD, CD_int);
+        cb.iconst_1();
+        cb.iadd();
+        cb.dup();
+        cb.putstatic(self, POLL_FIELD, CD_int);
+        cb.sipush(POLL_MASK);
+        cb.iand();
+        cb.ifne(skip);
+        cb.invokestatic(CD_CANCELLED, "check", MethodTypeDesc.of(CD_void));
+        cb.labelBinding(skip);
     }
 
     private void ret(Ir.Return r) {
@@ -2138,24 +2172,31 @@ final class Gen {
         boolean prim = a.prim();
         switch (a.op()) {
             case A_FETCH -> {
+                // with 32-bit int, the index stays an int: cheaper to check
                 object(args.get(0), CD_ARRAY);
-                wideInt(args.get(1));
+                expr(args.get(1));
+                boolean narrow = args.get(1).kind() == Ir.Kind.INT;
+                ClassDesc ix = narrow ? CD_int : CD_long;
+                String suffix = narrow ? "32" : "";
                 if (prim) {
-                    cb.invokevirtual(CD_ARRAY, "fetchL", MethodTypeDesc.of(CD_long, CD_long));
+                    cb.invokevirtual(CD_ARRAY, "fetchL" + suffix, MethodTypeDesc.of(CD_long, ix));
                     fromLong(ek);
                 } else {
-                    cb.invokevirtual(CD_ARRAY, "fetchO", MethodTypeDesc.of(CD_Object, CD_long));
+                    cb.invokevirtual(CD_ARRAY, "fetchO" + suffix, MethodTypeDesc.of(CD_Object, ix));
                     unbox(ek);
                 }
             }
             case A_STORE -> {
                 object(args.get(0), CD_ARRAY);
-                wideInt(args.get(1));
+                expr(args.get(1));
+                boolean narrow = args.get(1).kind() == Ir.Kind.INT;
+                ClassDesc ix = narrow ? CD_int : CD_long;
+                String suffix = narrow ? "32" : "";
                 element(prim, args.get(2), ek);
                 if (prim) {
-                    cb.invokevirtual(CD_ARRAY, "storeL", MethodTypeDesc.of(CD_void, CD_long, CD_long));
+                    cb.invokevirtual(CD_ARRAY, "storeL" + suffix, MethodTypeDesc.of(CD_void, ix, CD_long));
                 } else {
-                    cb.invokevirtual(CD_ARRAY, "storeO", MethodTypeDesc.of(CD_void, CD_long, CD_Object));
+                    cb.invokevirtual(CD_ARRAY, "storeO" + suffix, MethodTypeDesc.of(CD_void, ix, CD_Object));
                 }
             }
             case A_SIZE -> {
@@ -2496,14 +2537,24 @@ final class Gen {
         } else if (f.array()) {
             cb.aload(subject);
             cb.lload(low);
-            cb.iload(k);
-            cb.i2l();
-            cb.ladd();
+            boolean narrow = realm.options().language().intBits() == 32;
+            if (narrow) {
+                // the bounds of an array are ints with 32-bit int
+                cb.l2i();
+                cb.iload(k);
+                cb.iadd();
+            } else {
+                cb.iload(k);
+                cb.i2l();
+                cb.ladd();
+            }
+            ClassDesc ix = narrow ? CD_int : CD_long;
+            String suffix = narrow ? "32" : "";
             if (f.prim()) {
-                cb.invokestatic(CD_ARRAY_OPS, "elementL", MethodTypeDesc.of(CD_long, CD_ARRAY, CD_long));
+                cb.invokestatic(CD_ARRAY_OPS, "elementL" + suffix, MethodTypeDesc.of(CD_long, CD_ARRAY, ix));
                 fromLong(vk);
             } else {
-                cb.invokestatic(CD_ARRAY_OPS, "elementO", MethodTypeDesc.of(CD_Object, CD_ARRAY, CD_long));
+                cb.invokestatic(CD_ARRAY_OPS, "elementO" + suffix, MethodTypeDesc.of(CD_Object, CD_ARRAY, ix));
                 unbox(vk);
             }
         } else {
@@ -3009,6 +3060,10 @@ final class Gen {
         switch (p.op()) {
             case ADD, SUB, MUL, DIV, MOD, POWER, MIN, MAX -> {
                 expr(a.get(0));
+                if ((p.op() == Ir.Op.DIV || p.op() == Ir.Op.MOD) && positiveConstant(a.get(1)) > 0) {
+                    byPositiveConstant(p.op(), k, positiveConstant(a.get(1)));
+                    return;
+                }
                 expr(a.get(1));
                 binary(p.op(), k);
             }
@@ -3179,6 +3234,48 @@ final class Gen {
                 cb.invokevirtual(CD_STREAM, "putc", MethodTypeDesc.of(CD_void, CD_int));
             }
         }
+    }
+
+    /** The value of an int constant above 0, or 0 if the expression is not one. */
+    private static long positiveConstant(Ir.Expr e) {
+        if (e instanceof Ir.Const c && c.value() instanceof Number n
+                && (c.kind() == Ir.Kind.INT || c.kind() == Ir.Kind.LONG) && n.longValue() > 0) {
+            return n.longValue();
+        }
+        return 0;
+    }
+
+    /**
+     * {@code a / c} or {@code a // c} for a constant {@code c > 0}, with the dividend on the
+     * stack: then neither zero_divide nor overflow can happen, and the quotient and remainder of
+     * int are those of floor division. A power of two takes a shift or a mask.
+     */
+    private void byPositiveConstant(Ir.Op op, Ir.Kind k, long c) {
+        boolean wide = k == Ir.Kind.LONG;
+        if (Long.bitCount(c) == 1) {
+            if (op == Ir.Op.DIV) {
+                cb.loadConstant(Long.numberOfTrailingZeros(c));
+                if (wide) {
+                    cb.lshr();
+                } else {
+                    cb.ishr();
+                }
+            } else if (wide) {
+                cb.loadConstant(c - 1);
+                cb.land();
+            } else {
+                cb.loadConstant((int) (c - 1));
+                cb.iand();
+            }
+            return;
+        }
+        ClassDesc t = desc(k);
+        if (wide) {
+            cb.loadConstant(c);
+        } else {
+            cb.loadConstant((int) c);
+        }
+        invoke(CD_MATH, op == Ir.Op.DIV ? "floorDiv" : "floorMod", t, t, t);
     }
 
     /** An arithmetic operation of int (exact: overflow throws an {@code ArithmeticException}) or real. */

@@ -213,7 +213,15 @@ class PrimOpsTest {
                 { "chr", "string$c2s(char$i2c(a))" }, { "parse", "int$unparse(int$parse(int$unparse(a) || \"0\"))" },
                 { "fetch", "string$c2s(\"hello\"[b])" }, { "rest", "string$rest(\"hello\", b)" },
                 { "substr", "string$substr(\"hello\", b, a)" }, { "real", "int$unparse(real$r2i(real$i2r(a) * 1.0e30))" },
-                { "rdiv", "real$unparse(real$i2r(a) / real$i2r(b))" } };
+                { "rdiv", "real$unparse(real$i2r(a) / real$i2r(b))" },
+                // division by constants, which the back end computes without a call
+                { "div1", "int$unparse(a / 1)" }, { "mod1", "int$unparse(a // 1)" },
+                { "div2", "int$unparse(a / 2)" }, { "mod2", "int$unparse(a // 2)" },
+                { "div7", "int$unparse(a / 7)" }, { "mod7", "int$unparse(a // 7)" },
+                { "divp", "int$unparse(a / 2**14)" }, { "modp", "int$unparse(a // 2**14)" },
+                { "divh", "int$unparse(a / 1073741824)" }, { "modh", "int$unparse(a // 1073741825)" },
+                { "divn", "int$unparse(a / -8)" }, { "modn", "int$unparse(a // -8)" },
+                { "div0", "int$unparse(a / 0)" }, { "mod0", "int$unparse(a // (1 - 1))" } };
         for (int bits : new int[] { 32, 64 }) {
             StringBuilder p = new StringBuilder();
             StringBuilder show = new StringBuilder(

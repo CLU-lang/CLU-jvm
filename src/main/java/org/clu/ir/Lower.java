@@ -1117,6 +1117,14 @@ public final class Lower {
                 return new Ir.Const(Reals.constant(constant), Ir.Kind.REAL);
             }
         }
+        if (e instanceof Expr.Minus || e instanceof Expr.Binary) {
+            // int arithmetic on constants, such as 2**14 in an equate, is computed once here;
+            // an expression whose computation signals is left to signal when the program runs
+            Long constant = intConstant(e, 0);
+            if (constant != null) {
+                return intConst(constant);
+            }
+        }
         switch (e) {
             case Expr.IntLit i -> {
                 return intConst(i.value());
