@@ -1,0 +1,2 @@
+c b a (stack)
+a b c d (queue, low bound now 5)

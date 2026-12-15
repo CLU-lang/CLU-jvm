@@ -1,0 +1,25 @@
+% An array used as a stack and as a queue.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    % Stack: addh and remh work at the same end.
+    stack: array[string] := array[string]$[]
+    for w: string in array[string]$elements(array[string]$["a", "b", "c"]) do
+        array[string]$addh(stack, w)
+    end
+    while ~array[string]$empty(stack) do
+        stream$puts(po, array[string]$remh(stack) || " ")
+    end
+    stream$putl(po, "(stack)")
+    % Queue: addh at one end, reml at the other.
+    queue: array[string] := array[string]$[]
+    for w: string in array[string]$elements(array[string]$["a", "b", "c"]) do
+        array[string]$addh(queue, w)
+    end
+    array[string]$addh(queue, "d")
+    while ~array[string]$empty(queue) do
+        stream$puts(po, array[string]$reml(queue) || " ")
+    end
+    stream$putl(po, "(queue, low bound now "
+                      || int$unparse(array[string]$low(queue)) || ")")
+end start_up

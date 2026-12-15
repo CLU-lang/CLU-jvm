@@ -1,0 +1,31 @@
+% Comparing strings.
+
+bool_text = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+end bool_text
+
+show = proc (po: stream, a, b: string)
+    rel: string := "="
+    if a < b then
+        rel := "<"
+    elseif a > b then
+        rel := ">"
+    end
+    stream$putl(po, "\"" || a || "\" " || rel || " \"" || b || "\"")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    show(po, "apple", "apricot")
+    show(po, "app", "apple")
+    show(po, "Zebra", "apple")
+    show(po, "10", "9")
+    show(po, "", "a")
+    show(po, "same", "same")
+    % Case-insensitive comparison with the library procedure slower.
+    stream$putl(po, bool_text(slower("Zebra") > slower("apple")))
+    % = compares contents; strings have no identity of their own.
+    s: string := "ab"
+    t: string := string$append("a", 'b')
+    stream$putl(po, bool_text(s = t) || " " || bool_text(string$similar(s, t)))
+end start_up

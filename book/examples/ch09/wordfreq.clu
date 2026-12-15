@@ -1,0 +1,110 @@
+% Counts the words of the standard input and prints the most frequent ones.
+%
+% The words are kept in a sorted array, with their counts in a second
+% array at the same indexes.
+
+as = array[string]
+ai = array[int]
+
+% next_word returns the index where the next word of line starts at or
+% after i, and the index after its end; a word is a run of letters.  It
+% signals none if there is no further word.
+next_word = proc (line: string, i: int) returns (int, int) signals (none)
+    n: int := string$size(line)
+    while i <= n cand ~is_letter(line[i]) do
+        i := i + 1
+    end
+    if i > n then
+        signal none
+    end
+    j: int := i
+    while j <= n cand is_letter(line[j]) do
+        j := j + 1
+    end
+    return (i, j)
+end next_word
+
+is_letter = proc (c: char) returns (bool)
+    return (('a' <= c cand c <= 'z') cor ('A' <= c cand c <= 'Z'))
+end is_letter
+
+% position returns the index of w in the sorted array words and true, or,
+% if w is not there, the index where it would have to be inserted and
+% false.
+position = proc (words: as, w: string) returns (int, bool)
+    lo: int := as$low(words)
+    hi: int := as$high(words)
+    while lo <= hi do
+        mid: int := lo + (hi - lo) / 2
+        if words[mid] = w then
+            return (mid, true)
+        elseif words[mid] < w then
+            lo := mid + 1
+        else
+            hi := mid - 1
+        end
+    end
+    return (lo, false)
+end position
+
+% insert puts x into a at index i; the elements from i on move up by one.
+insert = proc [t: type] (a: array[t], i: int, x: t)
+    array[t]$addh(a, x)
+    for j: int in int$from_to_by(array[t]$high(a), i + 1, -1) do
+        a[j] := a[j - 1]
+    end
+    a[i] := x
+end insert
+
+% count adds the word w to the table.
+count = proc (words: as, counts: ai, w: string)
+    i: int, found: bool := position(words, w)
+    if found then
+        counts[i] := counts[i] + 1
+    else
+        insert[string](words, i, w)
+        insert[int](counts, i, 1)
+    end
+end count
+
+% by_count returns the indexes of counts ordered by decreasing count; equal
+% counts keep their order (insertion sort is stable).
+by_count = proc (counts: ai) returns (ai)
+    order: ai := ai$[]
+    for i: int in ai$indexes(counts) do
+        ai$addh(order, i)
+        j: int := ai$high(order)
+        while j > 1 cand counts[order[j - 1]] < counts[i] do
+            order[j] := order[j - 1]
+            j := j - 1
+        end
+        order[j] := i
+    end
+    return (order)
+end by_count
+
+start_up = proc ()
+    pi: stream := stream$primary_input()
+    po: stream := stream$primary_output()
+    words: as := as$[]
+    counts: ai := ai$[]
+    total: int := 0
+    while true do
+        line: string := stream$getl(pi)
+        i: int := 1
+        while true do
+            start, stop: int := next_word(line, i)
+            count(words, counts, slower(string$substr(line, start, stop - start)))
+            total := total + 1
+            i := stop
+        end except when none: end
+    end except when end_of_file: end
+    stream$putl(po, int$unparse(total) || " words, "
+                      || int$unparse(as$size(words)) || " different")
+    order: ai := by_count(counts)
+    for k: int in int$from_to(1, int$min(10, ai$size(order))) do
+        i: int := order[k]
+        stream$putright(po, int$unparse(counts[i]), 4)
+        stream$putl(po, "  " || words[i])
+    end
+end start_up

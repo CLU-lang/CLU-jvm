@@ -1,0 +1,46 @@
+% Iterators that signal exceptions, and exceptions raised in a loop body.
+
+% numbers yields the integers in a comma-separated list such as "3,14,15".
+% It signals bad_number with the offending text if an item is not an
+% integer.
+numbers = iter (s: string) yields (int) signals (bad_number(string))
+    s := s || ","
+    start: int := 1
+    for i: int in int$from_to(1, string$size(s)) do
+        if s[i] = ',' then
+            item: string := string$substr(s, start, i - start)
+            n: int := int$parse(item)
+                except when bad_format, overflow:
+                           signal bad_number(item)
+                       end
+            yield (n)
+            start := i + 1
+        end
+    end
+end numbers
+
+% sum adds the numbers in s.
+sum = proc (s: string) returns (int) signals (bad_number(string))
+    total: int := 0
+    for n: int in numbers(s) do
+        total := total + n
+    end resignal bad_number
+    return (total)
+end sum
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for s: string in array[string]$elements(array[string]$["3,14,15", "2,7,x1,8"]) do
+        stream$putl(po, s || " sums to " || int$unparse(sum(s)))
+            except when bad_number (item: string):
+                       stream$putl(po, s || ": '" || item || "' is not a number")
+                   end
+    end
+    % An exception in the body ends both the body and the iterator.
+    a: array[int] := array[int]$[10, 20, 30]
+    for i: int in int$from_to(1, 5) do
+        stream$putl(po, "a[" || int$unparse(i) || "] = " || int$unparse(a[i]))
+    end except when bounds:
+                   stream$putl(po, "stopped by bounds")
+               end
+end start_up

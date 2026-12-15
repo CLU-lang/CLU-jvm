@@ -1,0 +1,18 @@
+% Changing an array while array$elements runs over it.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: array[int] := array[int]$[1, 2, 3]
+    for x: int in array[int]$elements(a) do
+        stream$puts(po, int$unparse(x) || " ")
+        if x < 3 then
+            array[int]$addh(a, x * 10)       % not visited by this loop
+        end
+    end
+    stream$putl(po, "| size is now " || int$unparse(array[int]$size(a)))
+    for x: int in array[int]$elements(a) do
+        stream$puts(po, int$unparse(x) || " ")
+        array[int]$remh(a)                   % the loop runs past the end
+    end
+    stream$putl(po, "not reached")
+end start_up

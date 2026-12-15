@@ -1,0 +1,1 @@
+seqstore.clu:5:5: error: type sequence[int] has no operation store

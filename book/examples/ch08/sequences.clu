@@ -1,0 +1,42 @@
+% Sequences: immutable arrays.
+
+iseq = sequence[int]
+
+show = proc (po: stream, name: string, q: iseq)
+    stream$puts(po, name || ": [")
+    for i: int in iseq$indexes(q) do
+        if i > 1 then
+            stream$puts(po, ", ")
+        end
+        stream$puts(po, int$unparse(q[i]))
+    end
+    stream$putl(po, "]")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    q: iseq := iseq$[3, 1, 4, 1, 5]
+    show(po, "q", q)
+    stream$putl(po, "size " || int$unparse(iseq$size(q)) || ", bottom "
+                      || int$unparse(iseq$bottom(q)) || ", top "
+                      || int$unparse(iseq$top(q)) || ", q[3] " || int$unparse(q[3]))
+    show(po, "addh(q, 9)", iseq$addh(q, 9))
+    show(po, "addl(q, 0)", iseq$addl(q, 0))
+    show(po, "remh(q)", iseq$remh(q))
+    show(po, "reml(q)", iseq$reml(q))
+    show(po, "replace(q, 2, 7)", iseq$replace(q, 2, 7))
+    show(po, "subseq(q, 2, 3)", iseq$subseq(q, 2, 3))
+    show(po, "q || [2, 6]", q || iseq$[2, 6])
+    show(po, "fill(3, 8)", iseq$fill(3, 8))
+    show(po, "e2s(42)", iseq$e2s(42))
+    show(po, "new()", iseq$new())
+    show(po, "q is unchanged", q)
+    % Conversion to and from arrays.
+    a: array[int] := iseq$s2a(q)
+    a[1] := 100
+    show(po, "a2s(a)", iseq$a2s(a))
+    show(po, "q", q)
+    if q = iseq$[3, 1, 4, 1, 5] then
+        stream$putl(po, "equal sequences are =")
+    end
+end start_up

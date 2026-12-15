@@ -1,0 +1,18 @@
+% String procedures of the library.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "[" || padl("42", 6) || "] [" || padr("42", 6) || "]")
+    stream$putl(po, "[" || padlc("42", 6, '0') || "] [" || padrc("42", 6, '.') || "]")
+    stream$putl(po, "[" || padl("toolong", 3) || "]")
+    stream$putl(po, supper("Liskov") || " " || slower("Liskov") || " "
+                      || string$c2s(upper('a')) || string$c2s(lower('B')))
+    stream$putl(po, upper_case("mixed Case") || " " || lower_case("mixed Case")
+                      || " " || capitalize("mixed Case"))
+    stream$putl(po, "[" || trim_both(" \t padded \t ") || "] ["
+                      || trim_head("  head") || "] [" || trim_tail("tail  ") || "]")
+    stream$putl(po, "[" || remblank("   leading") || "]")
+    stream$putl(po, "[" || unify_spacing("  too   many \t blanks  ") || "]")
+    stream$putl(po, int$unparse(string_lindexs("ab", "abcabc")))
+    stream$putl(po, int$unparse(string_lindexs("x", "abcabc")))
+end start_up

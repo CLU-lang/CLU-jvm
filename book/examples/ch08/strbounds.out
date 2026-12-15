@@ -1,0 +1,8 @@
+substr("hello", 1, 5): [hello]
+substr("hello", 6, 1): []
+substr("hello", 7, 1): bounds
+substr("hello", 0, 1): bounds
+substr("hello", 2, -1): negative_size
+"hello"[6]: bounds
+rest("hello", 6): []
+rest("hello", 7): bounds

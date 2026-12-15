@@ -1,0 +1,9 @@
+% An index outside the array, not handled, makes the program fail.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: array[int] := array[int]$[10, 20, 30]
+    for i: int in int$from_to(0, 2) do
+        stream$putl(po, int$unparse(a[i]))
+    end
+end start_up

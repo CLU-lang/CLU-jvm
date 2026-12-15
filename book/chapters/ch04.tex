@@ -88,6 +88,7 @@ expressions are evaluated before either variable is assigned.  The last
 loop shows the pattern \code|while true do| with a \code|break|.
 
 \section{The for statement}
+\label{sec-statements-for}
 
 The \code|for| statement runs its body once for each item that an
 \term{iterator} produces:
@@ -137,7 +138,7 @@ own, and describes how the \code|for| statement and the iterator take turns.
   counting, since an assignment to the loop variable does not change which
   item the iterator produces next.  A CLU program that changes the array it loops over must be
   careful, though, as in Java, where this raises a
-  \texttt{ConcurrentModificationException}; Chapter~\ref{ch-arrays}
+  \texttt{ConcurrentModificationException}; Section~\ref{sec-iterators-changes}
   describes what happens in CLU.
 \end{comparison}
 

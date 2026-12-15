@@ -1,0 +1,10 @@
+ai$[1, 2, 3]: low 1, high 3, size 3, elements 1 2 3
+ai$[5: 1, 2, 3, 4]: low 5, high 8, size 4, elements 1 2 3 4
+ai$[-1: 7, 8]: low -1, high 0, size 2, elements 7 8
+ai$[]: low 1, high 0, size 0, elements
+ai$new(): low 1, high 0, size 0, elements
+ai$create(10): low 10, high 9, size 0, elements
+ai$predict(1, 1000): low 1, high 0, size 0, elements
+ai$fill(0, 4, 9): low 0, high 3, size 4, elements 9 9 9 9
+a[5] = 1, bottom 1, top 4
+after a[6] := 20: low 5, high 8, size 4, elements 1 20 3 4

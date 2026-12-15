@@ -1,0 +1,9 @@
+An array in CLU is a mutable object with a low bound and a sequence of
+elements.  The elements are numbered from the low bound on, and the array
+can grow and shrink at both ends.  When an element is added at the low end,
+the low bound goes down by one, so that the other elements keep their
+indexes.  There are no holes in an array and no uninitialized elements:
+every element that the array has was put there by an operation, and every
+index from the low bound to the high bound is a legal index.  An array
+that is shared between two variables is the same object for both of them,
+and a change made through one variable is seen through the other.

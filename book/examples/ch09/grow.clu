@@ -1,0 +1,39 @@
+% Arrays grow and shrink at both ends; the indexes of the other elements
+% stay the same.
+
+ai = array[int]
+
+show = proc (po: stream, what: string, a: ai)
+    stream$puts(po, what || ":")
+    for i: int in ai$indexes(a) do
+        stream$puts(po, " [" || int$unparse(i) || "]=" || int$unparse(a[i]))
+    end
+    stream$putl(po, "")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: ai := ai$[5: 1, 2, 3, 4]
+    show(po, "start", a)
+    ai$remh(a)
+    show(po, "remh", a)
+    ai$addl(a, 0)
+    show(po, "addl(0)", a)
+    ai$addh(a, 9)
+    show(po, "addh(9)", a)
+    x: int := ai$reml(a)
+    show(po, "reml returned " || int$unparse(x), a)
+    ai$set_low(a, 1)
+    show(po, "set_low(1)", a)
+    ai$trim(a, 2, 2)
+    show(po, "trim(2, 2)", a)
+    b: ai := ai$[]
+    y: int := ai$remh(b)
+        except when bounds:
+                   stream$putl(po, "remh of an empty array: bounds")
+               end
+    b[1] := 5
+        except when bounds:
+                   stream$putl(po, "b[1] := 5 on an empty array: bounds")
+               end
+end start_up

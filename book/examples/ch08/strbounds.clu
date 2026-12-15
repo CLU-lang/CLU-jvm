@@ -1,0 +1,28 @@
+% Which string operations signal what.
+
+try = proc (po: stream, what: string, start, len: int)
+    stream$putl(po, what || ": [" || string$substr("hello", start, len) || "]")
+        except when bounds:
+                   stream$putl(po, what || ": bounds")
+               when negative_size:
+                   stream$putl(po, what || ": negative_size")
+               end
+end try
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    try(po, "substr(\"hello\", 1, 5)", 1, 5)
+    try(po, "substr(\"hello\", 6, 1)", 6, 1)
+    try(po, "substr(\"hello\", 7, 1)", 7, 1)
+    try(po, "substr(\"hello\", 0, 1)", 0, 1)
+    try(po, "substr(\"hello\", 2, -1)", 2, -1)
+    c: char := "hello"[6]
+        except when bounds:
+                   stream$putl(po, "\"hello\"[6]: bounds")
+               end
+    stream$putl(po, "rest(\"hello\", 6): [" || string$rest("hello", 6) || "]")
+    stream$putl(po, "rest(\"hello\", 7): [" || string$rest("hello", 7) || "]")
+        except when bounds:
+                   stream$putl(po, "rest(\"hello\", 7): bounds")
+               end
+end start_up

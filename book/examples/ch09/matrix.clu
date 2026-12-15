@@ -1,0 +1,53 @@
+% Two-dimensional arrays as arrays of arrays.
+
+ai = array[int]
+matrix = array[ai]
+
+% new_matrix returns an n by m matrix of zeros with low bounds 1.  Each row
+% is a separate array.
+new_matrix = proc (n, m: int) returns (matrix)
+    return (matrix$fill_copy(1, n, ai$fill(1, m, 0)))
+end new_matrix
+
+% multiply returns the product of a (n by k) and b (k by m).
+multiply = proc (a, b: matrix) returns (matrix)
+    n: int := matrix$size(a)
+    k: int := ai$size(a[1])
+    m: int := ai$size(b[1])
+    c: matrix := new_matrix(n, m)
+    for i: int in int$from_to(1, n) do
+        for j: int in int$from_to(1, m) do
+            s: int := 0
+            for l: int in int$from_to(1, k) do
+                s := s + a[i][l] * b[l][j]
+            end
+            c[i][j] := s
+        end
+    end
+    return (c)
+end multiply
+
+print = proc (po: stream, a: matrix)
+    for row: ai in matrix$elements(a) do
+        for x: int in ai$elements(row) do
+            stream$putright(po, int$unparse(x), 5)
+        end
+        stream$putl(po, "")
+    end
+end print
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: matrix := matrix$[ai$[1, 2, 3], ai$[4, 5, 6]]
+    b: matrix := matrix$[ai$[7, 8], ai$[9, 10], ai$[11, 12]]
+    print(po, multiply(a, b))
+    stream$putl(po, "")
+    % fill shares one row among all rows; fill_copy does not.
+    shared: matrix := matrix$fill(1, 3, ai$fill(1, 3, 0))
+    shared[1][1] := 7
+    print(po, shared)
+    stream$putl(po, "")
+    own_rows: matrix := new_matrix(3, 3)
+    own_rows[1][1] := 7
+    print(po, own_rows)
+end start_up

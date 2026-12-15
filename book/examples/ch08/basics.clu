@@ -1,0 +1,23 @@
+% The basic operations of string.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    s: string := "abstraction"
+    stream$putl(po, "size: " || int$unparse(string$size(s)))
+    stream$putl(po, "first and last: " || string$c2s(s[1])
+                      || string$c2s(s[string$size(s)]))
+    stream$putl(po, "substr(s, 3, 4): " || string$substr(s, 3, 4))
+    stream$putl(po, "substr(s, 8, 100): " || string$substr(s, 8, 100))
+    stream$putl(po, "rest(s, 9): " || string$rest(s, 9))
+    stream$putl(po, "rest(s, 12): [" || string$rest(s, 12) || "]")
+    stream$putl(po, "append: " || string$append("cluste", 'r'))
+    stream$putl(po, "concat: " || string$concat("data ", "type") || ", "
+                      || "or with " || "||")
+    if string$empty("") cand ~string$empty(" ") then
+        stream$putl(po, "\"\" is empty, \" \" is not")
+    end
+    % Strings are immutable: a "change" makes a new string.
+    t: string := s
+    s := "x" || string$rest(s, 2)
+    stream$putl(po, s || " " || t)
+end start_up

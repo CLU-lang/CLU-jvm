@@ -1,0 +1,34 @@
+% Arrays are mutable objects with an identity: equal, similar, similar1,
+% copy and copy1.
+
+ai = array[int]
+aai = array[ai]
+
+bool_text = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+end bool_text
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: ai := ai$[1, 2, 3]
+    b: ai := a                  % b and a are the same object
+    c: ai := ai$[1, 2, 3]       % c is another object with the same state
+    b[1] := 100
+    stream$putl(po, "a[1] = " || int$unparse(a[1]))
+    stream$putl(po, "a = b: " || bool_text(a = b) || ", a = c: " || bool_text(a = c))
+    c[1] := 100
+    stream$putl(po, "similar(a, c): " || bool_text(ai$similar(a, c)))
+    stream$putl(po, "similar1(a, c): " || bool_text(ai$similar1(a, c)))
+    % For an array of arrays, the two differ.
+    x: aai := aai$[ai$[1], ai$[2]]
+    y: aai := aai$[ai$[1], ai$[2]]
+    stream$putl(po, "similar(x, y): " || bool_text(aai$similar(x, y))
+                      || ", similar1(x, y): " || bool_text(aai$similar1(x, y)))
+    % copy1 copies only the outer array, copy copies the elements too.
+    shallow: aai := aai$copy1(x)
+    deep: aai := aai$copy(x)
+    x[1][1] := 99
+    stream$putl(po, "after x[1][1] := 99: shallow[1][1] = "
+                      || int$unparse(shallow[1][1]) || ", deep[1][1] = "
+                      || int$unparse(deep[1][1]))
+end start_up

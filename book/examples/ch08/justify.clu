@@ -1,0 +1,117 @@
+% Filling and justifying a paragraph of text.
+
+lines = sequence[string]
+words_t = array[string]
+
+% words yields the words of s, separated by blanks.
+words = iter (s: string) yields (string)
+    start: int := 0
+    for i: int in int$from_to(1, string$size(s)) do
+        if s[i] = ' ' then
+            if start > 0 then
+                yield (string$substr(s, start, i - start))
+                start := 0
+            end
+        elseif start = 0 then
+            start := i
+        end
+    end
+    if start > 0 then
+        yield (string$rest(s, start))
+    end
+end words
+
+% spaces returns a string of n blanks.
+spaces = proc (n: int) returns (string)
+    return (padl("", n))
+end spaces
+
+% justify sets the words ws in a line of exactly width characters by
+% widening the gaps between them; the leftmost gaps get the extra blanks.
+justify = proc (ws: words_t, width: int) returns (string)
+    n: int := words_t$size(ws)
+    if n = 1 then
+        return (padr(ws[1], width))
+    end
+    letters: int := 0
+    for w: string in words_t$elements(ws) do
+        letters := letters + string$size(w)
+    end
+    gaps: int := n - 1
+    blanks: int := width - letters
+    line: string := ws[1]
+    for i: int in int$from_to(2, n) do
+        wide: int := blanks / gaps
+        if i - 1 <= blanks // gaps then
+            wide := wide + 1
+        end
+        line := line || spaces(wide) || ws[i]
+    end
+    return (line)
+end justify
+
+% fill breaks text into lines of at most width characters.  If just is
+% true, every line but the last is justified.
+fill = proc (text: string, width: int, just: bool) returns (lines)
+    result: lines := lines$new()
+    current: words_t := words_t$new()
+    used: int := 0                  % length of the words in current, with one blank between
+    for w: string in words(text) do
+        if used > 0 cand used + 1 + string$size(w) > width then
+            if just then
+                result := lines$addh(result, justify(current, width))
+            else
+                result := lines$addh(result, join(current))
+            end
+            current := words_t$new()
+            used := 0
+        end
+        words_t$addh(current, w)
+        if used > 0 then
+            used := used + 1
+        end
+        used := used + string$size(w)
+    end
+    if used > 0 then
+        result := lines$addh(result, join(current))
+    end
+    return (result)
+end fill
+
+% join returns the words of ws separated by single blanks.
+join = proc (ws: words_t) returns (string)
+    s: string := ""
+    for w: string in words_t$elements(ws) do
+        if ~string$empty(s) then
+            s := s || " "
+        end
+        s := s || w
+    end
+    return (s)
+end join
+
+% center returns s centered in a field of width characters.
+center = proc (s: string, width: int) returns (string)
+    left: int := (width - string$size(s)) / 2
+    return (spaces(left) || s)
+end center
+
+print = proc (po: stream, ls: lines)
+    for l: string in lines$elements(ls) do
+        stream$putl(po, "|" || padr(l, 40) || "|")
+    end
+end print
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    text: string := "An iterator computes a sequence of items, one item at a "
+                    || "time, where an item is a group of zero or more objects. "
+                    || "The user of the iterator is not concerned with how the "
+                    || "items are produced, but simply uses them as they are "
+                    || "produced."
+    stream$putl(po, "|" || padr(center("ITERATORS", 40), 40) || "|")
+    stream$putl(po, "+" || padrc("", 40, '-') || "+")
+    print(po, fill(text, 40, false))
+    stream$putl(po, "+" || padrc("", 40, '-') || "+")
+    print(po, fill(text, 40, true))
+end start_up

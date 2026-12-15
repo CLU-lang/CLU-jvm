@@ -1,4 +1,338 @@
 \chapter{Arrays}
 \label{ch-arrays}
 
-\emph{This chapter is not written yet.  It will describe bounds, growing and shrinking at both ends; every operation of \code|array|; sorting and searching; shared arrays.}
+The array is CLU's workhorse collection.  Arrays have been used throughout
+the previous chapters; this chapter describes them completely.  CLU's
+arrays differ from those of most languages in three ways.  Their size is
+not fixed: an array grows and shrinks at both ends.  Their first index, the
+\emph{low bound}, can be any integer and is part of the array's state.  And
+an array has no uninitialized elements: every element was put there by an
+operation, so every index between the bounds is valid.
+
+\section{The state of an array}
+\label{sec-arrays-state}
+
+For every type \code|T| there is a type \code|array[T]|.  An object of this
+type is mutable, and its state consists of two parts
+\cite{clu-manual}:
+
+\begin{itemize}
+\item an integer, the \term{low bound} of the array;
+\item a sequence of objects of type \code|T|, the \term{elements}.
+\end{itemize}
+
+\noindent The elements are numbered from the low bound on.  If the low
+bound is $l$ and there are $n$ elements, their indexes are $l$ to
+$l + n - 1$; the operations \code|low|, \code|high| and \code|size| return
+$l$, $l + n - 1$ and $n$.  An empty array has a high bound one less than
+its low bound.  Most arrays have the low bound 1, but 0 is just as easy to
+have, and so is any other integer, negative ones included.
+
+\section{Creating arrays}
+\label{sec-arrays-creating}
+
+An array is created by a constructor or by one of the creating operations:
+
+\begin{center}
+\begin{tabular}{lp{0.55\textwidth}}
+\toprule
+Expression & Result \\
+\midrule
+\code|array[T]$[e1, e2, ...]| & elements \code|e1|, \code|e2|, \ldots, low bound 1 \\
+\code|array[T]$[l: e1, e2, ...]| & the same with low bound \code|l| \\
+\code|array[T]$[]| & an empty array with low bound 1 \\
+\code|array[T]$new()| & an empty array with low bound 1 \\
+\code|array[T]$create(l)| & an empty array with low bound \code|l| \\
+\code|array[T]$predict(l, n)| & an empty array with low bound \code|l| that expects about $|n|$ additions \\
+\code|array[T]$fill(l, n, x)| & \code|n| elements, all \code|x|, low bound \code|l| \\
+\code|array[T]$fill_copy(l, n, x)| & \code|n| elements, each a copy of \code|x| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent \code|predict| makes no difference to the result; it tells the
+implementation how much space to reserve, so that the additions that follow
+are faster.  A positive \code|n| announces \code|addh| operations, a negative
+one \code|addl| operations.  \code|fill| and \code|fill_copy| signal
+\code|negative_size| if \code|n| is negative.
+
+The elements are reached with \code|a[i]|, which stands for
+\code|array[T]$fetch(a, i)|, and changed with \code|a[i] := x|, which stands
+for \code|array[T]$store(a, i, x)|.  \code|bottom(a)| and \code|top(a)|
+return the element at the low and at the high bound.  All of these signal
+\code|bounds| if there is no element at the index:
+
+\example{ch09/basics}
+
+\noindent The program gives the type \code|array[int]| the shorter name
+\code|ai| with an equate, as most CLU programs do for the array types they
+use often.
+
+\section{Growing and shrinking}
+\label{sec-arrays-growing}
+
+Four operations add and remove elements at the ends:
+
+\begin{center}
+\begin{tabular}{lp{0.6\textwidth}}
+\toprule
+Operation & Effect \\
+\midrule
+\code|addh(a, x)| & adds \code|x| after the high end; the high bound grows by 1 \\
+\code|addl(a, x)| & adds \code|x| before the low end; the low bound shrinks by 1 \\
+\code|remh(a)| & removes and returns the element at the high end; signals \code|bounds| if \code|a| is empty \\
+\code|reml(a)| & removes and returns the element at the low end; the low bound grows by 1; signals \code|bounds| if \code|a| is empty \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent None of these operations changes the index of any other element.
+\code|addl| adds the new element at index $l - 1$, and \code|reml| leaves
+the element that was at $l + 1$ at $l + 1$, which is then the new low bound.
+Two further operations change the bounds directly:
+
+\begin{itemize}
+\item \code|set_low(a, l)| makes \code|l| the new low bound; the elements
+  stay, but are renumbered.
+\item \code|trim(a, l, n)| keeps only the elements with the indexes
+  \code|l| to \code|l + n - 1| (fewer if the array ends before) and makes
+  \code|l| the new low bound; it signals \code|bounds| if \code|l| is not
+  between the low bound and the high bound plus 1, and \code|negative_size|
+  if \code|n| is negative.  \code|trim(a, low(a), 0)| empties an array.
+\end{itemize}
+
+\example{ch09/grow}
+
+\noindent The last two lines of the output show that an array does not grow
+by storing beyond its end: \code|a[i] := x| needs an existing element at
+index \code|i|.  An array grows only through \code|addh| and \code|addl|.
+
+The Reference Manual adds a rule that makes exceptions safe to handle: if
+an array operation signals an exception other than \code|failure|, its
+array arguments are unchanged \cite{clu-manual}.  A \code|remh| that
+signals \code|bounds| has not removed anything.
+
+\section{Stacks and queues}
+\label{sec-arrays-stackqueue}
+
+Since arrays can grow and shrink at both ends, an array is at the same time
+a list, a stack and a queue, and CLU needs no separate types for them.  A
+stack uses \code|addh| and \code|remh|; a queue adds with \code|addh| and
+removes with \code|reml|:
+
+\example{ch09/stackqueue}
+
+\noindent As a queue is used, its low bound moves upward.  This is no
+problem as long as the program does not rely on the indexes, and it is why
+loops over arrays should use \code|low| and \code|high|, or the iterators
+\code|elements| and \code|indexes|, rather than assume that the first index
+is 1.
+
+\begin{comparison}
+  Java needs \texttt{ArrayList} for a growing list, \texttt{ArrayDeque} for
+  a double-ended queue and a plain array for fixed-size storage; Python's
+  \texttt{list} grows only efficiently at its end, and
+  \texttt{collections.deque} serves for queues.  A CLU array does all of
+  this.  The movable low
+  bound has no common equivalent today.  Pascal and Ada allow arrays with
+  arbitrary bounds, but the bounds are fixed when the array is created.
+\end{comparison}
+
+\section{Iterating over arrays}
+\label{sec-arrays-iterating}
+
+\code|array[T]$elements(a)| yields the elements of \code|a| from the low to
+the high bound, and \code|array[T]$indexes(a)| yields their indexes.
+Section~\ref{sec-iterators-changes} described what happens when the loop
+body changes the array: both iterators determine the bounds when they
+start, so added elements are not visited, and removed elements make the
+iterator fail.
+
+To visit the elements together with their indexes, loop over
+\code|indexes| and use \code|a[i]|; to change elements in place, this is
+the only way, since assigning to the loop variable of \code|elements|
+changes only the variable.
+
+\begin{pitfall}
+  An index that is out of range signals \code|bounds|, and a \code|bounds|
+  that nobody handles becomes a \code|failure|: the program stops.  The
+  classic cause is a loop that starts at 0 for an array with low bound 1:
+
+  \example{ch09/fetchfail}
+
+  \noindent Unlike Java's \texttt{ArrayIndexOutOfBoundsException}, which
+  passes up through all callers until something catches it, CLU's
+  \code|bounds| goes only to the immediate caller and becomes a
+  \code|failure| there if it is not handled
+  (Section~\ref{sec-exceptions-failure}).
+\end{pitfall}
+
+\section{Identity, equality and copying}
+\label{sec-arrays-identity}
+
+An array is a mutable object, and every array that is created is a new
+object, distinct from all others.  Assigning an array to a variable or
+passing it to a procedure shares it (Section~\ref{sec-objects-sharing}); a
+change made through one variable is seen through all others.  The
+operations for comparing and copying arrays reflect this
+(Section~\ref{sec-objects-equal}):
+
+\begin{center}
+\begin{tabular}{lp{0.6\textwidth}}
+\toprule
+Operation & Meaning \\
+\midrule
+\code|equal(a, b)|, \code|a = b| & \code|a| and \code|b| are the same object \\
+\code|similar(a, b)| & same low bound, same size, and elements that are \code|T$similar| \\
+\code|similar1(a, b)| & same low bound, same size, and elements that are \code|T$equal| \\
+\code|copy(a)| & a new array whose elements are \code|T$copy| of the elements of \code|a| \\
+\code|copy1(a)| & a new array with the same elements as \code|a| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent \code|similar1| and \code|copy1| work one level deep:
+\code|copy1| makes a new array with the same element objects, and
+\code|similar1| compares the elements with \code|equal|.  \code|similar|
+and \code|copy| go all the way down, as far as the element type's own
+\code|similar| and \code|copy| go.  The difference shows for arrays whose
+elements are mutable:
+
+\example{ch09/identity}
+
+\noindent The Reference Manual spells the one-level operations with a
+final letter that looks like the digit 1; both implementations name them
+\code|similar1| and \code|copy1|.  \code|similar| and \code|copy| require
+that the element type has the operations \code|similar| and \code|copy|;
+Chapter~\ref{ch-parameterized} describes such requirements.
+
+\begin{pitfall}
+  \code|a = b| asks whether \code|a| and \code|b| are the \emph{same}
+  array, not whether they have the same elements.  Two arrays built
+  separately with the same elements are never \code|=|.  To compare the
+  contents, use \code|similar| or \code|similar1|.  This is the opposite of
+  strings and sequences, where \code|=| compares contents; it follows from
+  the rule that \code|equal| of a mutable type means identity.
+\end{pitfall}
+
+\section{Arrays of arrays}
+\label{sec-arrays-nested}
+
+CLU arrays have one dimension.  A matrix is an array of arrays, and
+\code|a[i][j]| is element \code|j| of row \code|i|.  The rows are separate
+objects and need not have the same size.  Creating a matrix requires care:
+
+\example{ch09/matrix}
+
+\noindent \code|array[ai]$fill(1, 3, row)| creates an array with three
+elements that are all the \emph{same} row object, so storing into one row
+stores into all of them, as the second matrix shows.
+\code|fill_copy| calls \code|copy| for each element and so creates
+independent rows.
+
+\begin{pitfall}
+  \code|fill| with a mutable element is almost never what is wanted.  It is
+  the CLU form of a mistake known from other languages, such as
+  \texttt{[[0] * 3] * 3} in Python or \texttt{Arrays.fill} with an array
+  argument in Java.  Use \code|fill_copy|, or create the rows in a loop.
+\end{pitfall}
+
+\section{Sorting and searching}
+\label{sec-arrays-sorting}
+
+The built-in array type has no sorting operation, but sorting and binary
+search are short procedures.  The library contains a general sorting
+procedure, \code|quicksort|, which sorts the elements of an array between
+two indexes with a comparison procedure that the caller supplies:
+
+\begin{lstlisting}[language=CLU]
+quicksort[T](a, low, high, less)
+\end{lstlisting}
+
+\noindent It is a \emph{parameterized} procedure: the element type is given
+in brackets, and \code|less| has the type \code|proctype (T, T) returns (bool)|.
+Chapter~\ref{ch-parameterized} explains parameterized procedures; here it
+suffices that \code|quicksort[int]| sorts an \code|array[int]| and
+\code|quicksort[string]| an \code|array[string]|.
+
+\example{ch09/sorting}
+
+\noindent The binary search computes the middle index as
+\code|lo + (hi - lo) / 2| rather than \code|(lo + hi) / 2|, because the
+sum of two large indexes can overflow; in CLU this signals \code|overflow|
+rather than producing a wrong index.  The program also shows that
+\code|quicksort| works with any order: \code|longer| sorts strings by
+decreasing length.  \code|quicksort| is not guaranteed to be stable: elements that the order
+considers equal may change their relative order.
+
+\begin{comparison}
+  Java's \texttt{Arrays.sort} and \texttt{List.sort} take a
+  \texttt{Comparator}, C\# a \texttt{Comparison} delegate, and Python a key
+  function; CLU's \code|quicksort| takes a procedure in the same role.  The
+  difference is that a CLU procedure cannot capture variables, since CLU
+  has no closures.  A comparison that needs extra data, such as a table of
+  counts, cannot be passed to \code|quicksort|; the larger example below
+  sorts with a procedure of its own for this reason.
+\end{comparison}
+
+\section{All operations}
+\label{sec-arrays-operations}
+
+For reference, here are all the operations of \code|array[T]| in one
+place.  Appendix~\ref{app-library} gives their exact definitions and
+signals.
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Group & Operations \\
+\midrule
+creating & \code|new|, \code|create|, \code|predict|, \code|fill|, \code|fill_copy|, constructors \\
+state & \code|low|, \code|high|, \code|size|, \code|empty|, \code|set_low|, \code|trim| \\
+elements & \code|fetch|, \code|store|, \code|bottom|, \code|top| \\
+ends & \code|addh|, \code|addl|, \code|remh|, \code|reml| \\
+iterators & \code|elements|, \code|indexes| \\
+comparing and copying & \code|equal|, \code|similar|, \code|similar1|, \code|copy|, \code|copy1| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{A larger example}
+\label{sec-arrays-example}
+
+The last program of this chapter counts the words of its input and prints
+the ten most frequent ones.  It keeps the distinct words in a sorted
+\code|array[string]| and their counts in an \code|array[int]| at the same
+indexes.  For each word, a binary search either finds the word or the
+place where it must be inserted.
+
+\example{ch09/wordfreq}
+
+\noindent The input was this paragraph:
+
+\lstinputlisting[style=output]{examples/ch09/wordfreq.in}
+
+\noindent Some remarks on the program:
+
+\begin{itemize}
+\item \code|next_word| returns two results, the start and the end of the
+  next word, and signals \code|none| at the end of the line.  The loop over
+  the words of a line is ended by this exception, the loop over the lines by
+  \code|end_of_file| from \code|stream$getl|.  Using exceptions to end loops
+  is normal CLU style.
+\item \code|position| returns the index and whether the word was found.
+  When it is not found, the binary search ends with \code|lo| at the place
+  where the word belongs.
+\item \code|insert| moves elements up by one to make room, using
+  \code|addh| to grow the array first.  It is a parameterized procedure,
+  like \code|quicksort|, so that the same code serves for the array of
+  words and the array of counts.  The cost of insertion grows with the size
+  of the array, which is fine for a few thousand distinct words; a large
+  program would use a hash table, such as the library's \code|table|
+  cluster.
+\item \code|by_count| sorts indexes rather than words: it builds an array of
+  the indexes 1 to $n$ ordered by decreasing count.  Insertion sort is
+  stable, so words with the same count stay in alphabetical order.
+  \code|quicksort| could not do this job, as explained above: its
+  comparison procedure would need to see the counts.
+\end{itemize}

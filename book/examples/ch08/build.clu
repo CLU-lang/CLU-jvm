@@ -1,0 +1,42 @@
+% Building strings: concatenation in a loop and array[char].
+
+% reverse returns s with its characters in reverse order.
+reverse = proc (s: string) returns (string)
+    a: array[char] := array[char]$predict(1, string$size(s))
+    for i: int in int$from_to_by(string$size(s), 1, -1) do
+        array[char]$addh(a, s[i])
+    end
+    return (string$ac2s(a))
+end reverse
+
+% repeat_concat builds a string of n copies of c by concatenation; each
+% step copies the whole string built so far.
+repeat_concat = proc (c: char, n: int) returns (string)
+    s: string := ""
+    for i: int in int$from_to(1, n) do
+        s := string$append(s, c)
+    end
+    return (s)
+end repeat_concat
+
+% repeat_array builds the same string in an array of characters, which
+% grows in place, and converts it once at the end.
+repeat_array = proc (c: char, n: int) returns (string)
+    a: array[char] := array[char]$predict(1, n)
+    for i: int in int$from_to(1, n) do
+        array[char]$addh(a, c)
+    end
+    return (string$ac2s(a))
+end repeat_array
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, reverse("stressed"))
+    stream$putl(po, int$unparse(string$size(repeat_concat('x', 5000))))
+    stream$putl(po, int$unparse(string$size(repeat_array('x', 200000))))
+    % s2ac makes a new, independent array.
+    s: string := "cat"
+    a: array[char] := string$s2ac(s)
+    a[1] := 'b'
+    stream$putl(po, s || " " || string$ac2s(a))
+end start_up

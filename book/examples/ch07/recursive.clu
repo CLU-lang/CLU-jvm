@@ -1,0 +1,46 @@
+% Recursive iterators: permutations and subsets.
+
+% permutations yields every arrangement of the characters of s.
+permutations = iter (s: string) yields (string)
+    if string$size(s) <= 1 then
+        yield (s)
+        return
+    end
+    for i: int in int$from_to(1, string$size(s)) do
+        rest: string := string$substr(s, 1, i - 1) || string$rest(s, i + 1)
+        for p: string in permutations(rest) do
+            yield (string$c2s(s[i]) || p)
+        end
+    end
+end permutations
+
+% subsets yields every subset of the characters of s, as a string that
+% keeps their order.
+subsets = iter (s: string) yields (string)
+    if string$empty(s) then
+        yield ("")
+        return
+    end
+    first: string := string$substr(s, 1, 1)
+    for t: string in subsets(string$rest(s, 2)) do
+        yield (t)
+        yield (first || t)
+    end
+end subsets
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for p: string in permutations("abc") do
+        stream$puts(po, p || " ")
+    end
+    stream$putl(po, "")
+    for t: string in subsets("xyz") do
+        stream$puts(po, "{" || t || "} ")
+    end
+    stream$putl(po, "")
+    n: int := 0
+    for p: string in permutations("abcdef") do
+        n := n + 1
+    end
+    stream$putl(po, int$unparse(n) || " permutations of six letters")
+end start_up

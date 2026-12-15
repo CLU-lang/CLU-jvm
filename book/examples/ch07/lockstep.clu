@@ -1,0 +1,44 @@
+% Comparing what two iterators yield needs an intermediate array: the
+% iterators cannot be advanced side by side.
+
+% words yields the blank-separated words of s.
+words = iter (s: string) yields (string)
+    s := s || " "
+    start: int := 1
+    for i: int in int$from_to(1, string$size(s)) do
+        if s[i] = ' ' then
+            if i > start then
+                yield (string$substr(s, start, i - start))
+            end
+            start := i + 1
+        end
+    end
+end words
+
+% same_words returns true if s1 and s2 consist of the same words in the
+% same order.
+same_words = proc (s1, s2: string) returns (bool)
+    first: array[string] := array[string]$[]
+    for w: string in words(s1) do
+        array[string]$addh(first, w)
+    end
+    i: int := 0
+    for w: string in words(s2) do
+        i := i + 1
+        if i > array[string]$size(first) cor first[i] ~= w then
+            return (false)
+        end
+    end
+    return (i = array[string]$size(first))
+end same_words
+
+bool_text = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+end bool_text
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, bool_text(same_words("one two  three", " one two three ")))
+    stream$putl(po, bool_text(same_words("one two", "one two three")))
+    stream$putl(po, bool_text(same_words("one two", "two one")))
+end start_up

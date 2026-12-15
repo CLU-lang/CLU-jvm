@@ -1,4 +1,405 @@
 \chapter{Strings, Characters and Sequences}
 \label{ch-strings}
 
-\emph{This chapter is not written yet.  It will describe every operation of \code|string|, \code|char| and \code|sequence|, with examples; taking text apart, searching and formatting.}
+Text is handled in CLU with three types: \code|char| for single characters,
+\code|string| for immutable texts, and \code|array[char]| when a text has
+to be built or changed piece by piece.  This chapter describes all
+operations of \code|char| and \code|string|, the string procedures of the
+library, and the type generator \code|sequence|, which makes immutable
+sequences of any type.  Sequences belong here because a string is, in
+effect, a sequence of characters with operations of its own.
+Chapter~\ref{ch-basics} introduced literals and escapes; this chapter
+assumes them.
+
+\section{Characters}
+\label{sec-strings-char}
+
+An object of type \code|char| is a character.  Characters are immutable,
+and each has a number, its \term{character code}; the first 128 codes are
+those of ASCII.  The Reference Manual requires at least 128 and at most 512
+characters; both implementations have 256, with the codes 0 to 255.  The
+operations of \code|char| are few:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Operation & Type & Meaning \\
+\midrule
+\code|i2c(n)| & \code|int -> char| & the character with code \code|n|; signals \code|illegal_char| \\
+\code|c2i(c)| & \code|char -> int| & the code of \code|c| \\
+\code|lt|, \code|le|, \code|ge|, \code|gt| & \code|char, char -> bool| & compare the codes \\
+\code|equal|, \code|similar| & \code|char, char -> bool| & same character \\
+\code|copy(c)| & \code|char -> char| & returns \code|c| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The comparisons can be written with the operators \code|<|,
+\code|<=|, \code|>=|, \code|>|, \code|=| and \code|~=|.  There is no
+operation to ask whether a character is a digit or a letter, and none to
+change its case in the built-in type; a program writes such tests with the
+ordering of the codes, or uses the procedures \code|upper| and
+\code|lower| of the library (Section~\ref{sec-strings-library}).  The
+following program classifies characters, shifts letters in the alphabet
+with arithmetic on their codes, and computes the value of a string of
+digits:
+
+\example{ch08/charcodes}
+
+\noindent The ROT13 code is its own inverse, so applying it twice gives
+back the original.  \code|char$i2c| signals \code|illegal_char| for codes
+outside 0 to 255.
+
+\section{Strings}
+\label{sec-strings-string}
+
+A \code|string| is an immutable sequence of characters.  Its characters are
+numbered from 1, and its \term{size} is the number of characters; the empty
+string has size 0.  Since strings are immutable, there are no operations to
+change a string; every operation that seems to change one makes a new
+string.  Two strings with the same characters are equal, whether they are
+the same object or not, and a program cannot tell the difference
+(Section~\ref{sec-objects-equal}).
+
+These are the basic operations:
+
+\begin{center}
+\begin{tabular}{lp{0.5\textwidth}}
+\toprule
+Operation & Meaning \\
+\midrule
+\code|size(s)| & the number of characters of \code|s| \\
+\code|empty(s)| & true if \code|s| has no characters \\
+\code|fetch(s, i)|, \code|s[i]| & the character at index \code|i|; signals \code|bounds| \\
+\code|c2s(c)| & the string of one character \code|c| \\
+\code|concat(s, t)|, \code{s || t} & the characters of \code|s| followed by those of \code|t| \\
+\code|append(s, c)| & \code|s| with the character \code|c| added at the end \\
+\code|substr(s, i, n)| & the \code|n| characters of \code|s| from index \code|i| on; signals \code|bounds|, \code|negative_size| \\
+\code|rest(s, i)| & the characters of \code|s| from index \code|i| to the end; signals \code|bounds| \\
+\code|indexs(t, s)| & the first index of \code|t| in \code|s|, or 0 \\
+\code|indexc(c, s)| & the first index of \code|c| in \code|s|, or 0 \\
+\code|chars(s)| & iterator: the characters of \code|s|, in order \\
+\code|lt|, \code|le|, \code|ge|, \code|gt| & lexicographic comparisons \\
+\code|equal|, \code|similar| & same characters \\
+\code|copy(s)| & returns \code|s| \\
+\code|s2ac(s)|, \code|ac2s(a)| & conversion to and from \code|array[char]| \\
+\code|s2sc(s)|, \code|sc2s(q)| & conversion to and from \code|sequence[char]| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Appendix~\ref{app-library} gives their exact definitions.  The
+program below tries the basic ones:
+
+\example{ch08/basics}
+
+\noindent The last lines show immutability at work: \code|s| is given a
+new string, and \code|t|, which referred to the old one, still does.  A
+string is a value in the same sense as an integer.
+
+\section{Indexes and their limits}
+\label{sec-strings-bounds}
+
+The operations that take an index check it.  \code|fetch| and the
+subscript \code|s[i]| need an index from 1 to the size.  \code|substr| and
+\code|rest| also accept the index just after the last character, and then
+return the empty string; this makes loops that take a string apart in
+pieces simpler, since the rest of a string after its last character is not
+an error.  \code|substr| shortens a length that reaches beyond the end and
+signals \code|negative_size| for a negative one:
+
+\example{ch08/strbounds}
+
+\noindent The rules in short: for a string of size $n$, \code|fetch|
+needs $1 \le i \le n$, \code|substr| and \code|rest| need
+$1 \le i \le n + 1$, and \code|substr| returns at most $n - i + 1$
+characters.
+
+\begin{pitfall}
+  Indexes start at 1, and the last character of \code|s| is
+  \code|s[string$size(s)]|.  Programmers used to C, Java or Python write
+  loops from 0 to \code|size - 1| out of habit; in CLU such a loop signals
+  \code|bounds| at once, at index 0.  The safest way to visit the
+  characters of a string is \code|string$chars|, which needs no indexes at
+  all.
+\end{pitfall}
+
+\section{Searching}
+\label{sec-strings-search}
+
+\code|indexs(t, s)| returns the index at which the string \code|t| first
+occurs in \code|s|, and \code|indexc(c, s)| the index of the first
+occurrence of the character \code|c|; both return 0 if there is none.  The
+argument order is the reverse of what many languages use: the string to
+find comes first.  The empty string occurs everywhere, so
+\code|indexs("", s)| is 1.
+
+There is no operation to search from a given index on, but it is easily
+written with \code|rest|, as \code|index_from| does below.  With it,
+counting occurrences and replacing them are short procedures:
+
+\example{ch08/search}
+
+\noindent Both \code|count| and \code|replace_all| continue the search
+after the end of an occurrence, so occurrences do not overlap:
+\code|"aaaaa"| contains \code|"aa"| twice, not four times.
+
+\section{Comparing}
+\label{sec-strings-compare}
+
+Strings are ordered lexicographically by the codes of their characters: the
+first position where two strings differ decides, and a string that is a
+prefix of another is smaller.  The operators \code|<|, \code|<=|,
+\code|>=| and \code|>| stand for \code|lt|, \code|le|, \code|ge| and
+\code|gt|, and \code|=| for \code|equal|:
+
+\example{ch08/compare}
+
+\noindent Since all capital letters have smaller codes than all small
+letters, \code|"Zebra"| comes before \code|"apple"|; and since strings are
+not numbers, \code|"10"| comes before \code|"9"|.  To compare without
+regard to case, compare the strings converted to one case, here with the
+library procedure \code|slower|.  For strings, \code|similar| and
+\code|equal| are the same, and \code|copy| returns its argument: there is
+nothing to copy in an immutable object.
+
+\section{Building strings}
+\label{sec-strings-building}
+
+Because strings are immutable, \code{s := s || t} creates a new string and
+copies all of \code|s| into it.  A loop that builds a long string one piece
+at a time therefore copies the beginning of the string again and again,
+and its running time grows with the square of the length.  For short
+strings this does not matter.  For long ones, the characters are better
+collected in an \code|array[char]|, which grows in place, and converted
+once with \code|string$ac2s|:
+
+\example{ch08/build}
+
+\noindent \code|array[char]$predict(1, n)| creates an empty array that
+expects to grow to \code|n| elements (Chapter~\ref{ch-arrays}).  The last
+lines show that \code|string$s2ac| returns a new array: changing it does not
+change the string.  This is also the way to ``change'' a single character
+of a string: convert it, change the array, and convert back, as the ROT13
+procedure above does.
+
+\begin{pitfall}
+  The quadratic cost of concatenation in a loop is easy to overlook,
+  because the loop looks linear.  Building a string of 5000 characters by
+  \code|append| copies about 12.5 million characters; a string of 200\,000
+  characters built that way would copy 20 billion.  If a loop concatenates
+  an unknown number of pieces, use an \code|array[char]|, or an
+  \code|array[string]| of pieces joined at the end.
+\end{pitfall}
+
+\begin{comparison}
+  Java, C\#, Python and JavaScript also have immutable strings, and the
+  same advice: \texttt{StringBuilder} in Java and C\#,
+  \texttt{"".join(parts)} in Python.  CLU's \code|array[char]| plays the
+  role of the string builder.  Unlike most of these languages, CLU numbers
+  characters from 1, as do Fortran, Pascal, Lua and Julia; and since
+  \code|char| is a byte-sized character, there is no distinction between
+  characters and code points as in Java's UTF-16 strings.
+\end{comparison}
+
+\section{Splitting and joining}
+\label{sec-strings-split}
+
+Splitting a string into fields is a loop over the indexes that remembers
+where the current field started.  The procedure \code|split| below keeps
+empty fields, so that \code|"a,,b,"| has four fields, which is what most
+data formats need; \code|join| does the reverse.  The library offers two
+ready-made procedures: \code|split_line(s, sep, quote)| splits at a
+separator character, which can be protected by a quote character, and
+\code|parse_line(s)| splits at blanks, tabs and commas and drops empty
+fields.
+
+\example{ch08/split}
+
+\noindent Note that \code|split_line| does not remove the quote
+character: the second field is \code|Smith\; John|, with the backslash.
+A program that uses quoting must remove the quote characters itself.
+
+\section{String procedures of the library}
+\label{sec-strings-library}
+
+The PCLU library, which clu-jvm includes, contains a number of procedures
+for strings.  They are ordinary procedures, not operations of
+\code|string|, and are called by their names alone:
+
+\begin{center}
+\begin{tabular}{lp{0.55\textwidth}}
+\toprule
+Procedure & Meaning \\
+\midrule
+\code|padl(s, w)|, \code|padr(s, w)| & \code|s| padded with blanks on the left or right to width \code|w| \\
+\code|padlc(s, w, c)|, \code|padrc(s, w, c)| & the same with the character \code|c| \\
+\code|upper(c)|, \code|lower(c)| & a letter converted to capital or small \\
+\code|supper(s)|, \code|slower(s)| & a string converted to capitals or small letters \\
+\code|upper_case(s)|, \code|lower_case(s)| & the same as \code|supper| and \code|slower| \\
+\code|capitalize(s)| & the first character capital, the others small \\
+\code|trim_head(s)|, \code|trim_tail(s)| & \code|s| without leading or trailing blanks and tabs \\
+\code|trim_both(s)| & \code|s| without leading and trailing blanks and tabs \\
+\code|remblank(s)| & \code|s| without leading blanks \\
+\code|unify_spacing(s)| & runs of blanks and tabs made single blanks, ends trimmed \\
+\code|string_lindexs(t, s)| & the index of the last occurrence of \code|t| in \code|s| \\
+\code|verify(s, cs)| & true if \code|s| has a character that is not in \code|cs| \\
+\code|split_line(s, sep, q)| & the fields of \code|s| (see above) \\
+\code|parse_line(s)| & the words of \code|s| (see above) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\example{ch08/library}
+
+\begin{pitfall}
+  Three of these procedures do not quite do what their names suggest.
+  \code|padl| and \code|padr| never shorten a string: \code|padl("toolong", 3)|
+  is \code|"toolong"|.  \code|string_lindexs| returns the size of \code|s|
+  plus 1, not 0, when \code|t| does not occur, as the last line of the
+  output shows.  And \code|verify(s, cs)| returns \emph{true} if \code|s|
+  contains a character that is \emph{not} in \code|cs|, that is, if the
+  verification fails.
+\end{pitfall}
+
+\section{Sequences}
+\label{sec-strings-sequences}
+
+The type generator \code|sequence| makes, for every type \code|T|, the type
+\code|sequence[T]| of immutable sequences of objects of type \code|T|.  A
+sequence is to an array what a string is to an \code|array[char]|: it
+cannot change, and its elements are numbered from 1.  Like a string, a
+sequence is created by a constructor or by operations that return new
+sequences.  The constructor lists the elements in brackets after the type:
+
+\begin{lstlisting}[language=CLU]
+sequence[int]$[3, 1, 4]      % three elements
+sequence[string]$[]          % the empty sequence
+\end{lstlisting}
+
+\noindent The operations of \code|sequence[T]| mirror those of
+\code|array[T]|, except that every operation that would change an array
+returns a new sequence instead:
+
+\begin{center}
+\begin{tabular}{lp{0.5\textwidth}}
+\toprule
+Operation & Meaning \\
+\midrule
+\code|new()| & the empty sequence \\
+\code|e2s(x)| & the sequence of one element \code|x| \\
+\code|fill(n, x)| & \code|n| elements, all \code|x|; signals \code|negative_size| \\
+\code|fill_copy(n, x)| & \code|n| copies of \code|x|; signals \code|negative_size| \\
+\code|size(q)|, \code|empty(q)| & the number of elements; true if none \\
+\code|fetch(q, i)|, \code|q[i]| & the element at index \code|i|; signals \code|bounds| \\
+\code|bottom(q)|, \code|top(q)| & the first and the last element; signal \code|bounds| \\
+\code|replace(q, i, x)| & \code|q| with element \code|i| replaced by \code|x|; signals \code|bounds| \\
+\code|addh(q, x)|, \code|addl(q, x)| & \code|q| with \code|x| added at the end or the start \\
+\code|remh(q)|, \code|reml(q)| & \code|q| without its last or first element; signal \code|bounds| \\
+\code|subseq(q, i, n)| & like \code|string$substr| \\
+\code|concat(q, r)|, \code{q || r} & the elements of \code|q| followed by those of \code|r| \\
+\code|a2s(a)|, \code|s2a(q)| & conversion from and to \code|array[T]| \\
+\code|elements(q)|, \code|indexes(q)| & iterators: the elements; the indexes 1 to size \\
+\code|equal|, \code|similar| & element-wise \code|equal| or \code|similar| of \code|T| \\
+\code|copy(q)| & a sequence of copies of the elements \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\example{ch08/sequences}
+
+\noindent \code|s2a| creates a new array with low bound 1, and changing it
+leaves the sequence alone; \code|a2s| creates a new sequence from the
+current elements of an array.  Two sequences are equal if they have the
+same size and their elements are equal according to \code|T$equal|.  This
+requires that \code|T| has an \code|equal| operation; Chapter~\ref{ch-parameterized}
+explains how such requirements are stated.
+
+Because a sequence is immutable, it has no \code|store| operation, and an
+assignment to an element does not compile:
+
+\example{ch08/seqstore}
+
+\begin{pitfall}
+  The operations \code|addh|, \code|replace| and the others return a
+  \emph{new} sequence and leave their argument unchanged.  The statement
+  \code|sequence[int]$addh(q, 9)| alone does nothing useful; it must be
+  \code|q := sequence[int]$addh(q, 9)|.  And since each of these
+  operations copies the whole sequence, a loop that grows a sequence one
+  element at a time is quadratic, like a loop that grows a string.  Build
+  long sequences in an array and convert them once with \code|a2s|.
+\end{pitfall}
+
+\noindent An immutable sequence is the right type where a series of
+objects is computed once and then only read, for example the result of a
+procedure, or a table of constants.  Such a sequence can be shared freely,
+since nobody can change it.  An array is the right type where elements are
+added and removed over time.
+
+The elements of a sequence can themselves be mutable.  A
+\code|sequence[array[int]]| cannot change which arrays it contains, but the
+arrays can change; this is the difference between \code|equal|, which
+for a sequence compares the elements with \code|equal|, and the deeper
+\code|similar| (Section~\ref{sec-objects-equal}).
+
+\begin{comparison}
+  CLU's sequences correspond to the immutable lists of other languages:
+  Java's \texttt{List.of}, C\#'s \texttt{ImmutableArray}, Python's tuples,
+  Kotlin's \texttt{List}.  Functional languages such as Clojure, Scala and
+  Haskell go further with \emph{persistent} data structures, whose
+  ``modifying'' operations share most of their structure with the original
+  and so need not copy it.  CLU's sequences copy; they were designed for
+  safety, not for being built step by step.
+\end{comparison}
+
+\section{Strings, sequences and arrays of characters}
+\label{sec-strings-conversions}
+
+A text can be held in three types, and \code|string| has operations to
+convert between them:
+
+\begin{itemize}
+\item \code|string| is immutable and has the text operations of this
+  chapter; it is the type for text that is passed around and stored.
+\item \code|sequence[char]| (\code|s2sc|, \code|sc2s|) is also immutable,
+  but has the general sequence operations instead.  It is rarely needed.
+\item \code|array[char]| (\code|s2ac|, \code|ac2s|) is mutable; it is the
+  type for building and editing text.  \code|ac2s| takes the characters in
+  order from the low bound of the array to the high bound, whatever the low
+  bound is.
+\end{itemize}
+
+\noindent Each conversion copies the characters, so the result never shares
+state with the argument.
+
+\section{A larger example}
+\label{sec-strings-example}
+
+The program below fills a paragraph: it breaks a text into lines of at
+most 40 characters, once ragged and once justified, so that each line but
+the last ends exactly at the right margin.  It uses an iterator for the
+words, an array to collect the words of a line, a sequence for the
+finished lines, and the library procedures \code|padl|, \code|padr| and
+\code|padrc|.
+
+\example{ch08/justify}
+
+\noindent A few details deserve a comment:
+
+\begin{itemize}
+\item \code|fill| collects the words of the current line in an
+  \code|array[string]| and keeps the length of the line so far in
+  \code|used|.  When the next word does not fit, the line is finished and
+  added to the result.  A word longer than the width gets a line of its
+  own, since \code|used| is 0 when it arrives.
+\item \code|justify| distributes \code|width - letters| blanks over
+  \code|n - 1| gaps.  Each gap gets the quotient, and the first gaps one
+  more until the remainder is used up; the integer division \code|/| and
+  the remainder \code|//| of Section~\ref{sec-basics-int} do exactly this.
+\item The result of \code|fill| is a \code|sequence[string]|, built with
+  \code|addh| and assignment.  For a paragraph this is fine; for a whole
+  book, an array would be better, as explained above.
+\item The procedures \code|join| and \code|fill| are written in the order
+  that reads best: in CLU, a procedure can be used before its definition
+  in the same file.
+\end{itemize}

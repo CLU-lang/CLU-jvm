@@ -1,0 +1,51 @@
+% Searching in strings.
+
+% index_from returns the least index >= start at which pat occurs in s, or 0.
+index_from = proc (pat, s: string, start: int) returns (int)
+    i: int := string$indexs(pat, string$rest(s, start))
+    if i = 0 then
+        return (0)
+    end
+    return (start + i - 1)
+end index_from
+
+% count counts the non-overlapping occurrences of pat (not empty) in s.
+count = proc (pat, s: string) returns (int)
+    n: int := 0
+    i: int := index_from(pat, s, 1)
+    while i > 0 do
+        n := n + 1
+        i := index_from(pat, s, i + string$size(pat))
+    end
+    return (n)
+end count
+
+% replace_all replaces each non-overlapping occurrence of old (not empty)
+% in s by new.
+replace_all = proc (s, old, new: string) returns (string)
+    result: string := ""
+    start: int := 1
+    while true do
+        i: int := index_from(old, s, start)
+        if i = 0 then
+            break
+        end
+        result := result || string$substr(s, start, i - start) || new
+        start := i + string$size(old)
+    end
+    return (result || string$rest(s, start))
+end replace_all
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    s: string := "the cat sat on the mat"
+    stream$putl(po, int$unparse(string$indexs("at", s)))
+    stream$putl(po, int$unparse(string$indexs("dog", s)))
+    stream$putl(po, int$unparse(string$indexs("", s)))
+    stream$putl(po, int$unparse(string$indexc('s', s)))
+    stream$putl(po, int$unparse(index_from("at", s, 7)))
+    stream$putl(po, int$unparse(count("at", s)) || " times \"at\"")
+    stream$putl(po, int$unparse(count("aa", "aaaaa")) || " times \"aa\"")
+    stream$putl(po, replace_all(s, "at", "og"))
+    stream$putl(po, replace_all("a-b-c", "-", " - "))
+end start_up

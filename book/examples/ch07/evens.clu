@@ -1,0 +1,33 @@
+% Two small iterators and the for statements that use them.
+
+% evens yields the even numbers from lo to hi, in increasing order.
+evens = iter (lo, hi: int) yields (int)
+    if lo // 2 = 1 then
+        lo := lo + 1
+    end
+    while lo <= hi do
+        yield (lo)
+        lo := lo + 2
+    end
+end evens
+
+% countdown yields n, n - 1, ..., 1.
+countdown = iter (n: int) yields (int)
+    for i: int in int$from_to_by(n, 1, -1) do
+        yield (i)
+    end
+end countdown
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    line: string := ""
+    for e: int in evens(3, 15) do
+        line := line || " " || int$unparse(e)
+    end
+    stream$putl(po, "evens:" || line)
+    line := ""
+    for i: int in countdown(5) do
+        line := line || " " || int$unparse(i)
+    end
+    stream$putl(po, "countdown:" || line || " liftoff")
+end start_up

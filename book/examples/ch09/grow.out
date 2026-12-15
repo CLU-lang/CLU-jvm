@@ -1,0 +1,9 @@
+start: [5]=1 [6]=2 [7]=3 [8]=4
+remh: [5]=1 [6]=2 [7]=3
+addl(0): [4]=0 [5]=1 [6]=2 [7]=3
+addh(9): [4]=0 [5]=1 [6]=2 [7]=3 [8]=9
+reml returned 0: [5]=1 [6]=2 [7]=3 [8]=9
+set_low(1): [1]=1 [2]=2 [3]=3 [4]=9
+trim(2, 2): [2]=2 [3]=3
+remh of an empty array: bounds
+b[1] := 5 on an empty array: bounds

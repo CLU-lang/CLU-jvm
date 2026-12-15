@@ -1,0 +1,15 @@
+|               ITERATORS                |
++----------------------------------------+
+|An iterator computes a sequence of      |
+|items, one item at a time, where an item|
+|is a group of zero or more objects. The |
+|user of the iterator is not concerned   |
+|with how the items are produced, but    |
+|simply uses them as they are produced.  |
++----------------------------------------+
+|An   iterator  computes  a  sequence  of|
+|items, one item at a time, where an item|
+|is  a group of zero or more objects. The|
+|user  of  the  iterator is not concerned|
+|with  how  the  items  are produced, but|
+|simply uses them as they are produced.  |

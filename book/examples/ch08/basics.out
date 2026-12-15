@@ -1,0 +1,10 @@
+size: 11
+first and last: an
+substr(s, 3, 4): stra
+substr(s, 8, 100): tion
+rest(s, 9): ion
+rest(s, 12): []
+append: cluster
+concat: data type, or with ||
+"" is empty, " " is not
+xbstraction abstraction

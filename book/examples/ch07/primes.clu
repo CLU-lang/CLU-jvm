@@ -1,0 +1,57 @@
+% Iterators that use other iterators.
+
+% is_prime returns true if n is a prime number.
+is_prime = proc (n: int) returns (bool)
+    if n < 2 then
+        return (false)
+    end
+    d: int := 2
+    while d * d <= n do
+        if n // d = 0 then
+            return (false)
+        end
+        d := d + 1
+    end
+    return (true)
+end is_prime
+
+% primes yields the prime numbers from 2 to n.
+primes = iter (n: int) yields (int)
+    for i: int in int$from_to(2, n) do
+        if is_prime(i) then
+            yield (i)
+        end
+    end
+end primes
+
+% factors yields the prime factors of n (n >= 1), smallest first, each as
+% often as it divides n.
+factors = iter (n: int) yields (int)
+    for p: int in primes(n) do
+        if p * p > n then
+            break
+        end
+        while n // p = 0 do
+            yield (p)
+            n := n / p
+        end
+    end
+    if n > 1 then
+        yield (n)
+    end
+end factors
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for p: int in primes(30) do
+        stream$puts(po, int$unparse(p) || " ")
+    end
+    stream$putl(po, "")
+    for n: int in array[int]$elements(array[int]$[12, 97, 360, 1001, 65536]) do
+        line: string := int$unparse(n) || " ="
+        for f: int in factors(n) do
+            line := line || " " || int$unparse(f)
+        end
+        stream$putl(po, line)
+    end
+end start_up

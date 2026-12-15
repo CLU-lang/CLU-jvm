@@ -1,0 +1,76 @@
+% The eight queens problem, solved with a recursive iterator.
+%
+% A placement is an array[int] with low bound 1: element i is the column
+% of the queen in row i.
+
+placement = array[int]
+
+% safe returns true if a queen in the next row, in column col, is not
+% attacked by the queens already placed in p.
+safe = proc (p: placement, col: int) returns (bool)
+    row: int := placement$size(p) + 1
+    for r: int in placement$indexes(p) do
+        c: int := p[r]
+        if c = col cor int$abs(c - col) = row - r then
+            return (false)
+        end
+    end
+    return (true)
+end safe
+
+% solutions yields every way to complete p to a placement of n queens.
+% It changes p while it runs, and leaves it as it found it; the caller
+% must not change p and must copy a solution it wants to keep.
+solutions = iter (p: placement, n: int) yields (placement)
+    if placement$size(p) = n then
+        yield (p)
+        return
+    end
+    for col: int in int$from_to(1, n) do
+        if safe(p, col) then
+            placement$addh(p, col)
+            for s: placement in solutions(p, n) do
+                yield (s)
+            end
+            placement$remh(p)
+        end
+    end
+end solutions
+
+% print_board writes a placement as a board.
+print_board = proc (po: stream, p: placement)
+    n: int := placement$size(p)
+    for r: int in placement$indexes(p) do
+        line: string := ""
+        for c: int in int$from_to(1, n) do
+            if p[r] = c then
+                line := line || " Q"
+            else
+                line := line || " ."
+            end
+        end
+        stream$putl(po, line)
+    end
+end print_board
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    first: placement := placement$[]
+    for s: placement in solutions(placement$[], 8) do
+        first := placement$copy(s)
+        break
+    end
+    stream$putl(po, "The first solution for 8 queens:")
+    print_board(po, first)
+    stream$putl(po, "")
+    stream$putl(po, " n  solutions")
+    for n: int in int$from_to(1, 9) do
+        count: int := 0
+        for s: placement in solutions(placement$[], n) do
+            count := count + 1
+        end
+        stream$putright(po, int$unparse(n), 2)
+        stream$putright(po, int$unparse(count), 11)
+        stream$putl(po, "")
+    end
+end start_up

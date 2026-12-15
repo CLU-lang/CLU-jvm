@@ -1,0 +1,31 @@
+% Creating arrays and looking at their state.
+
+ai = array[int]
+
+show = proc (po: stream, name: string, a: ai)
+    stream$puts(po, name || ": low " || int$unparse(ai$low(a)) || ", high "
+                      || int$unparse(ai$high(a)) || ", size "
+                      || int$unparse(ai$size(a)) || ", elements")
+    for x: int in ai$elements(a) do
+        stream$puts(po, " " || int$unparse(x))
+    end
+    stream$putl(po, "")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    show(po, "ai$[1, 2, 3]", ai$[1, 2, 3])
+    show(po, "ai$[5: 1, 2, 3, 4]", ai$[5: 1, 2, 3, 4])
+    show(po, "ai$[-1: 7, 8]", ai$[-1: 7, 8])
+    show(po, "ai$[]", ai$[])
+    show(po, "ai$new()", ai$new())
+    show(po, "ai$create(10)", ai$create(10))
+    show(po, "ai$predict(1, 1000)", ai$predict(1, 1000))
+    show(po, "ai$fill(0, 4, 9)", ai$fill(0, 4, 9))
+    a: ai := ai$[5: 1, 2, 3, 4]
+    stream$putl(po, "a[5] = " || int$unparse(a[5]) || ", bottom "
+                      || int$unparse(ai$bottom(a)) || ", top "
+                      || int$unparse(ai$top(a)))
+    a[6] := 20
+    show(po, "after a[6] := 20", a)
+end start_up

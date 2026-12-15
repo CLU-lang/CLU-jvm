@@ -1,0 +1,6 @@
+a[1] = 100
+a = b: true, a = c: false
+similar(a, c): true
+similar1(a, c): true
+similar(x, y): true, similar1(x, y): false
+after x[1][1] := 99: shallow[1][1] = 99, deep[1][1] = 1

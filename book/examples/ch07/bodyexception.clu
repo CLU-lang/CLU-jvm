@@ -1,0 +1,21 @@
+% An exception signaled in the body of a for loop goes to the handlers of
+% the for statement, never to the handlers inside the iterator.
+
+gen = iter () yields (int)
+    po: stream := stream$primary_output()
+    yield (1)
+        except when bounds:
+                   stream$putl(po, "caught in the iterator")
+               end
+    stream$putl(po, "the iterator continues")
+end gen
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: array[int] := array[int]$[]
+    for i: int in gen() do
+        stream$putl(po, int$unparse(a[i]))      % a is empty: bounds
+    end except when bounds:
+                   stream$putl(po, "caught at the for statement")
+               end
+end start_up

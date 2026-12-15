@@ -1,0 +1,42 @@
+% Iterators with several results and with none.
+
+% numbered yields each character of s together with its index.
+numbered = iter (s: string) yields (int, char)
+    i: int := 0
+    for c: char in string$chars(s) do
+        i := i + 1
+        yield (i, c)
+    end
+end numbered
+
+% divisor_pairs yields all pairs (d, n / d) with d <= n / d.
+divisor_pairs = iter (n: int) yields (int, int)
+    d: int := 1
+    while d * d <= n do
+        if n // d = 0 then
+            yield (d, n / d)
+        end
+        d := d + 1
+    end
+end divisor_pairs
+
+% times yields nothing, n times.
+times = iter (n: int)
+    for i: int in int$from_to(1, n) do
+        yield
+    end
+end times
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for i: int, c: char in numbered("CLU") do
+        stream$putl(po, int$unparse(i) || ": " || string$c2s(c))
+    end
+    for a, b: int in divisor_pairs(36) do
+        stream$putl(po, "36 = " || int$unparse(a) || " * " || int$unparse(b))
+    end
+    for in times(3) do
+        stream$puts(po, "tick ")
+    end
+    stream$putl(po, "")
+end start_up

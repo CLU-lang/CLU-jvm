@@ -1,0 +1,6 @@
+3,14,15 sums to 32
+2,7,x1,8: 'x1' is not a number
+a[1] = 10
+a[2] = 20
+a[3] = 30
+stopped by bounds

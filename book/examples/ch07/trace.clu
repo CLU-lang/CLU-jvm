@@ -1,0 +1,28 @@
+% Shows how control passes between an iterator and the body of a for loop.
+
+upto = iter (n: int) yields (int)
+    po: stream := stream$primary_output()
+    stream$putl(po, "  upto: start")
+    for i: int in int$from_to(1, n) do
+        stream$putl(po, "  upto: yield " || int$unparse(i))
+        yield (i)
+        stream$putl(po, "  upto: back after " || int$unparse(i))
+    end
+    stream$putl(po, "  upto: done")
+end upto
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "loop to the end:")
+    for i: int in upto(2) do
+        stream$putl(po, "body: " || int$unparse(i))
+    end
+    stream$putl(po, "loop with break:")
+    for i: int in upto(5) do
+        stream$putl(po, "body: " || int$unparse(i))
+        if i = 2 then
+            break
+        end
+    end
+    stream$putl(po, "after the loops")
+end start_up

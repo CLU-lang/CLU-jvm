@@ -1,4 +1,380 @@
 \chapter{Iterators}
 \label{ch-iterators}
 
-\emph{This chapter is not written yet.  It will describe \code|iter| and \code|yield|; the built-in iterators; iterators with exceptions; nested loops over iterators; iterators as parameters.}
+Chapter~\ref{ch-statements} used the built-in iterators in \code|for|
+statements: \code|int$from_to| for counting, \code|array[T]$elements| for
+the elements of an array, \code|string$chars| for the characters of a
+string.  This chapter shows how to write iterators of one's own.  An
+iterator is a module like a procedure, but instead of returning one result
+it \emph{yields} a series of results, one at a time, and a \code|for|
+statement runs its body once for each of them.
+
+Iterators are one of the inventions of CLU.  They let a program loop over
+the elements of a collection, or over any series of values that a
+computation produces, without knowing how the collection is stored or how
+the values are computed, and without building an intermediate array of all
+the values first.  Today the same idea is known as a \emph{generator} in
+Python and JavaScript, as \texttt{yield return} in C\#, and as a
+\emph{sequence} in Kotlin; CLU had it in 1975.
+
+\section{Why iterators}
+\label{sec-iterators-why}
+
+Many types are collections: arrays, sets, tables, trees, the lines of a
+file.  A program that uses a collection usually wants to do something with
+each element.  For an array the elements are easy to reach through
+indexes, and for a linked list one can follow the links; but a type that
+hides its representation, as the types of Chapter~\ref{ch-clusters} do,
+must offer some operation that hands out its elements.
+
+Liskov describes the alternatives the designers of CLU considered
+\cite{liskov-history}.  A procedure could return an array of all the
+elements, but that is expensive if the collection is large and the loop
+needs only a few of them.  The Alphard language, developed at the same time
+at Carnegie Mellon, had \emph{generators}: a group of operations to start a
+traversal, to get the next element and to ask whether there are more.  The
+CLU group found generators too complicated.  Russ Atkinson designed CLU's
+iterators in 1975, after a visit to the Alphard group: a single operation
+that yields the elements one at a time.
+
+\section{Writing an iterator}
+\label{sec-iterators-writing}
+
+An iterator looks like a procedure.  It is introduced by \code|iter|
+instead of \code|proc|, and it has a \code|yields| clause instead of a
+\code|returns| clause:
+
+\begin{lstlisting}[language=CLU]
+name = iter (arguments) yields (T1, T2, ...) signals (...)
+    body
+end name
+\end{lstlisting}
+
+\noindent The \code|yields| clause gives the number and the types of the
+objects that the iterator produces at each step; together these objects are
+called an \term{item}.  The body produces an item with the \term{yield}
+statement:
+
+\begin{lstlisting}[language=CLU]
+yield (e1, e2, ...)
+\end{lstlisting}
+
+\noindent An iterator ends when its body ends, or when it executes
+\code|return|, which in an iterator has no results.  It can also signal an
+exception, like a procedure.
+
+Here are two small iterators.  \code|evens| yields the even numbers in a
+range; \code|countdown| yields the numbers from \code|n| down to 1, using
+the built-in iterator \code|int$from_to_by| inside:
+
+\example{ch07/evens}
+
+\noindent The arguments of an iterator are local variables of its body,
+exactly as for a procedure; \code|evens| uses its argument \code|lo| as the
+running number.  The caller's variables are not affected
+(Section~\ref{sec-objects-sharing}).
+
+An iterator can be invoked only in the heading of a \code|for| statement.
+It is not possible to call it like a procedure, to keep it half-finished in
+a variable, or to ask it for its next item; Section~\ref{sec-iterators-limits}
+returns to this restriction.
+
+\section{Several results, or none}
+\label{sec-iterators-results}
+
+An item can consist of several objects.  The \code|for| statement then has
+one variable for each of them, in the order of the \code|yields| clause.
+An iterator that yields nothing at all omits the \code|yields| clause; its
+\code|yield| statements have no parentheses, and the \code|for| statement
+that uses it has no variables:
+
+\example{ch07/results}
+
+\noindent \code|numbered| yields each character of a string with its
+index, the way \texttt{enumerate} does in Python.  \code|divisor_pairs|
+declares both loop variables with one type, as in \code|a, b: int|.  And
+\code|times| merely counts: \code|for in times(3) do| runs its body three
+times.
+
+The variables of a \code|for| statement can also be variables declared
+before the loop; Section~\ref{sec-statements-for} described both forms.
+
+\section{How a for loop runs an iterator}
+\label{sec-iterators-control}
+
+When a \code|for| statement starts, it invokes the iterator with its
+arguments.  The iterator runs until it reaches a \code|yield|.  Then the
+yielded objects are assigned to the loop variables and the loop body runs.
+When the body is finished, control goes back into the iterator, just after
+the \code|yield|, and the iterator continues where it left off, with all
+its local variables as they were.  When the iterator ends, the \code|for|
+statement ends.
+
+The iterator and the loop body thus take turns, like two coroutines.  The
+following program makes this visible: the iterator \code|upto| reports what
+it does, and the body reports the items it receives.
+
+\example{ch07/trace}
+
+\noindent The second loop shows what happens when the body leaves the loop
+early.  The \code|break| ends the loop \emph{and} the iterator: the iterator
+never comes back from its second \code|yield|, so it prints neither
+``back after 2'' nor ``done''.  The same holds when the body leaves the loop
+with \code|return|, with \code|exit| or with an exception.  An iterator
+should therefore not rely on running to its end, for instance to restore
+something it changed; the iterator \code|solutions| in
+Section~\ref{sec-iterators-example} has to keep this in mind.
+
+The restriction that an iterator can only be used by a \code|for|
+statement is what makes this cheap.  Since the loop body always finishes
+before the iterator continues, a \code|yield| can be implemented as an
+ordinary call of the loop body, and both can share one stack.  Liskov names
+this as the reason for the restriction: CLU accepted less expressive power
+in return for a simple and efficient implementation \cite{liskov-history}.
+An iterator is hardly more expensive than the loop it replaces.
+
+\begin{comparison}
+  Python's generators, C\#'s \texttt{yield return} and JavaScript's
+  \texttt{function*} look like CLU's iterators and solve the same problem,
+  but they are \emph{objects}: calling a generator function returns a
+  generator, which the program can keep, pass around and advance one step
+  at a time with \texttt{next}.  To make this possible, each generator
+  keeps its own frame on the heap.  A CLU iterator has no such object; it
+  exists only while its \code|for| loop runs.
+
+  Java has no \texttt{yield}.  A Java collection hands out an
+  \texttt{Iterator} object with the methods \texttt{hasNext} and
+  \texttt{next}, which is the design of the Alphard generators that CLU
+  rejected, and a programmer who wants to write such an iterator must turn
+  the loop that produces the elements inside out into a state machine.
+
+  CLU's model, where the producer calls the loop body for each element, is
+  called \emph{internal iteration}.  It is the model of Ruby's blocks
+  (\texttt{each} with a block), of Smalltalk's \texttt{do:}, and of Java's
+  \texttt{Iterable.forEach}; Rust offers both models
+  (\texttt{for\_each} and \texttt{next}).
+\end{comparison}
+
+\section{Iterators that use iterators}
+\label{sec-iterators-nesting}
+
+The body of an iterator can contain any statements, including \code|for|
+loops over other iterators, and its \code|yield| statements can stand
+anywhere in it, also inside such loops.  The iterator \code|words| yields
+the words of a string; it walks through the string with a counting loop and
+yields a word whenever a word ends:
+
+\example{ch07/words}
+
+\noindent The final \code|if| statement after the loop is needed for a word
+that reaches the end of the string, since no blank follows it.
+
+Iterators can be stacked.  Here \code|primes| yields the prime numbers up
+to \code|n| by filtering the numbers of \code|int$from_to|, and
+\code|factors| uses \code|primes| to yield the prime factors of a number:
+
+\example{ch07/primes}
+
+\noindent \code|factors| leaves its loop over \code|primes| with
+\code|break| as soon as the remaining number has no more small factors;
+as described above, this ends the iterator \code|primes| as well.  The
+main program loops over an array constructor, \code|array[int]$[12, 97, ...]|,
+which Chapter~\ref{ch-arrays} describes.
+
+\section{Iterators and exceptions}
+\label{sec-iterators-exceptions}
+
+An iterator can signal exceptions, which it lists in its \code|signals|
+clause like a procedure.  An exception ends the iterator, and with it the
+\code|for| statement that uses it; the exception is raised by the \code|for|
+statement and can be handled there.  The \code|except| clause of a
+\code|for| statement follows its \code|end|:
+
+\begin{lstlisting}[language=CLU]
+for x: int in numbers(s) do
+    ...
+end except when bad_number (item: string): ...
+       end
+\end{lstlisting}
+
+\noindent In this example, \code|numbers| yields the integers of a
+comma-separated list and signals \code|bad_number| if an item is not an
+integer.  The procedure \code|sum| passes the exception on with
+\code|resignal|; the main program handles it for each string.  The second
+part of the main program shows the other direction: an exception raised in
+the loop body, here \code|bounds| from an array index, also ends both the
+body and the iterator, and goes to the handlers of the \code|for|
+statement.
+
+\example{ch07/itersignal}
+
+\noindent The items that \code|numbers| had already yielded were processed
+before the exception occurred: \code|sum| had added 2 and 7 when the
+iterator signaled.  An iterator that signals cannot take back what it has
+yielded, and a loop that needs all or nothing must collect the items first
+and process them afterwards.
+
+\begin{pitfall}
+  An exception raised in the body of a \code|for| loop never reaches the
+  handlers inside the iterator, even though the iterator is, in a sense,
+  still running at its \code|yield| when the body runs.  The \code|yield|
+  statement below has a handler for \code|bounds|, and the loop body raises
+  \code|bounds|; the handler of the \code|for| statement catches it, and the
+  iterator does not continue:
+
+  \example{ch07/bodyexception}
+
+  \noindent This is what one wants: the iterator does not know what the
+  loop body does, and the body's exceptions belong to the code around the
+  loop.  But it means that an iterator cannot clean up after a body that
+  fails, just as it cannot clean up after a \code|break|.
+\end{pitfall}
+
+\section{Recursive iterators}
+\label{sec-iterators-recursion}
+
+An iterator can use itself.  A recursive iterator is the natural way to
+generate combinatorial objects: the permutations of a string are, for each
+character, that character followed by each permutation of the others; and
+the subsets of a string are the subsets of its tail, each once without and
+once with the first character.
+
+\example{ch07/recursive}
+
+\noindent For each item, a recursive iterator passes it up through every
+level of the recursion: each \code|yield| of the innermost invocation is
+handed on by a \code|yield| in each invocation above it.  The cost is
+proportional to the depth of the recursion, which is usually small.  The
+last loop shows that the items can also simply be counted; at no time does
+the program hold all 720 permutations in memory.
+
+\section{Iterators as arguments}
+\label{sec-iterators-args}
+
+Iterators are objects, like procedures, and have types.  The type of an
+iterator is written with \code|itertype|, which has the same form as
+\code|proctype| (Section~\ref{sec-procedures-objects}) with a \code|yields|
+clause in place of the \code|returns| clause.  An iterator can be passed as
+an argument and invoked in a \code|for| statement of the receiving
+procedure:
+
+\example{ch07/iterarg}
+
+\noindent \code|sum_of| receives an iterator of type
+\code|itertype (int, int) yields (int)|, for which the built-in
+\code|int$from_to| and the user-defined \code|squares| both qualify.  An
+equate gives the type a short name.  As with procedure types, the
+\code|signals| clause is part of the type: \code|int$from_to| signals
+nothing, so it matches a type without a \code|signals| clause.
+
+Passing an iterator is less common than passing a procedure, because the
+receiving procedure must also supply the iterator's arguments, here
+\code|lo| and \code|hi|.  Since CLU has no closures, an iterator cannot
+carry its arguments with it (Section~\ref{sec-intro-missing}).  In practice
+a procedure that wants to process ``some series of values'' usually takes
+an array or a sequence (Chapter~\ref{ch-strings}), or is itself written as
+an iterator.
+
+\section{What iterators cannot do}
+\label{sec-iterators-limits}
+
+The price of the efficient implementation is that iterators can only be
+\emph{nested}: an inner \code|for| loop runs to completion, or is ended,
+before the outer one continues.  Two iterators cannot be advanced side by
+side.  Liskov gives the classic example: an iterator cannot be used to find
+out whether two lists have the same elements, since this requires going
+through both lists in step \cite{liskov-history}.
+
+The way out is to let one of the iterators fill an array and to walk
+through the array with indexes while the other iterator runs:
+
+\example{ch07/lockstep}
+
+\begin{pitfall}
+  Do not try to work around the restriction by keeping state between two
+  \code|for| loops over the same iterator.  Each \code|for| statement
+  invokes the iterator anew, and it starts from the beginning; there is no
+  way to resume an iterator that a \code|break| has ended.  If a loop must
+  stop and later continue, the state of the traversal must be kept in
+  ordinary variables, for example an index into an array.
+\end{pitfall}
+
+\begin{comparison}
+  Comparing two sequences element by element is easy with external
+  iterators: Python's \texttt{zip}, Java's two \texttt{Iterator} objects, or
+  Rust's \texttt{Iterator::eq}.  With internal iteration only, as in CLU,
+  one needs an intermediate collection or a different design.
+\end{comparison}
+
+\section{Iterators and changes to their arguments}
+\label{sec-iterators-changes}
+
+The objects passed to an iterator are shared with the loop body.  If the
+iterator traverses a mutable object, such as an array, and the loop body
+changes that object, the iterator sees the change.  The Reference Manual
+recommends as a general principle that an iterator should not modify its
+arguments, and that a loop body should not modify the arguments of the
+iterator that drives it; where either is done on purpose, the programmer
+must make sure that the iterator still behaves correctly \cite{clu-manual}.
+
+The built-in \code|array[T]$elements| shows what can happen.  It is defined
+as a loop over the indexes from the low to the high bound of the array that
+it reads \emph{once}, when it starts.  Elements added during the loop are
+therefore not visited, and when elements are removed, the iterator runs
+past the new end of the array:
+
+\example{ch07/modify}
+
+\noindent The first loop adds two elements, but visits only the three that
+were there when it started.  In the second loop, each round removes the
+last element; after three rounds the array has two elements, but
+\code|elements| still wants to fetch the fourth.  The fetch signals
+\code|bounds|, which the iterator does not handle, so the program fails
+(Section~\ref{sec-exceptions-failure}).
+
+\begin{pitfall}
+  The safe ways to change an array while going through it are: loop over a
+  copy (\code|array[T]$copy|), collect the changes in a second array and
+  apply them after the loop, or walk through the array with a \code|while|
+  loop and an index that the body maintains itself.  The same caution
+  applies to the iterators of user-defined collections, unless their
+  specification says what happens when the collection changes.
+\end{pitfall}
+
+\section{A larger example}
+\label{sec-iterators-example}
+
+The eight queens problem asks for a placement of eight queens on a chess
+board such that no queen attacks another: no two queens may share a row, a
+column or a diagonal.  The program below finds all solutions for boards of
+size 1 to 9 with a recursive iterator.  A partial placement is an array of
+columns, one for each row filled so far.  The iterator \code|solutions|
+tries each column for the next row, and for each safe column it adds the
+queen, yields all completions of the new placement, and removes the queen
+again.
+
+\example{ch07/queens}
+
+\noindent Several points of this chapter come together here:
+
+\begin{itemize}
+\item \code|solutions| yields the \emph{same} array object each time, in
+  different states.  This is cheap, but the caller must not keep the
+  object, since the iterator changes it as soon as the body is finished.
+  The main program therefore copies the first solution with
+  \code|placement$copy| before it leaves the loop; without the copy,
+  \code|first| would refer to the array that the iterator is still working
+  on.  The comment of the iterator states this as part of its
+  specification.
+\item The \code|break| after the first solution ends all nine levels of the
+  recursion at once, one for each row and one for the complete board.  The \code|remh| calls of the abandoned levels are
+  never executed, which is harmless here because nothing else uses the
+  array that the main program passed in.
+\item Counting the solutions needs no storage for them: the count for
+  $n = 9$ is computed without ever holding more than one placement.
+\end{itemize}
+
+\noindent The equate \code|placement = array[int]| gives the array type a
+name, so that its operations read \code|placement$addh| and
+\code|placement$indexes|.  Chapter~\ref{ch-arrays} describes these
+operations.

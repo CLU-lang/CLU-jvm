@@ -1,0 +1,42 @@
+% Iterators as arguments.
+
+int_iter = itertype (int, int) yields (int)
+
+squares = iter (lo, hi: int) yields (int)
+    for i: int in int$from_to(lo, hi) do
+        yield (i * i)
+    end
+end squares
+
+% sum_of adds the integers that gen yields for the arguments lo and hi.
+sum_of = proc (gen: int_iter, lo, hi: int) returns (int)
+    total: int := 0
+    for x: int in gen(lo, hi) do
+        total := total + x
+    end
+    return (total)
+end sum_of
+
+% count_if counts the integers that gen yields and that satisfy pred.
+count_if = proc (gen: int_iter, lo, hi: int, pred: proctype (int) returns (bool))
+             returns (int)
+    n: int := 0
+    for x: int in gen(lo, hi) do
+        if pred(x) then
+            n := n + 1
+        end
+    end
+    return (n)
+end count_if
+
+is_odd = proc (n: int) returns (bool)
+    return (n // 2 = 1)
+end is_odd
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "1 + ... + 100 = " || int$unparse(sum_of(int$from_to, 1, 100)))
+    stream$putl(po, "1 + 4 + ... + 100 = " || int$unparse(sum_of(squares, 1, 10)))
+    stream$putl(po, "odd squares up to 20^2: "
+                      || int$unparse(count_if(squares, 1, 20, is_odd)))
+end start_up

@@ -1,0 +1,2 @@
+1 2 3 | size is now 5
+1 2 3 failure: array bounds exception

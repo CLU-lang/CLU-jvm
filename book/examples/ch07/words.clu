@@ -1,0 +1,36 @@
+% An iterator over the words of a string.
+
+% words yields the words of s: the maximal runs of characters that are
+% neither blanks nor tabs.
+words = iter (s: string) yields (string)
+    start: int := 0          % index where the current word starts, or 0
+    for i: int in int$from_to(1, string$size(s)) do
+        c: char := s[i]
+        if c = ' ' cor c = '\t' then
+            if start > 0 then
+                yield (string$substr(s, start, i - start))
+                start := 0
+            end
+        elseif start = 0 then
+            start := i
+        end
+    end
+    if start > 0 then
+        yield (string$rest(s, start))
+    end
+end words
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    text: string := "  iterators   abstract\tfrom the details of control "
+    n: int := 0
+    longest: string := ""
+    for w: string in words(text) do
+        n := n + 1
+        stream$putl(po, int$unparse(n) || " [" || w || "]")
+        if string$size(w) > string$size(longest) then
+            longest := w
+        end
+    end
+    stream$putl(po, int$unparse(n) || " words, the longest is " || longest)
+end start_up

@@ -1,0 +1,6 @@
+% A sequence cannot be changed: there is no store operation.
+
+start_up = proc ()
+    q: sequence[int] := sequence[int]$[1, 2, 3]
+    q[2] := 20
+end start_up

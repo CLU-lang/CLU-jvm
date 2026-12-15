@@ -1,0 +1,8 @@
+"apple" < "apricot"
+"app" < "apple"
+"Zebra" < "apple"
+"10" < "9"
+"" < "a"
+"same" = "same"
+true
+true true

@@ -1,0 +1,72 @@
+% Sorting and searching arrays.
+
+ai = array[int]
+
+% insertion_sort sorts a in place into increasing order.
+insertion_sort = proc (a: ai)
+    for i: int in int$from_to(ai$low(a) + 1, ai$high(a)) do
+        x: int := a[i]
+        j: int := i - 1
+        while j >= ai$low(a) cand a[j] > x do
+            a[j + 1] := a[j]
+            j := j - 1
+        end
+        a[j + 1] := x
+    end
+end insertion_sort
+
+% search returns the index of x in the sorted array a; it signals
+% not_found if x is not in a.
+search = proc (a: ai, x: int) returns (int) signals (not_found)
+    lo: int := ai$low(a)
+    hi: int := ai$high(a)
+    while lo <= hi do
+        mid: int := lo + (hi - lo) / 2
+        if a[mid] = x then
+            return (mid)
+        elseif a[mid] < x then
+            lo := mid + 1
+        else
+            hi := mid - 1
+        end
+    end
+    signal not_found
+end search
+
+int_less = proc (x, y: int) returns (bool)
+    return (x < y)
+end int_less
+
+longer = proc (s, t: string) returns (bool)
+    return (string$size(s) > string$size(t))
+end longer
+
+show = proc (po: stream, a: ai)
+    for x: int in ai$elements(a) do
+        stream$puts(po, int$unparse(x) || " ")
+    end
+    stream$putl(po, "")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: ai := ai$[0: 31, 41, 59, 26, 53, 58, 97, 93, 23, 84]
+    insertion_sort(a)
+    show(po, a)
+    for x: int in ai$elements(ai$[59, 60]) do
+        stream$putl(po, int$unparse(x) || " is at index " || int$unparse(search(a, x)))
+            except when not_found:
+                       stream$putl(po, int$unparse(x) || " is not in the array")
+                   end
+    end
+    % The library procedure quicksort works for every element type.
+    b: ai := ai$[5, 3, 9, 1, 7, 2, 8]
+    quicksort[int](b, ai$low(b), ai$high(b), int_less)
+    show(po, b)
+    words: array[string] := array[string]$["fig", "banana", "kiwi", "cherry", "plum"]
+    quicksort[string](words, 1, 5, longer)
+    for w: string in array[string]$elements(words) do
+        stream$puts(po, w || " ")
+    end
+    stream$putl(po, "")
+end start_up
