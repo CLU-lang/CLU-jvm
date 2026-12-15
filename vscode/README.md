@@ -21,6 +21,16 @@ library units, `.spc` interfaces and `.equ` equate files).
 - **Go to definition** (`F12`, `Ctrl`+click): variables, parameters, equates, routines,
   clusters and operations, also behind operators, across the library units of the
   program, and into the bundled library, whose modules open as read-only documents.
+- **Completion** (`Ctrl+Space`, and after `$` and `.`): the operations of a type after
+  `type$` (`int$`, `array[int]$`, a cluster of the program, a record type, a type parameter
+  with its `where` clause), the fields after `value.`, the fields in `T${...}` and the tags
+  in a `tagcase`, and elsewhere the variables, parameters, routines, clusters and equates
+  visible at the cursor, nearest first, and the reserved words that fit there. Each
+  proposal shows its declaration and the comment above it. It works on lines that are not
+  finished yet.
+- **Signature help** in calls (after `(` and `,`): the heading of the routine with the
+  actual types, such as `array[int]$addh(a: array[int], elt: int)`, its exceptions and
+  comment, and the argument the cursor is at.
 - **Find references** (`Shift+F12`) and **highlight**: every use of the name under the
   cursor in the units of the program, operators that stand for an operation included;
   declarations and assignments are marked as writes.

@@ -2,7 +2,7 @@
 	"name": "clu",
 	"displayName": "CLU",
 	"description": "Syntax highlighting, live checking, an outline, hover, go to definition and find references, snippets and a run command for the CLU programming language (.clu, .spc and .equ files), with CLU-jvm.",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"publisher": "clu-jvm",
 	"license": "Apache-2.0",
 	"engines": {

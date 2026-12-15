@@ -10,6 +10,8 @@ final class FeaturesProbe {
 
     /** Positions per text. */
     private static final int POSITIONS = 25;
+    /** Every n-th position is also asked for completion and signature help, which analyze the text again. */
+    private static final int EDITING_STEP = 4;
 
     private FeaturesProbe() {
     }
@@ -20,7 +22,8 @@ final class FeaturesProbe {
         Map<String, Object> doc = Json.object("uri", uri);
         check(f.request("textDocument/documentSymbol", Json.object("textDocument", doc)), lines, name);
         int step = Math.max(1, text.length() / POSITIONS);
-        for (int offset = 0; offset <= text.length(); offset += step) {
+        int position = 0;
+        for (int offset = 0; offset <= text.length(); offset += step, position++) {
             Map<String, Object> params = Json.object("textDocument", doc, "position", lines.position(offset),
                     "context", Json.object("includeDeclaration", true));
             for (String method : List.of("textDocument/hover", "textDocument/definition", "textDocument/references",
@@ -29,6 +32,17 @@ final class FeaturesProbe {
                 if (!method.equals("textDocument/definition")) {
                     check(answer, lines, name);
                 }
+            }
+            if (position % EDITING_STEP == 1) {
+                Object items = f.request("textDocument/completion", params);
+                assertTrue(items instanceof List<?>, name + ": " + items);
+                for (Object item : (List<?>) items) {
+                    assertTrue(item instanceof Map<?, ?> m && m.get("label") instanceof String l && !l.isEmpty()
+                            && !l.contains(Completion.MARKER), name + ": " + item);
+                }
+                Object help = f.request("textDocument/signatureHelp", params);
+                assertTrue(help == null || help instanceof Map<?, ?> m && m.get("signatures") instanceof List<?>,
+                        name + ": " + help);
             }
         }
     }

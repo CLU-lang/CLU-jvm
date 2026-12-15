@@ -120,6 +120,19 @@ final class Workspace {
         return uris;
     }
 
+    /**
+     * The analysis of another text in place of an open document, with the document's settings
+     * and library units: the text with a marker for completion. It is not kept. {@code null} if
+     * the document is not open or is a module of the bundled library.
+     */
+    Result analyzeVariant(String uri, String text) {
+        Documents.Document d = documents.get(uri);
+        if (d == null || Features.isLibraryUri(uri)) {
+            return null;
+        }
+        return analyze(d.uri(), d.path(), -1, text);
+    }
+
     void forget(String uri) {
         results.remove(uri);
     }
@@ -141,11 +154,15 @@ final class Workspace {
     // ---------------------------------------------------------------- analysis
 
     private Result analyze(Documents.Document d) {
-        Folder folder = folderOf(d.path());
+        return analyze(d.uri(), d.path(), d.version(), d.text());
+    }
+
+    private Result analyze(String uri, Path path, int version, String text) {
+        Folder folder = folderOf(path);
         int intBits = folder != null ? folder.intBits() : defaultIntBits;
         LanguageOptions options = new LanguageOptions(intBits);
-        String name = d.path() != null ? d.path().toString() : d.uri();
-        ParseResult main = Parser.parse(new SourceText(name, d.text()), options);
+        String name = path != null ? path.toString() : uri;
+        ParseResult main = Parser.parse(new SourceText(name, text), options);
         Sema.Role role = name.endsWith(".spc") ? Sema.Role.INTERFACE
                 : definesStartUp(main) ? Sema.Role.PROGRAM : Sema.Role.LIBRARY;
         List<Sema.Unit> units = new ArrayList<>();
@@ -163,7 +180,7 @@ final class Workspace {
             }
             List<Path> libraryFiles = List.of();
             try {
-                libraryFiles = LibraryFiles.expand(sources, d.path() != null ? List.of(d.path()) : List.of());
+                libraryFiles = LibraryFiles.expand(sources, path != null ? List.of(path) : List.of());
             } catch (IOException e) {
                 problems.add("clu.libraries: " + e.getMessage());
             }
@@ -187,7 +204,7 @@ final class Workspace {
             return text(p);
         };
         Program program = Sema.analyze(units, options, resolver);
-        return new Result(d.uri(), d.version(), program, Collections.unmodifiableList(problems),
+        return new Result(uri, version, program, Collections.unmodifiableList(problems),
                 Collections.unmodifiableSet(files));
     }
 

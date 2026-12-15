@@ -30,7 +30,8 @@ import org.clu.source.Span;
 
 /**
  * The requests of the language server about documents: outline, hover, go to definition, find
- * references and highlighting, and the text of the modules of the bundled library.
+ * references and highlighting, completion ({@link Completion}) and signature help
+ * ({@link Signatures}), and the text of the modules of the bundled library.
  *
  * <p>The modules of the bundled library have no file. Their locations have URIs of the scheme
  * {@code clu-library}, such as {@code clu-library:/builtin.spc}, and the client asks for their
@@ -55,15 +56,22 @@ final class Features {
 
     private final Workspace workspace;
     private final Map<SourceText, LineMap> libraryLines = Collections.synchronizedMap(new IdentityHashMap<>());
+    private final Completion completion;
+    private final Signatures signatures;
 
     Features(Workspace workspace) {
         this.workspace = workspace;
+        this.completion = new Completion(workspace, this);
+        this.signatures = new Signatures(workspace, this);
     }
 
     /** The capabilities for the answer to {@code initialize}. */
     static Map<String, Object> capabilities() {
         return Json.object("documentSymbolProvider", true, "hoverProvider", true, "definitionProvider", true,
-                "referencesProvider", true, "documentHighlightProvider", true);
+                "referencesProvider", true, "documentHighlightProvider", true,
+                "completionProvider", Json.object("triggerCharacters", List.of("$", ".")),
+                "signatureHelpProvider", Json.object("triggerCharacters", List.of("(", ","),
+                        "retriggerCharacters", List.of(")")));
     }
 
     static boolean isLibraryUri(String uri) {
@@ -94,6 +102,17 @@ final class Features {
             case "textDocument/documentHighlight" -> {
                 Context c = context(params);
                 yield c == null ? List.of() : highlight(c, offset(c, params));
+            }
+            case "textDocument/completion" -> {
+                String uri = Server.string(Server.map(params.get("textDocument")).get("uri"));
+                Documents.Document d = workspace.documents().get(uri);
+                yield d == null || isLibraryUri(uri) ? List.of()
+                        : completion.complete(uri, d.lines().offset(Server.map(params.get("position"))));
+            }
+            case "textDocument/signatureHelp" -> {
+                Context c = isLibraryUri(Server.string(Server.map(params.get("textDocument")).get("uri"))) ? null
+                        : context(params);
+                yield c == null ? null : signatures.help(c, offset(c, params));
             }
             case "clu/libraryText" -> libraryText(Server.string(params.get("uri")));
             default -> UNKNOWN;
@@ -359,7 +378,7 @@ final class Features {
     }
 
     /** The type of the value of an expression, or {@code null}. */
-    private static Type valueType(Analysis a, Expr e) {
+    static Type valueType(Analysis a, Expr e) {
         return switch (a.denotation(e)) {
             case Den.Value v -> v.type();
             case Den.Var v -> v.variable().type();
@@ -372,10 +391,10 @@ final class Features {
     // ---------------------------------------------------------------- declarations
 
     /** A declaration: the name that declares a symbol and the source text it is in. */
-    private record Declaration(SourceText text, Name name) {
+    record Declaration(SourceText text, Name name) {
     }
 
-    private Declaration declaration(Context c, Symbol s) {
+    Declaration declaration(Context c, Symbol s) {
         Name name = s.declaration();
         if (name == null) {
             return null;
@@ -448,8 +467,14 @@ final class Features {
                 "range", c.lines().range(t.span().start(), t.span().end()));
     }
 
+    /** The doc comment of a symbol: the comment lines above its declaration, as Markdown; empty if none. */
+    String documentation(Context c, Symbol s) {
+        Declaration d = declaration(c, s);
+        return d == null ? "" : comments(d.text(), d.name().span().start());
+    }
+
     /** The code that describes a symbol: a declaration, a heading or an equate. */
-    private String describe(Context c, Symbol s) {
+    String describe(Context c, Symbol s) {
         Declaration d = declaration(c, s);
         return switch (s) {
             case Symbol.Variable v -> v.name() + ": " + v.type();

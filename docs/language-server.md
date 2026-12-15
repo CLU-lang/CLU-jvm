@@ -8,12 +8,13 @@ This document plans editor support for CLU in two steps:
    reports problems while the user types, and offers an outline, hover, go to
    definition, find references and highlighting.
 
-Completion, signature help, rename and formatting follow as a third step with a
-plan of its own, and so does the debugger (M10 of `bytecode-backend.md`).
+Completion and signature help followed as milestone L4 (sections 4.11 and
+4.12). Rename, semantic tokens and formatting are later steps, and so is the
+debugger (M10 of `bytecode-backend.md`).
 
-**State:** steps 1 and 2 are done (milestones L1 to L3, section 5). The
-sections below describe what was built; where the plan left a decision open,
-the decision and its numbers are given.
+**State:** steps 1 and 2 and completion are done (milestones L1 to L4,
+section 5). The sections below describe what was built; where the plan left a
+decision open, the decision and its numbers are given.
 
 ## 1. Goals and constraints
 
@@ -66,7 +67,7 @@ dependencies besides JUnit for its tests.
 ### 3.1 Manifest
 
 - Language id `clu`, alias `CLU`, file extensions `.clu`, `.spc` and `.equ`.
-- Extension name `clu`, display name `CLU`, publisher `clu-jvm`. Version `0.1.0`.
+- Extension name `clu`, display name `CLU`, publisher `clu-jvm`. Version `0.2.0` (0.1.0 for L1 to L3).
 - `engines.vscode` at the version that `vscode-languageclient` 10 needs.
 - **Defaults for CLU files** (`configurationDefaults`):
   - `files.encoding: iso88591`. CLU characters are 8 bits wide, and the
@@ -155,9 +156,9 @@ The snippets use the project layout.
 2. `npm ci` and then `npm run package` in `vscode/`: `tools/copy-server.js`
    copies the jar to `vscode/server/` and the license of the repository
    (Apache 2.0) next to the manifest, and `vsce package` writes
-   `vscode/clu-0.1.0.vsix`, about 1 MB.
+   `vscode/clu-0.2.0.vsix`, about 1 MB.
 
-The extension is installed with `code --install-extension vscode/clu-0.1.0.vsix`.
+The extension is installed with `code --install-extension vscode/clu-0.2.0.vsix`.
 The packaging step lives in `vscode/package.json` rather than in `scripts/`,
 which is not part of the repository.
 
@@ -208,6 +209,7 @@ which is not part of the repository.
 | `Workspace` | settings, units of a program, analyses, library unit cache |
 | `Diagnostics` (feature) | diagnostics to protocol objects |
 | `Outline`, `Hover`, `Navigation` | the features |
+| `Completion`, `Scopes`, `Signatures` | completion, the names visible at a place, signature help (L4) |
 | `ClientIo` | URIs to paths and back, library documents |
 
 `org.clu.ast` gets a `Walker` that lists the children of every node of the
@@ -358,9 +360,67 @@ names, 21,103 had none at first. 10,628 of them are recorded now, and the other
   operations of selector and routine types (`record[a: int]$get_a`), which
   have an `OpRef` but no routine symbol.
 
+### 4.11 Completion
+
+Text that is being typed, such as `x.` or `int$`, does not parse to anything
+useful. So for completion the server analyzes the text again with a marker, an
+identifier, inserted at the cursor, right after the part of the word that is
+already typed: `x.marker` and `int$marker` parse, and so does nearly every
+other unfinished line, thanks to the recovery of the parser. The analysis uses
+the settings and library units of the document and is not kept. Where the
+marker ends up in the tree tells what to propose:
+
+| The marker is | Proposals |
+|---|---|
+| the operation in `T$▮` | the operations of `T`: of its cluster (only the exported ones outside the cluster), of record, struct, oneof and variant types, of routine types, and those a `where` clause requires of a type parameter |
+| the selector in `x.▮` | the fields: of record and struct types, and the `f` of every operation `get_f` of a cluster or a type parameter |
+| a field in `T${▮` | the fields of the record type |
+| a tag in `tag ▮` | the tags of the type of the `tagcase` subject |
+| a name in an expression or type | the visible names (below) and the reserved words that fit: statement words at the start of a statement, module words outside routines, expression and type words everywhere |
+| a new name (declaration, module, equate, field, signal, handler) | nothing |
+
+If the marker is not in the tree, because the parser dropped the text around
+it, the visible names and all reserved words are proposed. In comments,
+strings and character literals there are no proposals.
+
+**Visible names** (`Scopes`) are collected along the path from the place out to
+the unit: the declarations of the enclosing bodies that come before the place
+(a variable is not visible in its own initialization, but in the handlers of
+`x: t := e except when ...`), `for` variables, handler, `tagcase` and `others`
+variables, `own` variables, equates and `rep`, the parameters of the routine and
+the cluster, the operations of the cluster, then the routines, clusters and
+equates of all units of the program, then those of the bundled library. An inner
+name hides an outer one, as in the checker.
+
+Each proposal carries the declaration or heading as `detail` (as in hover) and
+the comment lines above the declaration as documentation. `sortText` lists
+nearer names first: local, cluster, program, library, reserved words. The
+client filters by what has been typed; the server sends everything that fits
+the place. `$` and `.` start completion.
+
+### 4.12 Signature help
+
+The open parenthesis of the call is found in the tokens: from the cursor back
+over balanced brackets, counting the commas at the outermost level. Parentheses
+that only group an expression are passed over. Reserved words that cannot be in
+an argument list (`then`, `do`, `end`, `:=` and others) end the search without
+an answer. The call is then looked up in the tree by the end of its target. If
+it is missing or does not resolve, as with a call that is not finished and runs
+into the next lines, it is looked up in the text with a marker and a closing
+parenthesis inserted at the cursor.
+
+The label is the routine as the checker resolved it, with parameter names from
+its heading and the actual types (`array[int]$addh(a: array[int], elt: int)`),
+followed by `returns`, `yields` and `signals`. Routine values (`proctype`
+variables) show the types only. `(` and `,` start the help, `)` updates it.
+
+**Measured:** on the largest golden solution (483 lines), completion takes
+7 to 16 ms and signature help under 4 ms once the JVM is warm; the first
+request after the start takes about 200 ms.
+
 ## 5. Milestones
 
-All three are done; they were built in one go and committed together. The
+L1 to L3 were built in one go and committed together; L4 followed. The
 checklist for the installed extension (section 6) is worked through by hand in
 VS Code.
 
@@ -369,6 +429,7 @@ VS Code.
 | L1 | Step 1: extension, grammar with tests, editing rules, snippets, run command, packaging |
 | L2 | Server core: `Json`, `Transport`, `Server`, `Documents`, `LineMap`, `clu --lsp`, programs with `clu.libraries`, diagnostics; the client starts the server; robustness test |
 | L3 | Navigation: `Walker`/`NodeFinder`, outline, hover, definition with library documents, references and highlighting; gaps in the symbol table closed |
+| L4 | Completion and signature help, with the marker analysis, the visible names and a corpus test of both |
 
 ## 6. Tests
 
@@ -387,7 +448,13 @@ several units with their `lib/` directories):
 - the outline lists every definition;
 - hover at every name and every operator answers, and is not empty where there is a symbol;
 - definition of every name lands on a name with the same spelling (ignoring case);
-- references of every declaration contain all uses that the symbol table knows.
+- references of every declaration contain all uses that the symbol table knows;
+- completion and signature help (`CompletionCorpusTest`) on a sample of about
+  5,000 places: from the start of a name, or of an argument of a call, the rest
+  of the line is deleted, as if it were about to be typed. Completion must
+  propose the name that the source has there (operations after `$`, fields
+  after `.`, names in expressions and types), and signature help must name the
+  routine and the argument. All places pass; the test requires 99 %.
 
 **Robustness test** on a fixed sample of 40 sources, with a fixed seed:
 - every source is cut at 20 points;
@@ -395,7 +462,8 @@ several units with their `lib/` directories):
 - random characters are deleted or inserted.
 
 After each edit the server analyzes the text and answers outline, hover and
-definition at several positions. It must not throw, every range must lie in
+definition at several positions, and completion and signature help at some of
+them. It must not throw, every range must lie in
 the text, and each analysis must take under one second. The test also counts
 diagnostics per syntax error (section 4.5). All this takes well under a minute.
 
@@ -426,8 +494,6 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
 
 ## 8. Later (step 3 and beyond)
 
-- Completion (names, `type$` operations, record fields, keywords) on lines that
-  do not parse yet, and signature help.
 - Rename with a check that the result means the same.
 - Formatting in the project layout.
 - Semantic tokens: identifiers colored by what they denote.
