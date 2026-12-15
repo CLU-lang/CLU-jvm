@@ -8,4 +8,4 @@ start_up = proc ()
     u: team := t
     array[string]$addh(t.members, "Cy")    % allowed: changes the array
     stream$putl(po, int$unparse(array[string]$size(u.members)))
-    end start_up
+end start_up

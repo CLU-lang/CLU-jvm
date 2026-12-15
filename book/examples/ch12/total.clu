@@ -8,9 +8,9 @@ total = proc [t: type] (a: array[t], zero: t) returns (t)
     s: t := zero
     for x: t in array[t]$elements(a) do
         s := s + x
-        end resignal overflow, underflow
+    end resignal overflow, underflow
     return (s)
-    end total
+end total
 % end excerpt
 
 start_up = proc ()
@@ -21,4 +21,4 @@ start_up = proc ()
        except when overflow: stream$putl(po, "overflow")
                              n := 0
               end
-    end start_up
+end start_up

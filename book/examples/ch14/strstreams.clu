@@ -16,7 +16,7 @@ start_up = proc ()
         line: string := stream$getl(inp)
         count := count + 1
         stream$putl(po, int$unparse(count) || ": " || line)
-        end
+    end
         except when end_of_file: end
 
     % get_contents works only for streams made by create_output.
@@ -24,12 +24,12 @@ start_up = proc ()
         except when not_possible(why: string):
                    stream$putl(po, "not_possible: " || why)
                end
-    end start_up
+end start_up
 
 squares = proc (st: stream, n: int)
     for i: int in int$from_to(1, n) do
         stream$putright(st, int$unparse(i), 3)
         stream$putright(st, int$unparse(i * i), 5)
         stream$putl(st, "")
-        end
-    end squares
+    end
+end squares

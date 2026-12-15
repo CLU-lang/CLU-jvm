@@ -14,14 +14,14 @@ int_queue = cluster is create, enq, deq, size, empty, elements,
 
     create = proc () returns (cvt)
         return (rep${slots: array[int]$fill(1, 4, 0), head, count: 0})
-        end create
+    end create
 
     enq = proc (q: cvt, x: int)
         cap: int := array[int]$size(q.slots)
         if q.count = cap then grow(q) cap := 2 * cap end
         q.slots[(q.head + q.count) // cap + 1] := x
         q.count := q.count + 1
-        end enq
+    end enq
 
     deq = proc (q: cvt) returns (int) signals (empty)
         if q.count = 0 then signal empty end
@@ -29,28 +29,28 @@ int_queue = cluster is create, enq, deq, size, empty, elements,
         q.head := (q.head + 1) // array[int]$size(q.slots)
         q.count := q.count - 1
         return (x)
-        end deq
+    end deq
 % end excerpt
 
     size = proc (q: cvt) returns (int)
         return (q.count)
-        end size
+    end size
 
     empty = proc (q: cvt) returns (bool)
         return (q.count = 0)
-        end empty
+    end empty
 
     elements = iter (q: cvt) yields (int)
         cap: int := array[int]$size(q.slots)
         for i: int in int$from_to(0, q.count - 1) do
             yield (q.slots[(q.head + i) // cap + 1])
-            end
-        end elements
+        end
+    end elements
 
     % A queue is mutable: two queues are equal only if they are the same.
     equal = proc (a, b: cvt) returns (bool)
         return (a = b)
-        end equal
+    end equal
 
     % Similar queues hold the same integers in the same order now.
     similar = proc (a, b: int_queue) returns (bool)
@@ -61,14 +61,14 @@ int_queue = cluster is create, enq, deq, size, empty, elements,
         for y: int in elements(b) do
             if xs[i] ~= y then return (false) end
             i := i + 1
-            end
+        end
         return (true)
-        end similar
+    end similar
 
     copy = proc (q: cvt) returns (cvt)
         return (rep${slots: array[int]$copy(q.slots), head: q.head,
                      count: q.count})
-        end copy
+    end copy
 
     % Double the capacity, moving the contents to the front.
     grow = proc (q: rep)
@@ -76,11 +76,11 @@ int_queue = cluster is create, enq, deq, size, empty, elements,
         bigger: array[int] := array[int]$fill(1, 2 * cap, 0)
         for i: int in int$from_to(0, q.count - 1) do
             bigger[i + 1] := q.slots[(q.head + i) // cap + 1]
-            end
+        end
         q.slots := bigger
         q.head := 0
-        end grow
-    end int_queue
+    end grow
+end int_queue
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -96,17 +96,17 @@ start_up = proc ()
     show(po, "r", r)
     while true do
         stream$puts(po, int$unparse(int_queue$deq(q)) || " ")
-        end except when empty: stream$putl(po, "(empty)") end
-    end start_up
+    end except when empty: stream$putl(po, "(empty)") end
+end start_up
 
 show = proc (po: stream, name: string, q: int_queue)
     stream$puts(po, name || " (" || int$unparse(int_queue$size(q)) || "):")
     for x: int in int_queue$elements(q) do
         stream$puts(po, " " || int$unparse(x))
-        end
+    end
     stream$putl(po, "")
-    end show
+end show
 
 yes_no = proc (b: bool) returns (string)
     if b then return ("yes") else return ("no") end
-    end yes_no
+end yes_no

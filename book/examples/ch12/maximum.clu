@@ -7,9 +7,9 @@ maximum = proc [t: type] (a: array[t]) returns (t) signals (empty)
     best: t := array[t]$bottom(a)
     for x: t in array[t]$elements(a) do
         if best < x then best := x end
-        end
+    end
     return (best)
-    end maximum
+end maximum
 % end excerpt
 
 start_up = proc ()
@@ -25,4 +25,4 @@ start_up = proc ()
        except when empty: stream$putl(po, "an empty array has no maximum")
                           x := 0
               end
-    end start_up
+end start_up

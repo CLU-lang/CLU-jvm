@@ -7,16 +7,16 @@ ticket = cluster is issue, number, issued
     issue = proc () returns (cvt)
         last := last + 1
         return (last)
-        end issue
+    end issue
 
     number = proc (t: cvt) returns (int)
         return (t)
-        end number
+    end number
 
     issued = proc () returns (int)
         return (last)
-        end issued
-    end ticket
+    end issued
+end ticket
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -25,4 +25,4 @@ start_up = proc ()
     c: ticket := ticket$issue()
     stream$putl(po, int$unparse(ticket$number(b)) || " of " ||
                     int$unparse(ticket$issued()))
-    end start_up
+end start_up

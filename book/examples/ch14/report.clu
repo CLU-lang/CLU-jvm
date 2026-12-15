@@ -11,7 +11,7 @@ start_up = proc ()
     if sequence[string]$size(args) ~= 1 then
         stream$putl(pe, "usage: report FILE")
         return
-        end
+    end
     fn: file_name := file_name$parse(args[1])
     sales: array[sale] := read_sales(fn)
         except when not_possible(why: string):
@@ -27,7 +27,7 @@ start_up = proc ()
     stream$putl(po, "")
     stream$putl(po, "summary written to " || file_name$unparse(out) || ":")
     show_file(po, out)
-    end start_up
+end start_up
 % end excerpt
 
 % begin excerpt read
@@ -49,10 +49,10 @@ read_sales = proc (fn: file_name) returns (array[sale])
                                       units: int$parse(f[3]),
                                       price: real$parse(f[4])})
             except when bad_format, overflow: signal bad_line(n) end
-        end
+    end
     stream$close(inp)
     return (sales)
-    end read_sales
+end read_sales
 
 % The words of a line, separated by blanks.
 fields = proc (line: string) returns (array[string])
@@ -61,12 +61,12 @@ fields = proc (line: string) returns (array[string])
     while true do
         while stream$peekc(inp) = ' ' do
             stream$getc(inp)
-            end
+        end
         if stream$peekc(inp) = '\n' then break end
         array[string]$addh(result, stream$gets(inp, " \n"))
-        end
+    end
     return (result)
-    end fields
+end fields
 % end excerpt
 
 % begin excerpt print
@@ -86,29 +86,29 @@ print_report = proc (po: stream, sales: array[sale]) returns (array[sale])
         stream$putl(po, "")
         add_to(totals, s.region, amount)
         grand := grand + amount
-        end
+    end
     stream$putl(po, "-------------------------------------------")
     for t: sale in array[sale]$elements(totals) do
         stream$putleft(po, t.region, 32)
         stream$putright(po, f_form(t.price, 7, 2), 11)
         stream$putl(po, "")
-        end
+    end
     stream$putleft(po, "all regions", 32)
     stream$putright(po, f_form(grand, 7, 2), 11)
     stream$putl(po, "")
     return (totals)
-    end print_report
+end print_report
 
 add_to = proc (totals: array[sale], region: string, amount: real)
     for t: sale in array[sale]$elements(totals) do
         if t.region = region then
             t.price := t.price + amount
             return
-            end
         end
+    end
     array[sale]$addh(totals, sale${region: region, product: "total", units: 0,
                                    price: amount})
-    end add_to
+end add_to
 % end excerpt
 
 % begin excerpt files
@@ -116,16 +116,16 @@ write_summary = proc (fn: file_name, totals: array[sale])
     out: stream := stream$open(fn, "write")
     for t: sale in array[sale]$elements(totals) do
         stream$putl(out, t.region || " " || f_form(t.price, 9, 2))
-        end
+    end
     stream$close(out)
-    end write_summary
+end write_summary
 
 show_file = proc (po: stream, fn: file_name)
     inp: stream := stream$open(fn, "read")
     while true do
         stream$putl(po, "  " || stream$getl(inp))
-        end
+    end
         except when end_of_file: end
     stream$close(inp)
-    end show_file
+end show_file
 % end excerpt

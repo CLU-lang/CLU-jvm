@@ -8,10 +8,10 @@ start_up = proc ()
             except when end_of_file: break end
         for w: string in words(line) do
             ordset[string]$insert(seen, w)
-            end
         end
+    end
     for w: string in ordset[string]$elements(seen) do
         stream$putl(po, w)
-        end
+    end
     stream$putl(po, int$unparse(ordset[string]$size(seen)) || " words")
-    end start_up
+end start_up

@@ -5,10 +5,10 @@ maximum = proc [t: type] (a: array[t]) returns (t)
     best: t := array[t]$bottom(a)
     for x: t in array[t]$elements(a) do
         if best < x then best := x end
-        end
+    end
     return (best)
-    end maximum
+end maximum
 
 start_up = proc ()
     n: int := maximum(array[int]$[3, 9, 2])
-    end start_up
+end start_up

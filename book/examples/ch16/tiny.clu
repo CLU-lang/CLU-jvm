@@ -1,0 +1,610 @@
+% tiny: an interpreter for a small language of integer and truth-valued
+% expressions with variables and recursive functions.  The program is
+% read from the standard input; the output of its print statements goes
+% to the standard output, together with a message for every error.
+
+% begin excerpt tokens
+% A token is a number, a word (a name or a keyword), a symbol, or the end
+% of the input.  line is the line on which the token starts.
+tok = oneof[number: int, word: string, symbol: string, eof: null]
+token = struct[kind: tok, line: int]
+% end excerpt
+
+% begin excerpt lexer
+% A lexer turns the characters of a stream into tokens, one at a time.
+% peek returns the current token, the one the parser looks at, and
+% advance moves past it.
+lexer = cluster is create, peek, advance
+
+    rep = record[inp: stream, line: int, current: token, full: bool]
+
+    create = proc (inp: stream) returns (cvt)
+        return (rep${inp: inp, line: 1, full: false,
+                     current: token${kind: tok$make_eof(nil), line: 1}})
+    end create
+
+    % The current token.  If the next characters do not form a token,
+    % they are skipped and error is signaled; the next call goes on after
+    % them.
+    peek = proc (lx: cvt) returns (token) signals (error(string))
+        if ~lx.full then
+            lx.current := scan(lx)
+                resignal error
+            lx.full := true
+        end
+        return (lx.current)
+    end peek
+
+    % Moves past the token that peek returned.
+    advance = proc (lx: cvt)
+        lx.full := false
+    end advance
+% end excerpt
+
+% begin excerpt scan
+    % Reads the next token, skipping blanks, newlines and comments.
+    scan = proc (lx: rep) returns (token) signals (error(string))
+        inp: stream := lx.inp
+        while true do
+            c: char := look(inp)
+            if c = '\n' then
+                lx.line := lx.line + 1
+            elseif c = '#' then
+                stream$getl(inp)
+                lx.line := lx.line + 1
+                continue
+            elseif c ~= ' ' cand c ~= '\t' then
+                break
+            end
+            stream$getc(inp)
+        end
+        line: int := lx.line
+        if stream$empty(inp) then
+            return (token${kind: tok$make_eof(nil), line: line})
+        end
+        c: char := stream$getc(inp)
+        if digit(c) then
+            n: int := value_of(c)
+            while digit(look(inp)) do
+                n := 10 * n + value_of(stream$getc(inp))
+            end
+                except when overflow:
+                           signal error(at(line) || "number too large")
+                       end
+            return (token${kind: tok$make_number(n), line: line})
+        elseif letter(c) then
+            w: string := string$c2s(c)
+            while letter(look(inp)) cor digit(look(inp)) do
+                w := string$append(w, stream$getc(inp))
+            end
+            return (token${kind: tok$make_word(w), line: line})
+        end
+        s: string := string$c2s(c)
+        if (c = '<' cor c = '>' cor c = '/') cand look(inp) = '=' then
+            s := string$append(s, stream$getc(inp))
+        elseif string$indexc(c, "+-*/%(),;=<>") = 0 then
+            signal error(at(line) || "unexpected character '" || s || "'")
+        end
+        return (token${kind: tok$make_symbol(s), line: line})
+    end scan
+
+    % The next character of the stream, without reading it; the character
+    % with code 0 at the end of the stream.
+    look = proc (inp: stream) returns (char)
+        return (stream$peekc(inp))
+            except when end_of_file: return (char$i2c(0)) end
+    end look
+% end excerpt
+
+    digit = proc (c: char) returns (bool)
+        return ('0' <= c cand c <= '9')
+    end digit
+
+    letter = proc (c: char) returns (bool)
+        return (('a' <= c cand c <= 'z') cor ('A' <= c cand c <= 'Z') cor c = '_')
+    end letter
+
+    value_of = proc (c: char) returns (int)
+        return (char$c2i(c) - char$c2i('0'))
+    end value_of
+end lexer
+
+% begin excerpt tree
+% The syntax tree of an expression.  A node is a oneof whose components
+% contain exprs again; the cluster expr exists only to make this circle
+% possible, and make and view convert between an expr and its node.
+node = oneof[number: int, truth: bool, name: string,
+             unary: unary_node, binary: binary_node, cond: cond_node,
+             let_in: let_node, call: call_node]
+unary_node = struct[op: string, arg: expr]
+binary_node = struct[op: string, left, right: expr]
+cond_node = struct[test, yes, no: expr]
+let_node = struct[name: string, value, body: expr]
+call_node = struct[fun: string, args: sequence[expr]]
+
+expr = cluster is make, view
+    rep = node
+
+    make = proc (n: node) returns (cvt)
+        return (n)
+    end make
+
+    view = proc (e: cvt) returns (node)
+        return (e)
+    end view
+end expr
+% end excerpt
+
+% begin excerpt values
+% The values of the language, the functions, and the global definitions
+% of a program.
+value = oneof[number: int, truth: bool]
+fun = struct[params: sequence[string], body: expr]
+world = struct[vars: env[value], funs: env[fun]]
+% end excerpt
+
+% begin excerpt statements
+% A statement and the line on which it starts.
+statement = struct[kind: stmt, line: int]
+stmt = oneof[define: def_stmt, assign: let_stmt, show: expr]
+def_stmt = struct[name: string, f: fun]
+let_stmt = struct[name: string, value: expr]
+% end excerpt
+
+% begin excerpt env
+% An environment maps names to objects of type t.  It may have a parent,
+% which is searched for the names that the environment itself lacks.
+env = cluster [t: type] is create, extend, bind, lookup
+    parent = oneof[none: null, some: env[t]]
+    rep = record[names: array[string], vals: array[t], outer: parent]
+
+    % A new environment without a parent.
+    create = proc () returns (cvt)
+        return (rep${names: array[string]$new(), vals: array[t]$new(),
+                     outer: parent$make_none(nil)})
+    end create
+
+    % A new, empty environment whose parent is e.
+    extend = proc (e: env[t]) returns (cvt)
+        return (rep${names: array[string]$new(), vals: array[t]$new(),
+                     outer: parent$make_some(e)})
+    end extend
+
+    % Binds name to v in e itself, replacing an earlier binding there.
+    bind = proc (e: cvt, name: string, v: t)
+        for i: int in array[string]$indexes(e.names) do
+            if e.names[i] = name then
+                e.vals[i] := v
+                return
+            end
+        end
+        array[string]$addh(e.names, name)
+        array[t]$addh(e.vals, v)
+    end bind
+
+    % The object bound to name in e or in its ancestors.
+    lookup = proc (e: cvt, name: string) returns (t) signals (not_found)
+        while true do
+            for i: int in array[string]$indexes(e.names) do
+                if e.names[i] = name then return (e.vals[i]) end
+            end
+            tagcase e.outer
+                tag some (p: env[t]): e := down(p)
+                tag none: signal not_found
+            end
+        end
+    end lookup
+end env
+% end excerpt
+
+% begin excerpt statement
+% statement ::= "def" name "(" [name {"," name}] ")" "=" expression ";"
+%             | "let" name "=" expression ";"
+%             | "print" expression ";"
+parse_statement = proc (lx: lexer) returns (statement)
+                    signals (end_of_input, error(string))
+    begin
+        t: token := lexer$peek(lx)
+        if tok$is_eof(t.kind) then signal end_of_input end
+        s: stmt
+        if matches(t, "def") then
+            lexer$advance(lx)
+            name: string := parse_name(lx)
+            expect(lx, "(")
+            params: sequence[string] := sequence[string]$new()
+            if ~matches(lexer$peek(lx), ")") then
+                while true do
+                    params := sequence[string]$addh(params, parse_name(lx))
+                    if ~matches(lexer$peek(lx), ",") then break end
+                    lexer$advance(lx)
+                end
+            end
+            expect(lx, ")")
+            expect(lx, "=")
+            body: expr := parse_expr(lx)
+            s := stmt$make_define(def_stmt${name: name,
+                                            f: fun${params: params, body: body}})
+        elseif matches(t, "let") then
+            lexer$advance(lx)
+            name: string := parse_name(lx)
+            expect(lx, "=")
+            s := stmt$make_assign(let_stmt${name: name, value: parse_expr(lx)})
+        elseif matches(t, "print") then
+            lexer$advance(lx)
+            s := stmt$make_show(parse_expr(lx))
+        else
+            signal error(at(t.line) || "expected def, let or print, found "
+                           || describe(t))
+        end
+        expect(lx, ";")
+        return (statement${kind: s, line: t.line})
+    end resignal error
+end parse_statement
+% end excerpt
+
+% begin excerpt expression
+% expression ::= "if" expression "then" expression "else" expression
+%              | "let" name "=" expression "in" expression
+%              | binary(1)
+parse_expr = proc (lx: lexer) returns (expr) signals (error(string))
+    begin
+        t: token := lexer$peek(lx)
+        if matches(t, "if") then
+            lexer$advance(lx)
+            test: expr := parse_expr(lx)
+            expect(lx, "then")
+            yes: expr := parse_expr(lx)
+            expect(lx, "else")
+            no: expr := parse_expr(lx)
+            return (expr$make(node$make_cond(cond_node${test: test, yes: yes, no: no})))
+        elseif matches(t, "let") then
+            lexer$advance(lx)
+            name: string := parse_name(lx)
+            expect(lx, "=")
+            bound: expr := parse_expr(lx)
+            expect(lx, "in")
+            body: expr := parse_expr(lx)
+            return (expr$make(node$make_let_in(let_node${name: name, value: bound,
+                                                         body: body})))
+        end
+        return (parse_binary(lx, 1))
+    end resignal error
+end parse_expr
+% end excerpt
+
+% begin excerpt binary
+% The levels of the operators; an operator of a higher level binds more
+% tightly.  "not" is a prefix operator on level 3, the others are binary.
+max_level = 6
+not_level = 3
+
+% The level of t as a binary operator, or 0 if it is none.
+op_level = proc (t: token) returns (int)
+    s: string := text(t)
+    if s = "or" then return (1)
+    elseif s = "and" then return (2)
+    elseif s = "=" cor s = "/=" cor s = "<" cor s = "<=" cor s = ">" cor s = ">="
+      then return (4)
+    elseif s = "+" cor s = "-" then return (5)
+    elseif s = "*" cor s = "/" cor s = "%" then return (6)
+    end
+    return (0)
+end op_level
+
+% binary(level) ::= "not" binary(level)                  if level = 3
+%                 | binary(level+1) {op binary(level+1)}  op of this level
+% binary(7) ::= unary
+parse_binary = proc (lx: lexer, level: int) returns (expr) signals (error(string))
+    begin
+        if level > max_level then return (parse_unary(lx)) end
+        if level = not_level cand matches(lexer$peek(lx), "not") then
+            lexer$advance(lx)
+            arg: expr := parse_binary(lx, level)
+            return (expr$make(node$make_unary(unary_node${op: "not", arg: arg})))
+        end
+        left: expr := parse_binary(lx, level + 1)
+        while op_level(lexer$peek(lx)) = level do
+            op: string := text(lexer$peek(lx))
+            lexer$advance(lx)
+            right: expr := parse_binary(lx, level + 1)
+            left := expr$make(node$make_binary(binary_node${op: op, left: left,
+                                                            right: right}))
+        end
+        return (left)
+    end resignal error
+end parse_binary
+% end excerpt
+
+% begin excerpt primary
+% unary ::= "-" unary | primary
+parse_unary = proc (lx: lexer) returns (expr) signals (error(string))
+    begin
+        if matches(lexer$peek(lx), "-") then
+            lexer$advance(lx)
+            arg: expr := parse_unary(lx)
+            return (expr$make(node$make_unary(unary_node${op: "-", arg: arg})))
+        end
+        return (parse_primary(lx))
+    end resignal error
+end parse_unary
+
+% primary ::= number | "true" | "false" | name | name arguments
+%           | "(" expression ")"
+parse_primary = proc (lx: lexer) returns (expr) signals (error(string))
+    begin
+        t: token := lexer$peek(lx)
+        tagcase t.kind
+            tag number (n: int):
+                lexer$advance(lx)
+                return (expr$make(node$make_number(n)))
+            tag word (w: string):
+                if w = "true" cor w = "false" then
+                    lexer$advance(lx)
+                    return (expr$make(node$make_truth(w = "true")))
+                elseif ~keyword(w) then
+                    lexer$advance(lx)
+                    if matches(lexer$peek(lx), "(") then
+                        args: sequence[expr] := parse_args(lx)
+                        return (expr$make(node$make_call(call_node${fun: w, args: args})))
+                    end
+                    return (expr$make(node$make_name(w)))
+                end
+            tag symbol (s: string):
+                if s = "(" then
+                    lexer$advance(lx)
+                    e: expr := parse_expr(lx)
+                    expect(lx, ")")
+                    return (e)
+                end
+            tag eof:
+        end
+        signal error(at(t.line) || "unexpected " || describe(t))
+    end resignal error
+end parse_primary
+
+% arguments ::= "(" [expression {"," expression}] ")"
+parse_args = proc (lx: lexer) returns (sequence[expr]) signals (error(string))
+    begin
+        expect(lx, "(")
+        args: sequence[expr] := sequence[expr]$new()
+        if ~matches(lexer$peek(lx), ")") then
+            while true do
+                args := sequence[expr]$addh(args, parse_expr(lx))
+                if ~matches(lexer$peek(lx), ",") then break end
+                lexer$advance(lx)
+            end
+        end
+        expect(lx, ")")
+        return (args)
+    end resignal error
+end parse_args
+% end excerpt
+
+% begin excerpt helpers
+% Checks that the current token is the symbol or keyword s and moves
+% past it.
+expect = proc (lx: lexer, s: string) signals (error(string))
+    t: token := lexer$peek(lx)
+        resignal error
+    if ~matches(t, s) then
+        signal error(at(t.line) || "expected " || s || ", found " || describe(t))
+    end
+    lexer$advance(lx)
+end expect
+
+% Reads a name: a word that is not a keyword.
+parse_name = proc (lx: lexer) returns (string) signals (error(string))
+    t: token := lexer$peek(lx)
+        resignal error
+    tagcase t.kind
+        tag word (w: string):
+            if ~keyword(w) then
+                lexer$advance(lx)
+                return (w)
+            end
+        others:
+    end
+    signal error(at(t.line) || "expected a name, found " || describe(t))
+end parse_name
+
+% True if t is the symbol or word s.
+matches = proc (t: token, s: string) returns (bool)
+    return (text(t) = s)
+end matches
+
+% The characters of a symbol or word, or the empty string.
+text = proc (t: token) returns (string)
+    tagcase t.kind
+        tag symbol, word (s: string): return (s)
+        others: return ("")
+    end
+end text
+
+% t as an error message shows it.
+describe = proc (t: token) returns (string)
+    tagcase t.kind
+        tag number (n: int): return (int$unparse(n))
+        tag word, symbol (s: string): return ("'" || s || "'")
+        tag eof: return ("the end of the input")
+    end
+end describe
+
+keyword = proc (w: string) returns (bool)
+    own words: sequence[string] := sequence[string]$["def", "let", "in",
+        "print", "if", "then", "else", "and", "or", "not", "true", "false"]
+    for k: string in sequence[string]$elements(words) do
+        if k = w then return (true) end
+    end
+    return (false)
+end keyword
+
+% The start of an error message for the given line.
+at = proc (line: int) returns (string)
+    return ("line " || int$unparse(line) || ": ")
+end at
+% end excerpt
+
+% begin excerpt eval
+% The value of e.  vars holds the variables that e can see, w the global
+% variables and the functions.
+eval = proc (e: expr, vars: env[value], w: world) returns (value)
+         signals (error(string))
+    tagcase expr$view(e)
+        tag number (n: int):
+            return (value$make_number(n))
+        tag truth (b: bool):
+            return (value$make_truth(b))
+        tag name (n: string):
+            return (env[value]$lookup(vars, n))
+                except when not_found: signal error("unknown variable " || n) end
+        tag unary (u: unary_node):
+            v: value := eval(u.arg, vars, w)
+            if u.op = "not" then
+                return (value$make_truth(~truth(v, "not")))
+            end
+            return (value$make_number(-number(v, "-")))
+                except when overflow: signal error("overflow in -") end
+        tag binary (b: binary_node):
+            l: value := eval(b.left, vars, w)
+            if b.op = "and" cand ~truth(l, "and") then return (l)
+            elseif b.op = "or" cand truth(l, "or") then return (l)
+            end
+            r: value := eval(b.right, vars, w)
+            if b.op = "and" cor b.op = "or" then
+                return (value$make_truth(truth(r, b.op)))
+            end
+            return (apply(b.op, l, r))
+        tag cond (c: cond_node):
+            if truth(eval(c.test, vars, w), "if") then
+                return (eval(c.yes, vars, w))
+            end
+            return (eval(c.no, vars, w))
+        tag let_in (l: let_node):
+            inner: env[value] := env[value]$extend(vars)
+            env[value]$bind(inner, l.name, eval(l.value, vars, w))
+            return (eval(l.body, inner, w))
+        tag call (c: call_node):
+            return (call(c, vars, w))
+    end resignal error
+end eval
+% end excerpt
+
+% begin excerpt call
+% Calls a function.  The arguments are evaluated in vars; the body sees
+% the parameters and the global variables.
+call = proc (c: call_node, vars: env[value], w: world) returns (value)
+         signals (error(string))
+    f: fun := env[fun]$lookup(w.funs, c.fun)
+        except when not_found: signal error("unknown function " || c.fun) end
+    n: int := sequence[string]$size(f.params)
+    if sequence[expr]$size(c.args) ~= n then
+        signal error(c.fun || " needs " || int$unparse(n) || " argument(s), not "
+                       || int$unparse(sequence[expr]$size(c.args)))
+    end
+    local: env[value] := env[value]$extend(w.vars)
+    for i: int in int$from_to(1, n) do
+        env[value]$bind(local, f.params[i], eval(c.args[i], vars, w))
+            resignal error
+    end
+    return (eval(f.body, local, w))
+        resignal error
+end call
+% end excerpt
+
+% begin excerpt apply
+% The value of a binary operator other than "and" and "or".
+apply = proc (op: string, a, b: value) returns (value) signals (error(string))
+    if op = "=" then return (value$make_truth(a = b))
+    elseif op = "/=" then return (value$make_truth(a ~= b))
+    end
+    x: int := number(a, op)
+        resignal error
+    y: int := number(b, op)
+        resignal error
+    if op = "<" then return (value$make_truth(x < y))
+    elseif op = "<=" then return (value$make_truth(x <= y))
+    elseif op = ">" then return (value$make_truth(x > y))
+    elseif op = ">=" then return (value$make_truth(x >= y))
+    end
+    begin
+        if op = "+" then return (value$make_number(x + y))
+        elseif op = "-" then return (value$make_number(x - y))
+        elseif op = "*" then return (value$make_number(x * y))
+        elseif op = "/" then return (value$make_number(x / y))
+        end
+        return (value$make_number(x // y))
+    end except when overflow: signal error("overflow in " || op)
+               when zero_divide: signal error("division by zero")
+           end
+end apply
+
+% The integer in v; op is the operator that needs it.
+number = proc (v: value, op: string) returns (int) signals (error(string))
+    tagcase v
+        tag number (n: int): return (n)
+        tag truth: signal error(op || " needs numbers")
+    end
+end number
+
+% The truth value in v; op is the operator that needs it.
+truth = proc (v: value, op: string) returns (bool) signals (error(string))
+    tagcase v
+        tag truth (b: bool): return (b)
+        tag number: signal error(op || " needs truth values")
+    end
+end truth
+% end excerpt
+
+% begin excerpt main
+start_up = proc ()
+    po: stream := stream$primary_output()
+    lx: lexer := lexer$create(stream$primary_input())
+    w: world := world${vars: env[value]$create(), funs: env[fun]$create()}
+    while true do
+        s: statement := parse_statement(lx)
+            except when end_of_input: break
+                   when error(msg: string):
+                       stream$putl(po, msg)
+                       skip(lx)
+                       continue
+                   end
+        execute(po, s, w)
+            except when error(msg: string):
+                       stream$putl(po, at(s.line) || msg)
+                   end
+    end
+end start_up
+
+% Executes one statement.
+execute = proc (po: stream, s: statement, w: world) signals (error(string))
+    tagcase s.kind
+        tag define (d: def_stmt):
+            env[fun]$bind(w.funs, d.name, d.f)
+        tag assign (a: let_stmt):
+            env[value]$bind(w.vars, a.name, eval(a.value, w.vars, w))
+        tag show (e: expr):
+            stream$putl(po, unparse(eval(e, w.vars, w)))
+    end resignal error
+end execute
+
+% Skips the rest of a bad statement, up to and including the next
+% semicolon.
+skip = proc (lx: lexer)
+    while true do
+        t: token := lexer$peek(lx)
+            except when error(*): continue end
+        lexer$advance(lx)
+        if tok$is_eof(t.kind) cor matches(t, ";") then return end
+    end
+end skip
+
+% v as print shows it.
+unparse = proc (v: value) returns (string)
+    tagcase v
+        tag number (n: int): return (int$unparse(n))
+        tag truth (b: bool):
+            if b then return ("true") end
+            return ("false")
+    end
+end unparse
+% end excerpt

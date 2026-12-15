@@ -3,8 +3,8 @@
 maximum = proc [t: type] (a: array[t]) returns (t)
             where t has lt: proctype (t, t) returns (bool)
     return (array[t]$bottom(a))
-    end maximum
+end maximum
 
 start_up = proc ()
     b: bool := maximum[bool](array[bool]$[true, false])
-    end start_up
+end start_up

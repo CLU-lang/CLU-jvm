@@ -24,9 +24,9 @@ start_up = proc ()
         stream$puts(po, s.name || ":")
         for p: point in array[point]$elements(s.corners) do
             stream$puts(po, " (" || int$unparse(p.x) || "," || int$unparse(p.y) || ")")
-            end
-        stream$putl(po, "")
         end
+        stream$putl(po, "")
+    end
     stream$putl(po, "more: " || yes_no(~istream$empty(inp)))
     int$decode(inp)
         except when end_of_file:
@@ -34,8 +34,8 @@ start_up = proc ()
                end
     istream$close(inp)
     delete_file(fn)
-    end start_up
+end start_up
 
 yes_no = proc (b: bool) returns (string)
     if b then return ("yes") else return ("no") end
-    end yes_no
+end yes_no

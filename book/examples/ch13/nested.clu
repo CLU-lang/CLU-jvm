@@ -10,9 +10,9 @@ start_up = proc ()
     flat: list := list$[]
     for x: any in leaves(l) do
         list$addh(flat, x)
-        end
+    end
     stream$putl(po, "flat:  " || show(flat))
-    end start_up
+end start_up
 
 % begin excerpt show
 % The text of an item: an int, a string in quotes, or a list in brackets.
@@ -27,11 +27,11 @@ show = proc (x: any) returns (string)
     for i: int in list$indexes(l) do
         if i > list$low(l) then
             s := s || ", "
-            end
-        s := s || show(l[i])
         end
+        s := s || show(l[i])
+    end
     return (s || "]")
-    end show
+end show
 % end excerpt
 
 % begin excerpt rest
@@ -42,9 +42,9 @@ depth = proc (x: any) returns (int)
     d: int := 0
     for y: any in list$elements(l) do
         d := int$max(d, depth(y))
-        end
+    end
     return (d + 1)
-    end depth
+end depth
 
 % The sum of the ints in x, at any depth.
 sum = proc (x: any) returns (int)
@@ -53,10 +53,10 @@ sum = proc (x: any) returns (int)
     total: int := 0
     for y: any in list$elements(force[list](x)) do
         total := total + sum(y)
-        end
+    end
         except when wrong_type: end
     return (total)
-    end sum
+end sum
 
 % Yields the ints and strings of x from left to right.
 leaves = iter (x: any) yields (any)
@@ -68,7 +68,7 @@ leaves = iter (x: any) yields (any)
     for y: any in list$elements(l) do
         for z: any in leaves(y) do
             yield (z)
-            end
         end
-    end leaves
+    end
+end leaves
 % end excerpt

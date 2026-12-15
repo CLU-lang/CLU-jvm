@@ -18,9 +18,9 @@ start_up = proc ()
     % A record type with the fields in another order is the same type.
     other: record[height, born: int, name: string] := ada
     stream$putl(po, other.name || " " || int$unparse(person$get_born(other)))
-    end start_up
+end start_up
 
 show = proc (po: stream, p: person)
     stream$putl(po, p.name || ", born " || int$unparse(p.born) ||
                     ", " || int$unparse(p.height) || " cm")
-    end show
+end show

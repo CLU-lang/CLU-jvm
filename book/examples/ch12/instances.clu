@@ -6,12 +6,12 @@ registry = cluster [t: type] is register, count
 
     register = proc (x: t)
         n := n + 1
-        end register
+    end register
 
     count = proc () returns (int)
         return (n)
-        end count
-    end registry
+    end count
+end registry
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -21,4 +21,4 @@ start_up = proc ()
     stream$putl(po, "int: " || int$unparse(registry[int]$count()) ||
                     ", string: " || int$unparse(registry[string]$count()) ||
                     ", char: " || int$unparse(registry[char]$count()))
-    end start_up
+end start_up

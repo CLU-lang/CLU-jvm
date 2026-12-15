@@ -1,4 +1,583 @@
 \chapter{A Larger Program}
 \label{ch-case-study}
 
-\emph{This chapter is not written yet.  It will describe an interpreter for a small expression language, developed step by step.}
+The chapters so far have shown the parts of CLU one at a time, each with
+programs of a page or two.  This chapter puts them together in one program
+of about 600 lines: an interpreter for a small language that we will call
+Tiny.  The program uses most of what the earlier chapters described:
+records, structs and oneofs for its data, a recursive type, three
+clusters, one of them parameterized, exceptions for every kind of error,
+an own variable, iterators and streams.
+
+An interpreter is a good case study for CLU because its data are trees of
+several kinds of nodes, which is what oneofs and \code|tagcase| are made
+for, and because it has to deal with many kinds of errors: bad characters,
+bad syntax and bad operations at run time.  The program reports each error
+with a line number and goes on with the next statement, so the way the
+errors travel through the program matters as much as the normal path.
+
+The chapter first describes the language, then follows the data through the
+program: from characters to tokens, from tokens to syntax trees, and from
+syntax trees to values.  The complete program is in the examples of the
+book as \code|ch16/tiny.clu|; the text shows all of it, in pieces.
+
+\section{The language}
+\label{sec-case-language}
+
+A Tiny program is a sequence of statements, each ended by a semicolon.
+There are three statements:
+
+\begin{itemize}
+\item \code|def f(a, b) = e;| defines a function \code|f| with the
+  parameters \code|a| and \code|b| and the body \code|e|, an expression.
+\item \code|let x = e;| evaluates \code|e| and binds the global variable
+  \code|x| to its value.  A second \code|let| for the same name replaces
+  the value.
+\item \code|print e;| evaluates \code|e| and prints its value on a line of
+  its own.
+\end{itemize}
+
+\noindent The values are integers and the truth values \code|true| and
+\code|false|.  The expressions are:
+
+\begin{itemize}
+\item integer literals, \code|true|, \code|false| and names of
+  variables;
+\item the binary operators of Table~\ref{tab-case-operators}, the prefix
+  operator \code|-| for negation and the prefix operator \code|not|;
+\item \code|if| \emph{test} \code|then| \emph{e1} \code|else| \emph{e2},
+  whose value is that of \emph{e1} or \emph{e2};
+\item \code|let| \emph{x} \code|=| \emph{e1} \code|in| \emph{e2}, which
+  binds the local variable \emph{x} to the value of \emph{e1} for the
+  evaluation of \emph{e2};
+\item calls of functions, \code|f(e1, e2)|, and expressions in parentheses.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{lll}
+    \toprule
+    Level & Operators & Meaning \\
+    \midrule
+    1 & \code|or| & either is true (the right side only if needed) \\
+    2 & \code|and| & both are true (the right side only if needed) \\
+    3 & \code|not| (prefix) & negation of a truth value \\
+    4 & \code|=  /=  <  <=  >  >=| & comparisons \\
+    5 & \code|+  -| & addition, subtraction \\
+    6 & \code|*  /  %| & multiplication, quotient, remainder \\
+    \bottomrule
+  \end{tabular}
+  \caption{The operators of Tiny.  A higher level binds more tightly; the
+    binary operators of one level associate to the left.  The prefix
+    \code|-| binds more tightly than all of them.}
+  \label{tab-case-operators}
+\end{table}
+
+A function body sees its parameters and the global variables, but not the
+local variables of the place it is called from: Tiny has static scope.  A
+\code|#| starts a comment that runs to the end of the line.  The
+following program, with line numbers added, shows all of it, together with
+a selection of mistakes:
+
+\lstinputlisting[style=output,numbers=left,numberstyle=\scriptsize\color{CluOutput},xleftmargin=3em,framexleftmargin=2.2em,numbersep=0.9em]{examples/ch16/tiny.in}
+
+\noindent Run with this program as its standard input, the interpreter
+prints
+
+\outputof{ch16/tiny}
+
+\noindent The first eight lines of the output are the values of the
+\code|print| statements on lines 7 to 15.  The value 13 on the last of
+them is \code|grow(1)| with the global \code|size|, 12, not with the
+\code|size| of the \code|let|: the body of \code|grow| does not see the
+local variables of its caller.  Then come the errors at run time, one per
+statement, each with the line of the statement:
+
+\begin{itemize}
+\item \code|fact(13)| is 6227020800, which does not fit into the 32-bit
+  integers of CLU (Section~\ref{sec-basics-int}).  Tiny inherits the
+  overflow of CLU's \code|int| and reports it.
+\item The quotient by \code|size - 12| is a division by zero.
+\item \code|width| and \code|area| are not defined, and \code|square| has
+  one parameter, not two.
+\item \code|+| does not add truth values, and \code|and| does not accept
+  numbers.
+\end{itemize}
+
+\noindent The last group are errors in the syntax and in the characters: a
+missing parenthesis, a \code|let| without a name, a character that is not
+part of the language, and a number that is too large.  After each, the
+interpreter skips to the end of the statement and goes on, as the 12 of the
+last line shows.
+
+\section{The structure of the program}
+\label{sec-case-structure}
+
+The interpreter works in three steps, each with data of its own:
+
+\begin{enumerate}
+\item The \term{lexer} reads characters from a stream and groups them
+  into \term{tokens}: numbers, words, symbols such as \code|<=|, and the
+  end of the input.  It skips blanks, newlines and comments, and it counts
+  lines.
+\item The \term{parser} reads tokens and builds a \term{syntax tree} for
+  each statement.  It knows the grammar of the language and reports
+  statements that do not follow it.
+\item The \term{evaluator} computes the values of syntax trees.  It keeps
+  the variables and the functions in \term{environments}, which map names
+  to values and to functions.
+\end{enumerate}
+
+\noindent The main procedure \code|start_up| drives the three steps: it asks
+the parser for a statement, executes it, and repeats until the input ends.
+The modules of the program, in the order in which the following sections
+describe them, are:
+
+\begin{center}
+  \begin{tabular}{ll}
+    \toprule
+    Module & Purpose \\
+    \midrule
+    \code|tok|, \code|token| & tokens (equates) \\
+    \code|lexer| & cluster: characters to tokens \\
+    \code|node|, \code|expr|, \ldots & syntax trees (equates and a cluster) \\
+    \code|value|, \code|fun|, \code|world| & values and definitions (equates) \\
+    \code|statement|, \code|stmt|, \ldots & statements (equates) \\
+    \code|env[t]| & cluster: environments \\
+    \code|parse_statement|, \code|parse_expr|, \ldots & the parser \\
+    \code|eval|, \code|call|, \code|apply| & the evaluator \\
+    \code|start_up|, \code|execute|, \code|skip| & the main loop \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\noindent Every error, whether in the lexer, in the parser or in the
+evaluator, is signaled as one exception, \code|error|, whose result is the
+message.  That seems to go against the advice of
+Section~\ref{sec-exceptions-design} to name exceptions after what happened
+from the caller's point of view.  But from the caller's point of view, all
+these conditions are the same: something is wrong with the Tiny program,
+and the only thing the caller does is print the message and go on.  A
+single exception with a good message is all it needs.  The end of the input is a
+different matter.  It is not an error, the caller reacts to it
+differently, and so it has an exception of its own, \code|end_of_input|.
+
+The messages of the lexer and the parser start with the line of the token
+where the problem shows up.  The evaluator does not know about lines; the
+main loop adds the line of the statement to its messages.
+
+\section{Tokens and the lexer}
+\label{sec-case-lexer}
+
+A token is one of four kinds of thing, so its kind is a oneof:
+
+\programpart{ch16/tiny}{tokens}
+
+\noindent Words include both names and keywords such as \code|def| and
+\code|if|; the parser tells them apart.  The tag \code|eof| has no
+information, so its type is \code|null|.  Tokens never change after they
+are made, so \code|token| is a struct, not a record.
+
+The lexer is a cluster, because it has state: the stream it reads, the
+current line, and the token it has read but not yet handed over.  Its
+interface is small:
+
+\programpart{ch16/tiny}{lexer}
+
+\noindent \code|peek| returns the current token, as often as it is called,
+and \code|advance| moves past it.  The parser always looks at the current
+token with \code|peek| first and decides what to do; only if it accepts the
+token does it call \code|advance|.  The lexer reads the next token lazily,
+when \code|peek| is called and the flag \code|full| says that there is no
+current token.  One token of lookahead is enough for Tiny: the parser can
+always decide what to do from the next token alone.
+
+\code|scan| is a routine of the cluster that is not in its interface.  It
+does the real work:
+
+\programpart{ch16/tiny}{scan}
+
+\noindent The first loop skips everything that is not part of a token and
+counts the newlines.  The hidden routine \code|look| returns the next
+character without reading it, or the character with code 0 when the
+stream is at its end; that keeps the loop free of exception handlers.
+After the loop, \code|stream$empty| tells whether the input has ended.
+
+A number is built digit by digit.  The \code|except| clause is attached to
+the \code|while| statement, so it covers every multiplication and addition
+in the loop: when one of them overflows, the clause turns the exception into
+an \code|error| with a message.  A word is a letter followed by letters and
+digits.  Everything else is a symbol: \code|<=|, \code|>=| and \code|/=|
+are read as one symbol, and \code|string$indexc| checks that a single
+character is one of those that the language uses.
+
+When \code|scan| signals \code|error|, the characters it has read are gone,
+and \code|full| stays false.  The next call of \code|peek| therefore scans
+again, starting after the bad character.  The routines \code|digit|,
+\code|letter| and \code|value_of| at the end of the cluster are one line
+each and not shown.
+
+\section{Syntax trees}
+\label{sec-case-trees}
+
+The parser turns the expression \code|n * fact(n - 1)| into a tree: a
+multiplication whose left operand is the name \code|n| and whose right
+operand is a call of \code|fact| with one argument, a subtraction.  Each
+node of the tree is one of eight kinds, so a node is a oneof, and some
+kinds contain further expressions:
+
+\programpart{ch16/tiny}{tree}
+
+\noindent The type is recursive: a \code|node| contains \code|binary_node|
+structs, which contain \code|expr|s, which are \code|node|s again.  As
+Section~\ref{sec-records-recursive} explained, equates cannot form such a
+circle; it must pass through a cluster.  The cluster \code|expr| is that
+link.  Its representation is a \code|node|, and its two operations convert
+in both directions: \code|make| turns a node into an \code|expr|, and
+\code|view| turns an \code|expr| back into its node, so that a
+\code|tagcase| can look at it.  The parser builds trees from the leaves up,
+with expressions such as
+
+\begin{lstlisting}[language=CLU]
+expr$make(node$make_binary(binary_node${op: op, left: left, right: right}))
+\end{lstlisting}
+
+\noindent and the evaluator takes them apart with
+\code|tagcase expr$view(e)|.
+
+\code|expr| is a cluster, but not an abstraction in the sense of
+Chapter~\ref{ch-clusters}: \code|view| hands out the complete
+representation, and \code|make| accepts any node.  The cluster hides
+nothing; it only gives the recursive type a name.  The trees are
+immutable, since all their parts are structs and sequences, so they can be
+shared freely.  The body of a function, for example, is stored once and
+evaluated at every call.
+
+The values of Tiny and the definitions of a program come next:
+
+\programpart{ch16/tiny}{values}
+
+\noindent A value is an integer or a truth value.  A function is its list
+of parameters and its body.  \code|world| collects the global variables
+and the functions, so that the evaluator can pass them around as one
+object.  It uses two instances of the cluster \code|env| of the next
+section, one for values and one for functions.  The statements are
+another small family of equates:
+
+\programpart{ch16/tiny}{statements}
+
+\noindent Note the order of the equates.  The equates of a group may be
+written in any order, but PCLU requires a top-level equate to come before
+the modules that use it: the equates of the tree stand before the cluster
+\code|expr|, and those of the values before the statements that use
+\code|fun|.  Section~\ref{sec-case-pitfalls} comes back to this.
+
+\begin{comparison}
+  In languages with algebraic data types the recursion is direct.  In
+  Haskell, \texttt{data Expr = Num Int | Binary String Expr Expr | \ldots}
+  defines the type in one line, and in Rust an \texttt{enum Expr} refers to
+  itself through \texttt{Box<Expr>}.  Java has had a comparable form since
+  version 21: a \texttt{sealed interface Expr} with one \texttt{record} per
+  kind of node, taken apart by a \texttt{switch} with patterns.  CLU's
+  \code|tagcase| corresponds to these \texttt{match} and \texttt{switch}
+  statements, and like them it insists that every tag has an arm or that
+  there is an \code|others| arm.  What CLU lacks is the recursive equate,
+  which costs the small cluster \code|expr| and the calls of \code|make| and
+  \code|view|.
+\end{comparison}
+
+\section{Environments}
+\label{sec-case-env}
+
+An environment maps names to objects.  Tiny needs environments for values
+and for functions, so the cluster is parameterized by the type of the
+objects:
+
+\programpart{ch16/tiny}{env}
+
+\noindent An environment has its own bindings, kept in two arrays of the
+same length, and possibly a parent.  \code|lookup| searches the environment
+itself and then its ancestors, and signals \code|not_found| if none of
+them binds the name.  The parent is an \code|env[t]| again, so the
+representation is recursive, which is allowed here because \code|env| is a
+cluster.  To move to the parent, \code|lookup| converts it with
+\code|down| and assigns it to its own argument \code|e|; a loop does the
+work that a recursive call would otherwise do.
+
+The cluster needs no \code|where| clause: it stores objects of type
+\code|t| and hands them out, but invokes no operation of \code|t|
+(Section~\ref{sec-parameterized-where}).  The names are compared with
+\code|string$equal|, which does not depend on \code|t|.
+
+The interpreter uses \code|env[fun]| for the functions, which are all
+global, and \code|env[value]| for the variables.  The global variables are
+an environment without a parent.  A \code|let| expression evaluates its body
+in a new environment whose parent is the current one, and a call evaluates
+the body of the function in a new environment whose parent is the global
+one.  That is what makes the scope static: the parent of the environment
+of a call is always the global environment, whatever the environment of
+the caller is.  If a call extended the environment of its caller instead,
+\code|grow(1)| in the program above would see the \code|size| of the
+\code|let| and print 101.  That rule, \term{dynamic scope}, was used by the
+early implementations of Lisp.
+
+The search is linear, which is fine for the few names of a small program.
+A program with thousands of names would want a hash table, and only the
+representation of \code|env| and the bodies of its four operations would
+change.
+
+\begin{comparison}
+  Since variables and functions are kept in separate environments, a
+  variable and a function may have the same name.  Common Lisp and Emacs
+  Lisp work this way; Scheme, Python and JavaScript have a single
+  namespace, in which a function is just a variable whose value is a
+  function.  CLU itself is in the second group: a procedure name is an
+  ordinary name in the scope of the program.
+\end{comparison}
+
+\section{The parser}
+\label{sec-case-parser}
+
+The parser is a \term{recursive descent} parser: for each rule of the
+grammar there is a procedure, and a rule that refers to another rule calls
+its procedure.  The rules are written in comments above the procedures.
+The top-level rule is the one for statements:
+
+\programpart{ch16/tiny}{statement}
+
+\noindent Almost every invocation in the body can signal \code|error|:
+\code|lexer$peek|, \code|parse_name|, \code|expect|, \code|parse_expr|.
+Instead of writing \code|resignal error| after each of them, the body is a
+\code|begin| \ldots{} \code|end| block, and a single \code|resignal error|
+is attached to the block.  As Section~\ref{sec-exceptions-where} explained,
+the clause of a statement handles the exceptions of all invocations inside
+it.  All parsing procedures are written in this way.  The \code|signal|
+statements inside the block are not affected: \code|signal| ends the
+procedure and goes straight to the caller, past every \code|except| clause
+of the procedure.
+
+The variable \code|s| is declared without a value and assigned in each
+branch of the \code|if| statement; the branch that does not assign it
+signals.  The parameters of a function are collected in a sequence, which
+grows with \code|addh| into a new sequence each time; for the few
+parameters of a function, that is cheaper to write than an array and costs
+nothing noticeable.
+
+Expressions start with the two forms that begin with a keyword:
+
+\programpart{ch16/tiny}{expression}
+
+\noindent Everything else is a chain of binary operators.  Instead of one
+procedure per level of Table~\ref{tab-case-operators}, a single procedure
+takes the level as an argument:
+
+\programpart{ch16/tiny}{binary}
+
+\noindent \code|parse_binary(lx, level)| parses an expression whose
+operators have at least the given level.  It first parses an operand one
+level higher, then, as long as the current token is an operator of its own
+level, reads the operator and another operand, and builds a node from the
+tree so far and the new operand.  That makes the operators of a level
+associate to the left: \code|10 - 3 - 2| is \code|(10 - 3) - 2|.  Above the
+highest level come the prefix \code|-| and the primaries.  Level 3 is
+special: it has no binary operators, but an expression on this level may
+start with \code|not|, whose operand is again an expression of level 3.
+So \code|not size = 13| means \code|not (size = 13)|, and \code|and| on
+level 2 combines two such expressions.
+
+A comparison is an operator of level 4 like the others, so
+\code|1 < 2 < 3| is accepted and means \code|(1 < 2) < 3|, which fails at
+run time because \code|<| needs numbers.  A stricter parser would refuse a
+second comparison; this one leaves it to the evaluator.
+
+\programpart{ch16/tiny}{primary}
+
+\noindent \code|parse_primary| looks at the kind of the current token with
+a \code|tagcase|.  Each arm that recognizes a primary returns from the
+procedure; an arm that does not, falls through to the end of the
+\code|tagcase| and into the \code|signal| statement after it.  The arm for
+\code|eof| is empty, but it must be there: without an \code|others| arm, a
+\code|tagcase| must name every tag of the oneof.  A word followed by
+\code|(| is a call; \code|parse_args| reads the arguments in the same way
+as \code|parse_statement| reads the parameters.
+
+The remaining procedures of the parser are small:
+
+\programpart{ch16/tiny}{helpers}
+
+\noindent \code|expect| checks for a symbol or keyword that the grammar
+requires, such as the \code|then| after the test of an \code|if|.  The arm
+\code|tag symbol, word (s: string)| of \code|text| shows that one arm may
+handle several tags if their values have the same type.  \code|keyword|
+keeps its list of keywords in an own variable, which is initialized once,
+at the first call (Section~\ref{sec-procedures-own}).  \code|describe| shows
+a token in an error message, with quotes around words and symbols so that
+\code|';'| cannot be mistaken for punctuation of the message.
+
+\section{Evaluation}
+\label{sec-case-eval}
+
+The evaluator is one procedure with an arm for each kind of node:
+
+\programpart{ch16/tiny}{eval}
+
+\noindent A single \code|resignal error| on the \code|tagcase| covers all
+the recursive calls of \code|eval|.  Inside, two arms have handlers of
+their own: the lookup of a name turns \code|not_found| into an
+\code|error| with a message, and the negation of a number handles the
+overflow of \code|-|, which happens for the smallest integer.  Such an inner
+clause handles only the exceptions it names.  An \code|error| from the
+nested call of \code|number| passes it by and reaches the clause on the
+\code|tagcase|, the next one further out.
+
+The operators \code|and| and \code|or| evaluate their right operand only
+when the left one does not already decide the result, as \code|cand| and
+\code|cor| do in CLU (Section~\ref{sec-basics-bool}).  An \code|if|
+evaluates only the branch that the test selects.  This is what lets the
+recursive functions of the example end: \code|fact(n - 1)| is evaluated
+only if \code|n <= 1| is false.
+
+Calls are the work of a procedure of their own:
+
+\programpart{ch16/tiny}{call}
+
+\noindent \code|call| finds the function, checks the number of arguments,
+evaluates the arguments in the environment of the caller and binds them to
+the parameters in a new environment whose parent is the global one.  Since
+the body is evaluated by a recursive call of \code|eval|, a recursive
+function of Tiny becomes a recursion of the interpreter, and a deep
+recursion in Tiny needs a deep stack in the implementation of CLU.  The
+function \code|down(n) = if n = 0 then 0 else down(n - 1)| shows the
+limits: under PCLU, \code|down(100000)| ends the whole interpreter with a
+segmentation fault, while clu-jvm runs the program on a thread with a
+stack of one gigabyte and manages a million levels.  An interpreter that
+must not depend on the stack of its host keeps its own stack of pending
+work instead; that is more work than this chapter wants to show.
+
+The binary operators other than \code|and| and \code|or| are applied by
+\code|apply|:
+
+\programpart{ch16/tiny}{apply}
+
+\noindent \code|=| and \code|/=| compare any two values with the equality
+of the oneof \code|value|: two values are equal if they have the same tag
+and equal components, so \code|1 = true| is simply false.  All other
+operators need numbers, and \code|number| signals an \code|error| whose
+message names the operator.  The arithmetic is done by CLU's \code|int|
+operations, and their exceptions \code|overflow| and \code|zero_divide|
+are turned into messages by one clause on a \code|begin| block.  The arms
+\code|tag truth| in \code|number| and \code|tag number| in \code|truth|
+have no variable: the value is not needed, only the tag.
+
+\section{The main loop}
+\label{sec-case-main}
+
+\programpart{ch16/tiny}{main}
+
+\noindent \code|start_up| reads and executes one statement after the
+other.  The handler for \code|end_of_input| leaves the loop with
+\code|break|, and the handler for an \code|error| of the parser prints the
+message, skips the rest of the statement and continues with the next one;
+\code|break| and \code|continue| work inside handlers as they do anywhere
+in the body of a loop.  Errors of the execution are printed with the line
+of the statement in front.
+
+\code|skip| implements the simplest form of error recovery: it throws away
+tokens up to and including the next semicolon, and it ignores errors of the
+lexer while doing so.  That it works so well in the example depends on a
+rule that all parsing procedures follow: a token is consumed only after it
+has been accepted.  When \code|print (1 + 2;| fails because the
+\code|)| is missing, the semicolon is still the current token, and
+\code|skip| stops right after it.  A parser that read the semicolon before
+rejecting it would make \code|skip| swallow the whole next statement.
+
+\code|execute| is another \code|tagcase|, one arm per kind of statement,
+with one \code|resignal error| for all of them, and \code|unparse| turns a
+value into the text that \code|print| shows.
+
+\section{Pitfalls met along the way}
+\label{sec-case-pitfalls}
+
+Three mistakes were made while the interpreter was written, and each of
+them is easy to make again.
+
+\begin{pitfall}
+  The first version of \code|env| called the field for the parent
+  \code|up|.  But \code|up| is a reserved word
+  (Section~\ref{sec-basics-reserved}), and the message does not say so:
+
+  \example{ch16/fieldname}
+
+  \noindent PCLU reports the same.  The parser sees the reserved word where
+  a field name should be and concludes that the comma before it is one too
+  many.  The pitfall in Section~\ref{sec-basics-reserved} lists other
+  reserved words that look like good names.
+\end{pitfall}
+
+\begin{pitfall}
+  In \code|parse_expr|, the value of a \code|let| expression was first
+  held in a variable called \code|value|, which is also the name of the
+  oneof of the values.  Types and variables share one name space, so a
+  variable cannot have the name of a type that an equate defines:
+
+  \example{ch16/samename}
+
+  \noindent The habit of Java and C\# programmers to write
+  \texttt{Point point} does not carry over.  CLU programs usually give the
+  type the noun and the variable a short name, \code|p: point|.
+\end{pitfall}
+
+\begin{pitfall}
+  In the first version, the equates of the syntax tree came after the
+  cluster \code|expr| that uses them.  clu-jvm accepted that, but PCLU
+  did not.  This smaller program shows the difference:
+
+  \example{ch16/equateorder}
+
+  \noindent clu-jvm prints 2, as the program intends, but PCLU reports
+
+\begin{lstlisting}[style=output]
+6:	constructor has illegal type_spec: state
+15:	redeclaration of 'state'
+Undefined     Referencing Modules
+______________________________________________________________________
+
+state         counter
+\end{lstlisting}
+
+  \noindent PCLU reads the modules and the top-level equates of a file in
+  order, and a module can use only the equates that it has already seen.
+  The equates of one group, without a module between them, may still refer
+  to each other in any order.  The safe habit is to put all top-level
+  equates at the beginning of the file, or at least before the first module
+  that uses them.
+\end{pitfall}
+
+\section{What the program leaves out}
+\label{sec-case-limits}
+
+Tiny is small on purpose, and the interpreter leaves out much that a real
+one would have: strings and other types of values, functions as values,
+loops, and error messages that point to the column and not only to the
+line.  Each extension follows the same path through the program.  A new
+kind of expression needs a tag in \code|node| and a struct for its
+components, a branch in one of the parsing procedures, and an arm in
+\code|eval|.  The compiler helps with the last step: every \code|tagcase|
+on a \code|node| without an \code|others| arm is rejected until it handles
+the new tag, so no place that looks at nodes can be forgotten.
+
+\begin{comparison}
+  The structure of this program is that of most interpreters, whatever
+  the language.  The differences lie in two places.  The first are the
+  data types of the tree, discussed in Section~\ref{sec-case-trees}.  The
+  second is the treatment of errors.  In Rust, each parsing function would
+  return a \texttt{Result}, and the operator \texttt{?} after a call passes
+  an error on to the caller, just as \code|resignal error| does here; both
+  make every place where an error may pass visible in the code.  Go writes
+  the same with \texttt{if err != nil \{ return err \}} after every call.
+  In Java, C\# and Python, an exception thrown deep in the parser reaches
+  the main loop without any mention in the procedures between, which is
+  shorter but hides the paths that errors take.  CLU sits in the middle:
+  the exception must be named at each level, but one clause on a block or
+  on a \code|tagcase| can cover many calls at once.
+\end{comparison}

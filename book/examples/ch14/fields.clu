@@ -20,4 +20,4 @@ start_up = proc ()
         except when negative_field_width:
                    stream$putl(po, "negative_field_width")
                end
-    end start_up
+end start_up

@@ -5,9 +5,9 @@ first_of = proc [t: type] (items: array[any], get: proctype (any) returns (t)
     for x: any in array[any]$elements(items) do
         return (get(x))
             except when wrong_type: end
-        end
+    end
     signal not_found
-    end first_of
+end first_of
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -19,4 +19,4 @@ start_up = proc ()
                    stream$putl(po, "no bool")
                    b := false
                end
-    end start_up
+end start_up

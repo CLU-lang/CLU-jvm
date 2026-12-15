@@ -11,7 +11,7 @@ start_up = proc ()
     e: date := date$create(1, 2, 1978, 0, 0, 0)
     if d < e then
         stream$putl(po, date$unparse_date(d) || " is before " || date$unparse_date(e))
-        end
+    end
 
     date$create(31, 2, 2001, 0, 0, 0)
         except when bad_format:
@@ -20,5 +20,5 @@ start_up = proc ()
 
     if now() > d then
         stream$putl(po, "now is later than " || date$unparse_date(d))
-        end
-    end start_up
+    end
+end start_up

@@ -1,0 +1,21 @@
+% The cluster counter uses the equate state, which follows it.
+counter = cluster is create, bump
+    rep = state
+
+    create = proc () returns (cvt)
+        return (state${count: 0})
+    end create
+
+    bump = proc (c: cvt) returns (int)
+        c.count := c.count + 1
+        return (c.count)
+    end bump
+end counter
+
+state = record[count: int]
+
+start_up = proc ()
+    c: counter := counter$create()
+    counter$bump(c)
+    stream$putl(stream$primary_output(), int$unparse(counter$bump(c)))
+end start_up

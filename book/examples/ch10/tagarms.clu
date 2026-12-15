@@ -10,15 +10,15 @@ describe = proc (t: token) returns (string)
             return ("text " || s)
         others:
             return ("layout")
-        end
-    end describe
+    end
+end describe
 
 start_up = proc ()
     po: stream := stream$primary_output()
     for t: token in sample() do
         stream$putl(po, describe(t))
-        end
-    end start_up
+    end
+end start_up
 
 sample = iter () yields (token)
     yield (token$make_word("let"))
@@ -26,4 +26,4 @@ sample = iter () yields (token)
     yield (token$make_number(42))
     yield (token$make_quoted("hi"))
     yield (token$make_newline(nil))
-    end sample
+end sample

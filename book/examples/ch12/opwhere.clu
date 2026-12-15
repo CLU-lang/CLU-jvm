@@ -4,19 +4,19 @@ stack = cluster [t: type] is create, push, unparse
     rep = array[t]
     create = proc () returns (cvt)
         return (rep$new())
-        end create
+    end create
     push = proc (s: cvt, x: t)
         rep$addh(s, x)
-        end push
+    end push
     unparse = proc (s: cvt) returns (string)
                 where t has unparse: proctype (t) returns (string)
         r: string := ""
         for x: t in rep$elements(s) do r := r || t$unparse(x) || " " end
         return (r)
-        end unparse
-    end stack
+    end unparse
+end stack
 
 start_up = proc ()
     rows: stack[array[int]] := stack[array[int]]$create()
     stream$putl(stream$primary_output(), stack[array[int]]$unparse(rows))
-    end start_up
+end start_up

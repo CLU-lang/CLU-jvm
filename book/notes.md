@@ -30,6 +30,9 @@ reader (Appendix C collects those).
 | Ch. 14 | `stream$create_input(s)` for a non-empty `s` without a final newline | no newline added | a newline added | a newline is added (App. III.5) |
 | Ch. 14 | `stream$gets` on a string input stream that reaches the end | returns the characters up to the end | returns them with an extra newline (`create_input("a\nb\n")`, `gets(st, "x")` gives `"a\nb\n\n"`) | the characters up to the end |
 | Ch. 14 | file output before `flush` or `close`, read by another stream on the same file | not visible (buffered) | visible at once | unspecified; `flush` writes the buffer (App. III.4) |
+| Ch. 3, 16 | top-level equate used by a module that stands before it in the file | works | rejected ("constructor has illegal type_spec", "Undefined ... Referencing Modules"); equates of one group may still refer to each other in any order | top-level equates are not described |
+| Ch. 16 | the stack of the program runs out (deep recursion) before any exception was signaled | `clu: internal error: java.lang.NoClassDefFoundError: Could not initialize class org.clu.rt.CluSignal` instead of `failure: stack overflow` | segmentation fault (already at about 100000 levels of a small recursive interpreter) | unspecified |
+| Ch. 16 | reserved word as a field name (`record[value: int, up: link_list]`) | "extra comma at end of field list" | "extra comma at end of fieldspec_list" | a syntax error; a message that names the reserved word would help in both |
 
 The row on uninitialized `string` variables is a fault of clu-jvm: an internal error is never the right
 answer. It should at least signal `failure("uninitialized variable")`, as the
@@ -97,3 +100,15 @@ The two Ch. 13 rows and the `gets` row of Ch. 14 are faults of PCLU. The literal
 row: `x: any := 62` compiles, `x: any := 63` and `x: any := -1` do not; the
 generated C code refers to a constant `CLU_63` that the run-time library does
 not define. Converting a variable (`n: int := 80`, `x: any := n`) works.
+
+The stack row of Ch. 16: `examples/ch16/tiny.clu` with the input
+
+```
+def down(n) = if n = 0 then 0 else down(n - 1);
+print down(30000000);
+```
+
+ends with the internal error on clu-jvm (JVM backend, about 12 s). The class
+`CluSignal` is first initialized in the handler for `StackOverflowError`,
+with the stack still almost full, and its initialization fails. With
+`down(1000000)` clu-jvm prints 0; PCLU already crashes with `down(100000)`.

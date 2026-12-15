@@ -3,5 +3,5 @@ start_up = proc ()
     y: any := 3
     if x = y then
         stream$putl(stream$primary_output(), "equal")
-        end
-    end start_up
+    end
+end start_up

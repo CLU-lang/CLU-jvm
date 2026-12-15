@@ -1,0 +1,7 @@
+% A field may not have the name of a reserved word, and up is one.
+link = record[value: int, up: link_list]
+link_list = array[link]
+
+start_up = proc ()
+    stream$putl(stream$primary_output(), "never printed")
+end start_up

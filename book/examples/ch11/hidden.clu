@@ -5,19 +5,19 @@ counter = cluster is create, next
 
     create = proc () returns (cvt)
         return (rep${n: 0})
-        end create
+    end create
 
     next = proc (c: cvt) returns (int)
         bump(c)
         return (c.n)
-        end next
+    end next
 
     bump = proc (c: rep)
         c.n := c.n + 1
-        end bump
-    end counter
+    end bump
+end counter
 
 start_up = proc ()
     c: counter := counter$create()
     counter$bump(c)
-    end start_up
+end start_up

@@ -5,8 +5,8 @@ total = proc [t: type] (a: array[t], zero: t) returns (t)
     s: t := zero
     for x: t in array[t]$elements(a) do s := s + x end
     return (s)
-    end total
+end total
 
 start_up = proc ()
     n: int := total[int](array[int]$[1, 2, 3], 0)
-    end start_up
+end start_up

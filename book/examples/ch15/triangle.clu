@@ -7,4 +7,4 @@ start_up = proc ()
     stream$putl(po, "distance:  " || f_form(distance(p, q), 3, 2))
     t: array[point] := array[point]$[p, q, point${x: 3.0, y: 0.0}]
     stream$putl(po, "perimeter: " || f_form(perimeter(t), 3, 2))
-    end start_up
+end start_up

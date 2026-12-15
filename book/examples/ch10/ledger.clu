@@ -32,13 +32,13 @@ start_up = proc ()
                        continue
                   end
         stream$putl(po, "ok")
-        end
+    end
     stream$putl(po, "")
     for a: account in accounts$elements(book) do
         stream$putl(po, pad(a.id, 8) || pad(int$unparse(a.balance), 6) ||
                         state_text(a.state))
-        end
-    end start_up
+    end
+end start_up
 
 % begin excerpt apply
 apply = proc (book: accounts, t: txn)
@@ -64,16 +64,16 @@ apply = proc (book: accounts, t: txn)
         tag close (id: string):
             a: account := find(book, id) resignal no_account
             status$change_closed(a.state, nil)
-        end
-    end apply
+    end
+end apply
 % end excerpt
 
 take = proc (a: account, amount: int) signals (insufficient(string, int))
     if a.balance < amount then
         signal insufficient(a.id, amount - a.balance)
-        end
+    end
     a.balance := a.balance - amount
-    end take
+end take
 
 % begin excerpt usable
 usable = proc (book: accounts, id: string) returns (account)
@@ -83,17 +83,17 @@ usable = proc (book: accounts, id: string) returns (account)
         tag open: return (a)
         tag frozen (why: string): signal not_open(id, "frozen (" || why || ")")
         tag closed: signal not_open(id, "closed")
-        end
-    end usable
+    end
+end usable
 % end excerpt
 
 find = proc (book: accounts, id: string) returns (account)
          signals (no_account(string))
     for a: account in accounts$elements(book) do
         if a.id = id then return (a) end
-        end
+    end
     signal no_account(id)
-    end find
+end find
 
 describe = proc (t: txn) returns (string)
     tagcase t
@@ -108,16 +108,16 @@ describe = proc (t: txn) returns (string)
             return ("freeze " || n.id)
         tag close (id: string):
             return ("close " || id)
-        end
-    end describe
+    end
+end describe
 
 state_text = proc (s: status) returns (string)
     tagcase s
         tag open: return ("open")
         tag frozen (why: string): return ("frozen: " || why)
         tag closed: return ("closed")
-        end
-    end state_text
+    end
+end state_text
 
 transactions = iter () yields (txn)
     yield (txn$make_deposit(move${id: "bob", amount: 50}))
@@ -130,9 +130,9 @@ transactions = iter () yields (txn)
                                        amount: 1}))
     yield (txn$make_close("alice"))
     yield (txn$make_withdraw(move${id: "alice", amount: 1}))
-    end transactions
+end transactions
 
 pad = proc (s: string, n: int) returns (string)
     while string$size(s) < n do s := s || " " end
     return (s)
-    end pad
+end pad

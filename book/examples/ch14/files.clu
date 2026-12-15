@@ -15,7 +15,7 @@ start_up = proc ()
     inp: stream := stream$open(fn, "read")
     while true do
         stream$putl(po, stream$getl(inp))
-        end
+    end
         except when end_of_file: end
     stream$close(inp)
 
@@ -36,8 +36,8 @@ start_up = proc ()
     stream$putl(po, "notes.old exists: " || yes_no(file_exists(old)))
     delete_file(old)
     stream$putl(po, "notes.old exists: " || yes_no(file_exists(old)))
-    end start_up
+end start_up
 
 yes_no = proc (b: bool) returns (string)
     if b then return ("yes") else return ("no") end
-    end yes_no
+end yes_no

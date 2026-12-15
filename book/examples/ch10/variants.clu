@@ -17,16 +17,16 @@ start_up = proc ()
     snapshot: state := state$copy(job)
     state$change_idle(job, nil)
     show(po, snapshot)
-    end start_up
+end start_up
 
 show = proc (po: stream, s: state)
     tagcase s
         tag idle: stream$putl(po, "idle")
         tag busy (what: string): stream$putl(po, "busy: " || what)
         tag failed (code: int): stream$putl(po, "failed, code " || int$unparse(code))
-        end
-    end show
+    end
+end show
 
 yes_no = proc (b: bool) returns (string)
     if b then return ("yes") else return ("no") end
-    end yes_no
+end yes_no

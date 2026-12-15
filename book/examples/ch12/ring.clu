@@ -6,7 +6,7 @@ recent = cluster [n: int] is create, add, elements
 
     create = proc () returns (cvt)
         return (rep${items: array[string]$new(), next: 1})
-        end create
+    end create
 
     % Keep the last n strings added.
     add = proc (r: cvt, s: string)
@@ -15,16 +15,16 @@ recent = cluster [n: int] is create, add, elements
         else
             r.items[r.next] := s
             r.next := r.next // n + 1
-            end
-        end add
+        end
+    end add
 
     elements = iter (r: cvt) yields (string)
         size: int := array[string]$size(r.items)
         for i: int in int$from_to(0, size - 1) do
             yield (r.items[(r.next - 1 + i) // size + 1])
-            end
-        end elements
-    end recent
+        end
+    end elements
+end recent
 % end excerpt
 
 start_up = proc ()
@@ -34,17 +34,17 @@ start_up = proc ()
     for w: string in words() do
         recent[3]$add(three, w)
         recent[5]$add(five, w)
-        end
+    end
     for s: string in recent[3]$elements(three) do stream$puts(po, s || " ") end
     stream$putl(po, "")
     for s: string in recent[5]$elements(five) do stream$puts(po, s || " ") end
     stream$putl(po, "")
-    end start_up
+end start_up
 
 words = iter () yields (string)
     for w: string in array[string]$elements(
             array[string]$["one", "two", "three", "four", "five", "six",
                            "seven"]) do
         yield (w)
-        end
-    end words
+    end
+end words

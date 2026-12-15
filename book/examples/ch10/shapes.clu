@@ -11,16 +11,16 @@ area = proc (s: shape) returns (real)
             return (d.width * d.height)
         tag point:
             return (0.0)
-        end
-    end area
+    end
+end area
 
 name = proc (s: shape) returns (string)
     tagcase s
         tag circle: return ("circle")
         tag rectangle: return ("rectangle")
         tag point: return ("point")
-        end
-    end name
+    end
+end name
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -30,7 +30,7 @@ start_up = proc ()
         shape$make_point(nil)]
     for s: shape in array[shape]$elements(shapes) do
         stream$putl(po, name(s) || ": " || f_form(area(s), 1, 2))
-        end
+    end
     s: shape := shapes[1]
     stream$putl(po, "is_circle: " || yes_no(shape$is_circle(s)) ||
                     ", is_point: " || yes_no(shape$is_point(s)))
@@ -41,8 +41,8 @@ start_up = proc ()
               end
     stream$putl(po, "equal circles: " ||
                     yes_no(s = shape$make_circle(1.0)))
-    end start_up
+end start_up
 
 yes_no = proc (b: bool) returns (string)
     if b then return ("yes") else return ("no") end
-    end yes_no
+end yes_no

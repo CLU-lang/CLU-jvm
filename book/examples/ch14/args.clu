@@ -5,6 +5,6 @@ start_up = proc ()
     stream$putl(po, int$unparse(sequence[string]$size(args)) || " arguments")
     for i: int in sequence[string]$indexes(args) do
         stream$putl(po, int$unparse(i) || ": " || args[i])
-        end
+    end
     stream$putl(po, "command line: " || get_jcl())
-    end start_up
+end start_up

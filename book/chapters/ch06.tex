@@ -111,6 +111,7 @@ last statement shows \code|others| with the exception's name.
 \end{pitfall}
 
 \section{Where an exception goes}
+\label{sec-exceptions-where}
 
 The \code|except| clause can be attached to any statement: an assignment,
 an invocation, a loop, an \code|if| statement, a block.  An exception raised
@@ -191,6 +192,7 @@ expected to handle.
 \end{pitfall}
 
 \section{resignal}
+\label{sec-exceptions-resignal}
 
 Often a procedure cannot handle an exception of an invocation, and the right
 thing is to pass it on to its own caller.  The procedure must then list the
@@ -249,6 +251,7 @@ statements are parts of one mechanism.
 \end{comparison}
 
 \section{Designing with exceptions}
+\label{sec-exceptions-design}
 
 Exceptions in CLU are cheap, and they are part of a procedure's
 specification, so CLU programs use them not only for errors but for any

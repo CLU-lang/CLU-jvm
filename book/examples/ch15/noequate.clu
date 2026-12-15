@@ -2,4 +2,4 @@ start_up = proc ()
     p: point := point${x: 0.0, y: 0.0}
     q: point := point${x: 3.0, y: 4.0}
     stream$putl(stream$primary_output(), f_form(distance(p, q), 1, 2))
-    end start_up
+end start_up

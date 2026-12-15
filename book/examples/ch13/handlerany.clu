@@ -1,6 +1,6 @@
 lookup = proc (key: string) returns (string) signals (missing(int))
     signal missing(string$size(key))
-    end lookup
+end lookup
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -8,4 +8,4 @@ start_up = proc ()
         except when missing(code: any):
                    stream$putl(po, "missing")
                end
-    end start_up
+end start_up

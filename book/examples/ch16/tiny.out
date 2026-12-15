@@ -1,0 +1,20 @@
+169
+479001600
+6765
+21
+35
+true
+14
+13
+line 18: overflow in *
+line 19: division by zero
+line 20: unknown variable width
+line 21: unknown function area
+line 22: square needs 1 argument(s), not 2
+line 23: + needs numbers
+line 24: and needs truth values
+line 27: expected ), found ';'
+line 28: expected a name, found '='
+line 29: unexpected character '$'
+line 30: number too large
+12

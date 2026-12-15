@@ -10,10 +10,10 @@ start_up = proc ()
     distinct[1].count := 5
     for c: cell in array[cell]$elements(shared) do
         stream$puts(po, int$unparse(c.count) || " ")
-        end
+    end
     stream$putl(po, "")
     for c: cell in array[cell]$elements(distinct) do
         stream$puts(po, int$unparse(c.count) || " ")
-        end
+    end
     stream$putl(po, "")
-    end start_up
+end start_up

@@ -9,30 +9,30 @@ int_list = cluster is empty, cons, first, rest, is_empty, elements,
 
     empty = proc () returns (cvt)
         return (rep$make_empty(nil))
-        end empty
+    end empty
 
     cons = proc (x: int, l: int_list) returns (cvt)
         return (rep$make_pair(pair${head: x, tail: l}))
-        end cons
+    end cons
 
     first = proc (l: cvt) returns (int) signals (empty)
         tagcase l
             tag pair (p: pair): return (p.head)
             tag empty: signal empty
-            end
-        end first
+        end
+    end first
 
     rest = proc (l: cvt) returns (int_list) signals (empty)
         tagcase l
             tag pair (p: pair): return (p.tail)
             tag empty: signal empty
-            end
-        end rest
+        end
+    end rest
 % end excerpt
 
     is_empty = proc (l: cvt) returns (bool)
         return (rep$is_empty(l))
-        end is_empty
+    end is_empty
 
     elements = iter (l: cvt) yields (int)
         while true do
@@ -42,26 +42,26 @@ int_list = cluster is empty, cons, first, rest, is_empty, elements,
                     l := down(p.tail)
                 tag empty:
                     return
-                end
             end
-        end elements
+        end
+    end elements
 
     % Lists are immutable, so equal compares contents. The comparison
     % of the oneofs compares the structs, whose tails are compared
     % with int_list$equal again.
     equal = proc (a, b: cvt) returns (bool)
         return (a = b)
-        end equal
+    end equal
 
     unparse = proc (l: int_list) returns (string)
         s: string := "("
         for x: int in elements(l) do
             if s ~= "(" then s := s || " " end
             s := s || int$unparse(x)
-            end
+        end
         return (s || ")")
-        end unparse
-    end int_list
+    end unparse
+end int_list
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -78,14 +78,14 @@ start_up = proc ()
        except when empty: stream$putl(po, "the empty list has no first element")
                           x := 0
               end
-    end start_up
+end start_up
 
 reverse = proc (l: int_list) returns (int_list)
     r: int_list := int_list$empty()
     for x: int in int_list$elements(l) do r := int_list$cons(x, r) end
     return (r)
-    end reverse
+end reverse
 
 yes_no = proc (b: bool) returns (string)
     if b then return ("yes") else return ("no") end
-    end yes_no
+end yes_no

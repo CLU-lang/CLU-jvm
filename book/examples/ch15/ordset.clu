@@ -6,7 +6,7 @@ ordset = cluster [t: type] is create, insert, member, size, elements
 
     create = proc () returns (cvt)
         return (rep$new())
-        end create
+    end create
 
     % The index of the first element that is not less than x.
     position = proc (a: rep, x: t) returns (int)
@@ -15,9 +15,9 @@ ordset = cluster [t: type] is create, insert, member, size, elements
         while lo < hi do
             mid: int := (lo + hi) / 2
             if a[mid] < x then lo := mid + 1 else hi := mid end
-            end
+        end
         return (lo)
-        end position
+    end position
 
     insert = proc (s: cvt, x: t)
         i: int := position(s, x)
@@ -25,23 +25,23 @@ ordset = cluster [t: type] is create, insert, member, size, elements
         rep$addh(s, x)
         for j: int in int$from_to_by(rep$high(s), i + 1, -1) do
             s[j] := s[j - 1]
-            end
+        end
         s[i] := x
-        end insert
+    end insert
 
     member = proc (s: cvt, x: t) returns (bool)
         i: int := position(s, x)
         return (i <= rep$high(s) cand s[i] = x)
-        end member
+    end member
 
     size = proc (s: cvt) returns (int)
         return (rep$size(s))
-        end size
+    end size
 
     elements = iter (s: cvt) yields (t)
         for x: t in rep$elements(s) do
             yield (x)
-            end
-        end elements
+        end
+    end elements
 
-    end ordset
+end ordset

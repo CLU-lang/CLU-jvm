@@ -4,4 +4,4 @@ int_list = oneof[empty: null, pair: struct[head: int, tail: int_list]]
 
 start_up = proc ()
     l: int_list := int_list$make_empty(nil)
-    end start_up
+end start_up

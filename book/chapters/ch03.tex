@@ -351,8 +351,11 @@ be assigned.
 Equates stand at the beginning of a scoping unit, before its first
 statement, or at the top level of a file, between the modules.  The equates
 of one group can be written in any order and can refer to each other, but
-not in a circle.  An equate at the top level is visible in every module of
-the file.
+not in a circle.  An equate at the top level is visible in the modules
+that follow it in the file.  clu-jvm lets the modules before it use it as
+well, but PCLU does not, so a program that is to run with both defines its
+top-level equates before the modules that use them
+(Section~\ref{sec-case-pitfalls}).
 
 \example{ch03/equates}
 

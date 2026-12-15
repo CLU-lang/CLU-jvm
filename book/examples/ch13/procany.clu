@@ -1,11 +1,11 @@
 apply = proc (f: proctype (int) returns (any), n: int) returns (any)
     return (f(n))
-    end apply
+end apply
 
 double = proc (n: int) returns (int)
     return (2 * n)
-    end double
+end double
 
 start_up = proc ()
     x: any := apply(double, 3)
-    end start_up
+end start_up

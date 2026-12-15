@@ -17,8 +17,8 @@ start_up = proc ()
     stream$putl(po, "after a.values[1] := 99:")
     stream$putl(po, "  shallow.values[1] = " || int$unparse(shallow.values[1]))
     stream$putl(po, "  deep.values[1]    = " || int$unparse(deep.values[1]))
-    end start_up
+end start_up
 
 yes_no = proc (b: bool) returns (string)
     if b then return ("yes") else return ("no") end
-    end yes_no
+end yes_no

@@ -14,7 +14,7 @@ omap = cluster [key, val: type] is create, insert, lookup, size, elements
 
     create = proc () returns (cvt)
         return (rep$make_empty(nil))
-        end create
+    end create
 
 % begin excerpt insert
     % Associate v with k, replacing an earlier value.
@@ -28,8 +28,8 @@ omap = cluster [key, val: type] is create, insert, lookup, size, elements
                 elseif n.k < k then insert(n.right, k, v)
                 else n.v := v
                 end
-            end
-        end insert
+        end
+    end insert
 % end excerpt
 
     lookup = proc (m: cvt, k: key) returns (val) signals (not_found)
@@ -40,15 +40,15 @@ omap = cluster [key, val: type] is create, insert, lookup, size, elements
                 elseif n.k < k then return (lookup(n.right, k))
                 else return (n.v)
                 end resignal not_found
-            end
-        end lookup
+        end
+    end lookup
 
     size = proc (m: cvt) returns (int)
         tagcase m
             tag empty: return (0)
             tag node (n: node): return (size(n.left) + 1 + size(n.right))
-            end
-        end size
+        end
+    end size
 
 % begin excerpt elements
     % The pairs in increasing order of the keys.
@@ -59,10 +59,10 @@ omap = cluster [key, val: type] is create, insert, lookup, size, elements
                 for k: key, v: val in elements(n.left) do yield (k, v) end
                 yield (n.k, n.v)
                 for k: key, v: val in elements(n.right) do yield (k, v) end
-            end
-        end elements
+        end
+    end elements
 % end excerpt
-    end omap
+end omap
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -73,10 +73,10 @@ start_up = proc ()
         n: int := omap[string, int]$lookup(counts, w)
            except when not_found: n := 0 end
         omap[string, int]$insert(counts, w, n + 1)
-        end
+    end
     for w: string, n: int in omap[string, int]$elements(counts) do
         stream$puts(po, w || ":" || int$unparse(n) || " ")
-        end
+    end
     stream$putl(po, "")
     stream$putl(po, int$unparse(omap[string, int]$size(counts)) ||
                     " distinct words")
@@ -84,12 +84,12 @@ start_up = proc ()
     roman: omap[int, string] := omap[int, string]$create()
     for p: int, r: string in numerals() do
         omap[int, string]$insert(roman, p, r)
-        end
+    end
     stream$putl(po, "50 is " || omap[int, string]$lookup(roman, 50))
     s: string := omap[int, string]$lookup(roman, 7)
        except when not_found: s := "not in the map" end
     stream$putl(po, "7 is " || s)
-    end start_up
+end start_up
 
 words = iter (s: string) yields (string)
     start: int := 1
@@ -97,9 +97,9 @@ words = iter (s: string) yields (string)
         if i > string$size(s) cor s[i] = ' ' then
             if i > start then yield (string$substr(s, start, i - start)) end
             start := i + 1
-            end
         end
-    end words
+    end
+end words
 
 numerals = iter () yields (int, string)
     yield (10, "X")
@@ -107,4 +107,4 @@ numerals = iter () yields (int, string)
     yield (100, "C")
     yield (5, "V")
     yield (50, "L")
-    end numerals
+end numerals

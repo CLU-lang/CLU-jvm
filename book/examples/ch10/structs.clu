@@ -15,12 +15,12 @@ start_up = proc ()
     m: mpoint := point$s2r(p)
     m.y := -1
     stream$putl(po, "from the record: " || show(point$r2s(m)))
-    end start_up
+end start_up
 
 show = proc (p: point) returns (string)
     return ("(" || int$unparse(p.x) || ", " || int$unparse(p.y) || ")")
-    end show
+end show
 
 yes_no = proc (b: bool) returns (string)
     if b then return ("yes") else return ("no") end
-    end yes_no
+end yes_no

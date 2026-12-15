@@ -11,9 +11,9 @@ start_up = proc ()
     tagcase v
         tag num (n: int): stream$putl(po, "the oneof still holds " || int$unparse(n))
         tag text (t: string): stream$putl(po, t)
-        end
+    end
     tagcase c
         tag text (t: string): stream$putl(po, "the variant now holds " || t)
         tag num (n: int): stream$putl(po, int$unparse(n))
-        end
-    end start_up
+    end
+end start_up

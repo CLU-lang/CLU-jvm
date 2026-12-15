@@ -1,0 +1,31 @@
+# Functions and variables
+def square(x) = x * x;
+def fact(n) = if n <= 1 then 1 else n * fact(n - 1);
+def fib(n) = if n < 2 then n else fib(n - 1) + fib(n - 2);
+def gcd(a, b) = if b = 0 then a else gcd(b, a % b);
+let size = 12;
+print square(size + 1);
+print fact(size);
+print fib(20);
+print gcd(1071, 462);
+print let half = size / 2 in half * half - 1;
+print size > 10 and not size = 13;
+print -(3 - 10) * 2;
+def grow(y) = size + y;
+print let size = 100 in grow(1);
+
+# Errors at run time
+print fact(13);
+print 7 / (size - 12);
+print width * 2;
+print area(3);
+print square(1, 2);
+print 1 + true;
+print size > 10 and 3;
+
+# Errors in the syntax
+print (1 + 2;
+let = 5;
+print 12 $ 3;
+print 99999999999;
+print size;

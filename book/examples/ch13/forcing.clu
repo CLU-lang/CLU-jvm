@@ -27,4 +27,4 @@ start_up = proc ()
                    stream$putl(po, "an array[int] is not an array[any]")
                    c := array[any]$[]
                end
-    end start_up
+end start_up

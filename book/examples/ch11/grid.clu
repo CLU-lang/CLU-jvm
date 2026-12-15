@@ -8,50 +8,50 @@ grid = cluster is create, get_width, get_height, fetch, store, get_filled,
         if w < 0 cor h < 0 then signal negative_size end
         return (rep${width: w, height: h,
                      cells: array[char]$fill(0, w * h, '.')})
-        end create
+    end create
 
     get_width = proc (g: cvt) returns (int)
         return (g.width)
-        end get_width
+    end get_width
 
     get_height = proc (g: cvt) returns (int)
         return (g.height)
-        end get_height
+    end get_height
 
     % g[i] with i = row * width + column, both counted from 0
     fetch = proc (g: cvt, i: int) returns (char) signals (bounds)
         return (g.cells[i]) resignal bounds
-        end fetch
+    end fetch
 
     store = proc (g: cvt, i: int, c: char) signals (bounds)
         g.cells[i] := c resignal bounds
-        end store
+    end store
 
     % A computed property: no component holds it.
     get_filled = proc (g: cvt) returns (int)
         n: int := 0
         for c: char in array[char]$elements(g.cells) do
             if c ~= '.' then n := n + 1 end
-            end
+        end
         return (n)
-        end get_filled
+    end get_filled
 
     unparse = proc (g: cvt) returns (string)
         s: string := ""
         for i: int in array[char]$indexes(g.cells) do
             s := string$append(s, g.cells[i])
             if (i + 1) // g.width = 0 then s := string$append(s, '\n') end
-            end
+        end
         return (s)
-        end unparse
-    end grid
+    end unparse
+end grid
 
 start_up = proc ()
     po: stream := stream$primary_output()
     g: grid := grid$create(5, 3)
     for k: int in int$from_to(0, 4) do
         g[g.width + k] := '#'                   % grid$store
-        end
+    end
     g[0] := 'A'
     stream$puts(po, grid$unparse(g))
     stream$putl(po, int$unparse(g.width) || " x " || int$unparse(g.height) ||
@@ -59,4 +59,4 @@ start_up = proc ()
                     string$c2s(g[0]))
     g[15] := 'x'
        except when bounds: stream$putl(po, "index 15 is outside the grid") end
-    end start_up
+end start_up

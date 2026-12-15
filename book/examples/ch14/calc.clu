@@ -12,9 +12,9 @@ start_up = proc ()
                        continue
                    end
         stream$putl(po, "line " || int$unparse(line) || ": " || int$unparse(value))
-        end
+    end
         except when end_of_file: end
-    end start_up
+end start_up
 
 % begin excerpt evaluate
 % Reads one line of the form "n op n op ... n" and computes its value.
@@ -35,11 +35,11 @@ evaluate = proc (st: stream) returns (int)
             total := total - n
         else
             signal bad_format("unknown operator " || string$c2s(c))
-            end
         end
+    end
         except when end_of_file: return (total)
                end
-    end evaluate
+end evaluate
 
 number = proc (st: stream) returns (int) signals (bad_format(string))
     skip_blanks(st)
@@ -48,12 +48,12 @@ number = proc (st: stream) returns (int) signals (bad_format(string))
         except when bad_format, overflow:
                    signal bad_format("bad number \"" || digits || "\"")
                end
-    end number
+end number
 
 skip_blanks = proc (st: stream)
     while stream$peekc(st) = ' ' do
         stream$getc(st)
-        end
+    end
         except when end_of_file: end
-    end skip_blanks
+end skip_blanks
 % end excerpt

@@ -13,21 +13,21 @@ poly = cluster is constant, monomial, add, sub, mul, minus, power, equal,
     make = proc (cs: rep) returns (cvt)
         while ~rep$empty(cs) cand rep$top(cs) = 0 do
             cs := rep$remh(cs)
-            end
+        end
         return (cs)
-        end make
+    end make
     % end excerpt
 
     constant = proc (c: int) returns (poly)
         return (make(rep$[c]))
-        end constant
+    end constant
 
     % c x^n
     monomial = proc (c, n: int) returns (poly) signals (negative_degree)
         if n < 0 then signal negative_degree end
         cs: rep := rep$fill(n, 0)
         return (make(rep$addh(cs, c)))
-        end monomial
+    end monomial
 
     % begin excerpt arith
     add = proc (p, q: cvt) returns (poly) signals (overflow)
@@ -35,13 +35,13 @@ poly = cluster is constant, monomial, add, sub, mul, minus, power, equal,
         cs: rep := rep$new()
         for i: int in int$from_to(1, n) do
             cs := rep$addh(cs, coeff(p, i) + coeff(q, i))
-            end resignal overflow
+        end resignal overflow
         return (make(cs))
-        end add
+    end add
 
     sub = proc (p, q: poly) returns (poly) signals (overflow)
         return (p + (-q)) resignal overflow
-        end sub
+    end sub
 
     mul = proc (p, q: cvt) returns (poly) signals (overflow)
         if rep$empty(p) cor rep$empty(q) then return (make(rep$new())) end
@@ -49,19 +49,19 @@ poly = cluster is constant, monomial, add, sub, mul, minus, power, equal,
         for i: int in rep$indexes(p) do
             for j: int in rep$indexes(q) do
                 cs[i + j - 1] := cs[i + j - 1] + p[i] * q[j]
-                end
-            end resignal overflow
+            end
+        end resignal overflow
         return (make(rep$a2s(cs)))
-        end mul
+    end mul
     % end excerpt
 
     minus = proc (p: cvt) returns (cvt) signals (overflow)
         cs: rep := rep$new()
         for c: int in rep$elements(p) do
             cs := rep$addh(cs, -c)
-            end resignal overflow
+        end resignal overflow
         return (cs)
-        end minus
+    end minus
 
     % p ** n for n >= 0, by repeated squaring
     power = proc (p: poly, n: int) returns (poly)
@@ -72,41 +72,41 @@ poly = cluster is constant, monomial, add, sub, mul, minus, power, equal,
             if n // 2 = 1 then result := result * p end
             n := n / 2
             if n > 0 then p := p * p end
-            end resignal overflow
+        end resignal overflow
         return (result)
-        end power
+    end power
 
     equal = proc (p, q: cvt) returns (bool)
         return (p = q)
-        end equal
+    end equal
 
     % The degree of 0 is -1.
     degree = proc (p: cvt) returns (int)
         return (rep$size(p) - 1)
-        end degree
+    end degree
 
     % p[i] is the coefficient of x^i, 0 for every i above the degree.
     fetch = proc (p: cvt, i: int) returns (int) signals (bounds)
         if i < 0 then signal bounds end
         return (coeff(p, i + 1))
-        end fetch
+    end fetch
 
     % Horner's rule.
     eval = proc (p: cvt, x: int) returns (int) signals (overflow)
         v: int := 0
         for i: int in int$from_to_by(rep$size(p), 1, -1) do
             v := v * x + p[i]
-            end resignal overflow
+        end resignal overflow
         return (v)
-        end eval
+    end eval
 
     derivative = proc (p: cvt) returns (poly) signals (overflow)
         cs: rep := rep$new()
         for i: int in int$from_to(2, rep$size(p)) do
             cs := rep$addh(cs, (i - 1) * p[i])
-            end resignal overflow
+        end resignal overflow
         return (make(cs))
-        end derivative
+    end derivative
 
     % begin excerpt unparse
     unparse = proc (p: cvt) returns (string)
@@ -124,17 +124,17 @@ poly = cluster is constant, monomial, add, sub, mul, minus, power, equal,
             if c ~= 1 cor i = 1 then s := s || int$unparse(c) end
             if i > 1 then s := s || "x" end
             if i > 2 then s := s || "^" || int$unparse(i - 1) end
-            end
+        end
         return (s)
-        end unparse
+    end unparse
     % end excerpt
 
     % The coefficient at index i of the representation, 0 beyond it.
     coeff = proc (p: rep, i: int) returns (int)
         return (p[i])
            except when bounds: return (0) end
-        end coeff
-    end poly
+    end coeff
+end poly
 
 start_up = proc ()
     po: stream := stream$primary_output()
@@ -157,12 +157,12 @@ start_up = proc ()
        except when overflow: stream$putl(po, "(x + 1)^40 overflows")
                              big := one
               end
-    end start_up
+end start_up
 
 show = proc (po: stream, name: string, p: poly)
     stream$putl(po, name || " = " || poly$unparse(p))
-    end show
+end show
 
 yes_no = proc (b: bool) returns (string)
     if b then return ("yes") else return ("no") end
-    end yes_no
+end yes_no

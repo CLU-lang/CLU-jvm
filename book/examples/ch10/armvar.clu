@@ -8,12 +8,12 @@ start_up = proc ()
     tagcase s
         tag count (n: int): n := n + 1          % changes only n
         tag items (a: array[string]):
-        end
+    end
     stream$putl(po, "count: " || int$unparse(slot$value_count(s)))
     slot$change_items(s, array[string]$["a"])
     tagcase s
         tag items (a: array[string]): array[string]$addh(a, "b")
         tag count (n: int):
-        end
+    end
     stream$putl(po, "items: " || int$unparse(array[string]$size(slot$value_items(s))))
-    end start_up
+end start_up

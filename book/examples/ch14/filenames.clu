@@ -9,12 +9,12 @@ start_up = proc ()
         stream$putleft(po, s, 26)
         stream$putl(po, "dir=" || fn.dir || "  name=" || fn.name || "  suffix="
                         || fn.suffix || "  other=" || fn.other)
-        end
+    end
 
     src: file_name := file_name$create("src", "main", "clu", "")
     stream$putl(po, file_name$unparse(src))
     stream$putl(po, file_name$unparse(file_name$make_output(src, "lst")))
     if src = file_name$parse("src/main.clu") then
         stream$putl(po, "the same file name")
-        end
-    end start_up
+    end
+end start_up
