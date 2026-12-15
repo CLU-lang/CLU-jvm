@@ -1,0 +1,4 @@
+% A carriage return in a comment must be followed by a newline.
+start_up = proc ()
+    x: int := 1   % error here
+    end start_up

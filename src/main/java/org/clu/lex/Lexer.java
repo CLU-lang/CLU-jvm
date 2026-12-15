@@ -34,8 +34,9 @@ import org.clu.source.Span;
  * with a leading zero is octal and the escapes {@code \^A} ... for control characters are
  * allowed.
  *
- * <p>One deviation from PCLU: a carriage return directly before a line feed is accepted at the end
- * of a comment, so that files with CRLF line ends can be edited.
+ * <p>A carriage return directly before a line feed ends a comment, as a form feed there does, so
+ * that files with CRLF line ends can be edited. Unpatched PCLU reports the carriage return as an
+ * illegal character in the comment.
  */
 public final class Lexer {
 

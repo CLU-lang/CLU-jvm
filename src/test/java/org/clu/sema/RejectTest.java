@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.clu.LanguageOptions;
@@ -33,6 +34,10 @@ import org.junit.jupiter.params.provider.MethodSource;
  * warning, and no other line may get either. The messages are not compared.
  */
 class RejectTest {
+
+    /** The markers; searched for, since a line may hold a carriage return. */
+    private static final Pattern ERROR_MARK = Pattern.compile("%\\s*error\\b");
+    private static final Pattern WARN_MARK = Pattern.compile("%\\s*warn\\b");
 
     static Stream<Arguments> cases() throws IOException {
         Stream.Builder<Arguments> cases = Stream.builder();
@@ -62,9 +67,9 @@ class RejectTest {
         TreeSet<Integer> wantWarnings = new TreeSet<>();
         String[] lines = source.text().split("\n", -1);
         for (int i = 0; i < lines.length; i++) {
-            if (lines[i].matches(".*%\\s*error\\b.*")) {
+            if (ERROR_MARK.matcher(lines[i]).find()) {
                 wantErrors.add(i + 1);
-            } else if (lines[i].matches(".*%\\s*warn\\b.*")) {
+            } else if (WARN_MARK.matcher(lines[i]).find()) {
                 wantWarnings.add(i + 1);
             }
         }

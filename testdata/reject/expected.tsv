@@ -96,6 +96,8 @@ signals/resignal_wrong_values.clu	reject	13	13	1 values accompany exception 'bad
 signals/signal_not_listed.clu	reject	8	8	signal 'negative' not listed in header
 signals/signal_wrong_count.clu	reject	8	8	0 expressions in signal statement, 1 expected
 signals/signal_wrong_type.clu	reject	8	8	expression 1 of signal statement of wrong type
+syntax/comment_cr_at_eof.clu	reject	3	3	Illegal character in comment: ^M
+syntax/comment_lone_cr.clu	reject	3	3	Illegal character in comment: ^M
 syntax/extra_comma.clu	reject	4	4	extra comma at end of expression_list
 syntax/missing_end.clu	reject	4	4	missing END and trailing idn of module start_up - assumed present
 syntax/missing_then.clu	reject	4	4	missing THEN in IF statement - assumed present

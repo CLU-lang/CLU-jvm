@@ -1,0 +1,6 @@
+{
+ "test": "crlf_comments",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), comments and line ends of CR LF (Appendix I)",
+ "note": "a carriage return directly before a newline ends a comment; files with CR LF line ends compile",
+ "exit_status": 0
+}

@@ -1,0 +1,3 @@
+% A carriage return at the end of the file does not end a comment.
+start_up = proc ()
+    end start_up   % error

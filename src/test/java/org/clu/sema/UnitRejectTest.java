@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.clu.LanguageOptions;
@@ -32,6 +33,9 @@ import org.junit.jupiter.params.provider.MethodSource;
  * described in {@code README.md} there.
  */
 class UnitRejectTest {
+
+    /** The marker; searched for, since a line may hold a carriage return. */
+    private static final Pattern ERROR_MARK = Pattern.compile("%\\s*error\\b");
 
     static Stream<Path> cases() throws IOException {
         Path dir = TestData.root().resolve("units-reject");
@@ -61,7 +65,7 @@ class UnitRejectTest {
             String name = dir.relativize(file).toString().replace('\\', '/');
             String[] lines = source.text().split("\n", -1);
             for (int i = 0; i < lines.length; i++) {
-                if (lines[i].matches(".*%\\s*error\\b.*")) {
+                if (ERROR_MARK.matcher(lines[i]).find()) {
                     want.add(name + ":" + (i + 1));
                 }
             }

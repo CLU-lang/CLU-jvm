@@ -1,0 +1,14 @@
+% Comments in a file with CR LF line ends, as editors on some systems write them.
+%
+% A carriage return directly before the newline ends a comment like the newline.
+
+start_up = proc ()   % a comment after code
+    po: stream := stream$primary_output()
+    % a comment line
+    x: int := 3   %
+    y: int := 4   % a comment with a tab	
+    stream$putl(po, int$unparse(x + y))
+    stream$putl(po, "% is not a comment in a string")
+    % a comment line with a plain newline
+    stream$putl(po, "line\rend")   % an escaped CR in a string is not a line end
+    end start_up   % the last comment

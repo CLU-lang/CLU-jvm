@@ -33,8 +33,9 @@ October 1979), cited below as "the manual".
 | 0018 | `bigint`: the quotient and remainder of `div` and `mod` |
 | 0019 | Compiler: a multiple assignment computes all values before it assigns them: see "Multiple assignment" below |
 | 0020 | Compiler: conversions to `any` in multiple assignments, `for` statements and of values of type parameters: see "The type any" below |
+| 0021 | Compiler: a carriage return directly before a newline ends a comment: see "Line ends" below |
 
-Patches 0007, 0019 and 0020 change the compiler, which is written in CLU
+Patches 0007 and 0019 to 0021 change the compiler, which is written in CLU
 (`cmpclu/`) and shipped as generated C (`code/cmp/`). The C files were
 regenerated in two bootstrap stages; a third stage reproduces them byte for
 byte. Note that
@@ -46,7 +47,7 @@ then `cd code/cmp && make` and move `pclu` to `exe/`.
 `oracle64-jon` is jon2allen/pclu `64_bit_branch` (8d10308) plus
 `oracle-patches/oracle64-jon/`: patches 0002 to 0007 of oracle32 in a different
 order (0001 is not needed on x86-64, which always uses SSE2), with `code/cmp/*.c`
-regenerated in the same way, and 0008 to 0020 of oracle32 as 0007 to 0019.
+regenerated in the same way, and 0008 to 0021 of oracle32 as 0007 to 0020.
 
 `oracle64-oclu` is OpenCLU/pclu (5211b19) plus `oracle-patches/oracle64-oclu/`:
 the same changes, rewritten for OpenCLU's reformatted sources, and one more
@@ -56,7 +57,7 @@ as the smallest `int`, so `-(-2147483648)`, `abs(-2147483648)` and
 `-2147483648 * 2` signalled `overflow`, and `real$r2i` signalled `overflow`
 above 2147483647. Patch 0005 gives them their 64-bit values. Patches 0008
 and 0009 are those of oracle32; OpenCLU's `oneof$print` had the same fault
-as `variant$print`, so its 0009 corrects both; 0010 to 0020 are those of
+as `variant$print`, so its 0009 corrects both; 0010 to 0021 are those of
 oracle32, adapted where OpenCLU's code differs. In OpenCLU,
 `cd cmpclu && make lib regen` regenerates the compiler's C files (its
 `cmp.xfile` names no `bindir`; the Makefile passes `-bindir ../code/cmp`).
@@ -336,6 +337,17 @@ suffix gets `.equ`. The file may contain only equates; they belong to the
 file scope of the program. `pclu_run.sh` and `check_impl.py` copy the
 `*.equ` files next to a test program into its work directory
 (`tests/lib/lib_include`).
+
+### Line ends
+
+A source file may end its lines with CR LF. Outside comments PCLU always
+took a carriage return for a blank, but in a comment it reported
+`Illegal character in comment: ^M`, so such a file did not compile. Since
+patch 0021 a carriage return directly before the newline ends the comment,
+as a form feed there always did. A carriage return elsewhere in a comment,
+also one at the end of a file without a final newline, is still an error
+(`tests/spec/crlf_comments`, `tests/reject/syntax/comment_lone_cr.clu`,
+`comment_cr_at_eof.clu`).
 
 ### Programs of several units
 

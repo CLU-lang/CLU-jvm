@@ -1,0 +1,3 @@
+7
+% is not a comment in a string
+lineend
