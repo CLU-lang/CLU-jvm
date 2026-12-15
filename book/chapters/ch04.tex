@@ -14,6 +14,8 @@ Chapter~\ref{ch-records}; the statements for exceptions, \code|signal|,
 Chapter~\ref{ch-exceptions}.
 
 \section{Bodies and statements}
+\index{body}%
+\index{statement}%
 
 Wherever CLU expects a sequence of statements, the Reference Manual speaks
 of a \term{body}.  A body consists of equates, followed by statements;
@@ -35,6 +37,9 @@ the line that opens it.  The compiler ignores indentation, but readers do
 not.
 
 \section{The if statement}
+\index{if@\texttt{if}}%
+\index{elseif@\texttt{elseif}}%
+\index{else@\texttt{else}}%
 
 The \code|if| statement has the form
 
@@ -66,6 +71,8 @@ Since there is a single \code|end| for the whole statement, a chain of
 \end{pitfall}
 
 \section{The while statement}
+\index{while@\texttt{while}}%
+\index{loop}%
 
 The \code|while| statement executes its body as long as its condition is
 true:
@@ -89,6 +96,8 @@ loop shows the pattern \code|while true do| with a \code|break|.
 
 \section{The for statement}
 \label{sec-statements-for}
+\index{for@\texttt{for}}%
+\index{loop}%
 
 The \code|for| statement runs its body once for each item that an
 \term{iterator} produces:
@@ -143,6 +152,8 @@ own, and describes how the \code|for| statement and the iterator take turns.
 \end{comparison}
 
 \section{break and continue}
+\index{break@\texttt{break}}%
+\index{continue@\texttt{continue}}%
 
 \code|break| ends the innermost loop that contains it, \code|while| or
 \code|for|; execution continues after the loop.  \code|continue| ends only
@@ -159,6 +170,7 @@ well: it produces no more items, and anything it had still to do after its
 last \code|yield| is not done.
 
 \section{return}
+\index{return@\texttt{return}}%
 
 \code|return| ends the procedure that executes it.  In a procedure with
 results, it gives the results in parentheses, one expression for each
@@ -178,6 +190,8 @@ the iterator and so the loop that uses it; it has no results.  A
 \code|return| in \code|start_up| ends the program.
 
 \section{Blocks}
+\index{begin@\texttt{begin}}%
+\index{block}%
 
 The statement \code|begin| \textit{body} \code|end| makes one statement out
 of a body.  Since the bodies of control statements need no brackets, a
@@ -193,6 +207,7 @@ statement in it: whether \code|int$parse| signals \code|bad_format| or
 block is also a scope, so \code|n| exists only inside it.
 
 \section{Invocations as statements}
+\index{invocation!as statement}%
 
 The only expressions that can stand as statements are invocations of
 procedures.  If the procedure returns results, they are discarded:
@@ -203,6 +218,9 @@ error:
 \example{ch04/exprstmt}
 
 \section{Update statements}
+\label{sec-statements-update}
+\index{assignment!to a component}%
+\index{store@\texttt{store}}%
 
 Two statements look like assignments but are invocations:
 
@@ -231,6 +249,7 @@ subject of Chapter~\ref{ch-records}.  \code|point${x: 1, y: 2}| constructs
 a record.
 
 \section{Conditional expressions}
+\index{conditional expression}%
 
 As Chapter~\ref{ch-basics} described, \code|cand| and \code|cor| evaluate
 their right operand only when needed.  They are the usual way to guard a

@@ -68,7 +68,7 @@ function CodeBlock(el)
   if style == "output" or style == "shell" or (language and language ~= "CLU") then
     return pandoc.RawBlock("html", '<pre class="' .. (style or "other") .. '"><code>' .. esc(el.text) .. "</code></pre>")
   end
-  local class = style == "heading" and "clu heading" or "clu"
+  local class = (style == "heading" or style == "grammar") and ("clu " .. style) or "clu"
   return pandoc.RawBlock("html", '<pre class="' .. class .. '"><code>' .. clu(el.text) .. "</code></pre>")
 end
 

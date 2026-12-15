@@ -1,4 +1,174 @@
 \chapter{Glossary}
 \label{app-glossary}
 
-\emph{This chapter is not written yet.  It will describe the terms of CLU and their names in other languages.}
+This glossary explains the terms of CLU that this book uses, with the names
+that other languages give to the same or similar ideas.  A name in
+\emph{italics} has an entry of its own.
+
+\begin{description}
+
+\item[abstract type] A type defined by a \emph{cluster}: a set of objects
+  together with the operations on them, whose representation only the
+  cluster can see.  Similar to a class with private fields in Java or C\#,
+  an abstract data type in ML, or a type exported without its constructors
+  from a Haskell module.  Chapter~\ref{ch-clusters}.
+
+\item[abstraction function] The relation between the \emph{representation}
+  of an object and the abstract value it stands for: which list of integers
+  an array with a low bound and a count represents, for example.  It is
+  written as a comment in the cluster.  Section~\ref{sec-clusters-invariants}.
+
+\item[any] The type to which every object can be converted; \code|force|
+  converts back and checks the type.  Similar to \texttt{Object} in Java,
+  \texttt{object} in C\#, \texttt{interface\{\}} in Go and \texttt{Any} in
+  Rust.  Chapter~\ref{ch-any}.
+
+\item[call by sharing] The way arguments are passed in CLU: the formal
+  argument denotes the same object as the actual argument, so a procedure
+  can change a mutable argument but cannot make the caller's variable denote
+  another object.  The same as passing references by value in Java, C\# and
+  Python.  Section~\ref{sec-objects-sharing}.
+
+\item[cand, cor] The conditional ``and'' and ``or'', which evaluate their
+  second operand only when needed: \texttt{\&\&} and
+  \texttt{||} in C, Java and C\#.  CLU's \code|&| and \code!|! always
+  evaluate both operands.  Section~\ref{sec-basics-bool}.
+
+\item[cluster] The module that defines an \emph{abstract type}: its
+  representation and its operations.  It corresponds to a class in Java or
+  C\#, without inheritance, or to a module with an abstract type in ML.
+  Chapter~\ref{ch-clusters}.
+
+\item[constructor] An expression that creates an array, sequence, record
+  or struct from its elements or components: \code|array[int]$[1, 2]|,
+  \code|point${x: 1, y: 2}|.  Similar to an array initializer or a record
+  literal.  Sections~\ref{sec-arrays-creating} and~\ref{sec-records-record}.
+
+\item[cvt] Written in the heading of a cluster operation in place of the
+  abstract type: the argument is converted to its \emph{representation} on
+  entry, or the result from its representation on return.  It plays the role
+  of access to private fields.  Section~\ref{sec-clusters-cvt}.
+
+\item[down, up] The explicit conversions between an abstract type and its
+  \emph{representation} inside a cluster; \emph{cvt} uses them implicitly.
+  Section~\ref{sec-clusters-cvt}.
+
+\item[equate] A name for a constant or a type: \code|max = 100|,
+  \code|ai = array[int]|.  Similar to a named constant or a type alias
+  (\texttt{typedef} in C, \texttt{type} in Haskell and Rust).
+  Section~\ref{sec-objects-equates}.
+
+\item[exception] An exceptional result of a routine, declared in its
+  heading with \code|signals| and raised with \code|signal|.  An exception is
+  always handled by the immediate caller or passed on explicitly.  Similar
+  to a checked exception in Java, but without unwinding through several
+  callers.  Chapter~\ref{ch-exceptions}.
+
+\item[exit] A statement that raises an exception inside a routine, to be
+  handled by an \code|except| of the same routine: a structured
+  \texttt{goto}.  Section~\ref{sec-exceptions-exit}.
+
+\item[failure] The exception that every routine may signal without
+  declaring it; an unhandled exception becomes \code|failure|.  Similar to an
+  unchecked exception in Java or a panic in Go and Rust.
+  Section~\ref{sec-exceptions-failure}.
+
+\item[handler] An arm of an \code|except| statement: \code|when| with the
+  names of the exceptions it handles, or \code|others|.  A
+  \texttt{catch} clause in Java and C\#.  Section~\ref{sec-exceptions-except}.
+
+\item[heading] The first part of a routine or cluster definition, up to its
+  body: the name, the parameters, the arguments, the results, the
+  exceptions and the \code|where| clause.  A signature, or a declaration in
+  a C header file.  Section~\ref{sec-units-interfaces}.
+
+\item[immutable] An object whose state cannot change, such as an integer,
+  a string, a sequence or a struct.  Section~\ref{sec-objects-sharing}.
+
+\item[instance] A parameterized module with its parameters given:
+  \code|array[int]|, \code|max[string]|.  Similar to a generic type or method
+  with its type arguments, or an instantiated template in C++.
+  Section~\ref{sec-parameterized-instances}.
+
+\item[iterator] A routine that yields a sequence of results one at a time,
+  for a \code|for| statement: a generator in Python, an iterator method with
+  \texttt{yield return} in C\#.  Chapter~\ref{ch-iterators}.
+
+\item[module] A procedure, an iterator or a cluster: the unit of
+  definition in a CLU program.  Section~\ref{sec-units-units}.
+
+\item[mutable] An object whose state can change, such as an array or a
+  record.  All objects that share it see the change.
+  Section~\ref{sec-objects-sharing}.
+
+\item[object] Every value in CLU is an object, also integers and
+  booleans; variables denote objects.  Chapter~\ref{ch-objects}.
+
+\item[oneof, variant] Types whose objects are one of several alternatives,
+  each with a \emph{tag} and a value: a tagged union, an enum with data in
+  Rust or Swift, an algebraic data type in Haskell and ML, a sealed
+  interface with records in Java.  \code|oneof| is immutable, \code|variant|
+  mutable.  Chapter~\ref{ch-records}.
+
+\item[operation] A routine of a type, named \code|T$name|, such as
+  \code|int$add| or \code|array[int]$addh|.  Operators and some other
+  syntax stand for operations: \code|a + b| is \code|T$add(a, b)|.  A method,
+  but invoked with all its arguments in the list; the type is named, not
+  found from the object.  Section~\ref{sec-basics-operators}.
+
+\item[own variable] A variable of a routine or cluster that keeps its value
+  between invocations: a static local variable in C, a static field in Java.
+  Section~\ref{sec-clusters-own}.
+
+\item[parameterized module] A procedure, iterator or cluster with
+  parameters, usually types: \code|max[t: type]|.  Generics in Java, C\#
+  and Rust, templates in C++.  Chapter~\ref{ch-parameterized}.
+
+\item[procedure] A routine that returns results; a function or method in
+  other languages.  Chapter~\ref{ch-procedures}.
+
+\item[record, struct] Types whose objects have named components:
+  \code|record| is mutable, \code|struct| immutable.  Similar to a class
+  with public fields, or to a record in Java and C\#.
+  Chapter~\ref{ch-records}.
+
+\item[representation] The type that a cluster uses to represent the objects
+  of its abstract type, named \code|rep| inside the cluster.  The private
+  fields of a class.  Chapter~\ref{ch-clusters}.
+
+\item[rep invariant] A condition that the \emph{representation} of every
+  object of an abstract type satisfies, which every operation preserves; a
+  class invariant.  Section~\ref{sec-clusters-invariants}.
+
+\item[resignal] Passes an exception from an invoked routine on to the
+  caller under the same name, as if rethrown.  Section~\ref{sec-exceptions-resignal}.
+
+\item[routine] A procedure or an iterator.
+
+\item[sequence] An immutable array: \code|sequence[int]|.  Similar to an
+  immutable list.  Chapter~\ref{ch-strings}.
+
+\item[signal] Raises an \emph{exception}: \texttt{throw} in Java and C\#,
+  \texttt{raise} in Python.  The exception goes to the immediate caller.
+  Section~\ref{sec-exceptions-where}.
+
+\item[start\_up] The procedure with which a program starts: the
+  \texttt{main} of C and Java.  Chapter~\ref{ch-intro}.
+
+\item[tag] The name of an alternative of a \code|oneof| or \code|variant|,
+  tested with \code|tagcase|: a case in a pattern match.
+  Section~\ref{sec-records-tagcase}.
+
+\item[type set] A named set of types defined by the operations they have,
+  used in \code|where| clauses.  Similar to an interface used as a bound of
+  a generic parameter, a trait in Rust or a type class in Haskell.
+  Section~\ref{sec-parameterized-typesets}.
+
+\item[unit] A file of a program that is compiled on its own, with the
+  modules it defines.  Chapter~\ref{ch-units}.
+
+\item[where clause] The part of the heading of a parameterized module that
+  states which operations its type parameters must have: a bound or
+  constraint on a generic parameter.  Section~\ref{sec-parameterized-where}.
+
+\end{description}

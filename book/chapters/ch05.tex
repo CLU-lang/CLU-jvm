@@ -9,6 +9,9 @@ procedures with several results, recursion, procedures as objects, and the
 invocations.  Exceptions get a chapter of their own, the next one.
 
 \section{Headings}
+\index{heading}%
+\index{proc@\texttt{proc}}%
+\index{returns@\texttt{returns}}%
 
 A procedure is defined by an equate that binds its name to the procedure:
 
@@ -41,6 +44,7 @@ The only exception are the operations of a cluster, which are procedures
 inside a cluster (Chapter~\ref{ch-clusters}).
 
 \section{Invocation}
+\index{invocation}%
 
 An invocation \code|p(e1, ..., en)| first evaluates \code|p|, which must
 denote a procedure, and then the arguments from left to right.  It creates
@@ -70,6 +74,7 @@ lo, hi := min_max(b)           % multiple assignment
 \end{pitfall}
 
 \section{Recursion}
+\index{recursion}%
 
 A procedure can invoke itself, directly or through other procedures:
 
@@ -91,6 +96,8 @@ Section~\ref{sec-procedures-own} avoids the repeated work.
 
 \section{Returning}
 \label{sec-procedures-return}
+\index{return@\texttt{return}}%
+\index{results!several}%
 
 A procedure ends when it executes a \code|return| statement, when it
 signals an exception, or when it reaches the end of its body.  The last
@@ -111,6 +118,8 @@ explains \code|failure|.
 
 \section{Procedures as objects}
 \label{sec-procedures-objects}
+\index{procedure!as object}%
+\index{proctype@\texttt{proctype}}%
 
 Procedures are objects, of a \term{procedure type}.  The type of a
 procedure is written like its heading without the names:
@@ -175,6 +184,8 @@ that all three can be elements of one array.  The statement
 
 \section{own variables}
 \label{sec-procedures-own}
+\index{own variable}%
+\index{own@\texttt{own}}%
 
 Normally the variables of a procedure exist only during one invocation.
 An \term{own variable} exists for the whole run of the program: it keeps
@@ -222,6 +233,7 @@ its users \cite{liskov-history}.
 
 \section{start\_up}
 \label{sec-procedures-startup}
+\index{start_up@\texttt{start\_up}}%
 
 Every program has a procedure \code|start_up| without arguments and
 without results; running the program means invoking it.  When it returns,
@@ -233,6 +245,7 @@ passed to \code|start_up|; a program asks for them with the library
 procedure \code|get_argv| (Chapter~\ref{ch-io}).
 
 \section{Names in a module}
+\index{name!of a module}%
 
 The scope rules of Section~\ref{sec-objects-scopes} have one more
 consequence.  Inside one module, a name either denotes something defined

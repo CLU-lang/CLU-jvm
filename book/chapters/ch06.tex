@@ -12,6 +12,7 @@ parts of CLU that its designers considered most important for writing
 reliable programs.
 
 \section{The idea}
+\index{exception}%
 
 The designers of CLU saw exceptions as a way to make procedures more
 general.  A procedure, they argued, should be defined for all possible
@@ -42,6 +43,9 @@ knowing only its specification, and an exception passing through from some
 procedure deep down would not be in it \cite{liskov-history}.
 
 \section{Declaring and signaling exceptions}
+\index{signals@\texttt{signals}}%
+\index{signal@\texttt{signal}}%
+\index{exception!declaring}%
 
 The \code|signals| clause of a heading lists the exceptions a procedure can
 signal.  An exception has a name and can have results, whose types are
@@ -60,6 +64,11 @@ Each exception name may appear only once in a \code|signals| clause, and
 \code|failure|, and it always has one result, a string.
 
 \section{Handling exceptions}
+\label{sec-exceptions-except}
+\index{except@\texttt{except}}%
+\index{when@\texttt{when}}%
+\index{others@\texttt{others}}%
+\index{handler}%
 
 Exceptions are handled by an \code|except| clause attached to a statement:
 
@@ -112,6 +121,7 @@ last statement shows \code|others| with the exception's name.
 
 \section{Where an exception goes}
 \label{sec-exceptions-where}
+\index{exception!propagation}%
 
 The \code|except| clause can be attached to any statement: an assignment,
 an invocation, a loop, an \code|if| statement, a block.  An exception raised
@@ -148,6 +158,8 @@ day: int := number(s, 9, 2)
 
 \section{Unhandled exceptions and failure}
 \label{sec-exceptions-failure}
+\index{failure@\texttt{failure}}%
+\index{exception!unhandled}%
 
 An exception that the caller does not handle does not travel further up.
 The Reference Manual defines that every routine body is surrounded by an
@@ -193,6 +205,7 @@ expected to handle.
 
 \section{resignal}
 \label{sec-exceptions-resignal}
+\index{resignal@\texttt{resignal}}%
 
 Often a procedure cannot handle an exception of an invocation, and the right
 thing is to pass it on to its own caller.  The procedure must then list the
@@ -219,6 +232,8 @@ exceptions of \code|int$parse| unchanged; the \code|overflow| it resignals
 can also come from the addition.
 
 \section{exit}
+\label{sec-exceptions-exit}
+\index{exit@\texttt{exit}}%
 
 The \code|exit| statement raises an exception in the routine that executes
 it, instead of in its caller:
@@ -252,6 +267,7 @@ statements are parts of one mechanism.
 
 \section{Designing with exceptions}
 \label{sec-exceptions-design}
+\index{exception!design}%
 
 Exceptions in CLU are cheap, and they are part of a procedure's
 specification, so CLU programs use them not only for errors but for any

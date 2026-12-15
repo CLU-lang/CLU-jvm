@@ -10,6 +10,10 @@ lists every operation of every type; Chapter~\ref{ch-strings} returns to
 characters and strings in detail.
 
 \section{Characters, tokens and separators}
+\index{token}%
+\index{separator}%
+\index{comment}%
+\index{semicolon}%
 
 A CLU program is written in the printing characters of ASCII: letters,
 digits and the usual punctuation.  It consists of \term{tokens}: reserved
@@ -40,6 +44,8 @@ parenthesis, and because the statements that contain other statements end
 with \code|end|.
 
 \section{Names}
+\index{name}%
+\index{case of letters}%
 
 An \term{identifier} is a sequence of letters, digits and underscores that
 begins with a letter or an underscore.  Upper and lower case letters are not
@@ -72,6 +78,7 @@ exception \code|empty| and have an operation \code|empty| nearby.
 
 \section{Reserved words}
 \label{sec-basics-reserved}
+\index{reserved word}%
 
 The following words are reserved; they cannot be used as names:
 
@@ -105,8 +112,10 @@ as \code|stream| and \code|f_form|, are ordinary names.
 \end{pitfall}
 
 \section{Types and operations}
+\index{operation}%
+\index{type@\texttt{type}}%
 
-A \term{type} in CLU is a set of objects together with the operations that
+A \emph{type}\index{type@\texttt{type}} in CLU is a set of objects together with the operations that
 create and use them.  Every operation belongs to a type and is named by
 writing the type, a dollar sign and the name of the operation:
 
@@ -131,6 +140,8 @@ describe the built-in type generators.  This chapter is about the simple
 types.
 
 \section{The type null}
+\index{null@\texttt{null}}%
+\index{nil@\texttt{nil}}%
 
 The type \code|null| has a single object, written \code|nil|.  It is used
 where a type is needed but no information is: in a \code|oneof| type
@@ -140,6 +151,11 @@ in Java; it belongs to the type \code|null| only.
 
 \section{The type bool}
 \label{sec-basics-bool}
+\index{bool@\texttt{bool}}%
+\index{true@\texttt{true}}%
+\index{false@\texttt{false}}%
+\index{cand@\texttt{cand}}%
+\index{cor@\texttt{cor}}%
 
 The type \code|bool| has the two objects \code|true| and \code|false|.  Its
 operations are:
@@ -188,6 +204,9 @@ this book use a small procedure \code|bool_text| for that.
 
 \section{The type int}
 \label{sec-basics-int}
+\index{int@\texttt{int}}%
+\index{overflow}%
+\index{integer!width}%
 
 The type \code|int| models the mathematical integers within a range that the
 implementation determines.  The Reference Manual only requires that the
@@ -317,6 +336,8 @@ escape \code|\"| puts a double quote into a string literal
 (Section~\ref{sec-basics-char}).
 
 \section{The type real}
+\index{real@\texttt{real}}%
+\index{floating-point number}%
 
 The type \code|real| models the real numbers by floating-point numbers.  A
 real literal is written with a decimal point, an exponent, or both:
@@ -404,6 +425,8 @@ the sum is printed as \code|1.000000e+00|.
 
 \section{The type char}
 \label{sec-basics-char}
+\index{char@\texttt{char}}%
+\index{escape sequence}%
 
 The type \code|char| is the type of characters.  The Reference Manual
 requires between 128 and 512 characters, the first 128 being those of ASCII
@@ -439,6 +462,7 @@ signals \code|illegal_char| if there is none.
 \code|string$append(s, c)| returns the string \code|s| followed by \code|c|.
 
 \section{The type string}
+\index{string@\texttt{string}}%
 
 A \code|string| is a sequence of characters.  Strings are immutable: no
 operation changes a string; operations like concatenation return a new
@@ -492,6 +516,8 @@ strings, also the conversions to arrays and sequences of characters.
 
 \section{Operators}
 \label{sec-basics-operators}
+\index{operator}%
+\index{operator!as operation}%
 
 CLU has no operators of its own: an infix or prefix operator is an
 abbreviation for the invocation of an operation, and the compiler replaces
@@ -554,6 +580,9 @@ stands for \code|T$get_f(r)|.
 \end{pitfall}
 
 \section{Precedence}
+\label{sec-basics-precedence}
+\index{precedence}%
+\index{operator!precedence}%
 
 When an expression has several operators, precedence determines how it is
 grouped.  The prefix operators \code|-| and \code|~| bind tightest; then
@@ -596,6 +625,7 @@ result of \code|a < b| with \code|c|, which is a type error unless
 \end{pitfall}
 
 \section{No implicit conversions}
+\index{conversion}%
 
 CLU never converts an object from one type to another unless the program
 says so.  An operation accepts exactly the types its heading names, and an

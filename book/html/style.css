@@ -3,6 +3,7 @@ body { max-width: 46em; margin: 2em auto; padding: 0 1em; font-family: Georgia, 
 code, pre { font-family: "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: 0.88em; }
 pre { margin: 0.8em 0 0.8em 1.5em; }
 pre.clu { background: #F5F6F8; border: 1px solid #D3D7DD; padding: 0.5em 0.7em; overflow-x: auto; }
+pre.clu.grammar { background: none; border: none; padding: 0.2em 0 0.2em 1.5em; }
 pre.clu.heading { background: none; border: none; border-top: 1px solid #D3D7DD; margin: 1em 0 0.2em 0; padding: 0.3em 0 0 0; white-space: pre-wrap; }
 div.opdesc { margin-left: 1.5em; }
 pre.output { border-left: 3px solid #B4B8BE; padding-left: 0.7em; color: #4A4A4A; margin-top: 0.3em; }

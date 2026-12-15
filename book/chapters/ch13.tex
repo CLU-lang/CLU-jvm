@@ -20,6 +20,7 @@ described.
 
 \section{The type any}
 \label{sec-any-type}
+\index{any@\texttt{any}}%
 
 \code|any| is the union of all types.  Every object belongs to exactly one
 type, its \term{base type}: \code|3| is an \code|int|, \code|"three"| a
@@ -90,6 +91,8 @@ The type \code|any| has no operations.  There is no \code|any$equal|, no
 
 \section{Getting objects out: force}
 \label{sec-any-force}
+\index{force@\texttt{force}}%
+\index{wrong_type@\texttt{wrong\_type}}%
 
 To do something with an object of type \code|any|, a program has to find
 out what it is.  The procedure \code|force| does this.  It is the only
@@ -136,6 +139,7 @@ unhandled exception (Section~\ref{sec-exceptions-failure}):
 
 \section{force as a procedure object}
 \label{sec-any-forceproc}
+\index{force@\texttt{force}!as a procedure}%
 
 \code|force[T]| is an instance of a parameterized procedure, so it is a
 procedure object like \code|maximum[int]| in Chapter~\ref{ch-parameterized}.
@@ -152,6 +156,7 @@ parameter \code|t|, as the next section does.
 
 \section{Where the inclusion rule stops}
 \label{sec-any-limits}
+\index{type inclusion rule}%
 
 The inclusion rule applies to assignments.  It does not make types
 compatible in other places.  The most important case is a procedure type.

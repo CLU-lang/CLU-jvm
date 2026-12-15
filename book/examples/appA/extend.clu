@@ -1,0 +1,38 @@
+% The directive # extend: octal literals, control characters and
+% constructors for abstract types.
+
+# extend
+
+vec = cluster is create, cons, unparse
+    rep = array[int]
+
+    % vec${x: ..., y: ...} calls create with a struct
+    create = proc (s: struct[x, y: int]) returns (cvt)
+        return(rep$[s.x, s.y])
+    end create
+
+    % vec$[...] calls cons with a sequence
+    cons = proc (s: sequence[int]) returns (cvt)
+        v: rep := rep$new()
+        for n: int in sequence[int]$elements(s) do
+            rep$addh(v, n)
+        end
+        return(v)
+    end cons
+
+    unparse = proc (v: cvt) returns (string)
+        s: string := "<"
+        for i: int in rep$indexes(v) do
+            if i > rep$low(v) then s := s || ", " end
+            s := s || int$unparse(v[i])
+        end
+        return(s || ">")
+    end unparse
+end vec
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, vec$unparse(vec${x: 3, y: 4}))
+    stream$putl(po, vec$unparse(vec$[017, 0100, 7]))
+    stream$putl(po, int$unparse(char$c2i('\^G')))
+end start_up

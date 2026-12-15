@@ -35,8 +35,11 @@ chapter describes them completely.
 
 \section{Streams}
 \label{sec-io-streams}
+\index{stream@\texttt{stream}}%
+\index{input}%
+\index{output}%
 
-A \term{stream} reads or writes a text file: a sequence of characters,
+A \emph{stream}\index{stream@\texttt{stream}} reads or writes a text file: a sequence of characters,
 divided into lines by newline characters (\code|'\n'|).  Three streams
 exist when a program starts:
 
@@ -69,6 +72,7 @@ people; its wording depends on the implementation and the operating system.
 
 \section{Writing}
 \label{sec-io-writing}
+\index{output}%
 
 The output operations write characters at the end of a stream:
 
@@ -104,6 +108,8 @@ while it is still open for writing (Section~\ref{sec-io-files}).
 
 \section{Reading}
 \label{sec-io-reading}
+\index{input}%
+\index{end_of_file@\texttt{end\_of\_file}}%
 
 The input operations take characters from the front of a stream:
 
@@ -181,6 +187,8 @@ so the number refers to that line.
 
 \section{String streams}
 \label{sec-io-strings}
+\index{stream$create_input@\texttt{stream\$create\_input}}%
+\index{stream$create_output@\texttt{stream\$create\_output}}%
 
 A stream does not have to be connected to a file.  Two operations make
 streams on strings:
@@ -217,6 +225,7 @@ length.  \code|get_contents| on any other stream signals
 
 \section{File names}
 \label{sec-io-filenames}
+\index{file_name@\texttt{file\_name}}%
 
 Files are named by objects of type \code|file_name|.  A file name is
 immutable and consists of four strings, which the manual defines so that
@@ -257,6 +266,10 @@ Unix systems it keeps the directory.
 
 \section{Files}
 \label{sec-io-files}
+\index{file}%
+\index{stream@\texttt{stream}!open@\texttt{open}}%
+\index{stream@\texttt{stream}!close@\texttt{close}}%
+\index{stream@\texttt{stream}!flush@\texttt{flush}}%
 
 \code|stream$open(fn, mode)| opens the file named \code|fn|.  The mode is
 one of three strings:
@@ -319,6 +332,10 @@ again.
 
 \section{Formatting numbers}
 \label{sec-io-numbers}
+\index{f_form@\texttt{f\_form}}%
+\index{e_form@\texttt{e\_form}}%
+\index{g_form@\texttt{g\_form}}%
+\index{int@\texttt{int}!unparse@\texttt{unparse}}%
 
 \code|int$unparse| and \code|real$unparse| return the standard text of a
 number (Chapter~\ref{ch-basics}); for reals, this is exponent notation with
@@ -357,6 +374,9 @@ the example at the end of this chapter.
 
 \section{Binary files}
 \label{sec-io-istreams}
+\index{istream@\texttt{istream}}%
+\index{encode@\texttt{encode}}%
+\index{decode@\texttt{decode}}%
 
 A text file is a good format for people and a slow one for programs: to
 store an array of records, a program must turn every number into text and
@@ -406,6 +426,8 @@ representation's operations: \code|rep$encode(down(x), ist)| and
 
 \section{The program's arguments}
 \label{sec-io-args}
+\index{get_argv@\texttt{get\_argv}}%
+\index{arguments of a program}%
 
 \code|start_up| has no arguments.  A program asks for the words on its
 command line with \code|get_argv()|, which returns them as a
@@ -429,6 +451,8 @@ it is redirected into a file.
 
 \section{Dates}
 \label{sec-io-dates}
+\index{date@\texttt{date}}%
+\index{now@\texttt{now}}%
 
 A \code|date| is an immutable calendar date with a time of day.
 \code|date$create(day, month, year, hour, minute, second)| makes one and

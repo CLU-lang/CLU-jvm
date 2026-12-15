@@ -20,7 +20,7 @@
 \RedeclareSectionCommand[
   font=\normalsize\sffamily\bfseries,
   beforeskip=1.5\baselineskip plus 0.5\baselineskip minus 0.2\baselineskip,
-  afterskip=0.5\baselineskip]{subsection}
+  afterskip=0.5\baselineskip, afterindent=false]{subsection}
 % Room in the table of contents for section numbers such as 11.11.
 \RedeclareSectionCommand[tocnumwidth=2.9em]{section}
 
@@ -45,6 +45,7 @@
 
 \usepackage{booktabs}
 \usepackage{float}
+\usepackage{needspace}
 \usepackage{longtable}
 \usepackage{makeidx}
 \makeindex
@@ -116,6 +117,19 @@
   framexleftmargin=0.6em,
   aboveskip=0.3\baselineskip,
 }
+% The grammar of Appendix A: reserved words as in programs, terminal
+% symbols quoted (and so set like strings), no frame.
+\lstdefinestyle{grammar}{
+  language=CLU,
+  basicstyle=\ttfamily\small,
+  columns=fixed,
+  backgroundcolor={},
+  frame=none,
+  breaklines=false,
+  xleftmargin=1.5em,
+  aboveskip=0.5\baselineskip,
+  belowskip=0.5\baselineskip,
+}
 \lstdefinestyle{shell}{
   language={},
   basicstyle=\ttfamily\small,
@@ -128,11 +142,15 @@
 % excerpt, see tools/run_examples.py) followed by its recorded output.
 % \program{...}: the program only.  \outputof{...}: the output only.
 % \programpart{ch07/calc}{types}: the excerpt named types of the program.
+
 \newcommand{\program}[1]{\lstinputlisting[language=CLU]{build/listings/#1.clu}}
 \newcommand{\programpart}[2]{\lstinputlisting[language=CLU]{build/listings/#1.#2.clu}}
 \newcommand{\javaprogram}[1]{\lstinputlisting[language=Java,basicstyle=\ttfamily\small,keywordstyle=\bfseries\color{CluKeyword}]{examples/#1.java}}
 \newcommand{\outputof}[1]{\lstinputlisting[style=output]{examples/#1.out}}
 \newcommand{\example}[1]{\program{#1}\outputof{#1}}
+% Page breaks around listings and headings (only for the PDF; the HTML
+% version does not read the file).
+\InputIfFileExists{pagebreaks.tex}{}{}
 
 % Inline CLU: \code|x := 1|.
 \newcommand{\code}{\lstinline}
@@ -178,7 +196,7 @@
 }
 \newenvironment{opdesc}{\begin{list}{}{\setlength{\leftmargin}{1.5em}%
   \setlength{\topsep}{0pt}\setlength{\parsep}{0.4\baselineskip}%
-  \setlength{\itemsep}{0pt}}\item[]}{\end{list}}
+  \setlength{\itemsep}{0pt}}\item[]\leavevmode\ignorespaces}{\end{list}}
 
 % Room for three-digit page numbers in the table of contents
 \DeclareTOCStyleEntries[pagenumberwidth=2.2em]{tocline}{chapter,section}

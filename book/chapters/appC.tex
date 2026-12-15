@@ -1,4 +1,287 @@
 \chapter{Implementations}
 \label{app-implementations}
 
-\emph{This chapter is not written yet.  It will describe clu-jvm and PCLU, their differences and their departures from the Reference Manual.}
+Every program of this book was run with clu-jvm and with PCLU, and the book
+shows the output that both produced.  This appendix describes the two
+implementations, the corrections made to PCLU for this book, and the places
+where the implementations differ from each other or from the Reference
+Manual.  The implementation notes in the chapters refer to it.
+
+\section{clu-jvm}
+\label{app-impl-cluj}
+
+clu-jvm is an implementation of CLU for the Java virtual machine.  It is a
+single Java program, \texttt{clu-jvm.jar}, and needs Java~25 or later.  It
+checks a program completely before it runs it and reports every error with
+the file name, the line and the column.  It then translates the program
+into Java bytecode and runs it.  A second way to run a program, the option
+\texttt{--backend=interp}, interprets the checked program instead; it gives
+the same results and exists mainly to check the translator.
+
+\begin{itemize}
+\item \textbf{Integers} are 32 bits wide by default.  With
+  \texttt{--int-bits=64} they are 64 bits wide; a program then behaves as it
+  does on the 64-bit builds of PCLU.  Overflow is always detected
+  (Section~\ref{sec-basics-int}).
+\item \textbf{Reals} are 32-bit IEEE numbers, computed in single
+  precision, as in PCLU.  Their printed forms are those of PCLU.
+\item \textbf{Parameterized modules} are specialized: the code of an
+  instance such as \code|ordset[string]| is generated when the instance is
+  first used, with the parameters filled in
+  (Section~\ref{sec-parameterized-own}).
+\item \textbf{The stack} of a program is 1~GiB, so recursions of a million
+  levels are possible.  When it is exhausted, the program ends with
+  \code|failure("stack overflow")|.
+\item \textbf{Memory} is managed by the garbage collector of the Java
+  virtual machine.  The routines of the library that control PCLU's
+  collector (\code|gc|, \code|_gc$control| and so on) exist, but have no
+  effect beyond what Appendix~\ref{app-library} describes.
+\item \textbf{The library} is complete: everything that Appendix~\ref{app-library}
+  describes is built in, also the types that PCLU keeps in separate
+  libraries (\code|bigint|, \code|table|, \code|get_argv| and so on), so
+  a program needs no additional option for them.
+\item \textbf{Separate compilation} checks interfaces: a compiled unit
+  records the interfaces it was compiled with and is not run with others
+  (Section~\ref{sec-units-compiling}).
+\end{itemize}
+
+\noindent Appendix~\ref{app-tools} describes the command \texttt{clu} and
+the editor extension.
+
+\section{PCLU}
+\label{app-impl-pclu}
+
+PCLU, Portable CLU, is the CLU implementation of MIT that translates CLU
+into C.  The C code is compiled by a C compiler and linked with a run-time
+library written partly in CLU and partly in C; memory is managed by a
+conservative garbage collector.  The compiler itself is written in CLU.
+In her history of CLU, Liskov notes that the first compiler had been
+written for performance rather than portability and was hard to move to
+new machines, and that a portable compiler was being built when she wrote
+\cite{liskov-history}.
+
+The sources of PCLU are freely available.  Two versions are maintained
+today, both on GitHub:
+
+\begin{itemize}
+\item \texttt{github.com/jon2allen/pclu}: the branch \texttt{master}
+  builds a 32-bit PCLU, in which \code|int| has 32 bits; the branch
+  \texttt{64\_bit\_branch} builds a 64-bit PCLU with a 64-bit \code|int|.
+\item \texttt{github.com/OpenCLU/pclu}: a 64-bit PCLU with a 64-bit
+  \code|int|, with reformatted sources.
+\end{itemize}
+
+\noindent The examples of this book were checked with the 32-bit PCLU of the
+first repository, built with gcc~15 on Linux, and the examples about 64-bit
+integers with its 64-bit branch.  The other version was used to confirm
+results.  All three were corrected as the next section describes.
+
+PCLU accepts the full language of the Reference Manual, with the
+exceptions listed in Section~\ref{app-impl-pcluonly}, and adds the
+directives of Section~\ref{app-syntax-directives}.  Its debugger, which
+the option \texttt{-debug} of \texttt{plink} links in, is not described in
+this book.
+
+\section{Corrections to PCLU}
+\label{app-impl-patches}
+
+PCLU had a number of errors, most of them in integer arithmetic and in the
+library.  They were corrected before the examples were checked, so that
+PCLU computes what the Reference Manual specifies; with an uncorrected PCLU,
+programs that depend on these points behave differently.
+
+\begin{itemize}
+\item \textbf{Integer overflow.} \code|int$add|, \code|sub|, \code|mul|,
+  \code|power| and \code|parse|, and the code that the compiler generates for
+  \code|+|, \code|-| and for loops over \code|int$from_to|, did not detect
+  every overflow; some results wrapped around silently.  They now always
+  signal \code|overflow|.
+\item \textbf{Division.} \code|int$div| and \code|int$mod| gave wrong
+  results for the smallest integer and the divisor $-1$.
+\item \textbf{Ranges.} \code|int$from_to| and \code|int$from_to_by| ran past
+  the end of the range when it reached the largest integer, and a step of 0
+  did not yield forever.
+\item \textbf{Extreme integers.} In the OpenCLU version, \code|int| had 64
+  bits, but the smallest and largest integer were those of 32 bits, so that
+  correct 64-bit computations signaled \code|overflow|.
+\item \textbf{Bit operations.} The routines \code|i_and|, \code|i_shift|,
+  \code|i_get| and the others (Section~\ref{app-lib-introutines}), and
+  \code|hash| and \code|hash_int|, were defined only for some arguments and
+  depended on the C compiler for others.
+\item \textbf{Mathematical functions.} \code|sqrt|, \code|exp|,
+  \code|sin|, \code|cos| and \code|tan| were declared but not implemented;
+  calls reached the C functions of the same name with wrong arguments and
+  returned nonsense (Section~\ref{app-lib-mathroutines}).
+\item \textbf{Reals.} In the 32-bit build the C compiler used the
+  extended precision of the x87 processor, which made some formatted
+  numbers wrong: \code|f_form(1.0, 2, 3)| returned \code|"0.000"|.
+  \code|real$mantissa| and \code|real$exponent| of 0, of an infinity and
+  of a NaN did not end; \code|e_form|, \code|f_form| and \code|g_form| of an
+  infinity or a NaN did not work; \code|real$parse| of an empty or blank
+  string did not signal \code|bad_format|.
+\item \textbf{Arrays.} \code|array$trim| did not behave as the Reference
+  Manual defines it, and some operations could give an array bounds
+  outside the range of \code|int|; \code|int$parse| accepted some malformed
+  strings.
+\item \textbf{bigint.} \code|div| and \code|mod| gave wrong results for
+  many operands.
+\item \textbf{Printing.} \code|int$print| of the smallest integer and
+  \code|variant$print| (in OpenCLU also \code|oneof$print|) of a value
+  too deep to print produced malformed output.
+\item \textbf{istream.} The format of binary files depended on the width of
+  \code|int|, and \code|decode| did not check what it read.
+\item \textbf{Multiple assignment.} The compiler failed on some multiple
+  assignments in which a variable appears on both sides, such as
+  \code|a, b, c := c, b, a| (Section~\ref{sec-objects-assign}).
+\item \textbf{any.} Three conversions to \code|any| did not work:
+  in a multiple assignment from an invocation, for the variables of a
+  \code|for| statement, and of values of type parameters.  The programs
+  crashed or could not be linked.
+\item \textbf{Line ends.} A carriage return in a comment was an error, so
+  files with Windows line ends could not be compiled.
+\item \textbf{Garbage collector.} The collector printed warnings to the
+  error output at unpredictable times.
+\end{itemize}
+
+\section{Differences between clu-jvm and PCLU}
+\label{app-impl-differences}
+
+The following differences remain.  Most are errors of one implementation,
+which will be corrected; until then, a program that must run on both
+avoids them.
+
+\subsection*{Errors and limits of clu-jvm}
+\label{app-impl-clujonly}
+
+\begin{itemize}
+\item A record or struct constructor that gives several selectors one
+  value, \code|r${a, b: e}|, evaluates \code|e| only once, so that both
+  components share one object.  The Reference Manual and PCLU evaluate
+  \code|e| once for each selector.  This matters when \code|e| creates a
+  mutable object: write \code|r${a: e, b: e}| instead.
+\item \code|v2o| is an operation of the variant type,
+  \code|V$v2o(v)|, instead of the oneof type (Section~\ref{sec-records-variant}).
+\item \code|stream$reset| has no effect on a stream opened on a file
+  (Section~\ref{sec-io-files}).
+\item \code|stream$create_input| does not add a newline to a string that
+  lacks one (Section~\ref{sec-io-strings}).
+\item \code|set_connected_dir| does not signal \code|not_possible| for a
+  directory that does not exist (Section~\ref{app-lib-fileroutines}).
+\item Output to a file is buffered until \code|flush| or \code|close|;
+  PCLU writes at once.  Another stream that reads the same file sees the
+  output only after a \code|flush| (Section~\ref{sec-io-files}).
+\item Using an uninitialized variable of a type other than \code|int| and
+  \code|bool| ends the program with an internal error instead of a
+  \code|failure|.  \code|copy| of a record with a component of type
+  \code|any|, which does not exist, is reported as an internal error
+  instead of a type error.  A stack that is exhausted before the program
+  has signaled any exception also ends with an internal error.
+\item \code|get_jcl| after \code|set_argv| returns the new arguments;
+  \code|stream$get_name| returns the name of a file as it was given, not
+  the full path.
+\end{itemize}
+
+\subsection*{Errors and limits of PCLU}
+\label{app-impl-pcluonly}
+
+\begin{itemize}
+\item A procedure or iterator with a value parameter cannot assign the
+  parameter to a variable or pass it as an argument: the generated C code
+  does not compile (Section~\ref{sec-parameterized-values}).
+\item An integer literal below 0 or above 62 that is converted to
+  \code|any| directly does not compile, and \code|force| to a procedure
+  type stops the program (Section~\ref{sec-any-limits}).
+\item A routine with the name of a function of the C library, such as
+  \code|select|, can make the generated C code fail to compile.
+\item \code|down| is accepted outside the cluster of its argument
+  (Section~\ref{sec-clusters-cvt}).
+\item A top-level equate can be used only by the modules that follow it
+  in the file (Section~\ref{sec-units-rules}), and a procedure that
+  invokes one defined later in the file needs the command \texttt{-spec}
+  (Section~\ref{sec-intro-running}).
+\item Nothing checks that separately compiled units agree with each other,
+  that two units do not define the same module, or that an interface file
+  agrees with its implementation (Section~\ref{sec-units-compiling}).
+\item \code|stream$gets| on a string stream returns an extra newline when it
+  reaches the end of the string.
+\item \code|link_file| and \code|symlink_file| always fail, and
+  \code|_local_time| is declared but missing from the libraries
+  (Sections~\ref{app-lib-fileroutines} and~\ref{app-lib-timeroutines}).
+\item The stack is much smaller than clu-jvm's; a deep recursion, about a
+  hundred thousand levels of a small interpreter, ends with a segmentation
+  fault instead of a \code|failure|.  So does the use of an uninitialized
+  variable of most types.
+\item The program must be compiled with additional options to use the
+  types and routines of the libraries \code|misc| and \code|useful|, such as
+  \code|bigint| and \code|get_argv| (Appendix~\ref{app-tools}).
+\end{itemize}
+
+\subsection*{Other differences}
+
+The messages for errors in a program are worded differently, and PCLU
+reports only the line, not the column.  Apart from the cases above, both
+implementations accept and reject the same programs.
+
+\section{Departures from the Reference Manual}
+\label{app-impl-manual}
+
+In these points both implementations do the same, but not what the
+Reference Manual specifies.  The book describes what the implementations
+do.
+
+\begin{itemize}
+\item \code|real$r2i| truncates instead of rounding, and never signals
+  \code|overflow|: a real outside the range of \code|int| gives the
+  smallest integer (Chapter~\ref{ch-basics} and Section~\ref{app-lib-real}).
+\item \code|real$unparse| always writes the exponent form,
+  \code|7.000000e+00|, not the shortest literal.
+\item Real operations do not signal \code|overflow| and \code|underflow|:
+  they produce infinities, zeros and NaNs.  \code|real$power| of a negative
+  base and a fractional exponent signals \code|overflow| instead of
+  \code|complex_result|, and \code|0.0 ** -1.0| is infinite.
+  \code|real$parse| ignores characters after the number.
+  For some numbers \code|real$mantissa| returns 10.0 instead of a number
+  below 10: for 1000.0 it returns 10.0, and \code|real$exponent| 2.
+\item Reals have the precision of 32-bit IEEE numbers, about seven decimal
+  digits, the least that the Reference Manual allows.
+\item Uninitialized variables are not detected
+  (Section~\ref{sec-objects-declarations}).
+\item The string of the failure for an unhandled exception is the name of
+  the exception alone, \code|"bounds"|, not
+  \code|"unhandled exception: bounds"|
+  (Section~\ref{sec-exceptions-failure}).
+\item A \code|where| clause may list more exceptions for an operation than
+  the actual operation signals; the Reference Manual can be read as
+  requiring them to be equal.
+\item The operations \code|similar1| and \code|copy1| of arrays are written
+  with the digit 1.  The Reference Manual's typesetting does not
+  distinguish the digit from the letter l.
+\item \code|date$create| and \code|date_parse| accept days that the month
+  does not have, and \code|date_sub| gets leap years wrong
+  (Section~\ref{app-lib-dateroutines}).  These routines are not in the
+  Reference Manual; they are the same library code in both
+  implementations.
+\item Both accept top-level equates and the directives of
+  Section~\ref{app-syntax-directives}, which the Reference Manual does not
+  describe.
+\end{itemize}
+
+\section{Writing portable programs}
+\label{app-impl-portable}
+
+A program that follows these rules runs the same on both implementations:
+
+\begin{itemize}
+\item Put top-level equates before the modules that use them, and compile
+  with PCLU's \texttt{-spec} command.
+\item Do not rely on the width of \code|int| beyond 32 bits, or say in
+  the program which width it needs.
+\item Initialize every variable before using it.
+\item Use \code|flush| before another stream reads a file that a program
+  writes, and end every string given to \code|create_input| with a newline.
+\item Do not give a value parameter of a procedure or iterator to a
+  variable or an argument, and do not convert integer literals directly to
+  \code|any|.
+\item Do not use \code|# extend|, and give routines names that are
+  unlikely to be names of C functions.
+\end{itemize}

@@ -26,7 +26,7 @@ A CLU program is a collection of \term{modules}.  There are three kinds:
   and it has no access to variables other than its own.
 \item An \term{iterator} produces a sequence of objects, one at a time, for
   a \code|for| loop; it is what Python and C\# call a generator.
-\item A \term{cluster} defines a new type: its objects and the operations on
+\item A \emph{cluster}\index{cluster@\texttt{cluster}} defines a new type: its objects and the operations on
   them.  Only the operations of the cluster can see how the objects are
   represented.  A cluster is close to a class in Java, without inheritance
   and with all data private.
@@ -46,7 +46,7 @@ implicit conversions: an integer is never turned into a real number or into
 a string unless the program says so.
 
 Exceptional results are part of a procedure's interface.  A procedure
-declares the exceptions it can \term{signal}, and every exception goes to
+declares the exceptions it can \emph{signal}\index{signal@\texttt{signal}}, and every exception goes to
 the caller, which handles it or turns it into a failure.  An exception never
 passes silently through a procedure that does not know about it.
 
@@ -57,6 +57,8 @@ designers preferred the reader of a program to its writer
 describes it, with all its built-in types, in about 100 pages.
 
 \section{Where CLU comes from}
+\index{CLU!history}%
+\index{Liskov, Barbara}%
 
 The history of CLU is told by Barbara Liskov in ``A History of CLU''
 \cite{liskov-history}, on which this section is based.
@@ -107,6 +109,7 @@ successor at MIT was Argus, a language for distributed programs built on
 CLU.
 
 \section{What CLU passed on}
+\index{CLU!influence}%
 
 Liskov names Ada, C++, ML, Modula-3 and Trellis/Owl among the languages that
 were influenced by CLU \cite{liskov-history}.  Whatever the paths of
@@ -135,6 +138,9 @@ there is no concurrency.  Section~\ref{sec-intro-missing} lists these
 differences.
 
 \section{A first program}
+\index{start_up@\texttt{start\_up}}%
+\index{stream@\texttt{stream}!putl@\texttt{putl}}%
+\index{stream$primary_output@\texttt{stream\$primary\_output}}%
 
 The first program writes one line:
 
@@ -180,6 +186,10 @@ public class Hello {
 
 \section{Running programs}
 \label{sec-intro-running}
+\index{clu (command)}%
+\index{pclu (command)}%
+\index{plink (command)}%
+\index{Visual Studio Code}%
 
 Both implementations run a program from its source file.  The file names of
 CLU sources end in \texttt{.clu}.
@@ -308,6 +318,8 @@ variable exists from there to the end of the enclosing block, here the body
 of the loop.
 
 \section{Reading input}
+\index{stream@\texttt{stream}!getl@\texttt{getl}}%
+\index{input}%
 
 The last program of this chapter reads text from its standard input and
 counts lines, words and characters, like the Unix program \texttt{wc}:
@@ -344,6 +356,8 @@ the logical ``not''.
 
 \section{What CLU does not have}
 \label{sec-intro-missing}
+\index{inheritance}%
+\index{garbage collection}%
 
 Some things that a programmer coming from a current language takes for
 granted are not part of CLU.  Knowing them in advance saves searching for

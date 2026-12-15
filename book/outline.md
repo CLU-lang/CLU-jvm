@@ -80,12 +80,14 @@ the Reference Manual as the definition of the language.
 
 ## Appendices
 
-- **A. Syntax.** The complete grammar in EBNF.
+- **A. Syntax.** The tokens, the complete grammar in EBNF, and the
+  directives `# include`, `# extend` and `# normal`.
 - **B. The library.** Every type and every operation of the built-in types
   and of the bundled library, with heading, signals, description and
   examples. `BookConsistencyTest` checks that every operation is there.
-- **C. Implementations.** clu-jvm (32 and 64 bits) and PCLU: differences,
-  limits, departures from the Reference Manual.
+- **C. Implementations.** clu-jvm (32 and 64 bits) and PCLU, the corrections
+  made to PCLU, the remaining differences, departures from the Reference
+  Manual, and rules for portable programs.
 - **D. Tools.** `clu` with all options; PCLU (compiling, linking,
   libraries); the VS Code extension.
 - **E. Glossary.** CLU terms and their names today.

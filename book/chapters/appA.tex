@@ -1,4 +1,416 @@
 \chapter{Syntax}
 \label{app-syntax}
 
-\emph{This chapter is not written yet.  It will describe the complete grammar of CLU.}
+This appendix gives the complete syntax of CLU: first the tokens, then a
+grammar of the language.  The grammar describes the same language as the
+grammar in Appendix~I of the Reference Manual \cite{clu-manual}, in a
+somewhat different notation.  Where both implementations accept more than
+the Reference Manual describes, Section~\ref{app-syntax-directives} says so.
+
+The grammar says which programs are well formed, not which are correct.  A
+program must also obey the rules of the earlier chapters: every name must be
+declared, the types must fit, a procedure must not yield, and so on.
+
+\section{Notation}
+\label{app-syntax-notation}
+
+A rule defines a \emph{nonterminal}, the name on the left of \code|::=|,
+by one or more alternatives separated by \code!|!.  The other symbols
+are these:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Notation & Meaning \\
+\midrule
+\code|[ x ]| & \code|x| or nothing \\
+\code|{ x }| & zero or more times \code|x| \\
+\code!( x | y )! & either \code|x| or \code|y| \\
+\code|'('| & the character or characters between the quotes \\
+\textbf{\texttt{end}} & the reserved word \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Names in the grammar that are not reserved words and not quoted
+are nonterminals.  A list of things separated by commas, such as the
+arguments of an invocation, is written \code|x { ',' x }|.  Upper and lower
+case letters are not distinguished in reserved words, so \code|END| and
+\code|End| are \code|end| too.
+
+Semicolons do not appear in the grammar.  A semicolon may follow every
+statement, every declaration of an own variable, every equate and every
+module; it has no meaning.
+
+\section{Tokens}
+\label{app-syntax-tokens}
+
+A program is a sequence of tokens and separators.
+
+\paragraph{Characters.} The characters of a program are the printing
+characters of ASCII (codes 32 to 126) and the blank characters: space,
+horizontal tab, newline, vertical tab, form feed and carriage return.  No
+other character may appear anywhere in a program, not even in a comment.
+
+\begin{pitfall}
+  A letter with an accent, an umlaut or a typographic quote in a comment
+  is an error in both implementations, also if the file is otherwise plain
+  text:
+\begin{lstlisting}[style=shell]
+lx1.clu:1:5: error: Illegal character in comment: &C
+\end{lstlisting}
+  The message shows the character in an old notation for bytes outside
+  ASCII.  Editors that replace straight quotes by typographic ones produce
+  such characters without being asked.  A tab inside a string literal is an
+  error for the same reason; write \code|\t| instead.
+\end{pitfall}
+
+\paragraph{Separators.} A \term{separator} is a blank character or a
+comment.  A comment starts with \code|%| and extends to the end of the line;
+it may contain printing characters and tabs.  A carriage return directly
+before the newline is allowed, so that files with Windows line ends can be
+compiled.\footnote{This holds for clu-jvm and for the corrected PCLU of this
+book; unchanged PCLU rejects the carriage return in a comment
+(Appendix~\ref{app-implementations}).}  Any number of separators may stand
+between two tokens.  At least one is required between two tokens that would
+otherwise form a single one: between two names, reserved words or numbers.
+
+\paragraph{Names.} A \term{name} (the Reference Manual also says
+\refterm{idn}) is a letter or an underscore, followed by any number of
+letters, digits and underscores, and is not a reserved word.  Upper and
+lower case letters are not distinguished: \code|Total|, \code|TOTAL| and
+\code|total| are the same name.  There is no limit on the length of names.
+
+\paragraph{Reserved words.} These are the reserved words
+(Section~\ref{sec-basics-reserved}):
+
+\begin{lstlisting}[style=grammar]
+any       cvt      force     oneof     returns    type
+array     do       has       others    sequence   up
+begin     down     if        own       signal     variant
+bool      else     in        proc      signals    when
+break     elseif   int       proctype  string     where
+cand      end      is        real      struct     while
+char      except   iter      record    tag        yield
+cluster   exit     itertype  rep       tagcase    yields
+continue  false    nil       resignal  then
+cor       for      null      return    true
+\end{lstlisting}
+
+\paragraph{Integer literals.} An \code|int_literal| is a sequence of one or
+more decimal digits.  It has no sign: \code|-5| is the operator \code|-|
+applied to the literal \code|5|.  A literal larger than the largest
+\code|int| is an error.
+
+\paragraph{Real literals.} A \code|real_literal| has one of these forms:
+
+\begin{lstlisting}[style=grammar]
+real_literal ::= digits '.' [ digits ] [ exponent ]
+               | '.' digits [ exponent ]
+               | digits exponent
+exponent     ::= ( 'e' | 'E' ) [ '+' | '-' ] digits
+digits       ::= digit { digit }
+\end{lstlisting}
+
+\noindent So \code|1.|, \code|.5|, \code|2.5E-1| and \code|1e5| are real
+literals, and \code|1| is an integer literal.
+
+\paragraph{Character literals.} A \code|char_literal| is a single quote, a
+character, and another single quote.  The character is a printing character
+other than the single quote and the backslash, a space, or one of the escape
+sequences of Section~\ref{sec-basics-char}: a backslash followed by
+\code|'|, \code|"|, a backslash, \code|n|, \code|t|, \code|p|,
+\code|b|, \code|r|, \code|v| (in either case) or exactly three octal digits
+with a value up to 255.
+
+\paragraph{String literals.} A \code|string_literal| is a double quote,
+zero or more characters, and another double quote.  Each character is a
+printing character other than the double quote and the backslash, a space,
+or an escape sequence as in character literals.  A string literal cannot
+span lines; to break a long string, concatenate two literals with
+\code!||!.
+
+\paragraph{Operators and punctuation.} The other tokens are these:
+
+\begin{lstlisting}[style=grammar]
++   -   *   /   //   **   ||   &   |   ~
+<   <=  =   >=  >    ~<   ~<=  ~=  ~>=  ~>
+:=  :   ,   .   $    (    )    [   ]    {   }   #
+\end{lstlisting}
+
+\noindent A token is always as long as possible: \code|a<=b| is
+\code|a|, \code|<=|, \code|b|, and \code|x**2| contains the power operator,
+not two multiplications.
+
+\section{Modules}
+\label{app-syntax-modules}
+
+A source file contains modules, equates and directives in any order.  The
+equates of a file are visible in all of its modules; in PCLU only in the
+modules that follow them (Section~\ref{sec-units-rules}).
+
+\begin{lstlisting}[style=grammar]
+source_file    ::= { directive | equate | module }
+
+module         ::= procedure | iterator | cluster_def
+
+procedure      ::= idn '=' proc [ parms ] args [ returns_clause ]
+                       [ signals_clause ] [ where_clause ]
+                       routine_body
+                   end idn
+
+iterator       ::= idn '=' iter [ parms ] args [ yields_clause ]
+                       [ signals_clause ] [ where_clause ]
+                       routine_body
+                   end idn
+
+cluster_def    ::= idn '=' cluster [ parms ] is idn { ',' idn }
+                       [ where_clause ]
+                       cluster_body
+                   end idn
+
+parms          ::= '[' parm { ',' parm } ']'
+parm           ::= idn { ',' idn } ':' type
+                 | idn { ',' idn } ':' type_spec
+
+args           ::= '(' [ decl { ',' decl } ] ')'
+decl           ::= idn { ',' idn } ':' type_spec
+
+returns_clause ::= returns '(' type_spec { ',' type_spec } ')'
+yields_clause  ::= yields '(' type_spec { ',' type_spec } ')'
+signals_clause ::= signals '(' exception { ',' exception } ')'
+exception      ::= name [ '(' type_spec { ',' type_spec } ')' ]
+
+routine_body   ::= { equate } { own_var } { statement }
+
+cluster_body   ::= { equate } rep '=' type_spec { equate }
+                   { own_var }
+                   routine { routine }
+routine        ::= procedure | iterator
+
+own_var        ::= own decl
+                 | own idn ':' type_spec ':=' expression
+                 | own decl { ',' decl } ':=' invocation
+\end{lstlisting}
+
+\noindent The name after \code|end| must be the name of the module.  The
+names after \code|is| are the operations of the cluster; each must be
+defined by a routine of the cluster.  A parameter declared with \code|type|
+is a type parameter; one declared with a type specification is a value
+parameter (Chapter~\ref{ch-parameterized}).
+
+\subsection*{Equates and restrictions}
+
+\begin{lstlisting}[style=grammar]
+equate         ::= idn '=' constant
+                 | idn '=' type_set
+constant       ::= expression | type_spec
+
+where_clause   ::= where restriction { ',' restriction }
+restriction    ::= idn has oper_decl { ',' oper_decl }
+                 | idn in type_set
+
+type_set       ::= '{' idn '|' idn has oper_decl { ',' oper_decl }
+                       { equate } '}'
+                 | idn
+
+oper_decl      ::= op_name { ',' op_name } ':' type_spec
+op_name        ::= name [ '[' constant { ',' constant } ']' ]
+\end{lstlisting}
+
+\noindent The two names at the start of a type set must be the same.  A type
+set given by a name is one defined by an equate (Section~\ref{sec-parameterized-typesets}).
+
+\section{Types}
+\label{app-syntax-types}
+
+\begin{lstlisting}[style=grammar]
+type_spec      ::= null | bool | int | real | char | string | any
+                 | rep | cvt
+                 | array '[' type_spec ']'
+                 | sequence '[' type_spec ']'
+                 | record '[' field_spec { ',' field_spec } ']'
+                 | struct '[' field_spec { ',' field_spec } ']'
+                 | oneof '[' field_spec { ',' field_spec } ']'
+                 | variant '[' field_spec { ',' field_spec } ']'
+                 | proctype '(' [ type_spec { ',' type_spec } ] ')'
+                       [ returns_clause ] [ signals_clause ]
+                 | itertype '(' [ type_spec { ',' type_spec } ] ')'
+                       [ yields_clause ] [ signals_clause ]
+                 | idn [ '[' constant { ',' constant } ']' ]
+
+field_spec     ::= name { ',' name } ':' type_spec
+\end{lstlisting}
+
+\noindent \code|rep| may be used only inside a cluster, and \code|cvt| only
+in the headings of the cluster's operations (Section~\ref{sec-clusters-cvt}).
+The last alternative names a cluster, a type parameter or a type defined by an
+equate, with the parameters of the type if it has any:
+\code|stream|, \code|t|, \code|table[string, int]|.
+
+\section{Statements}
+\label{app-syntax-statements}
+
+\begin{lstlisting}[style=grammar]
+body           ::= { equate } { statement }
+
+statement      ::= decl
+                 | idn ':' type_spec ':=' expression
+                 | decl { ',' decl } ':=' invocation
+                 | idn { ',' idn } ':=' invocation
+                 | idn { ',' idn } ':=' expression { ',' expression }
+                 | primary '.' name ':=' expression
+                 | primary '[' expression ']' ':=' expression
+                 | invocation
+                 | while expression do body end
+                 | for [ decl { ',' decl } ] in invocation do body end
+                 | for [ idn { ',' idn } ] in invocation do body end
+                 | if expression then body
+                       { elseif expression then body }
+                       [ else body ]
+                   end
+                 | tagcase expression
+                       tag_arm { tag_arm }
+                       [ others ':' body ]
+                   end
+                 | return [ '(' expression { ',' expression } ')' ]
+                 | yield [ '(' expression { ',' expression } ')' ]
+                 | signal name [ '(' expression { ',' expression } ')' ]
+                 | exit name [ '(' expression { ',' expression } ')' ]
+                 | break
+                 | continue
+                 | begin body end
+                 | statement resignal name { ',' name }
+                 | statement except
+                       { when_handler }
+                       [ others_handler ]
+                   end
+
+tag_arm        ::= tag name { ',' name } [ '(' idn ':' type_spec ')' ]
+                       ':' body
+
+when_handler   ::= when name { ',' name }
+                       [ '(' decl { ',' decl } ')' | '(' '*' ')' ] ':' body
+others_handler ::= others [ '(' idn ':' type_spec ')' ] ':' body
+\end{lstlisting}
+
+\noindent The last two alternatives of \code|statement| attach to the
+statement before them, which can itself have an \code|except| or
+\code|resignal| (Section~\ref{sec-exceptions-except}).  A statement that is
+an expression must be an invocation; \code|x + 1| alone is not a statement.
+The assignments \code|p.f := e| and \code|a[i] := e| stand for invocations
+of \code|set_f| and \code|store| (Section~\ref{sec-statements-update}).
+
+\section{Expressions}
+\label{app-syntax-expressions}
+
+\begin{lstlisting}[style=grammar]
+expression     ::= primary
+                 | '(' expression ')'
+                 | '~' expression
+                 | '-' expression
+                 | expression binary_op expression
+
+binary_op      ::= '**' | '//' | '/' | '*' | '||' | '+' | '-'
+                 | '<' | '<=' | '=' | '>=' | '>'
+                 | '~<' | '~<=' | '~=' | '~>=' | '~>'
+                 | '&' | cand | '|' | cor
+
+primary        ::= nil | true | false
+                 | int_literal | real_literal
+                 | char_literal | string_literal
+                 | idn
+                 | idn '[' constant { ',' constant } ']'
+                 | primary '.' name
+                 | primary '[' expression ']'
+                 | invocation
+                 | type_spec '$' '{' field { ',' field } '}'
+                 | type_spec '$' '[' [ expression ':' ]
+                       [ expression { ',' expression } ] ']'
+                 | type_spec '$' name [ '[' constant { ',' constant } ']' ]
+                 | force '[' type_spec ']'
+                 | up '(' expression ')'
+                 | down '(' expression ')'
+
+invocation     ::= primary '(' [ expression { ',' expression } ] ')'
+field          ::= name { ',' name } ':' expression
+\end{lstlisting}
+
+\noindent The grammar of \code|expression| is ambiguous; precedence and
+associativity resolve it.  The prefix operators \code|~| and \code|-| bind
+tightest and apply to the primary that follows them, so \code|-x.f| is
+\code|-(x.f)| and \code|-2 ** 2| is 4.  The binary operators have these
+precedences (Section~\ref{sec-basics-precedence}):
+
+\begin{center}
+\begin{tabular}{cl}
+\toprule
+Precedence & Operators \\
+\midrule
+5 & \code|**| \\
+4 & \code|*|\quad\code|/|\quad\code|//| \\
+3 & \code|+|\quad\code|-|\quad\code!||! \\
+2 & \code|<|\quad\code|<=|\quad\code|=|\quad\code|>=|\quad\code|>|\quad
+    \code|~<|\quad\code|~<=|\quad\code|~=|\quad\code|~>=|\quad\code|~>| \\
+1 & \code|&|\quad\code|cand| \\
+0 & \code!|!\quad\code|cor| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Operators of the same precedence group from left to right, except
+\code|**|, which groups from right to left.  Each operator stands for an
+invocation of an operation of the type of its left operand;
+Section~\ref{sec-basics-operators} lists them.  \code|cand| and \code|cor|
+are not operations: they evaluate their right operand only when needed.
+
+The type of a primary such as \code|stream$primary_output| or
+\code|array[int]$[1, 2]| is written before the \code|$|.  The constructors
+\code|T${...}| and \code|T$[...]| are those of records and structs and of
+arrays and sequences (Sections~\ref{sec-records-record}
+and~\ref{sec-arrays-creating}); the form \code|idn[constant, ...]| is the
+instance of a parameterized procedure or iterator, such as
+\code|max[int]|.
+
+\section{Directives}
+\label{app-syntax-directives}
+
+Both implementations accept three directives that the Reference Manual does
+not describe.  A directive starts with \code|#| and stands between modules.
+
+\begin{lstlisting}[style=grammar]
+directive      ::= '#' include string_literal
+                 | '#' extend
+                 | '#' normal
+\end{lstlisting}
+
+\noindent Here \code|include|, \code|extend| and \code|normal| are names,
+not reserved words.
+
+\code|# include "name"| reads the equates of another file, as if they stood
+in this one.  The file may contain only equates.  A name without a suffix
+gets the suffix \code|.equ|, and a name without a directory is looked up in
+the directory of the including file (Section~\ref{sec-units-units}).
+
+\code|# extend| switches on three additions, which PCLU's own library uses,
+until \code|# normal| switches them off again.  A module is compiled in the
+mode that is in effect where it begins.
+
+\begin{itemize}
+\item An integer literal that starts with \code|0| is octal: \code|017| is
+  15.
+\item The escape sequence \code|\^| followed by a character denotes a
+  control character, as on a keyboard: \code|'\^G'| is the bell, character
+  7, \code|'\^?'| is character 127.
+\item The constructors with braces and brackets work for clusters, too.
+  \code|T${a: x, b: y}| invokes \code|T$create| with the struct
+  \code|struct[a: ..., b: ...]${a: x, b: y}|; \code|T$[x, y]| invokes
+  \code|T$cons| with the sequence of the elements; \code|T$[]| invokes
+  \code|T$new|; with a low bound, \code|T$[n: x, y]| and \code|T$[n:]|
+  invoke \code|T$cons2(n, ...)| and \code|T$create(n)|.
+\end{itemize}
+
+\example{appA/extend}
+
+\noindent Programs that are meant to be portable CLU should not use
+\code|# extend|.

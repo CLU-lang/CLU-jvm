@@ -19,6 +19,7 @@ Python and JavaScript, as \texttt{yield return} in C\#, and as a
 
 \section{Why iterators}
 \label{sec-iterators-why}
+\index{iterator}%
 
 Many types are collections: arrays, sets, tables, trees, the lines of a
 file.  A program that uses a collection usually wants to do something with
@@ -39,6 +40,9 @@ that yields the elements one at a time.
 
 \section{Writing an iterator}
 \label{sec-iterators-writing}
+\index{iter@\texttt{iter}}%
+\index{yield@\texttt{yield}}%
+\index{yields@\texttt{yields}}%
 
 An iterator looks like a procedure.  It is introduced by \code|iter|
 instead of \code|proc|, and it has a \code|yields| clause instead of a
@@ -52,7 +56,7 @@ end name
 
 \noindent The \code|yields| clause gives the number and the types of the
 objects that the iterator produces at each step; together these objects are
-called an \term{item}.  The body produces an item with the \term{yield}
+called an \term{item}.  The body produces an item with the \emph{yield}\index{yield@\texttt{yield}}
 statement:
 
 \begin{lstlisting}[language=CLU]
@@ -101,6 +105,7 @@ before the loop; Section~\ref{sec-statements-for} described both forms.
 
 \section{How a for loop runs an iterator}
 \label{sec-iterators-control}
+\index{iterator!and for}%
 
 When a \code|for| statement starts, it invokes the iterator with its
 arguments.  The iterator runs until it reaches a \code|yield|.  Then the
@@ -183,6 +188,7 @@ which Chapter~\ref{ch-arrays} describes.
 
 \section{Iterators and exceptions}
 \label{sec-iterators-exceptions}
+\index{iterator!and exceptions}%
 
 An iterator can signal exceptions, which it lists in its \code|signals|
 clause like a procedure.  An exception ends the iterator, and with it the
@@ -232,6 +238,7 @@ and process them afterwards.
 
 \section{Recursive iterators}
 \label{sec-iterators-recursion}
+\index{iterator!recursive}%
 
 An iterator can use itself.  A recursive iterator is the natural way to
 generate combinatorial objects: the permutations of a string are, for each
@@ -250,6 +257,8 @@ the program hold all 720 permutations in memory.
 
 \section{Iterators as arguments}
 \label{sec-iterators-args}
+\index{iterator!as argument}%
+\index{itertype@\texttt{itertype}}%
 
 Iterators are objects, like procedures, and have types.  The type of an
 iterator is written with \code|itertype|, which has the same form as
@@ -277,6 +286,7 @@ an iterator.
 
 \section{What iterators cannot do}
 \label{sec-iterators-limits}
+\index{iterator!limits}%
 
 The price of the efficient implementation is that iterators can only be
 \emph{nested}: an inner \code|for| loop runs to completion, or is ended,
@@ -308,6 +318,7 @@ through the array with indexes while the other iterator runs:
 
 \section{Iterators and changes to their arguments}
 \label{sec-iterators-changes}
+\index{iterator!and changes}%
 
 The objects passed to an iterator are shared with the loop body.  If the
 iterator traverses a mutable object, such as an array, and the loop body

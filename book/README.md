@@ -17,7 +17,9 @@ listings and tcolorbox packages), latexmk, pandoc 3 and Python 3:
 ./build.sh gray       # build/book-gray.pdf: all colors as gray
 ```
 
-The PDF uses the fonts Latin Modern and DejaVu Sans Mono.
+The PDF uses the fonts Latin Modern and DejaVu Sans Mono. `pagebreaks.tex`
+keeps short listings and their outputs on one page and headings off the foot
+of a page; only the PDF reads it.
 
 ## Examples
 
@@ -36,14 +38,18 @@ must give the same output. `tools/run_examples.py --help` and the comment at
 its top describe the options and the configuration files `NAME.cfg`.
 
 The test `BookConsistencyTest` of the implementation runs the examples with
-the interpreter and compares them with the recorded outputs, and it checks
-that the word lists of the listing style (`preamble.tex`) agree with the
-reserved words, the bundled library and the VS Code grammar.
+the interpreter and compares them with the recorded outputs. It also checks
+that Appendix B describes every operation of the library, and that the word
+lists of the listing style (`preamble.tex`) agree with the reserved words,
+the bundled library and the VS Code grammar.
 
 ## Conventions
 
 - US English. Terms are introduced with `\term{...}`, which puts them in
-  the index.
+  the index. Other index entries follow the heading of the section that
+  explains the subject; code is indexed as `\index{name@\texttt{name}}`,
+  operations as subentries of their type. In Appendix B every type,
+  operation and routine is indexed at the start of its description.
 - Programs put `end` in the column of the line that opens the construct.
 - Boxes: `pitfall` for mistakes that are easy to make, `comparison` for
   comparisons with other languages, `implnote` for notes on the

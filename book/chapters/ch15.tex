@@ -13,6 +13,9 @@ file is.  It ends with advice for writing a library.
 
 \section{Units}
 \label{sec-units-units}
+\index{unit}%
+\index{directive!include}%
+\index{include file}%
 
 A source file is called a \term{unit}.  A program consists of one unit
 that defines \code|start_up|, the \term{program}, and any number of
@@ -80,6 +83,7 @@ $ ./vocab < vocab.in
 
 \section{The rules}
 \label{sec-units-rules}
+\index{unit!rules}%
 
 Units do not change the language.  Their rules follow from the fact that
 all units together form one program:
@@ -140,6 +144,8 @@ clu-jvm:
 
 \section{Interfaces}
 \label{sec-units-interfaces}
+\index{interface}%
+\index{specification file}%
 
 To check a program, a compiler needs only the headings of the modules it
 uses: their arguments, results and exceptions, and for clusters the list
@@ -187,6 +193,8 @@ $ pclu -spec spc/ordset.spc spc/words.spc -opt -compile vocab
 
 \section{Compiling units separately}
 \label{sec-units-compiling}
+\index{separate compilation}%
+\index{type library}%
 
 So far every run translated all units from their source.  For a library
 that many programs use, or a large program of which only one unit changes,
@@ -280,6 +288,7 @@ words         start_up
 
 \section{Writing a library}
 \label{sec-units-library}
+\index{library!writing}%
 
 A library is a set of units whose modules are meant for programs that its
 author does not know.  The language gives no extra support for this, so

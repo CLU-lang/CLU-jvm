@@ -1,4 +1,288 @@
 \chapter{Tools}
 \label{app-tools}
 
-\emph{This chapter is not written yet.  It will describe the command \texttt{clu}, the commands of PCLU, and the editor extension.}
+This appendix describes the commands of the two implementations and the
+editor extension of clu-jvm.
+
+\section{The command clu}
+\label{app-tools-clu}
+
+clu-jvm is the Java program \texttt{clu-jvm.jar}.  It is built from its
+sources with \texttt{./mvnw package}, which writes it to the directory
+\texttt{target}, and it needs Java~25 or later.  This book writes
+\texttt{clu} for \texttt{java -jar clu-jvm.jar}.  On Linux and macOS a small
+script in a directory of the \texttt{PATH} provides the name:
+
+\begin{lstlisting}[style=shell]
+#!/bin/sh
+exec java -jar /opt/clu/clu-jvm.jar "$@"
+\end{lstlisting}
+
+\noindent On Windows, a file \texttt{clu.cmd} does the same:
+
+\begin{lstlisting}[style=shell]
+@java -jar C:\clu\clu-jvm.jar %*
+\end{lstlisting}
+
+\subsection*{Running a program}
+
+\begin{lstlisting}[style=shell]
+clu [options] program.clu [arguments of the program]
+clu [options] program.jar [arguments of the program]
+\end{lstlisting}
+
+\noindent \texttt{clu} reads the source file, checks it together with its
+library units, and runs its procedure \code|start_up|.  Everything after
+the name of the program is passed to the program, which reads it with
+\code|get_argv| (Section~\ref{sec-io-args}).  Instead of a source file,
+the program can be a \texttt{.jar} file or a directory of units compiled
+with \texttt{--compile}.  The program reads its primary input from the
+standard input and writes its primary output to the standard output;
+messages of \texttt{clu} itself and the message of a \code|failure|
+go to the standard error.
+
+\subsection*{Options}
+
+\begin{description}
+\item[\texttt{--check}] Check the program and report its errors, without
+  running it.
+\item[\texttt{--int-bits=}$n$] The width of \code|int|: 32, the default,
+  or 64 (Section~\ref{sec-basics-int}).
+\item[\texttt{--lib} \textit{path}] A library unit that the program uses
+  (Chapter~\ref{ch-units}): a \texttt{.clu} file, a \texttt{.spc} file
+  with headings only, a directory of such files, or a \texttt{.jar} file or
+  directory of compiled units.  The option may be given several times.  A
+  library unit is checked with the program; its \code|start_up|, if it has
+  one, is an error.
+\item[\texttt{--compile} \textit{out} \textit{unit.clu}\ldots] Compile the
+  units and write them to \textit{out}, a \texttt{.jar} file or a directory
+  (Section~\ref{sec-units-compiling}).  The units of \texttt{--lib} are
+  used, but not written.  If one of the units has a \code|start_up|, the
+  result is a program that \texttt{clu} can run.
+\item[\texttt{--interface} \textit{unit.clu}] Print the interface of the
+  unit, its headings without bodies, as the text of a \texttt{.spc} file
+  (Section~\ref{sec-units-interfaces}).
+\item[\texttt{--print}] Print the program as CLU source text, as the
+  parser understood it.  This shows how an expression was grouped.
+\item[\texttt{--backend=}\textit{name}] How the program runs:
+  \texttt{jvm}, the default, translates it to Java bytecode;
+  \texttt{interp} interprets it.  Both give the same results; the
+  interpreter is slower.
+\item[\texttt{--lsp}] Run the language server for an editor on the standard
+  input and output.  The editor extension starts it; it is not meant to be
+  used by hand.
+\end{description}
+
+\noindent An option can also be written with an equals sign:
+\texttt{--lib=text.jar}.
+
+\subsection*{Exit status}
+
+\begin{center}
+\begin{tabular}{cl}
+\toprule
+Status & Meaning \\
+\midrule
+0 & the program ended normally, or the check found no errors \\
+1 & the program has errors and was not run \\
+2 & wrong options, or a file that cannot be read \\
+3 & an internal error of clu-jvm \\
+255 & the program ended with an unhandled exception (\code|failure|) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent A program can choose its own status with \code|_exit|
+(Section~\ref{app-lib-system}).
+
+\section{PCLU}
+\label{app-tools-pclu}
+
+PCLU compiles a program in two steps: the command \texttt{pclu} translates
+each source file into C and compiles it to an object file, and the command
+\texttt{plink} links the object files with the run-time library.
+
+\subsection*{Setting up}
+
+PCLU needs the environment variable \texttt{CLUHOME}, the directory where it
+is installed; its commands are in the subdirectory \texttt{exe}:
+
+\begin{lstlisting}[style=shell]
+$ export CLUHOME=/opt/pclu
+$ export PATH=$CLUHOME/exe:$PATH
+\end{lstlisting}
+
+\noindent Without \texttt{CLUHOME}, \texttt{pclu} stops with the message
+``Can't find basic.types''.
+
+\subsection*{The command pclu}
+
+\texttt{pclu} runs one session.  Its arguments are commands, which it
+executes in order; each command applies to the file names that follow it,
+up to the next command.  File names are given without the suffix
+\texttt{.clu}.  The session keeps a \term{type library}: the headings of
+the modules it knows, from the built-in types to the modules of the files
+it has read.  Commands can be abbreviated, and \texttt{pclu -help} lists
+them all.  These are the ones that ordinary programs need:
+
+\begin{center}
+\begin{tabular}{lp{0.62\textwidth}}
+\toprule
+Command & Effect \\
+\midrule
+\texttt{-spec} \textit{f}\ldots & enter the headings of the modules of
+  \textit{f}\texttt{.clu} or \textit{f}\texttt{.spc} into the type library,
+  without compiling them \\
+\texttt{-compile} \textit{f}\ldots & check \textit{f}\texttt{.clu} and
+  compile it to \textit{f}\texttt{.o} \\
+\texttt{-check} \textit{f}\ldots & check \textit{f}\texttt{.clu} without
+  compiling it \\
+\texttt{-opt} & optimize the code of the commands that follow \\
+\texttt{-merge} \textit{f}\ldots & add the type library
+  \textit{f}\texttt{.lib} to that of the session \\
+\texttt{-dump} \textit{f} & write the type library of the session to
+  \textit{f}\texttt{.lib} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Since a module is checked against the type library, a module that
+uses a module defined later in the same file needs \texttt{-spec} of the
+file before \texttt{-compile}.  Giving \texttt{-spec} always does no harm,
+so the usual command for a program of one file is:
+
+\begin{lstlisting}[style=shell]
+$ pclu -spec prog -opt -compile prog
+\end{lstlisting}
+
+\noindent \texttt{pclu} reports errors with the line number and exits with
+status 255 if a file has errors.  If a module uses modules that it does not
+know, it lists them in a table of undefined names and the modules that
+refer to them (Section~\ref{sec-units-compiling}).
+
+\subsection*{The libraries misc and useful}
+
+PCLU keeps part of the library of Appendix~\ref{app-library} in separate
+type libraries, whose headings a program must merge before it can use
+them:
+
+\begin{itemize}
+\item \texttt{\textasciitilde CLU/lib/misc} contains the types
+  \code|bigint|, \code|heap|, \code|xref| and \code|random|, the routines
+  for dates such as \code|date_parse|, \code|quicksort|, and the routines
+  on strings such as \code|lex_scan| and \code|split_line|;
+\item \texttt{\textasciitilde CLU/lib/useful} contains the types
+  \code|table| and \code|maybe|, the type \code|time|, and routines such
+  as \code|get_argv|, \code|sqrt|, \code|log|, the bit operations
+  \code|i_and|, \code|i_shift| and so on, and \code|open_read|;
+\item \texttt{\textasciitilde CLU/lib/lowlev} contains the low-level
+  routines whose names begin with an underscore, such as \code|_environ|.
+\end{itemize}
+
+\noindent \texttt{pclu} replaces \texttt{\textasciitilde CLU} with the value
+of \texttt{CLUHOME}.  The name must be quoted, so that the shell does not
+replace the tilde itself:
+
+\begin{lstlisting}[style=shell]
+$ pclu -merge '~CLU/lib/misc' -merge '~CLU/lib/useful' -spec prog -opt -compile prog
+\end{lstlisting}
+
+\noindent The code of these libraries is part of the run-time library, so
+linking needs nothing extra.  If a program fails to compile with messages
+about missing specifications for \code|get_argv| or \code|bigint|, one of
+the libraries is missing.  clu-jvm needs none of this.
+
+\subsection*{The command plink}
+
+\begin{lstlisting}[style=shell]
+$ plink -opt -o prog prog.o
+$ ./prog
+\end{lstlisting}
+
+\noindent \texttt{plink} links the object files with the run-time library
+into the program named by \texttt{-o}.  \texttt{-opt} selects the
+optimized run-time library; \texttt{-debug} instead selects the one for
+PCLU's debugger.  A program that consists of several files is linked from
+all their object files.
+
+\subsection*{Programs of several files}
+
+All units of a program can be compiled in one session, so that they always
+agree:
+
+\begin{lstlisting}[style=shell]
+$ pclu -spec ordset words vocab -opt -compile ordset words vocab
+$ plink -opt -o vocab ordset.o words.o vocab.o
+\end{lstlisting}
+
+\noindent A library that is compiled once is compiled with \texttt{-dump},
+and the programs that use it merge its type library
+(Section~\ref{sec-units-compiling}).  An interface file written by
+\texttt{clu --interface} can also be given to \texttt{-spec}:
+
+\begin{lstlisting}[style=shell]
+$ pclu -spec lib/ordset.spc lib/words.spc vocab -opt -compile vocab
+\end{lstlisting}
+
+\noindent A file read with \code|# include| is looked up in the directory of
+the file that includes it (Section~\ref{app-syntax-directives}).
+
+\section{The editor extension}
+\label{app-tools-vscode}
+
+clu-jvm comes with an extension for the editor Visual Studio Code, a file
+\texttt{clu-}\textit{version}\texttt{.vsix}.  It is installed with the
+command \emph{Extensions: Install from VSIX} or on the command line:
+
+\begin{lstlisting}[style=shell]
+$ code --install-extension clu-0.3.0.vsix
+\end{lstlisting}
+
+\noindent The extension contains \texttt{clu-jvm.jar} and needs Java~25 or
+later.  It opens files with the suffixes \texttt{.clu}, \texttt{.spc} and
+\texttt{.equ}, and offers:
+
+\begin{itemize}
+\item \textbf{Colors} for reserved words, types, operations, strings,
+  numbers and comments, and in addition colors that depend on what a name
+  denotes: a type, a routine, a variable, a field and so on.
+\item \textbf{Errors while typing}: the errors of \texttt{clu --check},
+  with the same wording, shown in the text and in the list of problems.
+\item \textbf{Outline}: the clusters, routines, equates and own variables
+  of the file.
+\item \textbf{Hover}: the declaration or heading of the name under the
+  mouse, with the comment above it, and the type of an expression or the
+  operation behind an operator.
+\item \textbf{Go to definition} and \textbf{find references}, also across
+  the units of the program and into the library.
+\item \textbf{Completion} of names and of operations after \code|type$|,
+  of fields after a period, and \textbf{signature help} inside the argument
+  list of an invocation.
+\item \textbf{Rename} of variables, parameters, equates, routines, clusters
+  and operations, which refuses to rename when the program would change its
+  meaning.
+\item \textbf{Run File} (\texttt{Ctrl+F5}): saves the file and runs it with
+  clu-jvm in a terminal, where the program can also read input.
+\end{itemize}
+
+\noindent Its settings are these:
+
+\begin{center}
+\begin{tabular}{lp{0.62\textwidth}}
+\toprule
+Setting & Meaning \\
+\midrule
+\texttt{clu.java} & the \texttt{java} program; by default the one in
+  \texttt{JAVA\_HOME}, or the one on the \texttt{PATH} \\
+\texttt{clu.intBits} & the width of \code|int|, 32 or 64 \\
+\texttt{clu.libraries} & the library units of the program, as given to
+  \texttt{--lib}, relative to the folder of the workspace \\
+\texttt{clu.server.jar} & another \texttt{clu-jvm.jar} instead of the one
+  that comes with the extension \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent CLU characters are 8 bits wide, so the extension opens CLU files in
+the encoding ISO-8859-1.  Characters outside ASCII are errors in a program
+anyway (Section~\ref{app-syntax-tokens}).

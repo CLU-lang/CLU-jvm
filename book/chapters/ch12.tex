@@ -13,6 +13,9 @@ itself; today it is called generics.
 
 \section{Parameters and instances}
 \label{sec-parameterized-instances}
+\index{parameterized module}%
+\index{instance}%
+\index{type@\texttt{type}}%
 
 A module becomes parameterized by a list of parameters in brackets after
 \code|proc|, \code|iter| or \code|cluster|.  Here is a procedure that finds
@@ -63,6 +66,9 @@ example.
 
 \section{The where clause}
 \label{sec-parameterized-where}
+\index{where@\texttt{where}}%
+\index{has@\texttt{has}}%
+\index{where clause}%
 
 \code|maximum| compares elements with \code|<|.  This requires an operation
 \code|lt| of the element type, and not every type has one.  The \code|where|
@@ -135,6 +141,7 @@ such as \code|rational| of Chapter~\ref{ch-clusters}.
 
 \section{Type sets}
 \label{sec-parameterized-typesets}
+\index{type set}%
 
 When several modules or operations require the same operations, the
 requirement can be named.  A \term{type set} describes the set of types with
@@ -154,6 +161,7 @@ set is defined independently of it.
 
 \section{Parameterized iterators}
 \label{sec-parameterized-iterators}
+\index{iterator!parameterized}%
 
 Iterators take parameters in the same way as procedures.  They combine well
 with procedure arguments:
@@ -170,6 +178,7 @@ procedures.
 
 \section{Parameterized clusters}
 \label{sec-parameterized-clusters}
+\index{cluster@\texttt{cluster}!parameterized}%
 
 A parameterized cluster defines a type generator, like \code|array|.  The
 parameters follow the word \code|cluster|, and every operation of the
@@ -240,6 +249,7 @@ belongs in the heading; a stack can hold elements it cannot print.
 
 \section{Value parameters}
 \label{sec-parameterized-values}
+\index{parameter!value}%
 
 A parameter that is not a type is a constant that the instance is built
 with.  The following cluster keeps the most recent \code|n| strings added to
@@ -274,6 +284,7 @@ the better choice.
 
 \section{Instances and own variables}
 \label{sec-parameterized-own}
+\index{own variable!in an instance}%
 
 Each instance is a separate module, with separate own variables.  The
 cluster below counts registrations in an own variable; the counts for

@@ -13,6 +13,7 @@ assumes them.
 
 \section{Characters}
 \label{sec-strings-char}
+\index{char@\texttt{char}}%
 
 An object of type \code|char| is a character.  Characters are immutable,
 and each has a number, its \term{character code}; the first 128 codes are
@@ -52,6 +53,7 @@ outside 0 to 255.
 
 \section{Strings}
 \label{sec-strings-string}
+\index{string@\texttt{string}}%
 
 A \code|string| is an immutable sequence of characters.  Its characters are
 numbered from 1, and its \term{size} is the number of characters; the empty
@@ -99,6 +101,8 @@ string is a value in the same sense as an integer.
 
 \section{Indexes and their limits}
 \label{sec-strings-bounds}
+\index{bounds@\texttt{bounds}}%
+\index{index!of a string}%
 
 The operations that take an index check it.  \code|fetch| and the
 subscript \code|s[i]| need an index from 1 to the size.  \code|substr| and
@@ -126,6 +130,8 @@ characters.
 
 \section{Searching}
 \label{sec-strings-search}
+\index{string@\texttt{string}!indexs@\texttt{indexs}}%
+\index{string@\texttt{string}!indexc@\texttt{indexc}}%
 
 \code|indexs(t, s)| returns the index at which the string \code|t| first
 occurs in \code|s|, and \code|indexc(c, s)| the index of the first
@@ -146,6 +152,7 @@ after the end of an occurrence, so occurrences do not overlap:
 
 \section{Comparing}
 \label{sec-strings-compare}
+\index{string@\texttt{string}!comparison}%
 
 Strings are ordered lexicographically by the codes of their characters: the
 first position where two strings differ decides, and a string that is a
@@ -165,6 +172,7 @@ nothing to copy in an immutable object.
 
 \section{Building strings}
 \label{sec-strings-building}
+\index{string@\texttt{string}!building}%
 
 Because strings are immutable, \code{s := s || t} creates a new string and
 copies all of \code|s| into it.  A loop that builds a long string one piece
@@ -204,6 +212,7 @@ procedure above does.
 
 \section{Splitting and joining}
 \label{sec-strings-split}
+\index{string@\texttt{string}!splitting}%
 
 Splitting a string into fields is a loop over the indexes that remembers
 where the current field started.  The procedure \code|split| below keeps
@@ -264,6 +273,7 @@ Procedure & Meaning \\
 
 \section{Sequences}
 \label{sec-strings-sequences}
+\index{sequence@\texttt{sequence}}%
 
 The type generator \code|sequence| makes, for every type \code|T|, the type
 \code|sequence[T]| of immutable sequences of objects of type \code|T|.  A
@@ -354,6 +364,8 @@ for a sequence compares the elements with \code|equal|, and the deeper
 
 \section{Strings, sequences and arrays of characters}
 \label{sec-strings-conversions}
+\index{string@\texttt{string}!s2ac@\texttt{s2ac}}%
+\index{string@\texttt{string}!ac2s@\texttt{ac2s}}%
 
 A text can be held in three types, and \code|string| has operations to
 convert between them:

@@ -168,6 +168,7 @@ main loop adds the line of the statement to its messages.
 
 \section{Tokens and the lexer}
 \label{sec-case-lexer}
+\index{lexer}%
 
 A token is one of four kinds of thing, so its kind is a oneof:
 
@@ -219,6 +220,7 @@ each and not shown.
 
 \section{Syntax trees}
 \label{sec-case-trees}
+\index{syntax tree}%
 
 The parser turns the expression \code|n * fact(n - 1)| into a tree: a
 multiplication whose left operand is the name \code|n| and whose right
@@ -337,6 +339,7 @@ change.
 
 \section{The parser}
 \label{sec-case-parser}
+\index{parser}%
 
 The parser is a \term{recursive descent} parser: for each rule of the
 grammar there is a procedure, and a rule that refers to another rule calls

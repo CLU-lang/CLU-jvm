@@ -11,6 +11,9 @@ operation, so every index between the bounds is valid.
 
 \section{The state of an array}
 \label{sec-arrays-state}
+\index{array@\texttt{array}}%
+\index{array@\texttt{array}!bounds}%
+\index{low bound}%
 
 For every type \code|T| there is a type \code|array[T]|.  An object of this
 type is mutable, and its state consists of two parts
@@ -30,6 +33,8 @@ have, and so is any other integer, negative ones included.
 
 \section{Creating arrays}
 \label{sec-arrays-creating}
+\index{array@\texttt{array}!creating}%
+\index{constructor!array}%
 
 An array is created by a constructor or by one of the creating operations:
 
@@ -70,6 +75,10 @@ use often.
 
 \section{Growing and shrinking}
 \label{sec-arrays-growing}
+\index{array@\texttt{array}!addh@\texttt{addh}}%
+\index{array@\texttt{array}!addl@\texttt{addl}}%
+\index{array@\texttt{array}!remh@\texttt{remh}}%
+\index{array@\texttt{array}!reml@\texttt{reml}}%
 
 Four operations add and remove elements at the ends:
 
@@ -114,6 +123,8 @@ signals \code|bounds| has not removed anything.
 
 \section{Stacks and queues}
 \label{sec-arrays-stackqueue}
+\index{stack}%
+\index{queue}%
 
 Since arrays can grow and shrink at both ends, an array is at the same time
 a list, a stack and a queue, and CLU needs no separate types for them.  A
@@ -140,6 +151,8 @@ is 1.
 
 \section{Iterating over arrays}
 \label{sec-arrays-iterating}
+\index{array@\texttt{array}!elements@\texttt{elements}}%
+\index{array@\texttt{array}!indexes@\texttt{indexes}}%
 
 \code|array[T]$elements(a)| yields the elements of \code|a| from the low to
 the high bound, and \code|array[T]$indexes(a)| yields their indexes.
@@ -169,6 +182,7 @@ changes only the variable.
 
 \section{Identity, equality and copying}
 \label{sec-arrays-identity}
+\index{array@\texttt{array}!equality}%
 
 An array is a mutable object, and every array that is created is a new
 object, distinct from all others.  Assigning an array to a variable or
@@ -217,6 +231,7 @@ Chapter~\ref{ch-parameterized} describes such requirements.
 
 \section{Arrays of arrays}
 \label{sec-arrays-nested}
+\index{array@\texttt{array}!of arrays}%
 
 CLU arrays have one dimension.  A matrix is an array of arrays, and
 \code|a[i][j]| is element \code|j| of row \code|i|.  The rows are separate
@@ -239,6 +254,8 @@ independent rows.
 
 \section{Sorting and searching}
 \label{sec-arrays-sorting}
+\index{sorting}%
+\index{binary search}%
 
 The built-in array type has no sorting operation, but sorting and binary
 search are short procedures.  The library contains a general sorting

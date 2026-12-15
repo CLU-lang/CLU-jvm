@@ -10,6 +10,7 @@ the same for the built-in types and for the types a program defines; most
 of what follows in this book rests on it.
 
 \section{Objects}
+\index{object}%
 
 The data of a CLU program are \term{objects}.  Every object has a type,
 which determines the operations that can create, examine and change it, and
@@ -68,6 +69,7 @@ immutable in the sense that it always refers to the same arrays, but the
 arrays themselves can change.
 
 \section{Variables}
+\index{variable}%
 
 A \term{variable} is a name for an object.  It is not an object itself and
 it is not a container that holds an object: it \emph{denotes} an object, or
@@ -84,6 +86,8 @@ procedure can affect its caller only by changing the objects it shares with
 it, by returning results, or by signaling an exception.
 
 \section{Declarations}
+\label{sec-objects-declarations}
+\index{declaration}%
 
 A variable is introduced by a \term{declaration}.  There are two forms: a
 declaration without initialization names the variables and their type,
@@ -144,6 +148,8 @@ time if possible and otherwise at run time, where it raises the exception
 
 \section{Assignment}
 \label{sec-objects-assign}
+\index{assignment}%
+\index{assignment!multiple}%
 
 The assignment \code|x := e| evaluates the expression \code|e| and makes the
 variable \code|x| denote the resulting object.  The type of \code|e| must be
@@ -169,6 +175,9 @@ assigned to the variables in order.
 
 \section{Sharing}
 \label{sec-objects-sharing}
+\index{sharing}%
+\index{mutable}%
+\index{immutable}%
 
 Since assignment does not copy, two variables can denote the same object.
 For an immutable object this cannot be observed, because nothing can change
@@ -200,6 +209,8 @@ untouched.
 \end{comparison}
 
 \section{Call by sharing}
+\index{call by sharing}%
+\index{argument!passing}%
 
 A procedure invocation passes its arguments by assignment: the formal
 arguments of the procedure are variables of the procedure, and the
@@ -231,6 +242,9 @@ cannot change the caller's variables.
 
 \section{Equality, similarity and copying}
 \label{sec-objects-equal}
+\index{equal@\texttt{equal}}%
+\index{similar@\texttt{similar}}%
+\index{copy@\texttt{copy}}%
 
 What does it mean for two objects to be equal?  For an integer the answer is
 obvious; for an array it is not, since two arrays with the same elements can
@@ -292,6 +306,7 @@ element of the first element of \code|nested|.
 
 \section{Scopes}
 \label{sec-objects-scopes}
+\index{scope}%
 
 The \term{scope} of a variable is the part of the program in which its name
 denotes it.  It begins with the declaration and extends to the end of the
@@ -338,6 +353,8 @@ one thing, wherever it is used.
 
 \section{Equates}
 \label{sec-objects-equates}
+\index{equate}%
+\index{constant}%
 
 An \term{equate} gives a name to a constant: \code|max_items = 5|.  The
 constant can be a type, which makes the equate an abbreviation for a type

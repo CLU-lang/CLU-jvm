@@ -28,6 +28,8 @@ between sequences and arrays.
 
 \section{Records}
 \label{sec-records-record}
+\index{record@\texttt{record}}%
+\index{constructor!record}%
 
 A record type is written by listing its \term{selectors} (the names of the
 components) and their types:
@@ -110,6 +112,7 @@ that is the \code|i|-th element of the array.
 
 \section{Equality and copying of records}
 \label{sec-records-equal}
+\index{record@\texttt{record}!equality}%
 
 A record has the operations \code|equal|, \code|similar|, \code|similar1|,
 \code|copy| and \code|copy1|, with the meanings of
@@ -151,6 +154,7 @@ written (Chapter~\ref{ch-parameterized} explains the mechanism).
 
 \section{Structs}
 \label{sec-records-struct}
+\index{struct@\texttt{struct}}%
 
 A \code|struct| is an immutable record.  Its type and its constructor are
 written like those of a record, with the word \code|struct|.  Instead of
@@ -205,10 +209,13 @@ change, it can be shared freely, and \code|=| compares contents.
 
 \section{Oneofs}
 \label{sec-records-oneof}
+\index{oneof@\texttt{oneof}}%
+\index{tagged union}%
+\index{sum type}%
 
 A \code|oneof| type is written like a struct type, but an object of it
 holds only one of the listed components.  The name of that component is
-called the \term{tag} of the object, and the component its \term{value}:
+called the \emph{tag}\index{tag@\texttt{tag}} of the object, and the component its \term{value}:
 
 \begin{lstlisting}[language=CLU]
 shape = oneof[circle: real, rectangle: dims, point: null]
@@ -250,6 +257,8 @@ although they were made separately.
 
 \section{The tagcase statement}
 \label{sec-records-tagcase}
+\index{tagcase@\texttt{tagcase}}%
+\index{tag@\texttt{tag}}%
 
 The \code|tagcase| statement has the form
 
@@ -308,6 +317,7 @@ of a procedure and each arm returns.  A procedure that ends with a
 
 \section{Variants}
 \label{sec-records-variant}
+\index{variant@\texttt{variant}}%
 
 A \code|variant| is a mutable oneof.  Its type is written like a oneof type,
 with the word \code|variant|, and it has the operations \code|make_t|,
@@ -360,6 +370,7 @@ of the \emph{oneof} type:
 
 \section{Recursive types}
 \label{sec-records-recursive}
+\index{recursive type}%
 
 A list or a tree is naturally described by a type that contains itself: a
 list of integers is either empty or a pair of an integer and a list.  An

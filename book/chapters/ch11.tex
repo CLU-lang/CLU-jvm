@@ -9,6 +9,8 @@ cluster \cite{liskov-history}.
 
 \section{Data abstraction}
 \label{sec-clusters-abstraction}
+\index{data abstraction}%
+\index{abstract type}%
 
 A data abstraction is a set of objects together with a set of operations on
 them.  A program that uses the abstraction knows the objects only through
@@ -28,7 +30,7 @@ benefits are the familiar ones of encapsulation:
   records.
 \end{itemize}
 
-\noindent A data abstraction in CLU is implemented by a \term{cluster}.  A
+\noindent A data abstraction in CLU is implemented by a \emph{cluster}\index{cluster@\texttt{cluster}}.  A
 cluster has three parts: a heading that names the type and lists the
 operations available to its users; the definition of the
 \term{representation}, the type that holds the state of the objects; and
@@ -37,6 +39,8 @@ for the cluster's own use.
 
 \section{A first cluster}
 \label{sec-clusters-first}
+\index{cluster@\texttt{cluster}}%
+\index{is@\texttt{is}}%
 
 The first cluster implements rational numbers, fractions of two integers.
 The type is immutable, like \code|int|: the operations compute new rationals
@@ -77,6 +81,11 @@ compared by name rather than by structure
 
 \section{rep, cvt, up and down}
 \label{sec-clusters-cvt}
+\index{rep@\texttt{rep}}%
+\index{cvt@\texttt{cvt}}%
+\index{up@\texttt{up}}%
+\index{down@\texttt{down}}%
+\index{representation}%
 
 Inside the cluster, an object of the new type can be seen in two ways: as an
 abstract \code|rational|, with only the operations of the heading, or as its
@@ -143,6 +152,7 @@ is abstract, and the routine wants to continue with its representation.
 
 \section{The wall around the representation}
 \label{sec-clusters-wall}
+\index{encapsulation}%
 
 The operations listed in the heading are all that the users of a type have.
 Outside the cluster, an abstract object has no other operations, even if
@@ -193,6 +203,7 @@ sees only the representation of its own object \cite{liskov-history}.
 
 \section{Operators for abstract types}
 \label{sec-clusters-operators}
+\index{operator!for abstract types}%
 
 Chapter~\ref{ch-basics} described how CLU translates the operators into
 invocations: \code|a + b| into \code|T$add(a, b)|, where \code|T| is the type
@@ -256,6 +267,7 @@ cannot check this, so it is a matter of discipline.
 
 \section{Mutable abstractions}
 \label{sec-clusters-mutable}
+\index{abstract type!mutable}%
 
 A rational never changes.  A queue does: \code|enq| and \code|deq| change
 its state, and everybody who shares the queue sees the change.  Whether an
@@ -279,6 +291,8 @@ queue notices nothing of this; the elements, \code|size| and the order of
 
 \section{Representation invariants and abstraction functions}
 \label{sec-clusters-invariants}
+\index{representation invariant}%
+\index{abstraction function}%
 
 The comments at the top of \code|int_queue| state two facts that are worth
 writing down for every cluster \cite{liskov-guttag}:
@@ -321,6 +335,7 @@ would have to compare $a/b$ and $c/d$ by computing $ad = bc$.
 
 \section{equal, similar and copy}
 \label{sec-clusters-equal}
+\index{abstract type!equality}%
 
 The built-in types have the operations \code|equal|, \code|similar| and
 \code|copy| (Section~\ref{sec-objects-equal}).  A cluster gets none of them
@@ -355,6 +370,7 @@ allowed; the manual calls them ``benevolent'' side effects.
 
 \section{Recursive types}
 \label{sec-clusters-recursive}
+\index{recursive type}%
 
 Section~\ref{sec-records-recursive} showed that an equate cannot be
 recursive.  A cluster can: its name may be used inside the cluster,
@@ -382,6 +398,7 @@ the \code|tagcase| can look into it.
 
 \section{own variables in clusters}
 \label{sec-clusters-own}
+\index{own variable!in a cluster}%
 
 A cluster may declare \code|own| variables after its equates
 (Section~\ref{sec-procedures-own}).  They are shared by all routines of the
