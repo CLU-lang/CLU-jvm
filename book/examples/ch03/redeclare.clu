@@ -1,0 +1,11 @@
+% A name cannot be declared again inside its scope, not even in a nested
+% block.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    total: int := 0
+    for i: int in int$from_to(1, 3) do
+        total: int := i
+        stream$putl(po, int$unparse(total))
+    end
+end start_up

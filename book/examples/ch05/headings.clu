@@ -1,0 +1,36 @@
+% Procedure headings: arguments, results, and procedures without either.
+
+% banner writes a line of n characters c; it returns nothing.
+banner = proc (po: stream, c: char, n: int)
+    s: string := ""
+    for i: int in int$from_to(1, n) do
+        s := string$append(s, c)
+    end
+    stream$putl(po, s)
+end banner
+
+% min_max returns the smallest and the largest element of a, which must
+% not be empty.
+min_max = proc (a: array[int]) returns (int, int)
+    low: int := a[array[int]$low(a)]
+    high: int := low
+    for x: int in array[int]$elements(a) do
+        low := int$min(low, x)
+        high := int$max(high, x)
+    end
+    return (low, high)
+end min_max
+
+% average returns the average of a and b as a real.
+average = proc (a, b: int) returns (real)
+    return (real$i2r(a + b) / 2.0)
+end average
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    banner(po, '=', 20)
+    lo, hi: int := min_max(array[int]$[3, 9, -2, 7])
+    stream$putl(po, "min " || int$unparse(lo) || ", max " || int$unparse(hi))
+    stream$putl(po, "average of 3 and 4: " || f_form(average(3, 4), 1, 1))
+    banner(po, '=', 20)
+end start_up

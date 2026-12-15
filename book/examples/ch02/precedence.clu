@@ -1,0 +1,20 @@
+% Precedence and grouping of the infix and prefix operators.
+
+line = proc (po: stream, text: string, value: int)
+    stream$putl(po, text || " = " || int$unparse(value))
+end line
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    line(po, "1 + 2 * 3", 1 + 2 * 3)
+    line(po, "10 - 4 - 3", 10 - 4 - 3)
+    line(po, "100 / 10 / 5", 100 / 10 / 5)
+    line(po, "2 ** 3 ** 2", 2 ** 3 ** 2)
+    line(po, "-2 ** 2", -2 ** 2)
+    line(po, "-(2 ** 2)", -(2 ** 2))
+    line(po, "7 // 3 * 3", 7 // 3 * 3)
+    x: int := 5
+    if x > 0 & x < 10 | x = 100 then
+        stream$putl(po, "x > 0 & x < 10 | x = 100 is true")
+    end
+end start_up

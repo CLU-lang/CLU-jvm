@@ -1,0 +1,42 @@
+% if, elseif and else: the conditions are tested in order, and the body
+% of the first true one is executed.
+
+% describe returns a description of the integer n.
+describe = proc (n: int) returns (string)
+    if n < 0 then
+        return ("negative")
+    elseif n = 0 then
+        return ("zero")
+    elseif n // 2 = 0 then
+        return ("positive and even")
+    else
+        return ("positive and odd")
+    end
+end describe
+
+% grade returns the letter grade for a score from 0 to 100.
+grade = proc (score: int) returns (char)
+    letter: char
+    if score >= 90 then letter := 'A'
+    elseif score >= 80 then letter := 'B'
+    elseif score >= 70 then letter := 'C'
+    elseif score >= 60 then letter := 'D'
+    else letter := 'F'
+    end
+    return (letter)
+end grade
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for n: int in int$from_to(-1, 2) do
+        stream$putl(po, int$unparse(n) || " is " || describe(n))
+    end
+    for score: int in int$from_to_by(95, 55, -10) do
+        stream$putl(po, "score " || int$unparse(score) || ": "
+                          || string$c2s(grade(score)))
+    end
+    % An if statement without else does nothing when its condition is false.
+    if describe(7) = "zero" then
+        stream$putl(po, "not reached")
+    end
+end start_up

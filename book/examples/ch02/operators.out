@@ -1,0 +1,5 @@
+a + b = 10, int$add(a, b) = 10
+a ** b = 343, int$power(a, b) = 343
+s || "def" = abcdef, string$concat(s, "def") = abcdef
+~(a = b), int$equal(a, a) and a ~= b are true
+"abc" < "abd" and ~("abc" >= "abd")

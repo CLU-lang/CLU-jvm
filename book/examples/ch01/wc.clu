@@ -1,0 +1,35 @@
+% Counts the lines, words and characters of the standard input, like the
+% Unix program wc.  A word is a sequence of characters other than blanks
+% and tabs.
+
+% count_words returns the number of words in the line s.
+count_words = proc (s: string) returns (int)
+    words: int := 0
+    in_word: bool := false
+    for c: char in string$chars(s) do
+        if c = ' ' cor c = '\t' then
+            in_word := false
+        elseif ~in_word then
+            words := words + 1
+            in_word := true
+        end
+    end
+    return (words)
+end count_words
+
+start_up = proc ()
+    pi: stream := stream$primary_input()
+    po: stream := stream$primary_output()
+    lines: int := 0
+    words: int := 0
+    chars: int := 0
+    while true do
+        line: string := stream$getl(pi)
+            except when end_of_file: break end
+        lines := lines + 1
+        words := words + count_words(line)
+        chars := chars + string$size(line) + 1     % + 1 for the newline
+    end
+    stream$putl(po, int$unparse(lines) || " lines, " || int$unparse(words)
+                      || " words, " || int$unparse(chars) || " characters")
+end start_up

@@ -1,0 +1,319 @@
+\chapter{Exceptions}
+\label{ch-exceptions}
+
+A procedure is written to do a certain task, but some arguments or
+circumstances can make the task impossible: a number cannot be parsed, an
+index is outside an array, a file does not exist.  In CLU, a procedure then
+does not return; it \term{signals an exception} instead, and the caller
+decides what to do.  This chapter describes how exceptions are declared,
+signaled and handled, what happens to exceptions that nobody handles, and
+how to design procedures with exceptions.  The mechanism is one of the
+parts of CLU that its designers considered most important for writing
+reliable programs.
+
+\section{The idea}
+
+The designers of CLU saw exceptions as a way to make procedures more
+general.  A procedure, they argued, should be defined for all possible
+arguments, but it need not behave in the same way for all of them: it can
+terminate in one of several ways, one of which is the normal one
+\cite{liskov-history}.  \code|int$parse| either returns an
+integer or terminates with \code|bad_format| or \code|overflow|, and each
+of these outcomes is part of its specification, as much as its result.
+
+From this view follow the rules of the mechanism:
+
+\begin{itemize}
+\item An exception ends the procedure that signals it.  There is no way to
+  resume the procedure after the handler has run; this is called the
+  \term{termination model}.
+\item The exceptions a procedure can signal are listed in its heading, and
+  it can signal no others, apart from the special exception \code|failure|.
+\item An exception always goes to the immediate caller.  It is not passed
+  on automatically: if the caller does not handle it, it becomes a
+  \code|failure| of the caller.
+\end{itemize}
+
+\noindent The last rule is unusual.  It means that a procedure never
+receives an exception that its callee's specification does not mention,
+and never passes on one that its own specification does not mention.
+Liskov explains it with modularity: it must be possible to use a procedure
+knowing only its specification, and an exception passing through from some
+procedure deep down would not be in it \cite{liskov-history}.
+
+\section{Declaring and signaling exceptions}
+
+The \code|signals| clause of a heading lists the exceptions a procedure can
+signal.  An exception has a name and can have results, whose types are
+listed in parentheses:
+
+\begin{lstlisting}[language=CLU]
+parse = proc (s: string) returns (int) signals (bad_format, overflow)
+lookup = proc (key: string) returns (int) signals (not_found(string))
+\end{lstlisting}
+
+\noindent The statement \code|signal name| or \code|signal name(e1, ...)|
+ends the procedure with the exception \code|name|, after evaluating its
+results.  The results must match the types in the \code|signals| clause.
+Each exception name may appear only once in a \code|signals| clause, and
+\code|failure| may not appear at all: every procedure can signal
+\code|failure|, and it always has one result, a string.
+
+\section{Handling exceptions}
+
+Exceptions are handled by an \code|except| clause attached to a statement:
+
+\begin{lstlisting}[language=CLU]
+statement
+    except when name1, name2: body
+           when name3 (decl, ...): body
+           when name4 (*): body
+           others: body
+           others (n: string): body
+    end
+\end{lstlisting}
+
+\noindent If an invocation in the statement raises an exception, the rest
+of the statement is skipped, and the arm that names the exception is
+executed; after it, execution continues with the statement following the
+whole construct.  If the statement completes normally, the handlers are not
+executed.  The arms are:
+
+\begin{itemize}
+\item \code|when| with one or more names and no variables, for exceptions
+  without results;
+\item \code|when| with declarations in parentheses, for exceptions with
+  results: the variables receive the results, and every exception the arm
+  catches must have results of exactly these types;
+\item \code|when| with \code|(*)|, which catches the exceptions with any
+  results and ignores the results;
+\item \code|others|, at the end, which catches every exception not named in
+  a \code|when| arm; with a variable of type \code|string|, it receives the
+  name of the exception.
+\end{itemize}
+
+\example{ch06/signals}
+
+\code|try| handles the two exceptions of \code|checked_div| with an arm each;
+the arm for \code|not_exact| declares a variable for its result.  Each arm
+ends with \code|return|, so that the statement after the \code|except|
+clause is executed only when the division succeeded.  The loop in
+\code|start_up| catches both exceptions with one arm and \code|(*)|, and the
+last statement shows \code|others| with the exception's name.
+
+\begin{pitfall}
+  An arm without variables does not catch an exception with results.  A
+  handler for \code|not_found(string)| must be written
+  \code|when not_found (s: string)| or \code|when not_found (*)|; plain
+  \code|when not_found| is an error:
+
+\example{ch06/whenvalues}
+\end{pitfall}
+
+\section{Where an exception goes}
+
+The \code|except| clause can be attached to any statement: an assignment,
+an invocation, a loop, an \code|if| statement, a block.  An exception raised
+anywhere in that statement, also in the body of a loop, goes to the
+\emph{closest} handler for it: the \code|except| clause of the innermost
+statement that contains the invocation and has an arm for the exception.
+An exception raised in a handler is not handled by the clause the handler
+belongs to; it goes to a clause further out.
+
+\example{ch06/handlerscope}
+
+The first \code|int$parse| signals \code|bad_format|, which the inner
+clause handles; its handler invokes \code|int$parse| again, which signals
+\code|bad_format| again, and this time the outer clause catches it.  The
+\code|for| loop shows a clause attached to a loop: the exception in the
+second round ends the loop.
+
+\begin{pitfall}
+  An \code|except| clause belongs to the single statement in front of it.
+  In
+
+\begin{lstlisting}[language=CLU]
+year: int := number(s, 1, 4)
+month: int := number(s, 6, 2)
+day: int := number(s, 9, 2)
+    except when not_digits: signal bad_format("not a number") end
+\end{lstlisting}
+
+  \noindent only the third declaration is protected; an exception of the
+  first two becomes a failure.  To protect several statements, put them
+  into a \code|begin| \ldots{} \code|end| block and attach the clause to
+  the block, as the program in Section~\ref{sec-exceptions-example} does.
+\end{pitfall}
+
+\section{Unhandled exceptions and failure}
+
+An exception that the caller does not handle does not travel further up.
+The Reference Manual defines that every routine body is surrounded by an
+invisible handler that turns any exception not handled inside it into the
+exception \code|failure| of the routine.  Its result is a string that
+names the original exception.  \code|failure| itself passes through this
+handler unchanged, so a failure travels up from caller to caller until a
+handler catches it or it leaves \code|start_up| and ends the program.
+
+\example{ch06/failure}
+
+\code|last| does not expect an empty string; for one, the index
+\code|string$size(s)| is 0 and \code|s[0]| signals \code|bounds|.
+\code|last| has no handler for it and does not list it, so
+\code|last| fails with \code|failure("bounds")|.  The failure passes
+through \code|initials| to \code|start_up|, which catches it with
+\code|when failure (why: string)|.  The last statement signals
+\code|failure| explicitly; it leaves \code|start_up|, and the program stops
+with the message \code|failure: giving up| on the standard error stream and
+a non-zero exit status.
+
+\begin{implnote}
+  The Reference Manual specifies the string of the failure as
+  \code|"unhandled exception: bounds"|.  Both implementations use the
+  name of the exception alone, \code|"bounds"|, as PCLU has always done.
+\end{implnote}
+
+The designers chose this rule so that callers need not handle exceptions
+that cannot occur.  A procedure that has just checked an index need not
+handle \code|bounds|; if it does occur, there is an error in the program,
+and \code|failure| reports it.  \code|failure| is therefore the exception
+for errors in the program, comparable to an unchecked exception in Java,
+while the exceptions in \code|signals| clauses are the ones a caller is
+expected to handle.
+
+\begin{pitfall}
+  Do not catch \code|failure| to recover from an ordinary situation.  A
+  failure means that some routine got into a state it was not designed
+  for, and its objects may be half changed.  Catch it at the top of a
+  program, to report the error, or around a whole unit of work that can be
+  abandoned, as a server abandons a request.
+\end{pitfall}
+
+\section{resignal}
+
+Often a procedure cannot handle an exception of an invocation, and the right
+thing is to pass it on to its own caller.  The procedure must then list the
+exception in its own \code|signals| clause and signal it again.
+\code|resignal| does this in one line:
+
+\begin{lstlisting}[language=CLU]
+sum := sum + int$parse(s)
+    resignal bad_format, overflow
+\end{lstlisting}
+
+\noindent is an abbreviation for an \code|except| clause with an arm for each
+name that signals the same exception with the same results.  Every name
+must be in the procedure's \code|signals| clause, with the same results.
+Often an exception should change its name on the way up, because the name
+that fits the invoked procedure does not fit the caller.  Then the handler
+signals a different exception:
+
+\example{ch06/resignal}
+
+\code|element| turns the \code|bounds| exception of the array into
+\code|bad_index| with the index as result.  \code|total| passes on the
+exceptions of \code|int$parse| unchanged; the \code|overflow| it resignals
+can also come from the addition.
+
+\section{exit}
+
+The \code|exit| statement raises an exception in the routine that executes
+it, instead of in its caller:
+
+\begin{lstlisting}[language=CLU]
+exit found(r, c)
+\end{lstlisting}
+
+\noindent The exception must be handled by a \code|when| arm of an
+\code|except| clause in the same routine that names it and declares its
+results; an \code|others| arm, a \code|(*)| arm or a \code|resignal| does
+not count.  An exit is a structured jump to a handler: it leaves any number
+of nested loops and blocks at once.
+
+\example{ch06/exits}
+
+The search loops over the rows and the columns of the grid.  When it finds
+the target, \code|exit found(r, c)| leaves both loops and the rest of the
+block; the handler receives the position.  If the loops finish without
+finding the target, the statement after them in the block reports that.  In
+the Reference Manual's view, \code|signal| ends the routine and then
+performs an \code|exit| at the point of invocation in the caller, so both
+statements are parts of one mechanism.
+
+\begin{comparison}
+  \code|exit| covers what other languages do with labeled \texttt{break}
+  statements (Java, Go, Rust), with a \texttt{goto} to the end of nested
+  loops (C), or with a function that returns from the middle of the loops.
+  Unlike a labeled \texttt{break}, it can carry results to the handler.
+\end{comparison}
+
+\section{Designing with exceptions}
+
+Exceptions in CLU are cheap, and they are part of a procedure's
+specification, so CLU programs use them not only for errors but for any
+outcome that the caller should treat separately: the end of a stream, a key
+that is not in a table, an empty collection.  Liskov reports that they are
+used in this way as ``a general way of conveying information from a called
+procedure to its caller'' \cite{liskov-history}.  A few guidelines follow
+from the mechanism:
+
+\begin{itemize}
+\item Signal an exception rather than return a special value.  A result of
+  $-1$ for ``not found'' can be forgotten and used as an index; an
+  exception cannot be ignored, since an unhandled one becomes a failure.
+\item Give an exception the information the caller needs to react, as
+  results: the line that was malformed, the index that was out of range.
+\item Name exceptions after what happened from the caller's point of view,
+  and translate the exceptions of lower-level procedures into such names,
+  instead of passing on \code|bounds| from an array that the caller does not
+  know about.
+\item Handle an exception where something sensible can be done about it,
+  and let \code|failure| report what cannot happen if the program is
+  correct.
+\end{itemize}
+
+\begin{comparison}
+  Java's checked exceptions come closest to CLU: a method lists them in its
+  \texttt{throws} clause, and the compiler checks that callers handle or
+  declare them.  The difference is in what happens to the rest: Java has
+  unchecked exceptions that pass through any method without being declared,
+  while in CLU every undeclared exception becomes \code|failure| at the
+  first routine that does not handle it.  \code|failure| is the only
+  exception that passes through routines, and it plays the part of Java's
+  unchecked exceptions.  C\#, C++ and
+  Python do not declare exceptions at all, and an exception passes through
+  any number of functions until something catches it.  Go and Rust return
+  errors as ordinary values, which the caller must look at; Rust's
+  \texttt{?} operator corresponds to CLU's \code|resignal|.  All of these
+  use the termination model.  The alternative, in
+  which a handler can resume the code that raised the exception, existed in
+  PL/I and Mesa; the designers of CLU rejected it as too complex and rarely
+  needed \cite{liskov-history}.
+\end{comparison}
+
+\section{A larger example}
+\label{sec-exceptions-example}
+
+The following program checks dates written as \code|YYYY-MM-DD|.  Each kind
+of error is an exception of \code|parse_date|, with the information that the
+caller needs for its message.
+
+\example{ch06/dates}
+
+\code|number| signals \code|not_digits| if one of the characters is not a
+digit; it does not know what the digits mean.  \code|parse_date| invokes it
+three times in a block and translates \code|not_digits| into its own
+\code|bad_format|, with a reason as result.  The month and the day are
+checked against the calendar, and \code|bad_day| has two results, the day
+and the number of days of the month.  In \code|start_up|, each arm writes a
+message and continues with the next input; only when \code|parse_date|
+returns normally does the loop reach the last statement.  The handlers lie
+in the scope of the declaration they are attached to, so the arm for
+\code|bad_day| cannot name its variable \code|d|: that would be a
+redeclaration of the variable \code|d| of the declaration.
+
+The type \code|date_parts| is a \code|struct|, an immutable record with
+three fields, which \code|parse_date| returns as one object; the expression
+\code|date_parts${year: year, month: month, day: day}| constructs it, and
+\code|d.day| selects a field.  Chapter~\ref{ch-records} describes structs and
+records.

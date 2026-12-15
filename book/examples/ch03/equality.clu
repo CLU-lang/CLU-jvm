@@ -1,0 +1,41 @@
+% equal, similar and copy for mutable and immutable types.
+
+yes_no = proc (b: bool) returns (string)
+    if b then return ("yes") else return ("no") end
+end yes_no
+
+start_up = proc ()
+    ai = array[int]
+    si = sequence[int]
+    aai = array[ai]
+    po: stream := stream$primary_output()
+
+    % Arrays are mutable: = asks whether two variables denote the same array.
+    a: ai := ai$[1, 2, 3]
+    b: ai := ai$[1, 2, 3]
+    c: ai := a
+    stream$putl(po, "a = b: " || yes_no(a = b) || ", a = c: " || yes_no(a = c)
+                      || ", similar(a, b): " || yes_no(ai$similar(a, b)))
+
+    % Sequences are immutable: = compares the elements.
+    s: si := si$[1, 2, 3]
+    t: si := si$[1, 2, 3]
+    stream$putl(po, "s = t: " || yes_no(s = t))
+
+    % Strings are immutable, too.
+    u: string := "ab"
+    v: string := string$append("a", 'b')
+    stream$putl(po, "u = v: " || yes_no(u = v))
+
+    % copy copies the elements, too; copy1 copies only the outer array.
+    nested: aai := aai$[ai$[1, 2], ai$[3, 4]]
+    deep: aai := aai$copy(nested)
+    shallow: aai := aai$copy1(nested)
+    nested[1][1] := 99
+    stream$putl(po, "nested[1][1] = 99: deep[1][1] = " || int$unparse(deep[1][1])
+                      || ", shallow[1][1] = " || int$unparse(shallow[1][1]))
+    stream$putl(po, "similar(nested, deep): "
+                      || yes_no(aai$similar(nested, deep))
+                      || ", similar(nested, shallow): "
+                      || yes_no(aai$similar(nested, shallow)))
+end start_up

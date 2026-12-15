@@ -1,0 +1,3 @@
+after double_all: 2 4 6
+after replace: 2 4 6
+after swap: i = 1, j = 2

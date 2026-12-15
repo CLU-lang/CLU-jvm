@@ -1,0 +1,12 @@
+-- shared by mistake
+red: Ada Dora Cy
+blue: Ada Dora Cy
+starters: Ada Dora Cy
+-- copied
+red: Ada Dora Cy
+blue: Ada Ben Cy
+blue has the players of starters, but is another array
+-- a new object instead of a change
+green: Eve Ada Ben Cy
+blue: Ada Ben Cy
+Zed does not play for green

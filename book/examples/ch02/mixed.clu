@@ -1,0 +1,9 @@
+% There are no implicit conversions: an int cannot be added to a real.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    r: real := 1.5
+    n: int := 2
+    sum: real := r + n
+    stream$putl(po, real$unparse(sum))
+end start_up

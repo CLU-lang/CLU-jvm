@@ -1,0 +1,34 @@
+% resignal passes exceptions of an invocation on to the caller, under the
+% same name; a handler can also translate them into other exceptions.
+
+% element returns a[i] for an index counted from 1.  The bounds exception
+% of the array becomes the procedure's own bad_index.
+element = proc (a: array[string], i: int) returns (string) signals (bad_index(int))
+    return (a[array[string]$low(a) + i - 1])
+        except when bounds: signal bad_index(i) end
+end element
+
+% total returns the sum of the numbers in the strings of a.  It passes
+% bad_format and overflow on to its caller with resignal.
+total = proc (a: array[string]) returns (int) signals (bad_format, overflow)
+    sum: int := 0
+    for s: string in array[string]$elements(a) do
+        sum := sum + int$parse(s)
+            resignal bad_format, overflow
+    end
+    return (sum)
+end total
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    words: array[string] := array[string]$["10", "20", "x"]
+    stream$putl(po, "element 2: " || element(words, 2))
+    stream$putl(po, "element 7: " || element(words, 7))
+        except when bad_index (i: int):
+                   stream$putl(po, "no element " || int$unparse(i))
+        end
+    stream$putl(po, "total: " || int$unparse(total(words)))
+        except when bad_format: stream$putl(po, "total: not all numbers")
+               when overflow: stream$putl(po, "total: too large")
+        end
+end start_up

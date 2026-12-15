@@ -1,0 +1,6 @@
+% The first program: it writes one line to the standard output.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "Hello, world!")
+end start_up

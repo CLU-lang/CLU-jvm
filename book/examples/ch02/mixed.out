@@ -1,0 +1,1 @@
+mixed.clu:7:22: error: argument 2 of real$add must be of type real, found int

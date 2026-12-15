@@ -1,0 +1,8 @@
+% A declaration of several variables takes one invocation, not a list of
+% expressions.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    lines, words: int := 0, 0
+    stream$putl(po, int$unparse(lines + words))
+end start_up

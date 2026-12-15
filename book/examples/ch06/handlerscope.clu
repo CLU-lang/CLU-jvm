@@ -1,0 +1,23 @@
+% An except clause handles only exceptions of the statement it is attached
+% to; an exception raised in one of its handlers goes to an enclosing
+% except clause.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    begin
+        n: int := int$parse("12x")
+            except when bad_format:
+                       stream$putl(po, "first handler: bad_format")
+                       n := int$parse("")
+            end
+        stream$putl(po, "not reached")
+    end
+        except when bad_format: stream$putl(po, "outer handler: bad_format again")
+        end
+    % The handlers of a for statement catch exceptions of its body, too.
+    for s: string in array[string]$elements(array[string]$["1", "two", "3"]) do
+        stream$putl(po, "read " || int$unparse(int$parse(s)))
+    end
+        except when bad_format: stream$putl(po, "the loop stopped at a bad number")
+        end
+end start_up

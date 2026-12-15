@@ -1,0 +1,15 @@
+% array and sequence: a mutable and an immutable type with similar
+% operations.  addh changes an array, but returns a new sequence.
+
+start_up = proc ()
+    ai = array[int]
+    si = sequence[int]
+    po: stream := stream$primary_output()
+    a: ai := ai$[1, 2]
+    ai$addh(a, 3)                    % a itself grows
+    s: si := si$[1, 2]
+    t: si := si$addh(s, 3)           % s is unchanged; t is a new sequence
+    stream$putl(po, "array size " || int$unparse(ai$size(a))
+                      || ", sequence sizes " || int$unparse(si$size(s))
+                      || " and " || int$unparse(si$size(t)))
+end start_up

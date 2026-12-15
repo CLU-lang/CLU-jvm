@@ -1,0 +1,67 @@
+% Procedures are objects: they can be assigned, passed as arguments and
+% stored in arrays.
+
+% The types of the procedures used here.  The signals belong to the type:
+% int$add, int$mul and int$minus can signal overflow.
+int_fn = proctype (int) returns (int) signals (overflow)
+binary_fn = proctype (int, int) returns (int) signals (overflow)
+
+square = proc (n: int) returns (int) signals (overflow)
+    return (n * n)
+        resignal overflow
+end square
+
+twice = proc (n: int) returns (int) signals (overflow)
+    return (2 * n)
+        resignal overflow
+end twice
+
+% map returns a new array with f applied to every element of a.
+map = proc (a: array[int], f: int_fn) returns (array[int])
+    result: array[int] := array[int]$new()
+    for x: int in array[int]$elements(a) do
+        array[int]$addh(result, f(x))
+            except when overflow: array[int]$addh(result, 0) end
+    end
+    return (result)
+end map
+
+% fold combines the elements of a with f, starting with start.
+fold = proc (a: array[int], f: binary_fn, start: int) returns (int)
+    acc: int := start
+    for x: int in array[int]$elements(a) do
+        acc := f(acc, x)
+            except when overflow: return (0) end
+    end
+    return (acc)
+end fold
+
+show = proc (po: stream, label: string, a: array[int])
+    stream$puts(po, label || ":")
+    for x: int in array[int]$elements(a) do
+        stream$puts(po, " " || int$unparse(x))
+    end
+    stream$putl(po, "")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    nums: array[int] := array[int]$[1, 2, 3, 4, 5]
+    show(po, "squares", map(nums, square))
+    show(po, "doubled", map(nums, twice))
+    % A variable of a procedure type, assigned two different procedures.
+    f: int_fn := square
+    stream$putl(po, "f(7) = " || int$unparse(f(7)))
+    f := twice
+    stream$putl(po, "f(7) = " || int$unparse(f(7)))
+    % Operations of built-in types are procedures, too.
+    stream$putl(po, "sum = " || int$unparse(fold(nums, int$add, 0))
+                      || ", product = " || int$unparse(fold(nums, int$mul, 1)))
+    % An array of procedures, applied in turn.
+    steps: array[int_fn] := array[int_fn]$[twice, square, int$minus]
+    x: int := 3
+    for g: int_fn in array[int_fn]$elements(steps) do
+        x := g(x)
+    end
+    stream$putl(po, "minus(square(twice(3))) = " || int$unparse(x))
+end start_up

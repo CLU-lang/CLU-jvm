@@ -1,0 +1,158 @@
+% Preamble of the book: fonts, colors, the listing style for CLU, and the
+% macros of the text.  Everything here must also be understood by the HTML
+% conversion (pandoc, see html/clu.lua): plain \newcommand macros,
+% listings, tables; no TikZ or other drawing.  The boxes (pitfall,
+% comparison) are tcolorbox environments, which pandoc does not expand; it
+% keeps them as blocks with their name as class, and html/clu.lua gives
+% them their heading.
+
+\usepackage{amsmath}
+\usepackage{fontspec}
+\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase]
+\usepackage[english]{babel}
+\usepackage{microtype}
+\setlength{\emergencystretch}{3em}
+% Pages are not stretched to a common height: with many listings that
+% cannot be broken, a stretched page shows large gaps between paragraphs.
+\raggedbottom
+% Subsections (\subsection*), the headings within a section: in the size of
+% the text, with at least one empty line above them.
+\RedeclareSectionCommand[
+  font=\normalsize\sffamily\bfseries,
+  beforeskip=1.5\baselineskip plus 0.5\baselineskip minus 0.2\baselineskip,
+  afterskip=0.5\baselineskip]{subsection}
+
+% Colors.  The palette is muted on purpose: the colors only add to bold
+% (reserved words) and italics (comments), so that a listing reads the same
+% printed in black and white, and no two kinds of text differ only by red
+% against green.  html/style.css uses the same values.
+\usepackage{xcolor}
+\definecolor{LinkBlue}{HTML}{1F3F7A}
+\definecolor{CluKeyword}{HTML}{1A3A8C}
+\definecolor{CluType}{HTML}{1D6B6B}
+\definecolor{CluComment}{HTML}{56705A}
+\definecolor{CluString}{HTML}{8A3B1C}
+\definecolor{CluBackground}{HTML}{F5F6F8}
+\definecolor{CluFrame}{HTML}{D3D7DD}
+\definecolor{CluOutput}{HTML}{4A4A4A}
+\definecolor{CluOutputRule}{HTML}{B4B8BE}
+\definecolor{PitfallRule}{HTML}{B06A1E}
+\definecolor{PitfallBack}{HTML}{FBF6EF}
+\definecolor{CompareRule}{HTML}{6B7A8F}
+\definecolor{CompareBack}{HTML}{F3F5F8}
+
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{makeidx}
+\makeindex
+\usepackage[colorlinks,linkcolor=LinkBlue,urlcolor=LinkBlue,citecolor=LinkBlue,linktoc=all,bookmarksnumbered,pdfusetitle]{hyperref}
+
+\usepackage{listings}
+% A heading sets the flag @nobreak, which the first paragraph after it
+% clears.  A listing directly after a heading empties \everypar, so the
+% flag would stay set, and the next heading would omit its space above as
+% if it followed the first one directly.  The end of a listing clears it.
+\makeatletter
+\lst@AddToHook{DeInit}{\global\@nobreakfalse}
+\makeatother
+
+% CLU.  Reserved words and names are not case-sensitive.  Class 1: the
+% reserved words that structure a program and the literals true, false and
+% nil (bold, dark blue).  Class 2: the names of the built-in types and the
+% types of the bundled library (teal).  The two lists are the words of the
+% TextMate grammar of the VS Code extension; a test of the implementation
+% (BookConsistencyTest) checks that they agree, and html/clu.lua reads them
+% from here.  "$" separates a type from an operation (int$add), so it is
+% not a letter.
+\lstdefinelanguage{CLU}{
+  sensitive=false,
+  alsoother={\$},
+  morekeywords=[1]{begin,break,cand,cluster,continue,cor,do,down,else,elseif,
+    end,except,exit,false,for,force,has,if,in,is,iter,nil,others,own,proc,rep,
+    resignal,return,returns,signal,signals,tag,tagcase,then,true,up,when,
+    where,while,yield,yields},
+  morekeywords=[2]{any,array,bigint,bool,char,cvt,date,file_name,file_spec,
+    heap,int,istream,itertype,maybe,null,oneof,proctype,pstream,random,real,
+    record,sequence,stream,string,struct,table,time,type,variant,xref},
+  morecomment=[l]{\%},
+  morestring=[b]{"},
+  morestring=[b]{'},
+}
+\lstset{
+  language=CLU,
+  basicstyle=\ttfamily\small,
+  keywordstyle=[1]{\bfseries\color{CluKeyword}},
+  keywordstyle=[2]{\color{CluType}},
+  commentstyle=\itshape\color{CluComment},
+  stringstyle=\color{CluString},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  upquote=true,
+  breaklines=true,
+  breakatwhitespace=true,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{CluFrame},
+  backgroundcolor=\color{CluBackground},
+  framesep=0.5em,
+  xleftmargin=1.5em,
+  xrightmargin=0.5em,
+  framexleftmargin=0.3em,
+  aboveskip=0.8\baselineskip,
+  belowskip=0.6\baselineskip,
+}
+\lstdefinestyle{output}{
+  language={},
+  basicstyle=\ttfamily\small\color{CluOutput},
+  backgroundcolor={},
+  frame=leftline,
+  framerule=1.5pt,
+  rulecolor=\color{CluOutputRule},
+  xleftmargin=1.5em,
+  framexleftmargin=0.6em,
+  aboveskip=0.3\baselineskip,
+}
+\lstdefinestyle{shell}{
+  language={},
+  basicstyle=\ttfamily\small,
+  backgroundcolor={},
+  frame=none,
+  xleftmargin=1.5em,
+}
+
+% \example{ch02/first}: the program book/examples/ch02/first.clu (its
+% excerpt, see tools/run_examples.py) followed by its recorded output.
+% \program{...}: the program only.  \outputof{...}: the output only.
+% \programpart{ch07/calc}{types}: the excerpt named types of the program.
+\newcommand{\program}[1]{\lstinputlisting[language=CLU]{build/listings/#1.clu}}
+\newcommand{\programpart}[2]{\lstinputlisting[language=CLU]{build/listings/#1.#2.clu}}
+\newcommand{\javaprogram}[1]{\lstinputlisting[language=Java,basicstyle=\ttfamily\small,keywordstyle=\bfseries\color{CluKeyword}]{examples/#1.java}}
+\newcommand{\outputof}[1]{\lstinputlisting[style=output]{examples/#1.out}}
+\newcommand{\example}[1]{\program{#1}\outputof{#1}}
+
+% Inline CLU: \code|x := 1|.
+\newcommand{\code}{\lstinline}
+
+% \term{cluster}: a term introduced here (italic, in the index).
+% \refterm{name}: the term the Reference Manual uses for the same thing, where it
+% differs (in the index, so that a reader of the manual finds it).
+\newcommand{\term}[1]{\emph{#1}\index{#1}}
+\newcommand{\refterm}[1]{\textsf{#1}\index{#1@\textsf{#1} (Reference Manual)}}
+
+% Boxes: a pitfall, and a comparison with other languages.  A thin rule on
+% the left and a light background; the heading in bold.
+\usepackage[breakable,skins]{tcolorbox}
+\newtcolorbox{pitfall}{breakable,enhanced jigsaw,
+  colback=PitfallBack,colframe=PitfallRule,boxrule=0pt,leftrule=2.5pt,arc=0pt,
+  left=0.8em,right=0.8em,top=0.5em,bottom=0.5em,fontupper=\small,
+  before upper={\textbf{Pitfall.}\ }}
+\newtcolorbox{comparison}{breakable,enhanced jigsaw,
+  colback=CompareBack,colframe=CompareRule,boxrule=0pt,leftrule=2.5pt,arc=0pt,
+  left=0.8em,right=0.8em,top=0.5em,bottom=0.5em,fontupper=\small,
+  before upper={\textbf{Other languages.}\ }}
+% A note on the implementations (clu-jvm and PCLU).
+\newenvironment{implnote}{\begin{quote}\small\textbf{Implementation note.}\ }{\end{quote}}
+
+% Room for three-digit page numbers in the table of contents
+\DeclareTOCStyleEntries[pagenumberwidth=2.2em]{tocline}{chapter,section}

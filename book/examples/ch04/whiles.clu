@@ -1,0 +1,31 @@
+% while loops: Euclid's algorithm, the digits of a number, and a loop
+% that ends with break.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+
+    % The greatest common divisor of a and b.
+    a: int := 1071
+    b: int := 462
+    while b ~= 0 do
+        a, b := b, a // b
+    end
+    stream$putl(po, "gcd(1071, 462) = " || int$unparse(a))
+
+    % The sum of the decimal digits of n.
+    n: int := 9875
+    sum: int := 0
+    while n > 0 do
+        sum := sum + n // 10
+        n := n / 10
+    end
+    stream$putl(po, "digit sum of 9875 = " || int$unparse(sum))
+
+    % The smallest power of 2 that is at least 1000.
+    p: int := 1
+    while true do
+        if p >= 1000 then break end
+        p := p * 2
+    end
+    stream$putl(po, "first power of 2 >= 1000: " || int$unparse(p))
+end start_up

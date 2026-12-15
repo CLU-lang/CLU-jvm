@@ -1,0 +1,22 @@
+% A first look at strings; Chapter 8 has all of their operations.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    s: string := "Hello"
+    t: string := s || ", " || "world"
+    stream$putl(po, t)
+    stream$putl(po, "size: " || int$unparse(string$size(t)))
+    stream$putl(po, "first and last character: " || string$c2s(t[1])
+                      || string$c2s(t[string$size(t)]))
+    stream$putl(po, "\"wor\" is at index " || int$unparse(string$indexs("wor", t)))
+    stream$putl(po, "substr(t, 8, 3) = " || string$substr(t, 8, 3))
+    stream$putl(po, "rest(t, 8) = " || string$rest(t, 8))
+    stream$putl(po, "\"apple\" < \"apples\": " || bool_text("apple" < "apples"))
+    stream$putl(po, "\"Zebra\" < \"apple\": " || bool_text("Zebra" < "apple"))
+    stream$putl(po, "a quote \" and a backslash \\")
+end start_up
+
+% bool_text returns "true" or "false".
+bool_text = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+end bool_text

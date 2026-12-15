@@ -1,0 +1,27 @@
+% Character literals, escapes, and the conversions between char and int.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    c: char := 'A'
+    stream$putl(po, "c2i('A') = " || int$unparse(char$c2i(c)))
+    stream$putl(po, "i2c(66) = " || string$c2s(char$i2c(66)))
+    stream$putl(po, "'a' < 'b': " || bool_text('a' < 'b')
+                      || ", 'Z' < 'a': " || bool_text('Z' < 'a'))
+    % The letters from 'a' to 'z', computed from their codes.
+    letters: string := ""
+    for i: int in int$from_to(char$c2i('a'), char$c2i('z')) do
+        letters := string$append(letters, char$i2c(i))
+    end
+    stream$putl(po, letters)
+    % Escapes: quote, backslash, double quote, and a character by its octal
+    % code.
+    stream$putl(po, string$c2s('\'') || string$c2s('\\') || string$c2s('\"')
+                      || string$c2s('\101') || "|")
+    stream$putl(po, "codes of newline and tab: " || int$unparse(char$c2i('\n'))
+                      || " " || int$unparse(char$c2i('\t')))
+end start_up
+
+% bool_text returns "true" or "false".
+bool_text = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+end bool_text

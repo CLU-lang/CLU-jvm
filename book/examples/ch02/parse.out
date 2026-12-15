@@ -1,0 +1,7 @@
+"42" is 42, twice that is 84
+"-17" is -17, twice that is -34
+"+8" is 8, twice that is 16
+"007" is 7, twice that is 14
+"12 apples": not an integer
+"": not an integer
+"99999999999": too large

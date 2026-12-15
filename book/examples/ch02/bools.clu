@@ -1,0 +1,29 @@
+% & and | evaluate both operands; cand and cor stop as soon as the result
+% is known.
+
+% check writes its name and returns the given value, so that the output
+% shows which operands were evaluated.
+check = proc (po: stream, name: string, value: bool) returns (bool)
+    stream$puts(po, name || " ")
+    return (value)
+end check
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    if check(po, "a", false) & check(po, "b", true) then end
+    stream$putl(po, "  (with &)")
+    if check(po, "a", false) cand check(po, "b", true) then end
+    stream$putl(po, "  (with cand)")
+    if check(po, "a", true) | check(po, "b", true) then end
+    stream$putl(po, "  (with |)")
+    if check(po, "a", true) cor check(po, "b", true) then end
+    stream$putl(po, "  (with cor)")
+    % cand protects the division: it is not evaluated when n is 0.
+    for n: int in int$from_to(0, 3) do
+        if n ~= 0 cand 12 // n = 0 then
+            stream$putl(po, int$unparse(n) || " divides 12")
+        else
+            stream$putl(po, int$unparse(n) || " does not divide 12")
+        end
+    end
+end start_up

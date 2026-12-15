@@ -1,0 +1,38 @@
+% Recursive procedures, and two procedures that invoke each other.
+
+% fib returns the n-th Fibonacci number (fib(0) = 0, fib(1) = 1).
+fib = proc (n: int) returns (int)
+    if n < 2 then return (n) end
+    return (fib(n - 1) + fib(n - 2))
+end fib
+
+% hanoi writes the moves that bring n disks from peg a to peg c.
+hanoi = proc (po: stream, n: int, a, b, c: string)
+    if n = 0 then return end
+    hanoi(po, n - 1, a, c, b)
+    stream$putl(po, "move disk " || int$unparse(n) || " from " || a || " to " || c)
+    hanoi(po, n - 1, b, a, c)
+end hanoi
+
+% is_even and is_odd are mutually recursive.
+is_even = proc (n: int) returns (bool)
+    if n = 0 then return (true) end
+    return (is_odd(n - 1))
+end is_even
+
+is_odd = proc (n: int) returns (bool)
+    if n = 0 then return (false) end
+    return (is_even(n - 1))
+end is_odd
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for n: int in int$from_to(0, 10) do
+        stream$puts(po, int$unparse(fib(n)) || " ")
+    end
+    stream$putl(po, "")
+    hanoi(po, 3, "A", "B", "C")
+    if is_even(10) cand is_odd(7) then
+        stream$putl(po, "10 is even and 7 is odd")
+    end
+end start_up

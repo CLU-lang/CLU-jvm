@@ -1,0 +1,28 @@
+% own variables keep their objects from one invocation to the next.
+
+% next_id returns 1, 2, 3, ... on successive invocations.
+next_id = proc () returns (int)
+    own count: int := 0
+    count := count + 1
+    return (count)
+end next_id
+
+% fib returns the n-th Fibonacci number; it remembers the numbers it has
+% computed in an own array, so each is computed only once.
+fib = proc (n: int) returns (int)
+    own known: array[int] := array[int]$[0, 1]   % known[i] is fib(i - 1)
+    while array[int]$size(known) <= n do
+        size: int := array[int]$size(known)
+        array[int]$addh(known, known[size] + known[size - 1])
+    end
+    return (known[n + 1])
+end fib
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for i: int in int$from_to(1, 3) do
+        stream$putl(po, "id " || int$unparse(next_id()))
+    end
+    stream$putl(po, "fib(40) = " || int$unparse(fib(40)))
+    stream$putl(po, "fib(46) = " || int$unparse(fib(46)))
+end start_up

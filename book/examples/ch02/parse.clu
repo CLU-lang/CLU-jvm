@@ -1,0 +1,23 @@
+% int$parse turns a string into an int; int$unparse goes the other way.
+
+try_parse = proc (po: stream, s: string)
+    n: int := int$parse(s)
+        except when bad_format: stream$putl(po, "\"" || s || "\": not an integer")
+                                return
+               when overflow:   stream$putl(po, "\"" || s || "\": too large")
+                                return
+        end
+    stream$putl(po, "\"" || s || "\" is " || int$unparse(n) || ", twice that is "
+                      || int$unparse(2 * n))
+end try_parse
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    try_parse(po, "42")
+    try_parse(po, "-17")
+    try_parse(po, "+8")
+    try_parse(po, "007")
+    try_parse(po, "12 apples")
+    try_parse(po, "")
+    try_parse(po, "99999999999")
+end start_up

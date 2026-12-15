@@ -1,0 +1,31 @@
+% The arithmetic operations of int, applied to pairs of numbers with all
+% combinations of signs.
+
+% cell writes the number n right-aligned in a field of width 7.
+cell = proc (po: stream, n: int)
+    stream$putright(po, int$unparse(n), 7)
+end cell
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "      a      b  a + b  a - b  a * b  a / b a // b")
+    pairs: sequence[int] := sequence[int]$[17, 5, -17, 5, 17, -5, -17, -5]
+    for i: int in int$from_to_by(1, 7, 2) do
+        a: int := pairs[i]
+        b: int := pairs[i + 1]
+        cell(po, a)
+        cell(po, b)
+        cell(po, a + b)
+        cell(po, a - b)
+        cell(po, a * b)
+        cell(po, a / b)
+        cell(po, a // b)
+        stream$putl(po, "")
+    end
+    stream$putl(po, "2 ** 10 = " || int$unparse(2 ** 10)
+                      || ", 0 ** 0 = " || int$unparse(0 ** 0))
+    stream$putl(po, "-(-3) = " || int$unparse(-(-3))
+                      || ", abs(-3) = " || int$unparse(int$abs(-3))
+                      || ", min(4, 9) = " || int$unparse(int$min(4, 9))
+                      || ", max(4, 9) = " || int$unparse(int$max(4, 9)))
+end start_up

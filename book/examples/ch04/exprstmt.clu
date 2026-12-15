@@ -1,0 +1,9 @@
+% Only an invocation can stand as a statement; its results, if any, are
+% discarded.  Other expressions cannot.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: array[int] := array[int]$[1, 2, 3]
+    array[int]$remh(a)          % remh returns the removed element
+    a[1] + 1
+end start_up

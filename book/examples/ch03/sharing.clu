@@ -1,0 +1,32 @@
+% Variables denote objects.  Assignment makes two variables denote the
+% same object; it does not copy the object.
+
+print_array = proc (po: stream, label: string, a: array[int])
+    stream$puts(po, label || ":")
+    for x: int in array[int]$elements(a) do
+        stream$puts(po, " " || int$unparse(x))
+    end
+    stream$putl(po, "")
+end print_array
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    % Arrays are mutable: a change through one variable is seen through the
+    % other.
+    a: array[int] := array[int]$[1, 2, 3]
+    b: array[int] := a
+    array[int]$addh(b, 4)
+    b[1] := 100
+    print_array(po, "a", a)
+    print_array(po, "b", b)
+    % A copy is a new object.
+    c: array[int] := array[int]$copy(a)
+    c[1] := 1
+    print_array(po, "a", a)
+    print_array(po, "c", c)
+    % Strings are immutable: || makes a new string, s is unchanged.
+    s: string := "abc"
+    t: string := s
+    t := t || "def"
+    stream$putl(po, "s: " || s || ", t: " || t)
+end start_up

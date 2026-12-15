@@ -1,0 +1,17 @@
+% a[i] := e and r.f := e are abbreviations for invocations of store and
+% set_f.
+
+point = record[x, y: int]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: array[int] := array[int]$[10, 20, 30]
+    a[2] := 25                          % array[int]$store(a, 2, 25)
+    array[int]$store(a, 3, 35)
+    stream$putl(po, int$unparse(a[1]) || " " || int$unparse(a[2]) || " "
+                      || int$unparse(array[int]$fetch(a, 3)))
+    p: point := point${x: 1, y: 2}
+    p.x := 5                            % point$set_x(p, 5)
+    point$set_y(p, p.y * 10)            % p.y is point$get_y(p)
+    stream$putl(po, "p = (" || int$unparse(p.x) || ", " || int$unparse(p.y) || ")")
+end start_up

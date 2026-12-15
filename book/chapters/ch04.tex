@@ -1,0 +1,263 @@
+\chapter{Statements and Control Flow}
+\label{ch-statements}
+
+CLU is a statement language: a procedure body is a sequence of statements,
+executed for their effects, and expressions occur only inside statements.
+This chapter describes the statements that control the flow of execution:
+\code|if|, \code|while|, \code|for|, \code|break|, \code|continue|,
+\code|return| and the block statement.  It also says which expressions can
+stand as statements, and describes the two statements that look like
+assignments but are invocations.  The \code|tagcase| statement, which
+inspects \code|oneof| and \code|variant| objects, belongs to
+Chapter~\ref{ch-records}; the statements for exceptions, \code|signal|,
+\code|resignal|, \code|exit| and the \code|except| clause, to
+Chapter~\ref{ch-exceptions}.
+
+\section{Bodies and statements}
+
+Wherever CLU expects a sequence of statements, the Reference Manual speaks
+of a \term{body}.  A body consists of equates, followed by statements;
+declarations count as statements.  A body needs no brackets around it: the
+reserved word that follows it, \code|end|, \code|else|, \code|elseif| or
+another word of the enclosing statement, shows where it ends.  An empty
+body is allowed.
+
+The simple statements are declarations, assignments and invocations.
+Everything else is a \term{control statement} that contains one or more
+bodies and decides whether and how often they are executed.  As
+Section~\ref{sec-objects-scopes} described, each body is a scope of its own:
+a variable declared in the body of a loop exists only in that body, and is
+created anew for each round of the loop.
+
+The programs in this book indent the body of a control statement by four
+columns and put the \code|end| that closes the statement in the column of
+the line that opens it.  The compiler ignores indentation, but readers do
+not.
+
+\section{The if statement}
+
+The \code|if| statement has the form
+
+\begin{lstlisting}[language=CLU]
+if condition then body
+elseif condition then body       % any number of elseif parts
+else body                        % optional
+end
+\end{lstlisting}
+
+\noindent The conditions must be of type \code|bool|.  They are evaluated in
+order until one is true, and the body that belongs to it is executed; if
+none is true, the \code|else| body is executed, if there is one.  Then the
+\code|if| statement is finished.
+
+\example{ch04/classify}
+
+\code|describe| shows the most common layout, with each body on lines of its
+own.  When the bodies are short, as in \code|grade|, they can stand on the
+same line as their condition; that is a matter of style, not of syntax.
+Since there is a single \code|end| for the whole statement, a chain of
+\code|elseif| parts needs no nesting.
+
+\begin{pitfall}
+  \code|elseif| is one word.  \code|else if| is an \code|else| part whose
+  body is a new \code|if| statement, and that statement needs an
+  \code|end| of its own; the compiler will report the missing \code|end|
+  somewhere further down, often at the end of the procedure.
+\end{pitfall}
+
+\section{The while statement}
+
+The \code|while| statement executes its body as long as its condition is
+true:
+
+\begin{lstlisting}[language=CLU]
+while condition do body end
+\end{lstlisting}
+
+\noindent The condition is evaluated before each round, so the body may not
+be executed at all.  There is no loop that tests its condition at the end.
+A loop whose condition is \code|true| runs until a \code|break|, a
+\code|return| or an exception leaves it; this is the usual way to write a
+loop that must test in the middle.
+
+\example{ch04/whiles}
+
+The first loop is Euclid's algorithm with a multiple assignment;
+\code|a, b := b, a // b| needs no temporary variable, because both
+expressions are evaluated before either variable is assigned.  The last
+loop shows the pattern \code|while true do| with a \code|break|.
+
+\section{The for statement}
+
+The \code|for| statement runs its body once for each item that an
+\term{iterator} produces:
+
+\begin{lstlisting}[language=CLU]
+for decl, ... in iterator_invocation do body end
+for name, ... in iterator_invocation do body end
+\end{lstlisting}
+
+\noindent In the first form, the loop declares new variables, which belong
+to the body.  In the second form, it uses variables that are already
+declared.  An iterator can yield several objects at a time, so a loop can
+have several variables; the iterators of this chapter yield one.  When the
+iterator produces no more items, the \code|for| statement ends.
+
+\example{ch04/fors}
+
+The built-in iterators used here are:
+
+\begin{itemize}
+\item \code|int$from_to(a, b)|, which yields $a, a+1, \ldots, b$, and
+  nothing if $a > b$;
+\item \code|int$from_to_by(a, b, s)|, which yields $a, a+s, a+2s, \ldots$
+  while the value is at most $b$ (if $s > 0$) or at least $b$ (if
+  $s < 0$);
+\item \code|array[T]$elements(a)| and \code|array[T]$indexes(a)|, which
+  yield the elements and the valid indexes of the array \code|a|;
+\item \code|string$chars(s)|, which yields the characters of \code|s|.
+\end{itemize}
+
+\noindent Chapter~\ref{ch-iterators} shows how to write iterators of one's
+own, and describes how the \code|for| statement and the iterator take turns.
+
+\begin{pitfall}
+  \code|int$from_to_by| with a step of 0 yields its first value forever.
+  And \code|int$from_to_by(5, 1, 1)| yields nothing, since the values must
+  count down from 5 to 1 and the step does not: to count down, the step must
+  be negative.
+\end{pitfall}
+
+\begin{comparison}
+  CLU has no counting loop like the \texttt{for (i = 0; i < n; i++)} of C,
+  Java and C\#: a counting loop is a loop over the iterator
+  \code|int$from_to|.  This is how Python (\texttt{for i in range(n)}),
+  Rust (\texttt{for i in 0..n}) and Kotlin (\texttt{for (i in 0 until n)})
+  count today, and it has the same advantage: the body cannot disturb the
+  counting, since an assignment to the loop variable does not change which
+  item the iterator produces next.  A CLU program that changes the array it loops over must be
+  careful, though, as in Java, where this raises a
+  \texttt{ConcurrentModificationException}; Chapter~\ref{ch-arrays}
+  describes what happens in CLU.
+\end{comparison}
+
+\section{break and continue}
+
+\code|break| ends the innermost loop that contains it, \code|while| or
+\code|for|; execution continues after the loop.  \code|continue| ends only
+the current round of the innermost loop; a \code|while| loop goes on with
+its condition, a \code|for| loop with the next item of its iterator.  Both
+affect only the innermost loop.  To leave several loops at once, a program
+uses an exception (Chapter~\ref{ch-exceptions}), or returns from a
+procedure.
+
+\example{ch04/breakcont}
+
+When \code|break| leaves a \code|for| loop, the iterator is terminated as
+well: it produces no more items, and anything it had still to do after its
+last \code|yield| is not done.
+
+\section{return}
+
+\code|return| ends the procedure that executes it.  In a procedure with
+results, it gives the results in parentheses, one expression for each
+result in the procedure's \code|returns| clause:
+
+\begin{lstlisting}[language=CLU]
+return (n * n)
+return (low, high)
+return                     % in a procedure without results
+\end{lstlisting}
+
+\noindent A procedure without results also returns when it reaches the end
+of its body.  A procedure with results must execute a \code|return|; if it
+reaches the end of its body instead, it fails
+(Section~\ref{sec-procedures-return}).  In an iterator, \code|return| ends
+the iterator and so the loop that uses it; it has no results.  A
+\code|return| in \code|start_up| ends the program.
+
+\section{Blocks}
+
+The statement \code|begin| \textit{body} \code|end| makes one statement out
+of a body.  Since the bodies of control statements need no brackets, a
+block is rarely needed for grouping.  Its main use is to attach an
+\code|except| clause to several statements at once:
+
+\example{ch04/blocks}
+
+The \code|except| clause after the block handles the exceptions of every
+statement in it: whether \code|int$parse| signals \code|bad_format| or
+\code|overflow|, or the multiplication \code|n * n| signals
+\code|overflow|, the rest of the block is skipped and the handler runs.  The
+block is also a scope, so \code|n| exists only inside it.
+
+\section{Invocations as statements}
+
+The only expressions that can stand as statements are invocations of
+procedures.  If the procedure returns results, they are discarded:
+\code|array[int]$remh(a)| removes the last element of \code|a| and returns
+it, and as a statement it just removes it.  Any other expression is an
+error:
+
+\example{ch04/exprstmt}
+
+\section{Update statements}
+
+Two statements look like assignments but are invocations:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Statement & Abbreviates \\
+\midrule
+\code|a[i] := e| & \code|T$store(a, i, e)| \\
+\code|r.f := e| & \code|T$set_f(r, e)| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent where \code|T| is the type of \code|a| or \code|r|.  They change
+the object that \code|a| or \code|r| denotes, not a variable.  Their
+counterparts in expressions are \code|a[i]|, which stands for
+\code|T$fetch(a, i)|, and \code|r.f|, which stands for \code|T$get_f(r)|.
+Like the operators, they work for every type that has operations of these
+names, also for types defined by the programmer.
+
+\example{ch04/updates}
+
+The type \code|point| is a record with two integer fields; records are the
+subject of Chapter~\ref{ch-records}.  \code|point${x: 1, y: 2}| constructs
+a record.
+
+\section{Conditional expressions}
+
+As Chapter~\ref{ch-basics} described, \code|cand| and \code|cor| evaluate
+their right operand only when needed.  They are the usual way to guard a
+condition against an error in its second part:
+
+\begin{lstlisting}[language=CLU]
+if i <= array[int]$high(a) cand a[i] = 0 then ... end
+if s = "" cor s[1] = '#' then ... end
+\end{lstlisting}
+
+\noindent CLU has no conditional expression like \texttt{c ? a : b} or
+Python's \texttt{a if c else b}.  Where one is needed, a program uses an
+\code|if| statement that assigns a variable, or a small procedure.
+
+\section{A larger example}
+
+The following program prints the calendar of a month.  It uses everything
+in this chapter, and the Euclidean remainder of Chapter~\ref{ch-basics},
+which makes the day-of-the-week computation simpler than it would be in a
+language whose remainder can be negative.
+
+\example{ch04/calendar}
+
+\code|weekday| implements Zeller's congruence, which counts January and
+February as months 13 and 14 of the previous year; the procedure changes
+its own arguments \code|month| and \code|year| for that, which does not
+affect the caller.  \code|print_month| uses an equate for the names of the
+months and takes three characters of it with \code|string$substr|.
+\code|stream$putspace| writes the given number of blanks.  The variable
+\code|column| counts the days written in the current line; when it reaches
+7, the line ends.

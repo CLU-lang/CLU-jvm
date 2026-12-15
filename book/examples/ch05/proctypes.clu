@@ -1,0 +1,11 @@
+% The signals clause is part of a procedure type: int$add, which can
+% signal overflow, is not of the type proctype (int, int) returns (int).
+
+apply = proc (f: proctype (int, int) returns (int), a, b: int) returns (int)
+    return (f(a, b))
+end apply
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(apply(int$add, 2, 3)))
+end start_up

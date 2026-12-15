@@ -1,0 +1,22 @@
+% Operators are abbreviations for invocations of operations: the compiler
+% replaces a + b by T$add(a, b), where T is the type of a.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: int := 7
+    b: int := 3
+    stream$putl(po, "a + b = " || int$unparse(a + b)
+                      || ", int$add(a, b) = " || int$unparse(int$add(a, b)))
+    stream$putl(po, "a ** b = " || int$unparse(a ** b)
+                      || ", int$power(a, b) = " || int$unparse(int$power(a, b)))
+    s: string := "abc"
+    t: string := string$concat(s, "def")
+    stream$putl(po, "s || \"def\" = " || s || "def"
+                      || ", string$concat(s, \"def\") = " || t)
+    if ~(a = b) cand int$equal(a, a) cand a ~= b then
+        stream$putl(po, "~(a = b), int$equal(a, a) and a ~= b are true")
+    end
+    if string$lt("abc", "abd") & ~("abc" >= "abd") then
+        stream$putl(po, "\"abc\" < \"abd\" and ~(\"abc\" >= \"abd\")")
+    end
+end start_up

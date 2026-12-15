@@ -1,0 +1,69 @@
+% Two teams start from the same list of players.  The first version shares
+% the list by mistake, so a change to one team changes the other; the
+% second version copies it.  The program also shows a procedure that
+% changes its argument and one that returns a new object instead.
+
+roster = array[string]
+
+% show writes the name of a team and its players.
+show = proc (po: stream, team: string, players: roster)
+    stream$puts(po, team || ":")
+    for p: string in roster$elements(players) do
+        stream$puts(po, " " || p)
+    end
+    stream$putl(po, "")
+end show
+
+% substitute replaces the player old by new in players, which it changes.
+% It signals not_found if old does not play.
+substitute = proc (players: roster, old, new: string) signals (not_found)
+    for i: int in roster$indexes(players) do
+        if players[i] = old then
+            players[i] := new
+            return
+        end
+    end
+    signal not_found
+end substitute
+
+% with_captain returns a new roster with captain first and then the
+% players of players; players itself is not changed.
+with_captain = proc (players: roster, captain: string) returns (roster)
+    result: roster := roster$[captain]
+    for p: string in roster$elements(players) do
+        roster$addh(result, p)
+    end
+    return (result)
+end with_captain
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    starters: roster := roster$["Ada", "Ben", "Cy"]
+
+    stream$putl(po, "-- shared by mistake")
+    red: roster := starters
+    blue: roster := starters
+    substitute(red, "Ben", "Dora")
+    show(po, "red", red)
+    show(po, "blue", blue)
+    show(po, "starters", starters)
+
+    stream$putl(po, "-- copied")
+    starters := roster$["Ada", "Ben", "Cy"]
+    red := roster$copy(starters)
+    blue := roster$copy(starters)
+    substitute(red, "Ben", "Dora")
+    show(po, "red", red)
+    show(po, "blue", blue)
+    if roster$similar(blue, starters) cand blue ~= starters then
+        stream$putl(po, "blue has the players of starters, but is another array")
+    end
+
+    stream$putl(po, "-- a new object instead of a change")
+    green: roster := with_captain(blue, "Eve")
+    show(po, "green", green)
+    show(po, "blue", blue)
+    substitute(green, "Zed", "Fay")
+        except when not_found: stream$putl(po, "Zed does not play for green")
+        end
+end start_up

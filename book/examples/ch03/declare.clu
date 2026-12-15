@@ -1,0 +1,33 @@
+% The forms of declarations and assignments.
+
+% divmod returns the quotient and the remainder of a divided by b.
+divmod = proc (a, b: int) returns (int, int)
+    return (a / b, a // b)
+end divmod
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    % A declaration without initialization, and a later assignment.
+    count: int
+    count := 3
+    % A declaration with initialization.
+    name: string := "CLU"
+    % Several variables of one type, without initialization.
+    low, high: int
+    low := 1
+    high := count * 10
+    % Several variables, initialized from one invocation with two results.
+    q, r: int := divmod(17, 5)
+    stream$putl(po, name || ": count " || int$unparse(count) || ", range "
+                      || int$unparse(low) || " to " || int$unparse(high)
+                      || ", 17 = 5 * " || int$unparse(q) || " + " || int$unparse(r))
+    % Multiple assignment: all expressions are evaluated first.
+    low, high := high, low
+    stream$putl(po, "swapped: " || int$unparse(low) || " " || int$unparse(high))
+    a: int := 1
+    b: int := 2
+    c: int := 3
+    a, b, c := b, c, a
+    stream$putl(po, "rotated: " || int$unparse(a) || " " || int$unparse(b) || " "
+                      || int$unparse(c))
+end start_up

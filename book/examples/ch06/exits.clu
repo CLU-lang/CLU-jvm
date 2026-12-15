@@ -1,0 +1,24 @@
+% exit raises an exception in the routine itself; a handler of the same
+% routine must catch it.  It is a structured way to leave nested loops.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    grid: array[array[int]] := array[array[int]]$[array[int]$[3, 8, 1],
+                                                    array[int]$[9, 4, 7],
+                                                    array[int]$[2, 6, 5]]
+    for target: int in int$from_to_by(4, 10, 3) do
+        begin
+            for r: int in array[array[int]]$indexes(grid) do
+                for c: int in array[int]$indexes(grid[r]) do
+                    if grid[r][c] = target then exit found(r, c) end
+                end
+            end
+            stream$putl(po, int$unparse(target) || " is not in the grid")
+        end
+            except when found (row, col: int):
+                       stream$putl(po, int$unparse(target) || " is at row "
+                                         || int$unparse(row) || ", column "
+                                         || int$unparse(col))
+            end
+    end
+end start_up

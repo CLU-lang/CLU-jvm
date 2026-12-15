@@ -1,0 +1,9 @@
+Hello, world
+size: 12
+first and last character: Hd
+"wor" is at index 8
+substr(t, 8, 3) = wor
+rest(t, 8) = world
+"apple" < "apples": true
+"Zebra" < "apple": true
+a quote " and a backslash \

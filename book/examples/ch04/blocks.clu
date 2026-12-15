@@ -1,0 +1,16 @@
+% A begin ... end block groups statements into one statement, for example
+% to attach one except clause to all of them.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    inputs: array[string] := array[string]$["12", "7", "x", "40000000000"]
+    for s: string in array[string]$elements(inputs) do
+        begin
+            n: int := int$parse(s)
+            stream$putl(po, s || " squared is " || int$unparse(n * n))
+        end
+            except when bad_format: stream$putl(po, s || " is not a number")
+                   when overflow: stream$putl(po, s || " is too large")
+            end
+    end
+end start_up

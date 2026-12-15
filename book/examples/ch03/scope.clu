@@ -1,0 +1,19 @@
+% The scope of a variable is the rest of the smallest block that declares
+% it.  Two blocks side by side may use the same name.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for i: int in int$from_to(1, 2) do
+        square: int := i * i
+        stream$putl(po, "square of " || int$unparse(i) || " is "
+                          || int$unparse(square))
+    end
+    for i: int in int$from_to(3, 4) do                % a new i
+        square: string := int$unparse(i * i)          % a new square
+        stream$putl(po, "square of " || int$unparse(i) || " is " || square)
+    end
+    begin
+        message: string := "a begin block is a scope of its own"
+        stream$putl(po, message)
+    end
+end start_up

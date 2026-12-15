@@ -1,0 +1,13 @@
+% Within a module, a name cannot denote a procedure in one place and a
+% variable in another.
+
+count = proc (s: string) returns (int)
+    return (string$size(s))
+end count
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    n: int := count("abc")
+    count: int := n + 1
+    stream$putl(po, int$unparse(count))
+end start_up

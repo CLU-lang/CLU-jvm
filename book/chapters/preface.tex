@@ -1,0 +1,144 @@
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\label{preface}
+
+CLU is a programming language that was designed at the Massachusetts
+Institute of Technology in the 1970s by Barbara Liskov and her students.  It
+was the first implemented programming language that supported data
+abstraction directly: a programmer could define a new type as a set of
+objects together with the operations on them, and the compiler made sure
+that no other part of the program could reach inside.  Around this idea CLU
+gathered a number of others that were new at the time: iterators that
+produce the elements of a collection one at a time, an exception mechanism
+in which every procedure declares the exceptions it can signal, and types
+with parameters whose requirements are checked by the compiler.  Today these
+ideas are part of most programming languages in one form or another.  In CLU
+they can still be seen in a simple and consistent form, in a language that
+is small enough to be learned completely.
+
+This book teaches CLU to programmers.  It is written for readers who know
+another language well, Java or C\# for example, and who want to learn CLU
+itself: to read CLU programs, to write them, and to understand why the
+language is the way it is.  It does not teach programming.  Where CLU does
+something differently from the languages that a reader is likely to know,
+the book says so, and boxes headed ``Other languages'' compare CLU with Java,
+C\#, C++, Python, Go, Rust, Haskell or ML, wherever such a comparison helps
+to understand CLU.
+
+\section*{What the book covers}
+
+The book describes the whole language and the whole library.  Everything
+needed to write CLU programs is in it, so that the reader need not look
+anything up elsewhere: the syntax, the meaning of every construct, every
+built-in type with every one of its operations, input and output, and the
+way programs of several files are put together.  Chapters~\ref{ch-intro}
+to~\ref{ch-case-study} explain the language in order, with many complete
+programs; the appendices are for reference: the complete syntax
+(Appendix~\ref{app-syntax}), the library (Appendix~\ref{app-library}), the
+differences between the implementations (Appendix~\ref{app-implementations}),
+the tools (Appendix~\ref{app-tools}) and a glossary
+(Appendix~\ref{app-glossary}).
+
+The definition of CLU is the \emph{CLU Reference Manual} by Barbara Liskov,
+Russell Atkinson, Toby Bloom, Eliot Moss, Craig Schaffert, Robert Scheifler
+and Alan Snyder.  Its final version appeared in October 1979 as a technical
+report of the MIT Laboratory for Computer Science, and in 1981 as volume 114
+of Springer's Lecture Notes in Computer Science.  This book follows the
+Reference Manual.  It calls it ``the Reference Manual'', and where it uses a
+term of its own for something that the Reference Manual names differently,
+it gives the Reference Manual's term too.
+
+\section*{The two implementations}
+
+Every program in this book was run with two implementations of CLU, and both
+produced the output that the book shows.
+
+\begin{itemize}
+\item \textbf{clu-jvm} is an implementation for the Java virtual machine.
+  It checks a program, translates it into Java bytecode and runs it.  It can
+  also compile libraries ahead of time, and it comes with an extension for
+  the editor Visual Studio Code.  It needs Java~25 or later.
+\item \textbf{PCLU}, Portable CLU, is the implementation that was developed
+  at MIT as the successor of the original compilers.  It translates CLU into
+  C, which a C compiler then compiles.  The examples were checked with a
+  version of PCLU in which a number of errors have been corrected, most of
+  them in integer arithmetic; Appendix~\ref{app-implementations} describes
+  them.
+\end{itemize}
+
+Where the two implementations behave differently, or where both differ from
+the Reference Manual, an implementation note in the text says so.
+Appendix~\ref{app-implementations} collects these notes.
+
+\section*{Conventions}
+
+Programs and parts of programs are set in a typewriter font.  In the
+listings of programs, reserved words are \textbf{bold} and blue, the names
+of built-in types are teal, comments are italic and strings are brown, as
+in this procedure:
+
+\begin{lstlisting}[language=CLU]
+% greet returns a greeting for the given name.
+greet = proc (name: string) returns (string)
+    return ("Hello, " || name || "!")
+end greet
+\end{lstlisting}
+
+The output of a program follows its listing, set in gray with a line on its
+left:
+
+\begin{lstlisting}[style=output]
+Hello, world!
+\end{lstlisting}
+
+Each example in the book is a complete program, and the output shown is the
+output it produced; where the text shows only part of a program, the rest is
+not needed to understand it, but it was there when the program was run.
+Some examples show an error on purpose; then the output is the message of
+the compiler, or the message with which the program stopped.
+
+Two kinds of boxes interrupt the text.  A \emph{pitfall} describes a mistake
+that is easy to make:
+
+\begin{pitfall}
+  In CLU, \code|=| compares and \code|:=| assigns.
+\end{pitfall}
+
+\noindent and a box headed \emph{Other languages} compares CLU with other
+programming languages:
+
+\begin{comparison}
+  Pascal and the Algol family use \code|:=| for assignment as CLU does; C
+  and its descendants use \texttt{=} and write a comparison as \texttt{==}.
+\end{comparison}
+
+\noindent Implementation notes are set in a smaller font:
+
+\begin{implnote}
+  Notes like this one describe where clu-jvm and PCLU differ from each other
+  or from the Reference Manual.
+\end{implnote}
+
+The book has no exercises.  Its examples are meant to be run, changed and
+extended; Chapter~\ref{ch-intro} shows how to run them.
+
+\section*{How to read the book}
+
+Chapter~\ref{ch-intro} is a tour: it shows a few small programs and how to
+run them.  Chapters~\ref{ch-basics} to~\ref{ch-iterators} describe the core
+of the language: the basic types, objects and variables, statements,
+procedures, exceptions and iterators.  Chapters~\ref{ch-strings}
+to~\ref{ch-records} describe the built-in types for text and collections.
+Chapters~\ref{ch-clusters} to~\ref{ch-any} are about defining new types,
+which is what CLU was designed for.  Chapter~\ref{ch-io} covers input and
+output, Chapter~\ref{ch-units} programs that consist of several files, and
+Chapter~\ref{ch-case-study} puts everything together in a larger program.
+The chapters are meant to be read in order; a reader in a hurry can read
+Chapter~\ref{ch-intro} and then skip to any chapter, since the text refers
+back to earlier sections where it needs them.
+
+\section*{License}
+
+This book is dedicated to the public domain under the Creative Commons CC0
+1.0 Universal Public Domain Dedication.  Anyone may copy, change and
+distribute it, also commercially, without asking for permission.

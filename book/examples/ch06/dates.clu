@@ -1,0 +1,71 @@
+% Checking dates of the form YYYY-MM-DD.  Each kind of error is an
+% exception with the information a caller needs to report it.
+
+date_parts = struct[year, month, day: int]
+
+leap_year = proc (year: int) returns (bool)
+    return (year // 4 = 0 cand (year // 100 ~= 0 cor year // 400 = 0))
+end leap_year
+
+days_in_month = proc (year, month: int) returns (int)
+    lengths = sequence[int]$[31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if month = 2 cand leap_year(year) then return (29) end
+    return (lengths[month])
+end days_in_month
+
+% number returns the value of the digits of s from index i on, n of them.
+% It signals not_digits if one of them is not a digit.
+number = proc (s: string, i, n: int) returns (int) signals (not_digits)
+    value: int := 0
+    for c: char in string$chars(string$substr(s, i, n)) do
+        if c < '0' cor c > '9' then signal not_digits end
+        value := 10 * value + (char$c2i(c) - char$c2i('0'))
+    end
+    return (value)
+end number
+
+% parse_date returns the parts of the date s.
+parse_date = proc (s: string) returns (date_parts)
+               signals (bad_format(string), bad_month(int), bad_day(int, int))
+    if string$size(s) ~= 10 cor s[5] ~= '-' cor s[8] ~= '-' then
+        signal bad_format("expected YYYY-MM-DD")
+    end
+    year, month, day: int
+    begin
+        year := number(s, 1, 4)
+        month := number(s, 6, 2)
+        day := number(s, 9, 2)
+    end
+        except when not_digits: signal bad_format("not a number") end
+    if month < 1 cor month > 12 then signal bad_month(month) end
+    if day < 1 cor day > days_in_month(year, month) then
+        signal bad_day(day, days_in_month(year, month))
+    end
+    return (date_parts${year: year, month: month, day: day})
+end parse_date
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    inputs: array[string] := array[string]$["1979-10-31", "2023-02-29",
+                                              "2024-02-29", "2024-13-01",
+                                              "2024-1-1", "20x4-01-01",
+                                              "2024-04-31"]
+    for s: string in array[string]$elements(inputs) do
+        stream$puts(po, s || ": ")
+        d: date_parts := parse_date(s)
+            except when bad_format (why: string):
+                       stream$putl(po, "bad format, " || why)
+                       continue
+                   when bad_month (m: int):
+                       stream$putl(po, "there is no month " || int$unparse(m))
+                       continue
+                   when bad_day (day, max: int):
+                       stream$putl(po, "day " || int$unparse(day)
+                                         || " does not exist, the month has "
+                                         || int$unparse(max) || " days")
+                       continue
+            end
+        stream$putl(po, "day " || int$unparse(d.day) || " of month "
+                          || int$unparse(d.month) || " of " || int$unparse(d.year))
+    end
+end start_up

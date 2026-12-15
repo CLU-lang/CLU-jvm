@@ -1,0 +1,5 @@
+big + 1.0 = big: true
+big + 2.0 = big: false
+ten times 0.1 is 1.000000e+00
+ten times 0.1 = 1.0: false
+close to 1.0: true

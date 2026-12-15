@@ -1,0 +1,6 @@
+c2i('A') = 65
+i2c(66) = B
+'a' < 'b': true, 'Z' < 'a': true
+abcdefghijklmnopqrstuvwxyz
+'\"A|
+codes of newline and tab: 10 9

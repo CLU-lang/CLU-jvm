@@ -1,0 +1,58 @@
+% Prints the calendar of a month, with the weeks starting on Monday.
+
+% leap_year returns true if year is a leap year of the Gregorian calendar.
+leap_year = proc (year: int) returns (bool)
+    return (year // 4 = 0 cand (year // 100 ~= 0 cor year // 400 = 0))
+end leap_year
+
+% days_in_month returns the number of days of the month (1 to 12).
+days_in_month = proc (year, month: int) returns (int)
+    if month = 2 then
+        if leap_year(year) then return (29) else return (28) end
+    elseif month = 4 cor month = 6 cor month = 9 cor month = 11 then
+        return (30)
+    else
+        return (31)
+    end
+end days_in_month
+
+% weekday returns the day of the week of a date, 0 for Monday to 6 for
+% Sunday (Zeller's congruence).
+weekday = proc (year, month, day: int) returns (int)
+    if month < 3 then
+        month := month + 12
+        year := year - 1
+    end
+    k: int := year // 100
+    j: int := year / 100
+    h: int := (day + 13 * (month + 1) / 5 + k + k / 4 + j / 4 + 5 * j) // 7
+    % h is 0 for Saturday, 1 for Sunday, ...; turn it into 0 for Monday.
+    return ((h + 5) // 7)
+end weekday
+
+% print_month writes the calendar of the month.
+print_month = proc (po: stream, year, month: int)
+    names = "JanFebMarAprMayJunJulAugSepOctNovDec"
+    stream$putl(po, "      " || string$substr(names, 3 * month - 2, 3) || " "
+                      || int$unparse(year))
+    stream$putl(po, " Mo Tu We Th Fr Sa Su")
+    first: int := weekday(year, month, 1)
+    stream$putspace(po, 3 * first)
+    column: int := first
+    for day: int in int$from_to(1, days_in_month(year, month)) do
+        stream$putright(po, int$unparse(day), 3)
+        column := column + 1
+        if column = 7 then
+            stream$putl(po, "")
+            column := 0
+        end
+    end
+    if column ~= 0 then stream$putl(po, "") end
+end print_month
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    print_month(po, 1979, 10)
+    stream$putl(po, "")
+    print_month(po, 2024, 2)
+end start_up

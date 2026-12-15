@@ -1,0 +1,4 @@
+first handler: bad_format
+outer handler: bad_format again
+read 1
+the loop stopped at a bad number

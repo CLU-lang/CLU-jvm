@@ -1,0 +1,16 @@
+% Factorials until they no longer fit into an int.  The operation that
+% would produce a result outside the range of int signals overflow.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    f: int := 1
+    for n: int in int$from_to(1, 100) do
+        f := f * n
+            except when overflow:
+                        stream$putl(po, int$unparse(n)
+                                          || "! does not fit into an int")
+                        return
+            end
+        stream$putl(po, int$unparse(n) || "! = " || int$unparse(f))
+    end
+end start_up

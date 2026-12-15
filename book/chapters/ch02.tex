@@ -1,0 +1,622 @@
+\chapter{Lexical Structure and Basic Types}
+\label{ch-basics}
+
+This chapter describes how a CLU program is written down: its characters,
+names, reserved words and comments.  Then it describes the simple built-in
+types, \code|null|, \code|bool|, \code|int|, \code|real|, \code|char| and
+\code|string|, their literals and their most important operations, and the
+operators that abbreviate those operations.  Appendix~\ref{app-library}
+lists every operation of every type; Chapter~\ref{ch-strings} returns to
+characters and strings in detail.
+
+\section{Characters, tokens and separators}
+
+A CLU program is written in the printing characters of ASCII: letters,
+digits and the usual punctuation.  It consists of \term{tokens}: reserved
+words, identifiers, literals, operators and punctuation.  Between tokens
+there may be \term{separators}: blanks, tabs, newlines, form feeds, and
+comments.  A separator is needed only between two tokens that would
+otherwise run together, such as two identifiers or a reserved word and a
+number; elsewhere it is optional.  Line breaks have no meaning of their own:
+a statement can span several lines, and several statements can stand on
+one line.
+
+A \term{comment} begins with a percent sign \code|%| and ends at the end of
+the line.  It can stand on a line of its own or after code:
+
+\begin{lstlisting}[language=CLU]
+% count the words of a line
+words := words + 1     % one more word
+\end{lstlisting}
+
+There are no comments that span several lines.  A comment can contain any
+printing character, also a \code|%|.
+
+Statements need no separator.  The Reference Manual allows a semicolon after
+a statement, but discourages its use, and the programs in this book do not
+use semicolons.  The compiler can always tell where a statement ends,
+because every statement begins with a reserved word, a name or a
+parenthesis, and because the statements that contain other statements end
+with \code|end|.
+
+\section{Names}
+
+An \term{identifier} is a sequence of letters, digits and underscores that
+begins with a letter or an underscore.  Upper and lower case letters are not
+distinguished: \code|count|, \code|Count| and \code|COUNT| are the same
+identifier.  The same holds for the reserved words: \code|END|, \code|End|
+and \code|end| are all the same word.
+
+\example{ch02/names}
+
+The program declares \code|Total| and then uses it as \code|total| and
+\code|TOTAL|, and it writes \code|PROC|, \code|END| and \code|INT| in
+capitals.  Nobody writes CLU like this; the convention, which this book
+follows, is to write everything in lower case and to separate the words of
+a name with underscores, as in \code|start_up| and \code|from_to|.
+
+\begin{pitfall}
+  Since case does not matter, \code|list| and \code|List| cannot be a type
+  and a variable of the same procedure, as they often are in Java.  The
+  compiler reports the second declaration as a redeclaration of the first.
+\end{pitfall}
+
+The Reference Manual distinguishes two uses of identifiers.  Most
+identifiers name variables, procedures, types or constants; they obey the
+scope rules of Section~\ref{sec-objects-scopes}.  Others are used only
+together with something that gives them a meaning: the name of an operation
+after \code|$|, the name of a field of a record, the name of an exception.
+These are not subject to scope rules; a record can have a field \code|size|
+even though \code|size| is also a variable, and a procedure can signal an
+exception \code|empty| and have an operation \code|empty| nearby.
+
+\section{Reserved words}
+
+The following words are reserved; they cannot be used as names:
+
+\begin{center}
+\small
+\begin{tabular}{llllll}
+\code|any| & \code|cvt| & \code|force| & \code|oneof| & \code|returns| & \code|type| \\
+\code|array| & \code|do| & \code|has| & \code|others| & \code|sequence| & \code|up| \\
+\code|begin| & \code|down| & \code|if| & \code|own| & \code|signal| & \code|variant| \\
+\code|bool| & \code|else| & \code|in| & \code|proc| & \code|signals| & \code|when| \\
+\code|break| & \code|elseif| & \code|int| & \code|proctype| & \code|string| & \code|where| \\
+\code|cand| & \code|end| & \code|is| & \code|real| & \code|struct| & \code|while| \\
+\code|char| & \code|except| & \code|iter| & \code|record| & \code|tag| & \code|yield| \\
+\code|cluster| & \code|exit| & \code|itertype| & \code|rep| & \code|tagcase| & \code|yields| \\
+\code|continue| & \code|false| & \code|nil| & \code|resignal| & \code|then| &  \\
+\code|cor| & \code|for| & \code|null| & \code|return| & \code|true| &  \\
+\end{tabular}
+\end{center}
+
+The names of the built-in types (\code|int|, \code|string|, \code|array| and
+so on) are among them, so a program cannot define a type or a variable with
+such a name.  The other built-in types and procedures of the library, such
+as \code|stream| and \code|f_form|, are ordinary names.
+
+\begin{pitfall}
+  Several of the reserved words are popular names in other languages:
+  \code|type|, \code|tag|, \code|string|, \code|exit|, \code|in|, \code|is|,
+  \code|up|, \code|down|, \code|has|, \code|own|, \code|rep|, \code|any|.  A
+  variable named \code|type| or a field named \code|tag| is a syntax error,
+  and the message of the compiler does not always make the reason obvious.
+\end{pitfall}
+
+\section{Types and operations}
+
+A \term{type} in CLU is a set of objects together with the operations that
+create and use them.  Every operation belongs to a type and is named by
+writing the type, a dollar sign and the name of the operation:
+
+\begin{lstlisting}[language=CLU]
+int$add(2, 3)            % 5
+string$size("abc")       % 3
+int$unparse(42)          % "42"
+\end{lstlisting}
+
+This is the only way to invoke an operation; the abbreviations
+described in Section~\ref{sec-basics-operators} stand for invocations of
+this form.  Different types can have operations of the same name:
+\code|int$equal|, \code|string$equal| and \code|real$equal| are three
+different operations.  The type in front of the dollar sign says which one
+is meant, so there is never a need to guess.
+
+Some types are not single types but \term{type generators}: they take
+parameters and produce a type for each set of parameters.  \code|array| is
+a type generator, and \code|array[int]| and \code|array[string]| are two of
+the types it generates.  Chapters~\ref{ch-strings} to~\ref{ch-records}
+describe the built-in type generators.  This chapter is about the simple
+types.
+
+\section{The type null}
+
+The type \code|null| has a single object, written \code|nil|.  It is used
+where a type is needed but no information is: in a \code|oneof| type
+(Chapter~\ref{ch-records}), a tag whose value does not matter has the type
+\code|null|.  \code|nil| is not a value of every type, as \texttt{null} is
+in Java; it belongs to the type \code|null| only.
+
+\section{The type bool}
+
+The type \code|bool| has the two objects \code|true| and \code|false|.  Its
+operations are:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Operation & Operator & Meaning \\
+\midrule
+\code|bool$and(a, b)| & \code|a & b| & true if both are true \\
+\code|bool$or(a, b)| & \code!a | b! & true if at least one is true \\
+\code|bool$not(a)| & \code|~a| & true if \code|a| is false \\
+\code|bool$equal(a, b)| & \code|a = b| & true if both are the same \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent There is also \code|a ~= b| for ``not equal''; it stands for
+\code|~(a = b)|.  Like every invocation, \code|&| and \code!|! evaluate
+both operands before the operation is invoked.  The \term{conditional
+operators} \code|cand| and \code|cor| evaluate their right operand only if
+the result is not yet known: \code|a cand b| is false without evaluating
+\code|b| if \code|a| is false, and \code|a cor b| is true without evaluating
+\code|b| if \code|a| is true.  They are not operations of \code|bool| but
+expressions of their own.
+
+\example{ch02/bools}
+
+The procedure \code|check| writes its name, so the output shows which
+operands were evaluated.  The loop at the end is the typical use of
+\code|cand|: the remainder \code|12 // n| would signal an exception for
+\code|n| equal to 0, and \code|cand| prevents its evaluation.
+
+\begin{comparison}
+  CLU's \code|&| and \code!|! correspond to \texttt{\&} and \texttt{|} on
+  booleans in Java and C\#, which also evaluate both operands; \code|cand|
+  and \code|cor| correspond to \texttt{\&\&} and \texttt{||}.  In C and
+  C++, \texttt{\&} and \texttt{|} are operators on the bits of integers,
+  which CLU does not have; bit operations on integers are procedures of the
+  library (Appendix~\ref{app-library}).  Note that in CLU \code!||! is
+  something else entirely: the concatenation of strings.
+\end{comparison}
+
+There is no operation that turns a \code|bool| into a string; programs in
+this book use a small procedure \code|bool_text| for that.
+
+\section{The type int}
+\label{sec-basics-int}
+
+The type \code|int| models the mathematical integers within a range that the
+implementation determines.  The Reference Manual only requires that the
+range contain negative and positive numbers, and that every operation whose
+result would lie outside it signal the exception \code|overflow|.  In this
+book, as in PCLU and by default in clu-jvm, an \code|int| has 32 bits: the
+range is $-2^{31}$ to $2^{31}-1$, that is, $-2147483648$ to $2147483647$.
+
+\subsection*{Literals}
+
+An integer literal is a sequence of decimal digits: \code|0|, \code|42|,
+\code|2147483647|.  A literal has no sign; \code|-5| is the operator
+\code|-| applied to the literal \code|5|.  There are no literals in other
+bases and no separators between digits.  A literal that is too large for an
+\code|int| is an error.
+
+\subsection*{Arithmetic}
+
+The arithmetic operations of \code|int| are:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Operation & Operator & Signals \\
+\midrule
+\code|add(a, b)| & \code|a + b| & \code|overflow| \\
+\code|sub(a, b)| & \code|a - b| & \code|overflow| \\
+\code|mul(a, b)| & \code|a * b| & \code|overflow| \\
+\code|div(a, b)| & \code|a / b| & \code|zero_divide|, \code|overflow| \\
+\code|mod(a, b)| & \code|a // b| & \code|zero_divide|, \code|overflow| \\
+\code|power(a, b)| & \code|a ** b| & \code|negative_exponent|, \code|overflow| \\
+\code|minus(a)| & \code|-a| & \code|overflow| \\
+\code|abs(a)| & & \code|overflow| \\
+\code|min(a, b)|, \code|max(a, b)| & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\code|/| is the integer quotient and \code|//| the remainder.  The
+Reference Manual defines them so that the remainder is never negative: for
+$q$ = \code|a / b| and $r$ = \code|a // b|,
+\[ a = b \cdot q + r \quad\text{and}\quad 0 \le r < |b|. \]
+For positive operands this is the usual division.  For negative ones it
+differs from what most languages do:
+
+\example{ch02/intops}
+
+$-17/5$ is $-4$, not $-3$, because $-17 = 5 \cdot (-4) + 3$ with the
+remainder 3 between 0 and 4.  The quotient is rounded toward minus infinity
+when the divisor is positive and toward plus infinity when it is negative;
+the remainder always lies between 0 and $|b|-1$.  This is known as
+\term{Euclidean division}.  \code|a ** b| is the power $a^b$; $0^0$ is 1,
+and a negative exponent signals \code|negative_exponent|.  Division by zero
+signals \code|zero_divide|.
+
+\begin{comparison}
+  Java, C\#, C, C++, Go and Rust round the quotient toward zero, and the
+  remainder takes the sign of the dividend: in Java, \texttt{-17 / 5} is
+  $-3$ and \texttt{-17 \% 5} is $-2$.  Python rounds toward minus infinity,
+  and its remainder takes the sign of the divisor: \texttt{-17 // 5} is
+  $-4$ and \texttt{-17 \% 5} is 3, as in CLU; but \texttt{17 // -5} is $-4$
+  and \texttt{17 \% -5} is $-2$, where CLU gives $-3$ and 2.  CLU's
+  remainder is what mathematicians call the residue modulo $|b|$; it is the
+  right tool for questions like ``which day of the week'' or ``which bucket
+  of a hash table'', where a negative remainder is a nuisance.
+\end{comparison}
+
+\begin{pitfall}
+  \code|//| is the remainder, not a division.  Python programmers in
+  particular read \code|a // b| as integer division, which in CLU is
+  \code|a / b|.  And \code|/| on two integers is an integer division even
+  where a real result is expected: \code|7 / 2| is 3.
+\end{pitfall}
+
+\subsection*{Overflow}
+
+An operation whose result lies outside the range of \code|int| does not
+return a wrong result, as in Java or C; it signals \code|overflow|.  A
+program that does not handle the exception stops with an error.  The
+following program computes factorials and handles the exception to stop
+when they no longer fit:
+
+\example{ch02/factorial}
+
+$12! = 479001600$ fits into 32 bits, $13! = 6227020800$ does not.  The
+\code|except| clause belongs to the assignment \code|f := f * n|; when the
+multiplication signals \code|overflow|, the program writes a line and
+returns from \code|start_up|, which ends the program.
+
+\begin{implnote}
+  clu-jvm can also run programs with 64-bit integers: \texttt{clu
+  --int-bits=64}.  PCLU has builds for 64-bit machines in which \code|int| has
+  64 bits.  With 64 bits the same program goes on to $20! =
+  2432902008176640000$:
+
+\lstinputlisting[style=output,linerange={19-21}]{examples/ch02/factorial64.out}
+
+  The Reference Manual leaves the range open, so both widths are correct
+  CLU.  This book uses 32 bits unless it says otherwise.
+\end{implnote}
+
+\subsection*{Comparisons and other operations}
+
+Integers are compared with \code|<|, \code|<=|, \code|=|, \code|>=|,
+\code|>| and their negations \code|~<|, \code|~<=|, \code|~=|, \code|~>=|,
+\code|~>|; these stand for the operations \code|lt|, \code|le|,
+\code|equal|, \code|ge| and \code|gt| (Section~\ref{sec-basics-operators}).
+\code|int$from_to(a, b)| is an iterator that yields $a, a+1, \ldots, b$, and
+\code|int$from_to_by(a, b, s)| yields $a, a+s, a+2s, \ldots$ as long as the
+value does not pass $b$; with a negative step it counts down.
+Chapter~\ref{ch-iterators} describes them in detail.
+
+\subsection*{Converting between integers and strings}
+
+\code|int$unparse(n)| returns the decimal representation of \code|n|, with a
+minus sign if it is negative.  \code|int$parse(s)| is the inverse: it
+returns the integer that the string \code|s| denotes.  The string must be an
+integer literal, optionally preceded by a sign; otherwise \code|parse|
+signals \code|bad_format|, and if the number is too large, \code|overflow|.
+
+\example{ch02/parse}
+
+The procedure \code|try_parse| handles both exceptions with an
+\code|except| clause that has an arm for each.  Leading zeros and a
+\code|+| sign are accepted; blanks and any other characters are not.  The
+escape \code|\"| puts a double quote into a string literal
+(Section~\ref{sec-basics-char}).
+
+\section{The type real}
+
+The type \code|real| models the real numbers by floating-point numbers.  A
+real literal is written with a decimal point, an exponent, or both:
+
+\begin{lstlisting}[language=CLU]
+3.14    3.14e0    314e-2    .0314E+2    3.    .14    1.5e3
+\end{lstlisting}
+
+\noindent The mantissa has digits before the point, after it, or both; the
+exponent is an \code|e| or \code|E|, an optional sign and digits.  A literal
+without a point needs an exponent, since \code|314| is an \code|int|.
+
+The arithmetic operations are those of \code|int| except \code|mod|:
+\code|+|, \code|-|, \code|*|, \code|/| (a real division),
+\code|**| (a real power) and prefix \code|-|, as well as \code|abs|,
+\code|min|, \code|max| and the comparisons.  An \code|int| and a
+\code|real| cannot be mixed in one operation; the conversions are
+operations of \code|real|:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Operation & Result \\
+\midrule
+\code|real$i2r(n)| & the real number equal to the integer \code|n| \\
+\code|real$r2i(x)| & an integer near \code|x| (see the note below) \\
+\code|real$trunc(x)| & \code|x| without its fraction, toward zero \\
+\code|real$unparse(x)| & a string representing \code|x| \\
+\code|real$parse(s)| & the real number that the string \code|s| denotes \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\example{ch02/reals}
+
+\code|real$unparse| writes a real in exponent notation with seven
+significant digits, as C's \texttt{printf} does with \texttt{\%e}.  For
+output with a fixed number of decimals, the library has \code|f_form|:
+\code|f_form(x, i, f)| writes \code|x| with \code|i| digits before the
+point and \code|f| after it.  \code|e_form| and \code|g_form| are its
+relatives for exponent notation and for the shorter of both;
+Chapter~\ref{ch-io} describes them.  The library also has the usual
+mathematical functions \code|sqrt|, \code|exp|, \code|log|, \code|sin|,
+\code|cos| and \code|tan| for reals.
+
+\begin{implnote}
+  The Reference Manual specifies that \code|r2i| rounds to the nearest
+  integer, and that \code|unparse| produces the shortest literal that
+  denotes the number, without exponent for integral values.  Both
+  implementations do as PCLU has always done instead: \code|r2i| truncates
+  toward zero like \code|trunc| (\code|r2i(3.75)| is 3, not 4), and
+  \code|unparse| always writes the \texttt{\%e} form.  To round a real
+  \code|x| to the nearest integer, use \code|real$trunc(x + 0.5)| for
+  positive \code|x|.
+\end{implnote}
+
+\subsection*{Precision}
+
+The Reference Manual requires at least seven significant decimal digits.
+Both implementations represent a \code|real| as a 32-bit IEEE floating-point
+number, which has about seven.  That is less than Java's \texttt{double}:
+
+\example{ch02/precision}
+
+$2^{24} + 1$ cannot be represented, so the sum is $2^{24}$ again.  And as
+in every language with binary floating-point numbers, 0.1 has no exact
+representation, so ten additions of 0.1 do not yield exactly 1.0, although
+the sum is printed as \code|1.000000e+00|.
+
+\begin{pitfall}
+  Do not compare reals that result from computations with \code|=|; compare
+  the difference with a small tolerance instead, as the program does.  With
+  only seven digits, rounding errors show up much sooner than with the
+  64-bit \texttt{double} of Java and C\#.
+\end{pitfall}
+
+\begin{implnote}
+  The Reference Manual specifies that real operations signal
+  \code|overflow| and \code|underflow| when a result is too large or too
+  small.  The implementations follow PCLU here, too: only division checks
+  for a zero divisor; other operations return an infinity or a NaN (``not a
+  number'') as the hardware produces them.  Appendix~\ref{app-implementations}
+  has the details.
+\end{implnote}
+
+\section{The type char}
+\label{sec-basics-char}
+
+The type \code|char| is the type of characters.  The Reference Manual
+requires between 128 and 512 characters, the first 128 being those of ASCII
+in their usual order; both implementations have 256, numbered 0 to 255.
+Characters are ordered by their numbers.  A character literal is a
+character in single quotes, \code|'a'|, or an \term{escape sequence} in
+single quotes:
+
+\begin{center}
+\begin{tabular}{ll@{\qquad}ll}
+\toprule
+Escape & Character & Escape & Character \\
+\midrule
+\code|\'| & single quote & \code|\t| & horizontal tab \\
+\code|\"| & double quote & \code|\p| & form feed (new page) \\
+\code|\\| & backslash & \code|\b| & backspace \\
+\code|\n| & newline & \code|\r| & carriage return \\
+\code|\v| & vertical tab & \code|\|$ddd$ & the character with octal code $ddd$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The letters of the escapes may also be written in upper case
+(\code|'\N'|), and an octal escape always has exactly three digits:
+\code|'\101'| is \code|'A'|.  The operations of \code|char| are the
+comparisons and two conversions: \code|char$c2i(c)| returns the number of
+\code|c|, and \code|char$i2c(n)| the character with the number \code|n|; it
+signals \code|illegal_char| if there is none.
+
+\example{ch02/chars}
+
+\code|string$c2s(c)| turns a character into a string of length 1, and
+\code|string$append(s, c)| returns the string \code|s| followed by \code|c|.
+
+\section{The type string}
+
+A \code|string| is a sequence of characters.  Strings are immutable: no
+operation changes a string; operations like concatenation return a new
+string.  A string literal is written in double quotes and can contain the
+same escape sequences as a character literal:
+
+\begin{lstlisting}[language=CLU]
+"Hello"    ""    "a \"quoted\" word"    "two\nlines"    "tab\there"
+\end{lstlisting}
+
+\noindent A string literal must end on the line on which it begins; a
+newline in a string is written \code|\n|.  The characters of a string are
+numbered from 1.  The most important operations are:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Operation & Result \\
+\midrule
+\code|string$size(s)| & the number of characters of \code|s| \\
+\code|s[i]|, \code|string$fetch(s, i)| & the \code|i|-th character;
+  signals \code|bounds| \\
+\code!s || t!, \code|string$concat(s, t)| & \code|s| followed by \code|t| \\
+\code|string$append(s, c)| & \code|s| followed by the character \code|c| \\
+\code|string$c2s(c)| & the string consisting of the character \code|c| \\
+\code|string$substr(s, i, n)| & the \code|n| characters of \code|s| from
+  index \code|i| \\
+\code|string$rest(s, i)| & the characters of \code|s| from index \code|i| \\
+\code|string$indexs(t, s)| & the first index of \code|t| in \code|s|, or 0 \\
+\code|string$indexc(c, s)| & the first index of \code|c| in \code|s|, or 0 \\
+\code|string$empty(s)| & true if \code|s| has no characters \\
+\code|string$chars(s)| & an iterator over the characters of \code|s| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\example{ch02/strings}
+
+Strings are compared with \code|<|, \code|<=| and so on in lexicographic
+order, character by character by their numbers.  Since the upper case
+letters come before the lower case letters in ASCII, \code|"Zebra"| is less
+than \code|"apple"|.  Chapter~\ref{ch-strings} describes all operations of
+strings, also the conversions to arrays and sequences of characters.
+
+\begin{pitfall}
+  Strings are indexed from 1, and \code|indexs| and \code|indexc| return 0
+  when they find nothing; a result of 0 is therefore never a valid index.
+  Note the order of the arguments of \code|indexs|: the string to find comes
+  first, the string to search second.
+\end{pitfall}
+
+\section{Operators}
+\label{sec-basics-operators}
+
+CLU has no operators of its own: an infix or prefix operator is an
+abbreviation for the invocation of an operation, and the compiler replaces
+it by that invocation before it checks the program.  The type whose
+operation is invoked is the type of the first operand.  The complete list
+is:
+
+\begin{center}
+\begin{tabular}{ll@{\qquad}ll}
+\toprule
+Expression & Abbreviates & Expression & Abbreviates \\
+\midrule
+\code|a ** b| & \code|T$power(a, b)| & \code|a < b| & \code|T$lt(a, b)| \\
+\code|a // b| & \code|T$mod(a, b)| & \code|a <= b| & \code|T$le(a, b)| \\
+\code|a / b| & \code|T$div(a, b)| & \code|a = b| & \code|T$equal(a, b)| \\
+\code|a * b| & \code|T$mul(a, b)| & \code|a >= b| & \code|T$ge(a, b)| \\
+\code!a || b! & \code|T$concat(a, b)| & \code|a > b| & \code|T$gt(a, b)| \\
+\code|a + b| & \code|T$add(a, b)| & \code|a ~< b| & \code|~(a < b)| \\
+\code|a - b| & \code|T$sub(a, b)| & \code|a ~<= b| & \code|~(a <= b)| \\
+\code|a & b| & \code|T$and(a, b)| & \code|a ~= b| & \code|~(a = b)| \\
+\code!a | b! & \code|T$or(a, b)| & \code|a ~>= b| & \code|~(a >= b)| \\
+\code|-a| & \code|T$minus(a)| & \code|a ~> b| & \code|~(a > b)| \\
+\code|~a| & \code|T$not(a)| & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent where \code|T| is the type of \code|a|.  An operator can be used
+with any type that has an operation of the right name; if it has none, the
+compiler reports an error.  \code|"ab" + "c"| is an error, since
+\code|string| has no operation \code|add|.  A type defined by the
+programmer gets the operators in the same way, by naming its operations
+\code|add|, \code|equal|, \code|lt| and so on (Chapter~\ref{ch-clusters}).
+Two more forms are abbreviations as well: \code|s[i]| stands for
+\code|T$fetch(s, i)|, and Chapter~\ref{ch-records} shows how \code|r.f|
+stands for \code|T$get_f(r)|.
+
+\example{ch02/operators}
+
+\begin{comparison}
+  Defining operators by naming operations is what Python does with its
+  special methods (\texttt{\_\_add\_\_}, \texttt{\_\_eq\_\_},
+  \texttt{\_\_lt\_\_}) and Rust with its operator traits
+  (\texttt{Add}, \texttt{PartialEq}, \texttt{PartialOrd}).  In C++ and C\#
+  operators are declared with the keyword \texttt{operator}.  Unlike all of
+  these, CLU looks only at the type of the first operand, and the meaning of
+  the operators is fixed: \code|a ~= b| is always \code|~(a = b)|, and
+  \code|a > b| is \code|T$gt(a, b)|, never \code|T$lt(b, a)|.  Java has no
+  user-defined operators at all, and compares objects with \texttt{==} by
+  identity, which is a frequent source of errors with strings; in CLU,
+  \code|=| on strings compares their characters.
+\end{comparison}
+
+\begin{pitfall}
+  The operators that other languages write differently: \code|:=| is
+  assignment and \code|=| comparison; ``not equal'' is \code|~=|, not
+  \texttt{!=}; ``not'' is \code|~|, not \texttt{!}; the remainder is
+  \code|//|, not \texttt{\%}, which starts a comment in CLU.  A line like
+  \code|r := a % b| is the assignment \code|r := a| followed by a comment.
+\end{pitfall}
+
+\section{Precedence}
+
+When an expression has several operators, precedence determines how it is
+grouped.  The prefix operators \code|-| and \code|~| bind tightest; then
+come the infix operators in this order, from high to low:
+
+\begin{center}
+\begin{tabular}{cl}
+\toprule
+Precedence & Operators \\
+\midrule
+5 & \code|**| \\
+4 & \code|*|\quad\code|/|\quad\code|//| \\
+3 & \code|+|\quad\code|-|\quad\code!||! \\
+2 & \code|<|\quad\code|<=|\quad\code|=|\quad\code|>=|\quad\code|>|\quad
+    \code|~<|\quad\code|~<=|\quad\code|~=|\quad\code|~>=|\quad\code|~>| \\
+1 & \code|&|\quad\code|cand| \\
+0 & \code!|!\quad\code|cor| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Operators of the same precedence are grouped from left to right,
+except \code|**|, which is grouped from right to left.  Parentheses group
+explicitly.
+
+\example{ch02/precedence}
+
+\code|10 - 4 - 3| is \code|(10 - 4) - 3|, and \code|2 ** 3 ** 2| is
+\code|2 ** (3 ** 2)| $= 2^9$.  Since \code|&| binds tighter than \code!|!,
+\code!x > 0 & x < 10 | x = 100! means \code!(x > 0 & x < 10) | x = 100!.
+Comparisons cannot be chained: \code|a < b < c| compares the \code|bool|
+result of \code|a < b| with \code|c|, which is a type error unless
+\code|c| is a \code|bool|.
+
+\begin{pitfall}
+  The prefix minus binds tighter than every infix operator, also
+  \code|**|: \code|-2 ** 2| is $(-2)^2 = 4$, not $-4$ as in mathematics
+  and in Python.  Write \code|-(2 ** 2)| if the negation of the power is
+  meant.
+\end{pitfall}
+
+\section{No implicit conversions}
+
+CLU never converts an object from one type to another unless the program
+says so.  An operation accepts exactly the types its heading names, and an
+operator is just an operation, so \code|r + n| with a real \code|r| and an
+integer \code|n| is an error:
+
+\example{ch02/mixed}
+
+\code|r + n| stands for \code|real$add(r, n)|, and the second argument of
+\code|real$add| must be a \code|real|.  The conversion has to be written:
+
+\example{ch02/mixed_fixed}
+
+The same holds for strings: an integer must be turned into a string with
+\code|int$unparse| before it can be concatenated with one.
+
+\begin{comparison}
+  Java and C\# convert an \texttt{int} to a \texttt{double} where needed,
+  and anything to a string in a concatenation with a string.  C and C++
+  convert between all arithmetic types, sometimes losing information
+  without a warning.  Go, Rust, Haskell and ML are as strict as CLU: every
+  conversion between numeric types is written out.  The designers of CLU
+  ruled out implicit conversions to make the type checking as effective as
+  possible, and found that the rules for them in languages like Algol~68
+  made programs hard to read \cite{liskov-history}.
+\end{comparison}

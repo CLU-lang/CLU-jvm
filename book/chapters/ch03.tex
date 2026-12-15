@@ -1,0 +1,416 @@
+\chapter{Objects and Variables}
+\label{ch-objects}
+
+Every CLU program manipulates objects through variables.  This chapter
+describes what objects and variables are, how variables are declared and
+assigned, how objects are passed to procedures, and what it means for two
+objects to be equal.  It also describes the scope of names and the equates
+that give names to constants.  The model is simple and uniform, and it is
+the same for the built-in types and for the types a program defines; most
+of what follows in this book rests on it.
+
+\section{Objects}
+
+The data of a CLU program are \term{objects}.  Every object has a type,
+which determines the operations that can create, examine and change it, and
+an object can be used only through these operations.  Objects are created by
+operations, such as \code|array[int]$new()|, or by literals and
+constructors, such as \code|42|, \code|"abc"| and \code|array[int]$[1, 2]|.
+They live in a common area of memory, the heap, independently of the
+procedure that created them, for as long as the program can reach them.
+When no variable and no other reachable object refers to an object any
+more, the garbage collector reclaims its memory.  There is no operation to
+free an object explicitly.
+
+An object can refer to other objects: an array refers to its elements, and
+a record to its fields.  This is a logical relation, not a physical
+containment: two arrays can refer to the same element object, and an array
+can even refer to itself, directly or through other objects.  This is how
+CLU builds linked data structures, without a separate notion of pointers.
+
+Some objects can change.  A \term{mutable} object has a \term{state} that
+operations can change without changing the object's identity: after
+\code|array[int]$addh(a, 4)|, the array \code|a| is the same array as
+before, with one more element.  An \term{immutable} object never changes;
+its properties are fixed when it is created.  The built-in types are
+divided as follows:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Immutable & Mutable \\
+\midrule
+\code|null|, \code|bool|, \code|int|, \code|real|, \code|char|, \code|string| & \\
+\code|sequence[T]| & \code|array[T]| \\
+\code|struct[...]| & \code|record[...]| \\
+\code|oneof[...]| & \code|variant[...]| \\
+procedures and iterators & streams and other objects of the library \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The three type generators in the middle come in pairs: a
+\code|sequence| is an immutable \code|array|, a \code|struct| an immutable
+\code|record|, a \code|oneof| an immutable \code|variant|.  The operations
+of an immutable type that seem to change an object return a new object
+instead:
+
+\example{ch03/mutable}
+
+\code|array[int]$addh(a, 3)| adds an element to \code|a| and returns
+nothing; \code|sequence[int]$addh(s, 3)| returns a new sequence with one
+more element and leaves \code|s| as it was.  The equates \code|ai| and
+\code|si| at the beginning of \code|start_up| are names for the two types;
+Section~\ref{sec-objects-equates} describes them.
+
+An immutable object can refer to mutable ones: a sequence of arrays is
+immutable in the sense that it always refers to the same arrays, but the
+arrays themselves can change.
+
+\section{Variables}
+
+A \term{variable} is a name for an object.  It is not an object itself and
+it is not a container that holds an object: it \emph{denotes} an object, or
+\emph{refers} to one.  Two variables can denote the same object, and then a
+change of the object made through one variable is visible through the
+other.  A variable has a type, which is fixed when the variable is
+declared, and it can denote only objects of that type (with one exception,
+the type \code|any| of Chapter~\ref{ch-any}).
+
+Variables belong to the invocation of the procedure, iterator or operation
+that declares them, and they exist only as long as that invocation lasts.
+No other routine can see or change them.  This is a strong rule: a
+procedure can affect its caller only by changing the objects it shares with
+it, by returning results, or by signaling an exception.
+
+\section{Declarations}
+
+A variable is introduced by a \term{declaration}.  There are two forms: a
+declaration without initialization names the variables and their type,
+\begin{lstlisting}[language=CLU]
+count: int
+low, high: int
+\end{lstlisting}
+\noindent and a declaration with initialization also assigns them:
+\begin{lstlisting}[language=CLU]
+name: string := "CLU"
+q, r: int := divmod(17, 5)
+\end{lstlisting}
+\noindent The second form with several variables takes a single invocation
+that returns as many results as there are variables, here a procedure
+\code|divmod| that returns the quotient and the remainder.  A declaration
+with initialization is exactly equivalent to a declaration without one,
+followed by an assignment.  The following program uses all these forms:
+
+\example{ch03/declare}
+
+Declarations can stand anywhere a statement can stand, not only at the
+beginning of a body.  It is good practice to declare a variable where its
+first value is known, as the programs of this book do.
+
+\begin{pitfall}
+  A declaration of several variables cannot be initialized with a list of
+  expressions, only with one invocation that returns several results.
+  \code|lines, words: int := 0, 0| looks natural, but it is an error, as
+  the program below shows.  Write two declarations instead, or declare the
+  variables first and then assign them with a multiple assignment
+  (Section~\ref{sec-objects-assign}).
+\end{pitfall}
+
+\example{ch03/multidecl}
+
+\subsection*{Uninitialized variables}
+
+A variable declared without initialization denotes no object until it is
+assigned; it is \term{uninitialized}.  The Reference Manual specifies that
+using an uninitialized variable is an error that is detected, at compile
+time if possible and otherwise at run time, where it raises the exception
+\code|failure| with the message \code|"uninitialized variable"|.
+
+\begin{implnote}
+  Neither implementation checks this.  Liskov reports that the check was
+  never implemented in the original compiler either, only in its debugger
+  \cite{liskov-history}.  In both implementations an uninitialized variable
+  of type \code|int| reads as 0 and one of type \code|bool| as
+  \code|false|; with other types the program may crash.
+\end{implnote}
+
+\begin{pitfall}
+  Never use a variable before it has been assigned.  A program that does
+  so may seem to work, with an integer that happens to be 0, and fail in
+  another implementation or with another type.  Declaring each variable with
+  its first value avoids the problem.
+\end{pitfall}
+
+\section{Assignment}
+\label{sec-objects-assign}
+
+The assignment \code|x := e| evaluates the expression \code|e| and makes the
+variable \code|x| denote the resulting object.  The type of \code|e| must be
+the type of \code|x|; there are no conversions.  Assignment does not copy
+the object and does not change it.  It changes only which object the
+variable denotes.
+
+A \term{multiple assignment} assigns several variables at once:
+
+\begin{lstlisting}[language=CLU]
+low, high := high, low
+a, b, c := b, c, a
+q, r := divmod(n, 10)
+\end{lstlisting}
+
+\noindent In the first form, all expressions on the right are evaluated,
+from left to right, before any variable is assigned.  This is why
+\code|low, high := high, low| swaps the two variables without a temporary,
+and \code|a, b, c := b, c, a| rotates three.  A variable may appear only
+once on the left.  In the second form, the right side is a single
+invocation of a procedure that returns several results, and the results are
+assigned to the variables in order.
+
+\section{Sharing}
+\label{sec-objects-sharing}
+
+Since assignment does not copy, two variables can denote the same object.
+For an immutable object this cannot be observed, because nothing can change
+it.  For a mutable one it can:
+
+\example{ch03/sharing}
+
+After \code|b := a|, the variables \code|a| and \code|b| share one array,
+and adding an element through \code|b| or changing its first element is
+visible through \code|a|.  \code|array[int]$copy(a)| creates a new array
+with the same elements; changing the copy does not affect the original.
+With strings the question does not arise: \code|t := t || "def"| makes
+\code|t| denote a new string and leaves the string that \code|s| denotes
+untouched.
+
+\begin{comparison}
+  CLU's variables behave like the variables of Java and C\# that have a
+  class type, and like all variables of Python, Ruby, JavaScript and Lisp:
+  they refer to objects in a heap.  CLU applies this rule to every type,
+  integers included.  An implementation keeps small immutable objects such
+  as integers directly in the variable, but since they cannot change, no
+  program can tell the difference.  There is nothing like C\#'s
+  \texttt{struct}s or C++'s objects, which are copied by assignment, and
+  there are no pointers that can be manipulated, as in C and C++.  Rust
+  makes sharing of mutable objects explicit with borrowing and allows only
+  one mutable reference at a time; CLU allows any number of variables to
+  share a mutable object and leaves it to the program to use this
+  sensibly.
+\end{comparison}
+
+\section{Call by sharing}
+
+A procedure invocation passes its arguments by assignment: the formal
+arguments of the procedure are variables of the procedure, and the
+invocation assigns them the objects that result from evaluating the actual
+arguments.  The Reference Manual calls this \term{call by sharing}, because
+the caller and the procedure share the argument objects.  Results are
+returned in the same way.
+
+\example{ch03/callshare}
+
+\code|double_all| changes the array it receives, and since it shares the
+array with its caller, the caller sees the change.  \code|replace| assigns
+a new array to its formal argument \code|a|; this changes only its own
+variable, and the new array is lost when \code|replace| returns.
+\code|swap| exchanges its own two variables and nothing else: a procedure
+cannot change the caller's variables.
+
+\begin{comparison}
+  Call by sharing is neither call by value nor call by reference.  It is
+  not call by value, because the procedure can change the caller's objects;
+  it is not call by reference, because it cannot change the caller's
+  variables.  Java, C\# (for class types), Python, Ruby and JavaScript pass
+  objects in exactly this way; Java's documentation calls it ``passing
+  references by value''.  C\#'s \texttt{ref} parameters, C++'s references
+  and Pascal's \texttt{var} parameters, which let a procedure assign the
+  caller's variables, have no counterpart in CLU.  A CLU procedure that has
+  to produce several values returns several results instead.
+\end{comparison}
+
+\section{Equality, similarity and copying}
+\label{sec-objects-equal}
+
+What does it mean for two objects to be equal?  For an integer the answer is
+obvious; for an array it is not, since two arrays with the same elements can
+still be told apart by changing one of them.  The built-in types answer the
+question with three operations, which most types defined by programmers
+provide as well:
+
+\begin{description}
+\item[\texttt{equal}] (the operator \code|=|) is true if the two objects
+  cannot be told apart by any operation, now or later.  For mutable objects
+  this means that they are the same object.  For immutable objects it means
+  that they have the same value: two strings with the same characters are
+  equal, and two sequences are equal if their elements are equal.
+\item[\texttt{similar}] is true if the two objects have the same state now:
+  for arrays, if they have the same bounds and their elements are
+  pairwise similar.  For the simple immutable types, such as \code|int|
+  and \code|string|, \code|similar| and \code|equal| are the same; for
+  sequences and structs, \code|equal| compares the components with
+  \code|equal| and \code|similar| with \code|similar|.
+\item[\texttt{copy}] returns a new object with the same state, whose
+  components are themselves copies (made with \code|copy| of their type).
+  For the simple immutable types, \code|copy| returns the object itself,
+  since a copy could not be told apart from it.  Arrays and records also have
+  \code|copy1|, which copies only the outer object and shares the
+  components, and \code|similar1|, which compares the components with
+  \code|equal|.
+\end{description}
+
+\example{ch03/equality}
+
+\code|a| and \code|b| have the same elements but are different arrays, so
+\code|a = b| is false while \code|similar(a, b)| is true; \code|a| and
+\code|c| are the same array.  The sequences \code|s| and \code|t| are
+immutable and equal.  For the nested arrays, \code|copy| copies the inner
+arrays as well, so a change of \code|nested[1][1]| does not affect
+\code|deep|; \code|copy1| shares them, so the change shows through
+\code|shallow|.  The expression \code|nested[1][1]| selects the first
+element of the first element of \code|nested|.
+
+\begin{pitfall}
+  For arrays and records, \code|=| asks whether two variables denote the
+  same object, not whether two objects have the same contents.  To compare
+  contents, use \code|similar|.  This is the same trap as \texttt{==} on
+  objects in Java; the difference is that in CLU \code|=| on strings and
+  sequences compares contents, because they are immutable.
+\end{pitfall}
+
+\begin{comparison}
+  CLU's distinction between \code|equal| and \code|similar| corresponds to
+  the distinction between identity and value equality in other languages:
+  \texttt{==} and \texttt{equals} in Java, \texttt{is} and \texttt{==} in
+  Python, \texttt{eq} and \texttt{equal} in Lisp.  CLU makes the choice per
+  type instead of per comparison: \code|=| is identity for mutable types and
+  value equality for immutable ones, which are exactly the cases where each
+  is safe to use, for example as the key of a table.  An immutable value
+  that is equal now is equal forever, while two mutable objects with the
+  same contents may differ tomorrow.
+\end{comparison}
+
+\section{Scopes}
+\label{sec-objects-scopes}
+
+The \term{scope} of a variable is the part of the program in which its name
+denotes it.  It begins with the declaration and extends to the end of the
+smallest \term{scoping unit} that contains the declaration.  The scoping
+units follow the structure of the statements:
+
+\begin{itemize}
+\item a module, from \code|proc|, \code|iter| or \code|cluster| to the
+  matching \code|end|;
+\item the body of a \code|for| statement or a \code|while| statement, and a
+  \code|begin| \ldots{} \code|end| block;
+\item the \code|then| part and the \code|else| part of an \code|if|
+  statement (each \code|elseif| part as well);
+\item an arm of a \code|tagcase| statement and an arm of an \code|except|
+  clause, from \code|tag|, \code|when| or \code|others| to the end of the
+  arm.
+\end{itemize}
+
+\noindent The variables of a \code|for| statement belong to its body.  A
+variable can be used only after its declaration, and not outside its
+scope.  Blocks side by side are separate scopes, so they can declare the
+same name for different variables, even with different types:
+
+\example{ch03/scope}
+
+What CLU does not allow is to declare a name again inside its scope, not
+even in a nested block:
+
+\example{ch03/redeclare}
+
+The same rule applies to all names a module declares: its arguments,
+variables and equates.  Inside a procedure, a name therefore always denotes
+one thing, wherever it is used.
+
+\begin{comparison}
+  Most block-structured languages allow an inner declaration to hide an
+  outer one: C, C++, Go, Rust, Python (with functions) and Scheme all do.
+  Java and C\# forbid a local variable to hide another local variable, as
+  CLU does, but allow it to hide a field.  CLU goes further: within a
+  module, a name that denotes a procedure or type of the program cannot
+  also be used for a local variable.  A procedure that invokes a procedure
+  \code|count| cannot have a variable \code|count|.
+\end{comparison}
+
+\section{Equates}
+\label{sec-objects-equates}
+
+An \term{equate} gives a name to a constant: \code|max_items = 5|.  The
+constant can be a type, which makes the equate an abbreviation for a type
+name, such as \code|ai = array[int]|, or the value of a \term{constant
+expression}: a literal, another equated name, the name of a procedure, or
+an expression built from these with the operators and operations of the
+immutable built-in types, such as \code|width = max_items * cell_width|.
+The value is computed when the program is compiled.  An equated name cannot
+be assigned.
+
+Equates stand at the beginning of a scoping unit, before its first
+statement, or at the top level of a file, between the modules.  The equates
+of one group can be written in any order and can refer to each other, but
+not in a circle.  An equate at the top level is visible in every module of
+the file.
+
+\example{ch03/equates}
+
+\code|stream$putleft| writes a string left-aligned in a field of the given
+width.  Note that \code|width| uses \code|cell_width| before its equate:
+within a group of equates, order does not matter.
+
+\begin{pitfall}
+  An equate after the first statement of a body is a syntax error, and the
+  message is not always clear: since \code|x = 5| would be a comparison if
+  it were an expression, a compiler may report it as a misspelled
+  assignment.  clu-jvm says ``use of \code|=| instead of \code|:=| (an
+  equate must precede the statements of its body)''.  Move such equates to
+  the beginning of the body.
+\end{pitfall}
+
+\begin{comparison}
+  An equate for a value is like a \texttt{const} in C\#, C++, Go or Rust:
+  it is computed when compiling and cannot be changed.  An equate for a type
+  is like \texttt{typedef} in C, \texttt{using} in C++ and \texttt{type} in
+  Go, Rust and Haskell: it is another name for the same type, not a new
+  type.  \code|ai = array[int]| and \code|list = array[int]| make
+  \code|ai| and \code|list| the same type, and both are the same type as
+  \code|array[int]|.  A new type, different from all others, is defined
+  only by a cluster (Chapter~\ref{ch-clusters}).
+\end{comparison}
+
+\section{A larger example}
+
+The last program of this chapter shows what sharing means in practice.  Two
+teams start from the same list of players; a substitution in one team must
+not change the other.
+
+\example{ch03/teams}
+
+In the first part, \code|red| and \code|blue| are both assigned the array
+\code|starters|.  They share it, so the substitution in \code|red| changes
+the only list there is, as the output shows for all three variables.  In
+the second part, each team gets its own copy, and the substitution affects
+only \code|red|.  \code|roster$similar| confirms that \code|blue| still has
+the same players as \code|starters|, and \code|blue ~= starters| that it is
+a different array.
+
+The procedures show two styles of working with mutable objects.
+\code|substitute| changes the array it is given, which is efficient but
+requires the caller to know whether the array is shared.
+\code|with_captain| leaves its argument alone and returns a new array, which
+is safe whatever the caller shares.  \code|substitute| also shows a first
+procedure with an exception of its own: its heading declares
+\code|signals (not_found)|, and the statement \code|signal not_found| ends
+the procedure with this exception; the caller handles it with an
+\code|except| clause.  Chapter~\ref{ch-exceptions} explains exceptions in
+full.
+
+\begin{pitfall}
+  When a procedure receives a mutable object and stores it, for example in
+  another array, it shares the object with its caller.  If the caller
+  changes the object later, the stored object changes too.  Either the
+  procedure copies what it stores, or both sides agree that the object is no
+  longer changed; the specification of the procedure should say which.
+\end{pitfall}

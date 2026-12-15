@@ -1,0 +1,44 @@
+% Arguments are passed by sharing: the formal argument is a new variable
+% that denotes the same object as the actual argument.
+
+% double_all doubles every element of a; the caller sees the change,
+% because the caller and double_all share the array.
+double_all = proc (a: array[int])
+    for i: int in array[int]$indexes(a) do
+        a[i] := 2 * a[i]
+    end
+end double_all
+
+% replace assigns a new array to its formal argument; that changes only its
+% own variable, not the caller's.
+replace = proc (a: array[int])
+    a := array[int]$[0, 0, 0]
+    array[int]$addh(a, 0)
+end replace
+
+% swap cannot swap the caller's variables: it only swaps its own.
+swap = proc (x, y: int)
+    x, y := y, x
+end swap
+
+show = proc (po: stream, label: string, a: array[int])
+    stream$puts(po, label || ":")
+    for x: int in array[int]$elements(a) do
+        stream$puts(po, " " || int$unparse(x))
+    end
+    stream$putl(po, "")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    nums: array[int] := array[int]$[1, 2, 3]
+    double_all(nums)
+    show(po, "after double_all", nums)
+    replace(nums)
+    show(po, "after replace", nums)
+    i: int := 1
+    j: int := 2
+    swap(i, j)
+    stream$putl(po, "after swap: i = " || int$unparse(i)
+                      || ", j = " || int$unparse(j))
+end start_up

@@ -1,0 +1,15 @@
+% A procedure with results that reaches the end of its body without a
+% return statement fails.
+
+sign = proc (n: int) returns (int)
+    if n > 0 then return (1)
+    elseif n < 0 then return (-1)
+    end
+    % forgot: return (0)
+end sign
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, int$unparse(sign(5)))
+    stream$putl(po, int$unparse(sign(0)))
+end start_up

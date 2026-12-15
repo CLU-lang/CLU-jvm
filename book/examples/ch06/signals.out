@@ -1,0 +1,7 @@
+12 / 4 = 3
+12 / 5: remainder 2
+12 / 0: division by zero
+12 / 4 -> 3
+12 / 5 -> -1
+12 / 6 -> 2
+others: not_exact

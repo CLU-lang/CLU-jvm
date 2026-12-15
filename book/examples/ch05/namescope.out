@@ -1,0 +1,1 @@
+namescope.clu:11:5: error: count cannot be declared here: line 10 of this module uses it for a routine, cluster or type

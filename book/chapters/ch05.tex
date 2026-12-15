@@ -1,0 +1,272 @@
+\chapter{Procedures}
+\label{ch-procedures}
+
+A \term{procedure} is the simplest of CLU's three kinds of modules.  It
+takes arguments, computes, and either returns results or signals an
+exception.  This chapter describes procedure headings and invocations,
+procedures with several results, recursion, procedures as objects, and the
+\code|own| variables that let a procedure remember something between
+invocations.  Exceptions get a chapter of their own, the next one.
+
+\section{Headings}
+
+A procedure is defined by an equate that binds its name to the procedure:
+
+\begin{lstlisting}[language=CLU]
+name = proc (arguments) returns (result types) signals (exceptions)
+    body
+end name
+\end{lstlisting}
+
+\noindent The part before the body is the procedure's \term{heading}.  The
+arguments are declarations: names with their types, where several names of
+the same type can share one type, as in \code|(a, b: int)|.  The
+\code|returns| clause lists the types of the results, and the
+\code|signals| clause the exceptions the procedure can signal; both are
+optional.  A procedure without a \code|returns| clause returns nothing, and
+one without a \code|signals| clause signals no exception of its own.  The
+body follows, and the procedure ends with \code|end| and its name.  A
+long heading can be continued on the next line, as anywhere in CLU.
+
+\example{ch05/headings}
+
+\code|banner| has no results and is invoked as a statement.  \code|min_max|
+returns two results.  \code|average| converts its integer arguments before
+it divides, since \code|real$div| takes reals.
+
+Procedures are defined at the top level of a file, one after the other, in
+any order; a procedure can invoke a procedure that is defined further
+down.  They cannot be nested: there are no procedures inside procedures.
+The only exception are the operations of a cluster, which are procedures
+inside a cluster (Chapter~\ref{ch-clusters}).
+
+\section{Invocation}
+
+An invocation \code|p(e1, ..., en)| first evaluates \code|p|, which must
+denote a procedure, and then the arguments from left to right.  It creates
+the variables of the procedure's arguments and assigns them the argument
+objects, and then executes the body.  This is call by sharing, as
+Section~\ref{sec-objects-sharing} described: the procedure can change the
+argument objects, if they are mutable, but not the caller's variables.  The
+type of each argument must be the type that the heading declares; there are
+no conversions, and there are no default arguments, no named arguments and
+no variable numbers of arguments.
+
+An invocation of a procedure with exactly one result is an expression and
+can stand wherever an expression can.  An invocation of a procedure with no
+result or with several results can only stand as a statement, or, with
+several results, on the right side of an assignment or a declaration:
+
+\begin{lstlisting}[language=CLU]
+lo, hi: int := min_max(a)      % declaration
+lo, hi := min_max(b)           % multiple assignment
+\end{lstlisting}
+
+\begin{pitfall}
+  The results of a procedure with several results cannot be used directly
+  in an expression or passed to another procedure: \code|f(min_max(a))| is
+  an error even if \code|f| takes two integers.  They must be assigned to
+  variables first.
+\end{pitfall}
+
+\section{Recursion}
+
+A procedure can invoke itself, directly or through other procedures:
+
+\example{ch05/recursion}
+
+\code|is_even| invokes \code|is_odd|, which is defined after it; the order
+of the definitions does not matter.  Each invocation has its own
+variables, as in every language with recursion.  The depth of recursion is
+limited by the stack of the implementation; \code|fib| above is
+exponential in time, not in depth, and the version in
+Section~\ref{sec-procedures-own} avoids the repeated work.
+
+\begin{implnote}
+  PCLU needs the command \texttt{-spec} before \texttt{-compile} when a
+  procedure invokes one that is defined later in the file; the commands in
+  Section~\ref{sec-intro-running} include it.  clu-jvm reads the whole file
+  first and needs nothing of the kind.
+\end{implnote}
+
+\section{Returning}
+\label{sec-procedures-return}
+
+A procedure ends when it executes a \code|return| statement, when it
+signals an exception, or when it reaches the end of its body.  The last
+case is only correct for a procedure without results.  A procedure with
+results that reaches the end of its body has nothing to return; it fails,
+and the caller receives the exception \code|failure| with the message
+\code|"no return values"|:
+
+\example{ch05/noreturn}
+
+The compiler does not check whether every path through the body ends with a
+\code|return|, as the Java and C\# compilers do, so the mistake shows up
+only when the path is taken.  Here \code|sign(5)| works, and
+\code|sign(0)| fails.  Since \code|start_up| does not handle the failure,
+the program stops, and the implementation writes
+\code|failure: no return values| to the standard error stream.  Chapter~\ref{ch-exceptions}
+explains \code|failure|.
+
+\section{Procedures as objects}
+
+Procedures are objects, of a \term{procedure type}.  The type of a
+procedure is written like its heading without the names:
+
+\begin{lstlisting}[language=CLU]
+proctype (int) returns (int) signals (overflow)
+proctype (int, int) returns (int, int)
+proctype (stream, string)
+\end{lstlisting}
+
+\noindent A procedure object can be assigned to a variable, passed as an
+argument, returned as a result and stored in arrays and records, like any
+other object; invoking a variable of a procedure type invokes the procedure
+it denotes.  The name of a procedure denotes the procedure object, and so
+does the name of an operation of a type, such as \code|int$add|.
+
+\example{ch05/procvalues}
+
+\code|map| and \code|fold| take a procedure as an argument.  The equates
+\code|int_fn| and \code|binary_fn| name the procedure types, which keeps the
+headings short.  \code|f| is a variable of a procedure type that denotes
+first \code|square| and then \code|twice|.  \code|int$add|, \code|int$mul|
+and \code|int$minus| are operations of \code|int| used as procedure
+objects.  The array \code|steps| holds three procedures, which the last loop
+applies in turn.
+
+The \code|signals| clause is part of a procedure type, and two procedure
+types are the same only if they have the same arguments, results and
+exceptions.  That is why \code|square| and \code|twice| declare
+\code|signals (overflow)|: their type must be that of \code|int$minus|, so
+that all three can be elements of one array.  The statement
+\code|resignal overflow| after their \code|return| passes the
+\code|overflow| exception of the multiplication on to the caller
+(Chapter~\ref{ch-exceptions}).
+
+\begin{pitfall}
+  A procedure that can signal an exception does not have the type of a
+  procedure that cannot, even where the exception does not matter:
+
+\example{ch05/proctypes}
+
+  The type of \code|int$add| includes \code|signals (overflow)|, so it
+  cannot be passed where a procedure without exceptions is expected.  Put
+  the exceptions into the procedure type, as \code|procvalues| does, or
+  write a small procedure that handles them.
+\end{pitfall}
+
+\begin{comparison}
+  A procedure object in CLU is what C calls a function pointer: a reference
+  to code, without any data.  CLU has no lambda expressions, no nested
+  procedures and no closures, so a procedure object cannot capture the
+  variables of the procedure that creates it, as the lambdas of Java, C\#,
+  Python and Rust can.  What such a closure would do, a CLU program does with
+  an extra argument (the object to work on), with an \code|own| variable,
+  or with a cluster that holds the data and has an operation that uses it.
+  The designers kept procedures free of shared variables on purpose: such
+  procedures are cheap objects that need no closures, and programs whose
+  procedures share no variables are easier to reason about
+  \cite{liskov-history}.  Liskov later counted the lack of closures among
+  the features CLU was missing.
+\end{comparison}
+
+\section{own variables}
+\label{sec-procedures-own}
+
+Normally the variables of a procedure exist only during one invocation.
+An \term{own variable} exists for the whole run of the program: it keeps
+the object it denotes from one invocation of the procedure to the next.
+Own variables are declared with the word \code|own| at the beginning of the
+body, after the equates and before the first statement:
+
+\begin{lstlisting}[language=CLU]
+own count: int := 0
+\end{lstlisting}
+
+\noindent The initialization is executed once, at the first invocation of
+the procedure, before its first statement; later invocations skip it.
+Several own variables are initialized in the order in which they are
+declared.  An own variable can be declared without initialization and
+assigned later, like an ordinary variable.
+
+\example{ch05/own}
+
+\code|next_id| counts its invocations.  \code|fib| keeps an array of the
+Fibonacci numbers computed so far, so each number is computed once, however
+often \code|fib| is invoked; the array grows as larger numbers are asked
+for.  This technique, called \emph{memoization}, is one of the main uses of
+own variables, along with counters and tables that are expensive to build.
+Own variables were among the last additions to CLU, made at the request of
+its users \cite{liskov-history}.
+
+\begin{pitfall}
+  An own variable is a global variable that only one procedure can see.
+  It makes the procedure's result depend on its history, which makes the
+  procedure harder to test and to reason about.  Use own variables for
+  caches and counters that do not change the meaning of the procedure, and
+  pass state that matters as arguments.  An exception that the
+  initialization signals cannot be handled in the procedure; it turns into a
+  failure of the invocation that caused the initialization.
+\end{pitfall}
+
+\begin{comparison}
+  An own variable is a \texttt{static} local variable of C and C++, or a
+  \texttt{static} field of a class in Java and C\# that only one method uses.
+  Java and C\# have no local static variables.  In a parameterized module
+  (Chapter~\ref{ch-parameterized}), each instance has its own own variables:
+  \code|p[int]| and \code|p[string]| do not share them.
+\end{comparison}
+
+\section{start\_up}
+
+Every program has a procedure \code|start_up| without arguments and
+without results; running the program means invoking it.  When it returns,
+the program ends with the exit status 0.  If an exception leaves
+\code|start_up|, the program writes \code|failure:| and the message to the
+standard error stream and ends with a status other than 0 (255 in both
+implementations).  The program's arguments on the command line are not
+passed to \code|start_up|; a program asks for them with the library
+procedure \code|get_argv| (Chapter~\ref{ch-io}).
+
+\section{Names in a module}
+
+The scope rules of Section~\ref{sec-objects-scopes} have one more
+consequence.  Inside one module, a name either denotes something defined
+elsewhere in the program, a procedure, a type or a top-level equate, or it
+denotes something the module declares itself.  It cannot do both:
+
+\example{ch05/namescope}
+
+\code|start_up| invokes the procedure \code|count| and then declares a
+variable \code|count|.  In most languages the variable would simply hide
+the procedure from then on; in CLU it is an error, because the name
+\code|count| would mean two different things within one module.  The rule
+also forbids an argument or variable with the name of its own procedure.
+
+\section{A larger example}
+
+The following program uses procedures as arguments to find a root of a
+function and to integrate one, and an own variable to count how often the
+functions are evaluated.
+
+\example{ch05/numeric}
+
+\code|bisect| halves the interval $[a, b]$ until it is shorter than the
+tolerance, keeping the half in which the function changes its sign; the
+expression \code|(fa < 0.0) = (fm < 0.0)| compares two booleans.
+\code|simpson| implements Simpson's rule, which weights the function at the
+interior points alternately by 4 and 2.  Both take the function to work on
+as an argument of the type \code|real_fn|, and both work with any procedure
+of that type.
+
+\code|calls| keeps the count of evaluations in an own variable.  The
+functions \code|cubic| and \code|parabola| invoke \code|calls(true)| as a
+statement, which discards its result; \code|start_up| invokes
+\code|calls(false)| to read the count.  Since the count is never reset, the
+second number includes the first.  \code|sqrt| is the square root from the
+library, and \code|f_form(x, 1, 4)| formats a real with four decimals; the
+table puts the formatted numbers into columns with \code|stream$putright|.
+Only seven digits of a real are significant, so the root is accurate to
+about four decimals, which is what the tolerance asks for.

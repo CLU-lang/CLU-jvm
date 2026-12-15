@@ -1,0 +1,42 @@
+% A procedure that signals exceptions, some of them with results, and the
+% ways a caller handles them.
+
+% checked_div returns a / b.  It signals zero_divide if b is 0, and
+% not_exact(r) if the division leaves the remainder r.
+checked_div = proc (a, b: int) returns (int) signals (zero_divide, not_exact(int))
+    if b = 0 then signal zero_divide end
+    r: int := a // b
+    if r ~= 0 then signal not_exact(r) end
+    return (a / b)
+end checked_div
+
+try = proc (po: stream, a, b: int)
+    q: int := checked_div(a, b)
+        except when zero_divide:
+                   stream$putl(po, int$unparse(a) || " / 0: division by zero")
+                   return
+               when not_exact (r: int):
+                   stream$putl(po, int$unparse(a) || " / " || int$unparse(b)
+                                     || ": remainder " || int$unparse(r))
+                   return
+        end
+    stream$putl(po, int$unparse(a) || " / " || int$unparse(b) || " = "
+                      || int$unparse(q))
+end try
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    try(po, 12, 4)
+    try(po, 12, 5)
+    try(po, 12, 0)
+    % One arm for several exceptions; (*) ignores their results.
+    for b: int in int$from_to(4, 6) do
+        q: int := checked_div(12, b)
+            except when zero_divide, not_exact (*): q := -1 end
+        stream$putl(po, "12 / " || int$unparse(b) || " -> " || int$unparse(q))
+    end
+    % others handles every exception not named before; its variable gets
+    % the name of the exception.
+    checked_div(7, 2)
+        except others (name: string): stream$putl(po, "others: " || name) end
+end start_up

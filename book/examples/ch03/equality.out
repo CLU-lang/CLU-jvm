@@ -1,0 +1,5 @@
+a = b: no, a = c: yes, similar(a, b): yes
+s = t: yes
+u = v: yes
+nested[1][1] = 99: deep[1][1] = 1, shallow[1][1] = 99
+similar(nested, deep): no, similar(nested, shallow): yes

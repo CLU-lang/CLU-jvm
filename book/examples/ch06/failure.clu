@@ -1,0 +1,30 @@
+% An exception that a routine neither handles nor lists in its heading
+% becomes failure; failure passes through every routine until a handler
+% catches it.
+
+% last returns the last character of s; it does not expect s to be empty
+% and has no signals clause.
+last = proc (s: string) returns (char)
+    return (s[string$size(s)])
+end last
+
+% initials returns the last characters of the words of a, all of which
+% must be non-empty.
+initials = proc (a: array[string]) returns (string)
+    result: string := ""
+    for w: string in array[string]$elements(a) do
+        result := string$append(result, last(w))
+    end
+    return (result)
+end initials
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, initials(array[string]$["ab", "cd"]))
+    stream$putl(po, initials(array[string]$["ab", "", "cd"]))
+        except when failure (why: string):
+                   stream$putl(po, "initials failed: " || why)
+        end
+    % A program can signal failure itself.
+    signal failure("giving up")
+end start_up

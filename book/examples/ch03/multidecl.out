@@ -1,0 +1,1 @@
+multidecl.clu:6:29: error: only one expression is allowed after := in a declaration of several variables

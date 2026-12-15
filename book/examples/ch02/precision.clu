@@ -1,0 +1,20 @@
+% Reals have about seven significant digits in both implementations.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    big: real := 16777216.0                  % 2 ** 24
+    stream$putl(po, "big + 1.0 = big: " || bool_text(big + 1.0 = big))
+    stream$putl(po, "big + 2.0 = big: " || bool_text(big + 2.0 = big))
+    sum: real := 0.0
+    for i: int in int$from_to(1, 10) do
+        sum := sum + 0.1
+    end
+    stream$putl(po, "ten times 0.1 is " || real$unparse(sum))
+    stream$putl(po, "ten times 0.1 = 1.0: " || bool_text(sum = 1.0))
+    stream$putl(po, "close to 1.0: " || bool_text(real$abs(sum - 1.0) < 1.0e-6))
+end start_up
+
+% bool_text returns "true" or "false".
+bool_text = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+end bool_text

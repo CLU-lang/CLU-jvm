@@ -1,0 +1,1 @@
+whenvalues.clu:11:15: error: exception odd has 1 value, but the when arm that catches it declares none

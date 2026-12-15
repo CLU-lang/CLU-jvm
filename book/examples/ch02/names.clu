@@ -1,0 +1,14 @@
+% Upper and lower case letters are the same in names and reserved words.
+
+Start_Up = PROC ()
+    po: stream := stream$primary_output()
+    Total: int := 10
+    total := total + 5                 % the same variable as Total
+    TOTAL := TOTAL * 2
+    stream$putl(po, "total = " || INT$UNPARSE(total))
+    first_try: int := 1
+    x2, _hidden: int
+    x2 := first_try + Total
+    _HIDDEN := X2 * 2
+    stream$putl(po, "_hidden = " || int$unparse(_hidden))
+END start_up

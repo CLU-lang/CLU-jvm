@@ -1,0 +1,21 @@
+% Equates give names to constants and types.
+
+% Equates at the top level of a file can be used by every module of the file.
+max_items = 5
+greeting = "Items"
+list = array[string]
+
+start_up = proc ()
+    % Equates in a body come before its statements; they may refer to each
+    % other in any order.
+    width = max_items * cell_width
+    cell_width = 6
+    po: stream := stream$primary_output()
+    items: list := list$["pen", "ink", "paper"]
+    stream$putl(po, greeting || " (at most " || int$unparse(max_items) || ", "
+                      || int$unparse(width) || " columns):")
+    for item: string in list$elements(items) do
+        stream$putleft(po, item, cell_width)
+    end
+    stream$putl(po, "|")
+end start_up

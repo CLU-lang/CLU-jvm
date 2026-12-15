@@ -1,0 +1,12 @@
+% The conversions must be written: i2r for int to real, r2i or trunc for
+% real to int.
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    r: real := 1.5
+    n: int := 2
+    sum: real := r + real$i2r(n)
+    stream$putl(po, f_form(sum, 1, 2))
+    total: int := n + real$trunc(r)
+    stream$putl(po, int$unparse(total))
+end start_up

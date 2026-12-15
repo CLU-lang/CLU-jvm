@@ -1,0 +1,394 @@
+\chapter{Introduction}
+\label{ch-intro}
+
+This chapter introduces CLU: what kind of language it is, where it comes
+from, and what a few small programs look like.  It also shows how to run the
+programs with the two implementations.  The programs are explained only as
+far as needed to read them; the following chapters take each feature in
+turn.
+
+\section{What kind of language CLU is}
+
+At first sight, CLU looks like a member of the Algol family: it has
+procedures, \code|if| and \code|while| statements, assignments written
+\code|:=|, and declarations that give every variable a type.  Its semantics,
+however, are closer to those of Lisp, or of Java and Python today.  All data
+are \term{objects} that live in a heap, and a variable does not contain an
+object but refers to one.  Objects are never freed explicitly; a garbage
+collector reclaims them when no variable or other object refers to them any
+more.
+
+A CLU program is a collection of \term{modules}.  There are three kinds:
+
+\begin{itemize}
+\item A \term{procedure} takes arguments and returns results, like a
+  function or a static method.  It cannot be nested in another procedure,
+  and it has no access to variables other than its own.
+\item An \term{iterator} produces a sequence of objects, one at a time, for
+  a \code|for| loop; it is what Python and C\# call a generator.
+\item A \term{cluster} defines a new type: its objects and the operations on
+  them.  Only the operations of the cluster can see how the objects are
+  represented.  A cluster is close to a class in Java, without inheritance
+  and with all data private.
+\end{itemize}
+
+Modules can have parameters, so that one cluster defines a whole family of
+types: a set of integers, a set of strings, and so on.  The compiler checks
+every use of a parameterized module completely, before the program runs.
+
+Every operation of a type is named by the type and the operation:
+\code|int$add| is the addition of integers, \code|string$size| the size of a
+string, \code|stack[int]$push| the operation \code|push| of the type
+\code|stack[int]|.  Infix operators like \code|+| and \code|<| are
+abbreviations for such names, for built-in types and for types defined by
+the programmer alike.  There is no overloading beyond that, and there are no
+implicit conversions: an integer is never turned into a real number or into
+a string unless the program says so.
+
+Exceptional results are part of a procedure's interface.  A procedure
+declares the exceptions it can \term{signal}, and every exception goes to
+the caller, which handles it or turns it into a failure.  An exception never
+passes silently through a procedure that does not know about it.
+
+CLU was designed to make large programs easier to write correctly, and to
+make them easier to read and to change.  Where the two goals conflicted, its
+designers preferred the reader of a program to its writer
+\cite{liskov-history}.  The language is small: the Reference Manual
+describes it, with all its built-in types, in about 100 pages.
+
+\section{Where CLU comes from}
+
+The history of CLU is told by Barbara Liskov in ``A History of CLU''
+\cite{liskov-history}, on which this section is based.
+
+At the beginning of the 1970s, the work on programming methodology was
+concerned with two ideas: \emph{structured programming}, which aimed at
+programs whose correctness could be argued component by component, and
+\emph{modularity}, which asked what those components should be.  Liskov
+noticed that many of the modules discussed in the papers on modularity were
+in fact defining data types.  This led her to the idea of an \emph{abstract
+data type}: a set of objects together with a set of operations, where the
+representation of the objects is hidden and can be reached only through the
+operations.  She presented the idea in April 1973, and worked it out in the
+following months together with Steve Zilles, who was working on a similar
+idea at MIT; their paper ``Programming with Abstract Data Types'' appeared in
+1974 \cite{liskov-zilles}.  An abstract type was to be implemented by a
+``cluster'' that contained a description of the representation and the
+implementations of all the operations.  In the fall of 1973 the language
+that grew out of this work was named CLU, after the first three letters of
+``cluster''.
+
+The language was designed by Liskov and three graduate students, Russ
+Atkinson, Craig Schaffert and Alan Snyder; later students, among them Bob
+Scheifler and Eliot Moss, joined the group.  A first version, CLU~.5, was
+implemented on the PDP-10 from the summer of 1974; it already had clusters
+and parameterized types, but not yet exceptions or iterators.  Iterators
+were inspired by the \emph{generators} of the language Alphard, which was
+developed at the same time at Carnegie Mellon University; Russ Atkinson
+designed them in 1975, on the flight back from a visit to the Alphard group.
+The main decisions about the exception mechanism were made by the middle of
+1975, and its design was complete in 1977.  A paper describing the language
+appeared in the Communications of the ACM in 1977
+\cite{liskov-abstraction}.  The Reference Manual was published in a first
+version in July 1978 and in its final version in October 1979
+\cite{clu-manual}; by 1980 a production compiler for the DEC System~20
+existed.  The compiler was later moved to the VAX and to the Motorola 68000.
+Finally Dorothy Curtis changed it to generate C, which made CLU easy to move
+to other machines; this is the compiler known as Portable CLU, or PCLU,
+which is one of the two implementations used in this book.
+
+CLU was a research language.  Its designers saw their main product in the
+ideas, not in the language, and they took no steps to turn it into a
+product.  CLU was used for a number of larger programs at MIT, among them a
+text editor and the LP theorem prover, and it was taught to students at MIT
+and elsewhere; the book \emph{Abstraction and Specification in Program
+Development} by Liskov and John Guttag \cite{liskov-guttag} uses it.  Its
+successor at MIT was Argus, a language for distributed programs built on
+CLU.
+
+\section{What CLU passed on}
+
+Liskov names Ada, C++, ML, Modula-3 and Trellis/Owl among the languages that
+were influenced by CLU \cite{liskov-history}.  Whatever the paths of
+influence were in detail, a programmer today will recognize much of CLU:
+
+\begin{itemize}
+\item types whose representation is hidden behind their operations, which
+  are the basis of object-oriented programming;
+\item iterators with \code|yield|, as in Python, C\#, JavaScript and many
+  other languages;
+\item generic types and procedures whose type parameters must have certain
+  operations, as with the constraints of C\# and Java, the traits of Rust or
+  the type classes of Haskell;
+\item exceptions that are declared in the heading of a procedure, as in
+  Java;
+\item procedures with several results, as in Go, and an assignment that
+  assigns several variables at once;
+\item pairs of mutable and immutable collection types;
+\item the way arguments are passed, which CLU calls \term{call by sharing}
+  and which is the way Java, Python and many other languages pass objects.
+\end{itemize}
+
+Other things a modern programmer may expect are missing: there is no
+inheritance, procedures cannot be nested and do not capture variables, and
+there is no concurrency.  Section~\ref{sec-intro-missing} lists these
+differences.
+
+\section{A first program}
+
+The first program writes one line:
+
+\example{ch01/hello}
+
+The line that begins with \code|%| is a comment; it ends at the end of the
+line.  The program consists of one procedure, \code|start_up|.  Every
+program has a procedure of this name, without arguments and without
+results; running the program means invoking it.  The procedure is defined
+by an \term{equate}, \code|start_up = proc ...|, which binds the name
+\code|start_up| to the procedure that follows.  Its body ends with
+\code|end start_up|; repeating the name at the end is required.
+
+The body has two statements.  The first declares a variable \code|po| of
+type \code|stream| and initializes it with the result of
+\code|stream$primary_output()|.  \code|primary_output| is an operation of
+the type \code|stream|; it returns the stream to which the program writes
+its output, the standard output.  The second statement invokes the
+operation \code|putl| of \code|stream| with two arguments, the stream and a
+string; \code|putl| writes the string and a newline.  Operations are always
+named in this way, with the type, a dollar sign and the name of the
+operation: \code|stream$putl|.
+
+\begin{comparison}
+  In Java the program would be a class with a method \texttt{main}:
+
+\begin{lstlisting}[language=Java,basicstyle=\ttfamily\small,keywordstyle=\bfseries\color{CluKeyword}]
+public class Hello {
+    public static void main(String[] args) {
+        System.out.println("Hello, world!");
+    }
+}
+\end{lstlisting}
+
+  CLU has no classes that contain procedures: a procedure stands on its own
+  at the top level of a file.  And it has no global object
+  \texttt{System.out}; the program asks for the output stream with
+  \code|stream$primary_output()| and passes it to the procedures that
+  write.  \code|stream$putl(po, s)| is CLU's way of saying what Java says
+  with \texttt{po.println(s)}: the operation is named by the type, and the
+  object it works on is its first argument.
+\end{comparison}
+
+\section{Running programs}
+\label{sec-intro-running}
+
+Both implementations run a program from its source file.  The file names of
+CLU sources end in \texttt{.clu}.
+
+\subsection*{clu-jvm}
+
+clu-jvm is a Java program, \texttt{clu-jvm.jar}.  This book writes
+\texttt{clu} for the command \texttt{java -jar clu-jvm.jar}; a shell alias
+or a small script makes it available under this name
+(Appendix~\ref{app-tools}).  Given the name of a source file, \texttt{clu}
+checks the program, translates it and runs it:
+
+\begin{lstlisting}[style=shell]
+$ clu hello.clu
+Hello, world!
+\end{lstlisting}
+
+Arguments after the file name are passed to the program
+(Chapter~\ref{ch-io} shows how a program reads them).  If the program has
+errors, \texttt{clu} reports them, each with the file name, the line and the
+column, and does not run it:
+
+\begin{lstlisting}[style=shell]
+$ clu mixed.clu
+mixed.clu:7:22: error: argument 2 of real$add must be of type real, found int
+\end{lstlisting}
+
+The option \texttt{--check} only checks the program, without running it.
+The option \texttt{--int-bits=64} makes integers 64 bits wide instead of 32
+(Section~\ref{sec-basics-int}).  Appendix~\ref{app-tools} describes all
+options.
+
+\subsection*{PCLU}
+
+PCLU compiles a program in two steps.  The command \texttt{pclu} translates
+the source into C and compiles it to an object file; the command
+\texttt{plink} links object files with the run-time library into a program:
+
+\begin{lstlisting}[style=shell]
+$ pclu -spec hello -opt -compile hello
+$ plink -opt -o hello hello.o
+$ ./hello
+Hello, world!
+\end{lstlisting}
+
+The options of \texttt{pclu} are commands, executed in order, and each takes
+the file names that follow it (without \texttt{.clu}).  \texttt{-spec hello}
+reads the headings of the modules of \texttt{hello.clu}, so that a module
+can use a module that is defined later in the file; \texttt{-opt} asks for
+optimized code; \texttt{-compile hello} checks and compiles the program to
+\texttt{hello.o}.  PCLU needs the environment variable \texttt{CLUHOME},
+the directory where it is installed.  Appendix~\ref{app-tools} describes
+the commands in more detail, also those for programs that use PCLU's
+additional libraries.
+
+\subsection*{The editor}
+
+clu-jvm comes with an extension for the editor Visual Studio Code.  It
+colors CLU programs, shows errors while a program is typed, shows the type
+of a name when the mouse rests on it, completes names and operations, and
+runs the program in the editor's terminal.  Appendix~\ref{app-tools}
+describes it.
+
+\section{A table of numbers}
+
+The second program writes a small table:
+
+\example{ch01/squares}
+
+The \code|for| statement runs its body once for each integer from 1 to 10.
+The integers come from \code|int$from_to(1, 10)|, an \term{iterator} of the
+type \code|int|: it yields the numbers 1, 2, \ldots, 10 one after another,
+and the variable \code|n|, declared in the \code|for| statement, takes each
+of them in turn.  CLU has no counting loop of its own; counting is done with
+an iterator.
+
+\code|n * n| and \code|n ** 3| are the product and the power of integers.
+\code|int$unparse| turns an integer into a string, and
+\code|stream$putright| writes a string right-aligned in a field of the given
+width, without a newline; \code|stream$putl(po, "")| then ends the line.
+
+\begin{pitfall}
+  The body of the \code|for| statement and the procedure both end with
+  \code|end|.  The \code|end| of a statement takes no name; the \code|end|
+  of a module must repeat the module's name.  A missing \code|end| is the
+  most common syntax error in CLU, and since statements can span several
+  lines and need no semicolons, the compiler may report it only at the end of
+  the procedure.  Indenting every \code|end| like the line that opens its
+  construct, as this book does, makes a missing one easy to see.
+\end{pitfall}
+
+\section{Procedures}
+
+The third program has a procedure of its own besides \code|start_up|.  The
+Collatz sequence of a number $n$ halves $n$ if it is even and replaces it by
+$3n+1$ if it is odd, until $n$ is 1.  Nobody knows whether this happens for
+every starting number, but it does for all numbers that have been tried.
+The program counts the steps for each start below 1000:
+
+\example{ch01/collatz}
+
+The heading \code|steps = proc (n: int) returns (int)| says that
+\code|steps| takes one argument, an integer named \code|n|, and returns one
+integer.  The statement \code|return (count)| ends the procedure and returns
+the value of \code|count|.  The argument \code|n| is a variable of the
+procedure like any other, so the procedure can assign to it; this does not
+change anything in the caller (Section~\ref{sec-objects-sharing}).
+
+\code|n // 2| is the remainder of the division of \code|n| by 2, and
+\code|n / 2| the quotient; for integers, \code|/| is integer division.
+\code|~=| means ``not equal''.  The \code|if| statement has a \code|then|
+part and an \code|else| part, and is closed by its own \code|end|.  In
+\code|start_up|, the assignment
+
+\begin{lstlisting}[language=CLU]
+best_start, best_steps := n, s
+\end{lstlisting}
+
+\noindent assigns two variables at once.  The operator \code!||!
+concatenates strings; an integer must be turned into a string with
+\code|int$unparse| before it can be part of one.
+
+The variable \code|s| is declared inside the body of the \code|for|
+statement.  A declaration can stand wherever a statement can, and the
+variable exists from there to the end of the enclosing block, here the body
+of the loop.
+
+\section{Reading input}
+
+The last program of this chapter reads text from its standard input and
+counts lines, words and characters, like the Unix program \texttt{wc}:
+
+\example{ch01/wc}
+
+\noindent The output above is for this input:
+
+\lstinputlisting[style=output]{examples/ch01/wc.in}
+
+\code|stream$getl| reads the next line from a stream, without the newline.
+When there is no more input it does not return a line; it signals the
+exception \code|end_of_file| instead.  The program handles the exception
+with an \code|except| clause attached to the declaration:
+
+\begin{lstlisting}[language=CLU]
+line: string := stream$getl(pi)
+    except when end_of_file: break end
+\end{lstlisting}
+
+\noindent If \code|getl| signals \code|end_of_file|, the statement after
+\code|when end_of_file:| is executed: \code|break| leaves the enclosing
+loop.  Otherwise the line is assigned to \code|line| and the loop goes on.
+The loop itself, \code|while true do ... end|, would run forever without the
+\code|break|.  This is the usual way to read a stream line by line in CLU;
+Chapter~\ref{ch-exceptions} explains exceptions in full.
+
+In \code|count_words|, \code|string$chars(s)| is an iterator that yields the
+characters of \code|s| one by one.  Character literals are written in
+single quotes, and \code|'\t'| is the tab character.  \code|cor| is the
+conditional ``or'': it evaluates its right operand only if the left one is
+false.  The \code|if| statement has an \code|elseif| part, and \code|~| is
+the logical ``not''.
+
+\section{What CLU does not have}
+\label{sec-intro-missing}
+
+Some things that a programmer coming from a current language takes for
+granted are not part of CLU.  Knowing them in advance saves searching for
+them:
+
+\begin{itemize}
+\item \textbf{No inheritance.}  A cluster defines a type with its
+  operations; it cannot extend another cluster, and there are no subtypes.
+  Programs that need several kinds of objects behind one interface use
+  \code|oneof| types (Chapter~\ref{ch-records}), procedure objects
+  (Chapter~\ref{ch-procedures}) or type parameters
+  (Chapter~\ref{ch-parameterized}).
+\item \textbf{No nested procedures and no closures.}  A procedure can be
+  passed as an argument and stored in a data structure, but it cannot refer
+  to the variables of another procedure.
+\item \textbf{No overloading.}  An operation is always named by its type,
+  and the operators are fixed abbreviations; two procedures cannot have the
+  same name.
+\item \textbf{No implicit conversions.}  Not even from integers to reals.
+\item \textbf{No null references.}  A variable of type \code|string| always
+  denotes a string once it has been assigned; there is no value that stands
+  for ``no object'' in every type.  Where ``no object'' is needed, a program
+  says so with a \code|oneof| type.
+\item \textbf{No global variables.}  A procedure can use only its arguments
+  and its own variables.  The one exception are \code|own| variables, which
+  keep their values between invocations of a procedure
+  (Chapter~\ref{ch-procedures}).
+\item \textbf{No \texttt{goto}, no \texttt{switch} on integers, no
+  \texttt{do}-\texttt{while}.}  The control structures are \code|if|,
+  \code|while|, \code|for| over iterators, \code|tagcase|, \code|break|,
+  \code|continue|, \code|return| and exceptions.
+\item \textbf{No formatted output.}  There is no \texttt{printf}; numbers
+  are turned into strings by operations of their types and a few
+  procedures of the library.
+\item \textbf{No concurrency.}  A CLU program runs in a single thread.
+\end{itemize}
+
+\section{How this book is organized}
+
+The next two chapters describe the basic types and the model of objects and
+variables on which everything else rests.  Chapters~\ref{ch-statements}
+to~\ref{ch-iterators} describe statements, procedures, exceptions and
+iterators.  Chapters~\ref{ch-strings} to~\ref{ch-records} describe the
+built-in types for text and collections in full, and
+Chapters~\ref{ch-clusters} to~\ref{ch-any} explain how to define new types.
+Chapter~\ref{ch-io} is about input and output, Chapter~\ref{ch-units} about
+programs of several files, and Chapter~\ref{ch-case-study} develops a larger
+program.  The appendices are for reference.

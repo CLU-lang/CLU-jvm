@@ -1,0 +1,71 @@
+% Procedures that take procedures: a root finder and an integrator for
+% functions of a real variable, and a table of the results.
+
+real_fn = proctype (real) returns (real)
+
+% bisect returns a root of f between a and b, where f(a) and f(b) have
+% different signs, to within tolerance tol.
+bisect = proc (f: real_fn, a, b, tol: real) returns (real)
+    fa: real := f(a)
+    while b - a > tol do
+        m: real := (a + b) / 2.0
+        fm: real := f(m)
+        if (fa < 0.0) = (fm < 0.0) then
+            a, fa := m, fm
+        else
+            b := m
+        end
+    end
+    return ((a + b) / 2.0)
+end bisect
+
+% simpson returns the integral of f from a to b by Simpson's rule with n
+% intervals (n even).
+simpson = proc (f: real_fn, a, b: real, n: int) returns (real)
+    h: real := (b - a) / real$i2r(n)
+    sum: real := f(a) + f(b)
+    for i: int in int$from_to(1, n - 1) do
+        x: real := a + real$i2r(i) * h
+        if i // 2 = 1 then
+            sum := sum + 4.0 * f(x)
+        else
+            sum := sum + 2.0 * f(x)
+        end
+    end
+    return (sum * h / 3.0)
+end simpson
+
+% calls counts the evaluations of the functions below.
+calls = proc (add: bool) returns (int)
+    own count: int := 0
+    if add then count := count + 1 end
+    return (count)
+end calls
+
+cubic = proc (x: real) returns (real)
+    calls(true)
+    return (x * x * x - 2.0 * x - 5.0)
+end cubic
+
+parabola = proc (x: real) returns (real)
+    calls(true)
+    return (x * x)
+end parabola
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    root: real := bisect(cubic, 2.0, 3.0, 0.0001)
+    stream$putl(po, "root of x^3 - 2x - 5:   " || f_form(root, 1, 4)
+                      || "  (" || int$unparse(calls(false)) || " evaluations)")
+    area: real := simpson(parabola, 0.0, 3.0, 10)
+    stream$putl(po, "integral of x^2, 0..3: " || f_form(area, 2, 4)
+                      || "  (" || int$unparse(calls(false)) || " evaluations)")
+    stream$putl(po, "    x   sqrt(x)     x^2")
+    for i: int in int$from_to(1, 5) do
+        x: real := real$i2r(i) / 2.0
+        stream$putright(po, f_form(x, 1, 2), 5)
+        stream$putright(po, f_form(sqrt(x), 1, 4), 10)
+        stream$putright(po, f_form(parabola(x), 1, 2), 8)
+        stream$putl(po, "")
+    end
+end start_up
