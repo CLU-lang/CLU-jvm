@@ -9,11 +9,11 @@ This document plans editor support for CLU in two steps:
    definition, find references and highlighting.
 
 Completion and signature help followed as milestone L4 (sections 4.11 and
-4.12). Rename, semantic tokens and formatting are later steps, and so is the
-debugger (M10 of `bytecode-backend.md`).
+4.12), rename and semantic tokens as L5 (sections 4.13 and 4.14). Formatting
+is a later step, and so is the debugger (M10 of `bytecode-backend.md`).
 
-**State:** steps 1 and 2 and completion are done (milestones L1 to L4,
-section 5). The sections below describe what was built; where the plan left a
+**State:** steps 1 and 2, completion, rename and semantic tokens are done
+(milestones L1 to L5, section 5). The sections below describe what was built; where the plan left a
 decision open, the decision and its numbers are given.
 
 ## 1. Goals and constraints
@@ -67,7 +67,7 @@ dependencies besides JUnit for its tests.
 ### 3.1 Manifest
 
 - Language id `clu`, alias `CLU`, file extensions `.clu`, `.spc` and `.equ`.
-- Extension name `clu`, display name `CLU`, publisher `clu-jvm`. Version `0.2.0` (0.1.0 for L1 to L3).
+- Extension name `clu`, display name `CLU`, publisher `clu-jvm`. Version `0.3.0` (0.1.0 for L1 to L3, 0.2.0 for L4).
 - `engines.vscode` at the version that `vscode-languageclient` 10 needs.
 - **Defaults for CLU files** (`configurationDefaults`):
   - `files.encoding: iso88591`. CLU characters are 8 bits wide, and the
@@ -156,9 +156,9 @@ The snippets use the project layout.
 2. `npm ci` and then `npm run package` in `vscode/`: `tools/copy-server.js`
    copies the jar to `vscode/server/` and the license of the repository
    (Apache 2.0) next to the manifest, and `vsce package` writes
-   `vscode/clu-0.2.0.vsix`, about 1 MB.
+   `vscode/clu-0.3.0.vsix`, about 1 MB.
 
-The extension is installed with `code --install-extension vscode/clu-0.2.0.vsix`.
+The extension is installed with `code --install-extension vscode/clu-0.3.0.vsix`.
 The packaging step lives in `vscode/package.json` rather than in `scripts/`,
 which is not part of the repository.
 
@@ -210,6 +210,7 @@ which is not part of the repository.
 | `Diagnostics` (feature) | diagnostics to protocol objects |
 | `Outline`, `Hover`, `Navigation` | the features |
 | `Completion`, `Scopes`, `Signatures` | completion, the names visible at a place, signature help (L4) |
+| `Rename`, `SemanticTokens` | rename with its check, semantic tokens (L5) |
 | `ClientIo` | URIs to paths and back, library documents |
 
 `org.clu.ast` gets a `Walker` that lists the children of every node of the
@@ -418,9 +419,81 @@ variables) show the types only. `(` and `,` start the help, `)` updates it.
 7 to 16 ms and signature help under 4 ms once the JVM is warm; the first
 request after the start takes about 200 ms.
 
+### 4.13 Rename
+
+`textDocument/prepareRename` answers the range and spelling of the name under
+the cursor, or an error whose message the client shows; `textDocument/rename`
+answers a workspace edit.
+
+**What can be renamed:** variables, arguments, `own` variables, parameters of
+routines and clusters, equates, routines, clusters and operations. The edit
+covers every use that find references knows, in every unit of the program
+(library units, `.spc` and `.clu` of a module, include files), and the name
+after the closing `end`. A top-level routine or cluster of a library unit, or
+an operation of such a cluster, is also renamed in the other programs of the
+workspace folder that have the library unit among their units; files that do
+not contain the name are passed over without analysis.
+
+**What is refused, with a message:**
+- names without a symbol: fields, tags, exception names;
+- the bundled library, `rep`, and `start_up` (a program starts there);
+- operations that are used through an operator or selector anywhere (`a + b`,
+  `x.f`, `x.f := v`, `a[i]`): the new name would break the sugar. The message
+  names the first such use;
+- a new name that is not a name, a reserved word, `start_up` or `rep`.
+
+The new name is written as given; names are compared without case, as the
+lexer does.
+
+**The check:** instead of rules about hiding, every affected program is
+analyzed again with the renamed texts (`Workspace.analyzeVariant` and
+`analyzeFile` take texts in place of files). Before and after, the server
+records which declaration every name denotes, which operation every operator
+or other sugar stands for, and the diagnostics, with the message text renamed.
+The places of the old analysis are moved by the length difference of the
+renamed occurrences before them. If anything differs, nothing is renamed and
+the error names the first difference, such as "after the rename, the name at
+main.clu:12:5 would refer to the declaration at main.clu:3:5". The check also
+catches indirect breaks, such as an operation that a `where` clause elsewhere
+needs by its name.
+
+**Measured:** on the largest golden solution, a rename takes 10 to 18 ms once
+the JVM is warm.
+
+### 4.14 Semantic tokens
+
+`textDocument/semanticTokens/full` and `.../range` give a token for every name
+of the document. Reserved words (including the built-in type names such as
+`int`), literals and comments are left to the grammar.
+
+| CLU | Token type | Modifiers |
+|---|---|---|
+| clusters, `rep` | `type` | `defaultLibrary` for the bundled library |
+| type parameters | `typeParameter` | |
+| value parameters of routines and clusters | `parameter` | `readonly` |
+| procedures and iterators | `function` | `defaultLibrary` |
+| operations | `method` | `defaultLibrary` |
+| arguments | `parameter` | |
+| local variables | `variable` | |
+| `own` variables | `variable` | `static` |
+| equates | `variable` | `readonly` |
+| fields: selectors, record constructors, `record` and `struct` types | `property` | |
+| tags: `tagcase` arms, `oneof` and `variant` types | `enumMember` | |
+| exception names: `signals`, `signal`, `except when`, `resignal`, `exit` | `event` | |
+
+Every declaring name also has `declaration`, and every target of an assignment
+or `for` has `modification`. Names with a symbol take their type from the
+symbol; names without one from the node they stand in. Names that do not
+resolve get no token and keep the color of the grammar. The extension maps
+`event`, `enumMember` and `variable.static` to TextMate scopes, so that themes
+without rules for semantic tokens still color them.
+
+**Measured:** on the largest golden solution, the tokens take under 1 ms; the
+request including a new analysis of a changed document 6 to 10 ms.
+
 ## 5. Milestones
 
-L1 to L3 were built in one go and committed together; L4 followed. The
+L1 to L3 were built in one go and committed together; L4 and L5 followed. The
 checklist for the installed extension (section 6) is worked through by hand in
 VS Code.
 
@@ -430,6 +503,7 @@ VS Code.
 | L2 | Server core: `Json`, `Transport`, `Server`, `Documents`, `LineMap`, `clu --lsp`, programs with `clu.libraries`, diagnostics; the client starts the server; robustness test |
 | L3 | Navigation: `Walker`/`NodeFinder`, outline, hover, definition with library documents, references and highlighting; gaps in the symbol table closed |
 | L4 | Completion and signature help, with the marker analysis, the visible names and a corpus test of both |
+| L5 | Rename with the check of the meaning, semantic tokens, and corpus tests of both |
 
 ## 6. Tests
 
@@ -455,6 +529,18 @@ several units with their `lib/` directories):
   propose the name that the source has there (operations after `$`, fields
   after `.`, names in expressions and types), and signature help must name the
   routine and the argument. All places pass; the test requires 99 %.
+- rename (`RenameCorpusTest`): every sixth declaration of the main units of
+  the cases that run fast (about 1,000 renames in 440 programs) is renamed to a
+  fresh name. The rename must succeed, unless the symbol cannot be renamed by
+  design, and the renamed program must print the same as the original when the
+  interpreter runs it, which checks the check of the server independently. A
+  third of them are also renamed to the name of another symbol of the unit:
+  then the rename must be refused or the program must print the same. All pass;
+  about 330 of the clashes are refused.
+- semantic tokens (`SemanticTokensCorpusTest`): every name with a symbol has
+  exactly one token of the type its symbol asks for, the tokens are in order and
+  do not overlap, and the answer of the server encodes the same list. Of the
+  162,654 names, only the two directive names have no token.
 
 **Robustness test** on a fixed sample of 40 sources, with a fixed seed:
 - every source is cut at 20 points;
@@ -462,8 +548,9 @@ several units with their `lib/` directories):
 - random characters are deleted or inserted.
 
 After each edit the server analyzes the text and answers outline, hover and
-definition at several positions, and completion and signature help at some of
-them. It must not throw, every range must lie in
+definition at several positions, semantic tokens once, and completion,
+signature help, prepare rename and rename at some of them; rename may refuse,
+but only with a message. It must not throw, every range must lie in
 the text, and each analysis must take under one second. The test also counts
 diagnostics per syntax error (section 4.5). All this takes well under a minute.
 
@@ -494,8 +581,7 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
 
 ## 8. Later (step 3 and beyond)
 
-- Rename with a check that the result means the same.
 - Formatting in the project layout.
-- Semantic tokens: identifiers colored by what they denote.
+- Renaming fields, tags and exception names, which have no symbol.
 - Incremental analysis, if measurements ask for it.
 - The debugger (DAP), which reuses the client, `NodeFinder` and the library documents.

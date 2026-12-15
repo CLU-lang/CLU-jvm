@@ -16,7 +16,7 @@ those of a PCLU build with a 64-bit `int`.
 | Parser and syntax tree (`org.clu.parse`, `org.clu.ast`) | done; parses the whole corpus |
 | Static analysis (`org.clu.sema`) | done; accepts every corpus program the reference compiler accepts |
 | Interpreter (`org.clu.interp`, `org.clu.rt`) | runs the golden cases; see below for what is missing |
-| Editor support (`vscode/`, `org.clu.lsp`) | a VS Code extension and a language server: highlighting, problems while typing, outline, hover, go to definition, find references, completion, signature help; see below |
+| Editor support (`vscode/`, `org.clu.lsp`) | a VS Code extension and a language server: highlighting, problems while typing, outline, hover, go to definition, find references, completion, signature help, rename, semantic highlighting; see below |
 | Bytecode back end | the default since M8 of `docs/bytecode-backend.md`: runs every golden case and every conformance test without the interpreter; methods too large for the JVM are cut; units can be compiled ahead of time (`--compile`); the library modules written in CLU are compiled by the build; two rounds of performance work (M9a, M9b) done; the Rosetta tasks once too slow for the interpreter are solutions now (M9c) |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
@@ -166,7 +166,9 @@ server it starts (`org.clu.lsp`, design in `docs/language-server.md`):
   the comments above a definition, go to definition (also into the bundled
   library, shown as read-only documents), find references and highlighting;
 - completion of operations after `type$`, fields after `value.` and the names
-  visible at the cursor, also on unfinished lines, and signature help in calls.
+  visible at the cursor, also on unfinished lines, and signature help in calls;
+- rename, refused with a message if the renamed program would mean something
+  else, and semantic highlighting of names by what they denote.
 
 The settings `clu.intBits` and `clu.libraries` (library units, as `--lib`)
 apply to the run command and to the server alike.
@@ -174,8 +176,8 @@ apply to the run command and to the server alike.
 ```
 . scripts/env.sh && ./mvnw package     # builds target/clu-jvm.jar
 cd vscode && npm ci && npm test        # client and grammar tests
-npm run package                        # copies the jar, writes clu-0.2.0.vsix
-code --install-extension clu-0.2.0.vsix
+npm run package                        # copies the jar, writes clu-0.3.0.vsix
+code --install-extension clu-0.3.0.vsix
 ```
 
 ## Tests
@@ -202,7 +204,10 @@ code --install-extension clu-0.2.0.vsix
   (`CorpusLspTest`); go to definition of every name of every golden source
   (`NavigationCorpusTest`); completion and signature help at about 5,000
   places of golden sources whose line is cut off there
-  (`CompletionCorpusTest`, `CompletionTest`); and a thousand broken variants of golden sources,
+  (`CompletionCorpusTest`, `CompletionTest`); about 1,000 renames in golden
+  programs, each run by the interpreter, which must print the same as before
+  (`RenameCorpusTest`, `RenameTest`); semantic tokens of every name
+  (`SemanticTokensCorpusTest`, `SemanticTokensTest`); and a thousand broken variants of golden sources,
   on which no request may fail (`RobustnessTest`). `VscodeGrammarTest` checks
   that the grammar of the extension knows every reserved word and library
   type; `npm test` in `vscode/` runs the unit tests of the client and the

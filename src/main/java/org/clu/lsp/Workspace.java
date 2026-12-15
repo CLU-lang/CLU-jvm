@@ -130,7 +130,33 @@ final class Workspace {
         if (d == null || Features.isLibraryUri(uri)) {
             return null;
         }
-        return analyze(d.uri(), d.path(), -1, text);
+        return analyze(d.uri(), d.path(), -1, text, Map.of());
+    }
+
+    /**
+     * The analysis of the program of an open document with other texts in place of some of its
+     * files: the document, its library units or its include files. {@code overrides} maps the
+     * name of a source text (the file's path, or the URI of a document without a file) to the
+     * text to use. It is not kept. {@code null} if the document is not open or is a module of
+     * the bundled library.
+     */
+    Result analyzeVariant(String uri, Map<String, String> overrides) {
+        Documents.Document d = documents.get(uri);
+        if (d == null || Features.isLibraryUri(uri)) {
+            return null;
+        }
+        String name = d.path() != null ? d.path().toString() : uri;
+        return analyze(d.uri(), d.path(), -1, overrides.getOrDefault(name, d.text()), overrides);
+    }
+
+    /**
+     * The analysis of the program of a file that need not be open, with other texts in place of
+     * some of its files as in {@link #analyzeVariant(String, Map)}. It is not kept.
+     */
+    Result analyzeFile(Path file, Map<String, String> overrides) throws IOException {
+        String text = overrides.containsKey(file.toString()) ? overrides.get(file.toString())
+                : text(file, Map.of()).text();
+        return analyze(documents.uriOf(file), file, -1, text, overrides);
     }
 
     void forget(String uri) {
@@ -154,10 +180,10 @@ final class Workspace {
     // ---------------------------------------------------------------- analysis
 
     private Result analyze(Documents.Document d) {
-        return analyze(d.uri(), d.path(), d.version(), d.text());
+        return analyze(d.uri(), d.path(), d.version(), d.text(), Map.of());
     }
 
-    private Result analyze(String uri, Path path, int version, String text) {
+    private Result analyze(String uri, Path path, int version, String text, Map<String, String> overrides) {
         Folder folder = folderOf(path);
         int intBits = folder != null ? folder.intBits() : defaultIntBits;
         LanguageOptions options = new LanguageOptions(intBits);
@@ -187,7 +213,7 @@ final class Workspace {
             for (Path p : libraryFiles) {
                 files.add(Uris.key(p));
                 try {
-                    units.add(new Sema.Unit(parse(p, options), LibraryFiles.role(p)));
+                    units.add(new Sema.Unit(parse(p, options, overrides), LibraryFiles.role(p)));
                 } catch (IOException e) {
                     problems.add("clu.libraries: cannot read " + p + ": " + e.getMessage());
                 }
@@ -201,7 +227,7 @@ final class Workspace {
                 throw new IOException("no such file");
             }
             files.add(Uris.key(p));
-            return text(p);
+            return text(p, overrides);
         };
         Program program = Sema.analyze(units, options, resolver);
         return new Result(uri, version, program, Collections.unmodifiableList(problems),
@@ -218,8 +244,12 @@ final class Workspace {
     }
 
     /** The parse of a library unit: of the text in the editor if it is open, else of the file. */
-    private ParseResult parse(Path file, LanguageOptions options) throws IOException {
-        SourceText text = text(file);
+    private ParseResult parse(Path file, LanguageOptions options, Map<String, String> overrides)
+            throws IOException {
+        if (overrides.containsKey(file.toString())) {
+            return Parser.parse(text(file, overrides), options);
+        }
+        SourceText text = text(file, overrides);
         String key = Uris.key(file);
         CachedParse c = parses.get(key);
         if (c != null && c.intBits() == options.intBits() && c.text().equals(text.text())) {
@@ -231,7 +261,11 @@ final class Workspace {
     }
 
     /** The text of a file: the text in the editor if it is open, else the file read as the compiler reads it. */
-    private SourceText text(Path file) throws IOException {
+    private SourceText text(Path file, Map<String, String> overrides) throws IOException {
+        String override = overrides.get(file.toString());
+        if (override != null) {
+            return new SourceText(file.toString(), override);
+        }
         Documents.Document d = documents.at(file);
         if (d != null) {
             return new SourceText(file.toString(), d.text());
@@ -253,7 +287,7 @@ final class Workspace {
 
     /** The line map of a source text of an analysis: of the open document if it is one. */
     LineMap lines(Result r, SourceText text) {
-        if (text == r.main().parse().source()) {
+        if (text == r.main().parse().source() && documents.get(r.uri()) != null) {
             return documents.get(r.uri()).lines();
         }
         Documents.Document d = documentOf(text);

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Rename (`F2`): variables, parameters, `own` variables, equates, routines, clusters and
+  operations, across the library units of the program and the other programs of the folder
+  that use a renamed library routine or cluster. The renamed program is analyzed again: if a
+  name would then denote another declaration, an operator another operation, or the problems
+  would change, nothing is renamed and a message says why.
+- Semantic highlighting: names are colored by what they denote (types, type parameters,
+  routines, operations, parameters, variables, `own` variables, equates, fields, tags and
+  exceptions), and declarations, assignments and names from the bundled library are marked.
+
 ## 0.2.0
 
 - Completion: the operations of a type after `type$`, the fields after `value.`, the fields of

@@ -31,6 +31,18 @@ library units, `.spc` interfaces and `.equ` equate files).
 - **Signature help** in calls (after `(` and `,`): the heading of the routine with the
   actual types, such as `array[int]$addh(a: array[int], elt: int)`, its exceptions and
   comment, and the argument the cursor is at.
+- **Rename** (`F2`): variables, parameters, `own` variables, equates, routines, clusters and
+  operations, in all units of the program and in the other programs of the folder that use
+  a renamed library routine or cluster. Before anything changes, the renamed program is
+  analyzed again; if a name would then denote another declaration (because the new name
+  hides or is hidden by another one), an operator another operation, or the problems would
+  change, nothing is renamed and a message says why. Fields, tags, exception names, `rep`,
+  `start_up`, the bundled library and operations used through operators or selectors
+  (`a + b`, `x.f`) cannot be renamed.
+- **Semantic highlighting**: names are colored by what they denote: types, type parameters,
+  routines, operations, parameters, variables, `own` variables, equates, fields, tags and
+  exceptions. Declarations, assignments and names from the bundled library are marked, so a
+  theme can set them apart.
 - **Find references** (`Shift+F12`) and **highlight**: every use of the name under the
   cursor in the units of the program, operators that stand for an operation included;
   declarations and assignments are marked as writes.

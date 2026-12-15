@@ -10,7 +10,10 @@ final class FeaturesProbe {
 
     /** Positions per text. */
     private static final int POSITIONS = 25;
-    /** Every n-th position is also asked for completion and signature help, which analyze the text again. */
+    /**
+     * Every n-th position is also asked for completion, signature help and renaming, which
+     * analyze the text again.
+     */
     private static final int EDITING_STEP = 4;
 
     private FeaturesProbe() {
@@ -21,6 +24,12 @@ final class FeaturesProbe {
         LineMap lines = w.documents().get(uri).lines();
         Map<String, Object> doc = Json.object("uri", uri);
         check(f.request("textDocument/documentSymbol", Json.object("textDocument", doc)), lines, name);
+        Object tokens = f.request("textDocument/semanticTokens/full", Json.object("textDocument", doc));
+        List<?> data = (List<?>) ((Map<?, ?>) tokens).get("data");
+        assertTrue(data.size() % 5 == 0, name + ": semantic tokens");
+        for (Object n : data) {
+            assertTrue(((Number) n).intValue() >= 0, name + ": semantic tokens " + data);
+        }
         int step = Math.max(1, text.length() / POSITIONS);
         int position = 0;
         for (int offset = 0; offset <= text.length(); offset += step, position++) {
@@ -43,6 +52,16 @@ final class FeaturesProbe {
                 Object help = f.request("textDocument/signatureHelp", params);
                 assertTrue(help == null || help instanceof Map<?, ?> m && m.get("signatures") instanceof List<?>,
                         name + ": " + help);
+                for (String method : List.of("textDocument/prepareRename", "textDocument/rename")) {
+                    Map<String, Object> rename = Json.object("textDocument", doc, "position", lines.position(offset),
+                            "newName", "zq_probe");
+                    try {
+                        Object answer = f.request(method, rename);
+                        assertTrue(answer instanceof Map<?, ?>, name + ": " + method + ": " + answer);
+                    } catch (Server.ResponseError e) {
+                        assertTrue(e.getMessage() != null && !e.getMessage().isEmpty(), name + ": " + method);
+                    }
+                }
             }
         }
     }

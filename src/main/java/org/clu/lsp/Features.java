@@ -30,8 +30,9 @@ import org.clu.source.Span;
 
 /**
  * The requests of the language server about documents: outline, hover, go to definition, find
- * references and highlighting, completion ({@link Completion}) and signature help
- * ({@link Signatures}), and the text of the modules of the bundled library.
+ * references and highlighting, completion ({@link Completion}), signature help
+ * ({@link Signatures}), renaming ({@link Rename}) and semantic tokens ({@link SemanticTokens}),
+ * and the text of the modules of the bundled library.
  *
  * <p>The modules of the bundled library have no file. Their locations have URIs of the scheme
  * {@code clu-library}, such as {@code clu-library:/builtin.spc}, and the client asks for their
@@ -58,11 +59,13 @@ final class Features {
     private final Map<SourceText, LineMap> libraryLines = Collections.synchronizedMap(new IdentityHashMap<>());
     private final Completion completion;
     private final Signatures signatures;
+    private final Rename rename;
 
     Features(Workspace workspace) {
         this.workspace = workspace;
         this.completion = new Completion(workspace, this);
         this.signatures = new Signatures(workspace, this);
+        this.rename = new Rename(workspace, this);
     }
 
     /** The capabilities for the answer to {@code initialize}. */
@@ -71,7 +74,9 @@ final class Features {
                 "referencesProvider", true, "documentHighlightProvider", true,
                 "completionProvider", Json.object("triggerCharacters", List.of("$", ".")),
                 "signatureHelpProvider", Json.object("triggerCharacters", List.of("(", ","),
-                        "retriggerCharacters", List.of(")")));
+                        "retriggerCharacters", List.of(")")),
+                "renameProvider", Json.object("prepareProvider", true),
+                "semanticTokensProvider", Json.object("legend", SemanticTokens.legend(), "full", true, "range", true));
     }
 
     static boolean isLibraryUri(String uri) {
@@ -113,6 +118,34 @@ final class Features {
                 Context c = isLibraryUri(Server.string(Server.map(params.get("textDocument")).get("uri"))) ? null
                         : context(params);
                 yield c == null ? null : signatures.help(c, offset(c, params));
+            }
+            case "textDocument/prepareRename" -> {
+                Context c = context(params);
+                if (c == null) {
+                    throw new Server.ResponseError(Rename.REQUEST_FAILED, "the document is not open");
+                }
+                yield rename.prepare(c, offset(c, params));
+            }
+            case "textDocument/rename" -> {
+                Context c = context(params);
+                if (c == null) {
+                    throw new Server.ResponseError(Rename.REQUEST_FAILED, "the document is not open");
+                }
+                yield rename.rename(c, offset(c, params), Server.string(params.get("newName")));
+            }
+            case "textDocument/semanticTokens/full" -> {
+                Context c = context(params);
+                yield c == null ? Json.object("data", List.of())
+                        : SemanticTokens.encode(SemanticTokens.tokens(c.analysis()), c.lines(), 0, Integer.MAX_VALUE);
+            }
+            case "textDocument/semanticTokens/range" -> {
+                Context c = context(params);
+                if (c == null) {
+                    yield Json.object("data", List.of());
+                }
+                Map<?, ?> range = Server.map(params.get("range"));
+                yield SemanticTokens.encode(SemanticTokens.tokens(c.analysis()), c.lines(),
+                        c.lines().offset(Server.map(range.get("start"))), c.lines().offset(Server.map(range.get("end"))));
             }
             case "clu/libraryText" -> libraryText(Server.string(params.get("uri")));
             default -> UNKNOWN;
@@ -169,7 +202,7 @@ final class Features {
         return name;
     }
 
-    private static boolean isLibraryText(SourceText text) {
+    static boolean isLibraryText(SourceText text) {
         for (Analysis a : libraryAnalyses()) {
             if (a.parse().source() == text) {
                 return true;
@@ -541,11 +574,14 @@ final class Features {
 
     // ---------------------------------------------------------------- references
 
-    /** A use of a symbol: where it is, and whether it gives the symbol a value. */
-    private record Use(SourceText text, Span span, boolean write) {
+    /**
+     * A use of a symbol: where it is, whether it gives the symbol a value, and whether it is a
+     * piece of sugar (an operator or selector) instead of the symbol's name.
+     */
+    record Use(SourceText text, Span span, boolean write, boolean sugar) {
     }
 
-    private List<Use> uses(Analysis a, Symbol s, boolean declaration) {
+    List<Use> uses(Analysis a, Symbol s, boolean declaration) {
         List<Use> uses = new ArrayList<>();
         Set<Name> writes = Collections.newSetFromMap(new IdentityHashMap<>());
         Walker.walk(a.parse().unit(), n -> {
@@ -564,12 +600,12 @@ final class Features {
             if (isDeclaration && !declaration) {
                 continue;
             }
-            uses.add(new Use(textOfName(a, n), n.span(), isDeclaration || writes.contains(n)));
+            uses.add(new Use(textOfName(a, n), n.span(), isDeclaration || writes.contains(n), false));
         }
         if (s instanceof Symbol.Routine) {
             for (Map.Entry<Node, OpRef> e : a.operations().entrySet()) {
                 if (e.getValue().routine() == s) {
-                    uses.add(new Use(a.parse().source(), operatorSpan(e.getKey()), false));
+                    uses.add(new Use(a.parse().source(), operatorSpan(e.getKey()), false, true));
                 }
             }
         }
