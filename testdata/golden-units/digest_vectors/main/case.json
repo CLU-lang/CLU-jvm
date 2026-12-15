@@ -1,7 +1,7 @@
 {
  "unit": "main",
  "oracle": "oracle32",
- "oracle_commit": "0f941acdde4b673d197104782f1ee76fee8e38db",
+ "oracle_commit": "f50bf8b779dfb39af7aaa74c3267f84e7d9d0f34",
  "exit_status": 0,
- "seconds": 0.06
+ "seconds": 0.05
 }

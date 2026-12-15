@@ -24,10 +24,20 @@ October 1979), cited below as "the manual".
 | 0009 | `int$print` of the least int; `variant$print` of a value too deep to print: see "Printing" below |
 | 0010 | `istream`: one file format for every `int` width; `encode`/`decode` check their data: see "Binary streams" below |
 | 0011 | `array$trim` as the manual defines it: see "Arrays" below |
+| 0012 | `real$mantissa` and `real$exponent` of 0.0, an infinity and NaN |
+| 0013 | `e_form`, `f_form` and `g_form` of an infinity or NaN |
+| 0014 | `real$parse` of an empty or blank string signals `bad_format` |
+| 0015 | Arrays keep legal bounds; `int$parse` checks the format: see "Arrays" below |
+| 0016 | `sqrt`, `exp`, `sin`, `cos` and `tan` implemented |
+| 0017 | The garbage collector's warnings are not printed |
+| 0018 | `bigint`: the quotient and remainder of `div` and `mod` |
+| 0019 | Compiler: a multiple assignment computes all values before it assigns them: see "Multiple assignment" below |
+| 0020 | Compiler: conversions to `any` in multiple assignments, `for` statements and of values of type parameters: see "The type any" below |
 
-Patch 0007 changes the compiler, which is written in CLU (`cmpclu/`) and
-shipped as generated C (`code/cmp/`). The C files were regenerated in two
-bootstrap stages; a third stage reproduces them byte for byte. Note that
+Patches 0007, 0019 and 0020 change the compiler, which is written in CLU
+(`cmpclu/`) and shipped as generated C (`code/cmp/`). The C files were
+regenerated in two bootstrap stages; a third stage reproduces them byte for
+byte. Note that
 `make newcompiler` in this tree recurses forever (`cmpclu/Makefile` changes to
 a nonexistent `../cmp`); run the steps by hand:
 `cd cmpclu && make lib && ../exe/pclu '#xf' cmp.xfile '#opt' time '#ccopt' 0 '#co' *.clu`,
@@ -36,7 +46,7 @@ then `cd code/cmp && make` and move `pclu` to `exe/`.
 `oracle64-jon` is jon2allen/pclu `64_bit_branch` (8d10308) plus
 `oracle-patches/oracle64-jon/`: patches 0002 to 0007 of oracle32 in a different
 order (0001 is not needed on x86-64, which always uses SSE2), with `code/cmp/*.c`
-regenerated in the same way, and 0008 to 0011 of oracle32 as 0007 to 0010.
+regenerated in the same way, and 0008 to 0020 of oracle32 as 0007 to 0019.
 
 `oracle64-oclu` is OpenCLU/pclu (5211b19) plus `oracle-patches/oracle64-oclu/`:
 the same changes, rewritten for OpenCLU's reformatted sources, and one more
@@ -46,9 +56,10 @@ as the smallest `int`, so `-(-2147483648)`, `abs(-2147483648)` and
 `-2147483648 * 2` signalled `overflow`, and `real$r2i` signalled `overflow`
 above 2147483647. Patch 0005 gives them their 64-bit values. Patches 0008
 and 0009 are those of oracle32; OpenCLU's `oneof$print` had the same fault
-as `variant$print`, so its 0009 corrects both; 0010 and 0011 are those of
-oracle32. In OpenCLU,
-`cd cmpclu && make lib regen` regenerates the compiler's C files.
+as `variant$print`, so its 0009 corrects both; 0010 to 0020 are those of
+oracle32, adapted where OpenCLU's code differs. In OpenCLU,
+`cd cmpclu && make lib regen` regenerates the compiler's C files (its
+`cmp.xfile` names no `bindir`; the Makefile passes `-bindir ../code/cmp`).
 
 ## Integers
 
@@ -458,22 +469,29 @@ JVM implementation agree on all 40,168 cases.
 
 ## Multiple assignment
 
-The compiler of all three oracles stops with `failure: bounds` on a multiple
-assignment in which the source at position j (from 1) names the target at
-position k, with 2 <= k <= j:
+The manual: in a multiple assignment all expressions on the right are
+evaluated first; then the values are assigned. Unpatched, the compiler of all
+three oracles stopped with `failure: bounds` on a multiple assignment in which
+the value at position j (from 1) names the variable at position k, with
+2 <= k <= j:
 
 ```
-a, b, c := x, b, x      % b := b: the compiler fails
-a, b, c := x, x, b      % c := b: fails
-a, b, c := c, b, a      % b := b: fails
-a, b, c := b, c, a      % accepted, and the rotation is right
-a, b, c := x, a, x      % accepted
+a, b, c := x, b, x      % b := b: the compiler failed
+a, b, c := x, x, b      % c := b: failed
+a, b, c := c, b, a      % b := b: failed
+a, b, c := b, c, a      % accepted, and the rotation was right
+f1, f2, d1, d2 := f, f1, d, d1      % d2 := d1: failed
 ```
 
-A shift such as `f1, f2 := f, f1` is accepted; with four variables,
-`f1, f2, d1, d2 := f, f1, d, d1` fails (`d2 := d1`). The language allows all
-of them, and the JVM implementation runs them. Programs for the oracles use
-single assignments in the right order instead. Not patched yet.
+`g_assn` (`cmpclu/gstmt.clu`) saved a variable that is read at a later
+position in a temporary, but kept the temporaries in a list with one entry per
+pair of positions and read that list per position. Patch 0019 saves every
+value that is a variable assigned at an earlier position before the first
+assignment. The C code of other assignments is unchanged; that of a swap or
+rotation only gets a block of its own. `tests/spec/multi_assign` (from
+`tests/spec/gen_massign_tests.py`) assigns every mapping of two, three and
+four variables to values of the same variables and one more, and values that
+are expressions, invocations, array elements and own variables.
 
 ## Libraries
 
@@ -625,20 +643,26 @@ otherwise. The test `tests/spec/any_force` (all three oracles) shows:
   tag 'a' of wrong type"; `tests/reject/signals/handler_any_type.clu`,
   `tests/reject/tagcase/tag_any_type.clu`).
 
-Three conversions to `any` that the language allows do not work in PCLU (not
-patched yet):
+Unpatched, three conversions to `any` that the language allows did not work
+in PCLU:
 - a multiple assignment from an invocation to variables of type `any`, as in
-  `i, s: any := pair()`: the program crashes (segmentation fault);
+  `i, s: any := pair()`: the program crashed (segmentation fault);
 - the variables of a `for` statement of type `any` for values of another type,
-  as in `for i: any in int$from_to(1, 3)`: the program crashes;
+  as in `for i: any in int$from_to(1, 3)`: the program crashed;
 - a value of a type parameter converted to `any`, as in
-  `wrap = proc [t: type] (v: t) returns (any)`: the program does not link
+  `wrap = proc [t: type] (v: t) returns (any)`: the program did not link
   (undefined reference to `t_ops`).
 
-The compiler also writes `TIME to fix ANYS` for every program that converts to
-`any`, and `test_pb: force: others` with `typespec: any_` for `force[any]`;
-neither changes the program. The JVM implementation converts in all these places
-as the language defines it.
+The checker records the variables of the first two cases (`anys`), but the
+code generator only logged `TIME to fix ANYS` for them, so the variables kept
+the raw values. For the third, `g_anyize` (`cmpclu/gexpr.clu`) looked for the
+type parameter in the expression instead of its type and referred to a global
+`t_ops` instead of the one of the instance. Patch 0020 converts in all three
+places (in a `for` statement at the start of every pass of the body) and no
+longer logs `test_pb: force: others` for `force[any]`. `tests/spec/any_force`
+covers these cases as well: declarations and old and own variables, `for`
+statements over built-in and user iterators with one and two variables, and
+values of type parameters in procedures, cluster operations and iterators.
 
 ## Binary streams
 

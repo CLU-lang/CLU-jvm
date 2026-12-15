@@ -21,3 +21,16 @@ f: wrong_type
 3 wrong_type 
 21 wrong_type 
 4
+7 wrong_type eight
+7 wrong_type 
+wrong_type 7
+7 wrong_type 
+1 2 3 
+1 one 2 two 
+wrong_type 1 wrong_type 2 
+1 wrong_type 2 wrong_type 2 two
+31 wrong_type w
+32 32 
+3 0
+33 33 34 33 33 
+b

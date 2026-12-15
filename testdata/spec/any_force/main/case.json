@@ -1,6 +1,6 @@
 {
  "test": "any_force",
  "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), the type any and force (Appendix II)",
- "note": "conversion to any in assignment, arguments, results, exceptions and yields; force, force[any], force as a procedure object; type equality of records; any in arrays, sequences and records",
+ "note": "conversion to any in assignment, arguments, results, exceptions and yields; force, force[any], force as a procedure object; type equality of records; any in arrays, sequences and records; multiple assignment from an invocation, for statements and values of type parameters converted to any",
  "exit_status": 255
 }

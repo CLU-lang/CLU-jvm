@@ -1,0 +1,6 @@
+{
+ "test": "multi_assign",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), multiple assignment",
+ "note": "every mapping of 2, 3 and 4 variables to values of the same variables and one more; expressions, invocations, array elements, own variables",
+ "exit_status": 0
+}

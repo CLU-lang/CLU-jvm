@@ -94,10 +94,7 @@ start_up = proc ()
                 end
                 if d = d2 cand triple_divisors = 0 then triple_divisors := n + i - 2 end
             end
-            f2 := f1
-            f1 := f
-            d2 := d1
-            d1 := d
+            f1, f2, d1, d2 := f, f1, d, d1
         end
         n := n + size
     end

@@ -34,6 +34,59 @@ each = iter () yields (any)
     yield (3)
     end each
 
+pair = proc () returns (int, string)
+    return (7, "eight")
+    end pair
+
+pairs = iter () yields (int, string)
+    yield (1, "one")
+    yield (2, "two")
+    end pairs
+
+wrap = proc [t: type] (v: t) returns (any)
+    return (v)
+    end wrap
+
+wrap2 = proc [t: type] (v: t) returns (any, any)
+    a: any := v
+    return (a, v)
+    end wrap2
+
+count_ints = proc [t: type] (arr: array[t]) returns (int)
+    n: int := 0
+    for e: any in array[t]$elements(arr) do
+        force[int](e)
+           except when wrong_type: continue
+           end
+        n := n + 1
+        end
+    return (n)
+    end count_ints
+
+box = cluster [t: type] is make, get, elems
+    rep = array[any]
+    make = proc (v: t) returns (cvt)
+        a: any := v
+        return (rep$[a, v])
+        end make
+    get = proc (b: cvt, i: int) returns (any)
+        return (b[i])
+        end get
+    elems = iter (b: cvt, v: t) yields (any)
+        yield (v)
+        for e: any in rep$elements(b) do yield (e) end
+        end elems
+    end box
+
+own_pair = proc (po: stream)
+    own oi: any := 0
+    own os: any := 0
+    oi, os := pair()
+    tryint(po, oi)
+    tryint(po, os)
+    stream$putl(po, "")
+    end own_pair
+
 start_up = proc ()
     po: stream := stream$primary_output()
     % values of the basic types
@@ -117,6 +170,57 @@ start_up = proc ()
        tag a (z: int): stream$putl(po, int$unparse(z))
        others: stream$putl(po, "other")
        end
+    % values of other types assigned to variables of type any by a multiple
+    % assignment from an invocation, in a declaration and to old variables
+    i1, s1: any := pair()
+    tryint(po, i1)
+    tryint(po, s1)
+    stream$putl(po, force[string](s1))
+    i1, s1 := pair()
+    tryint(po, i1)
+    tryint(po, s1)
+    stream$putl(po, "")
+    i2: int
+    s2: any
+    i2, s2 := pair()
+    tryint(po, s2)
+    stream$putl(po, int$unparse(i2))
+    own_pair(po)
+    % the variables of a for statement
+    for e: any in int$from_to(1, 3) do tryint(po, e) end
+    stream$putl(po, "")
+    for e1: any, e2: any in pairs() do
+        tryint(po, e1)
+        stream$puts(po, force[string](e2) || " ")
+        end
+    stream$putl(po, "")
+    for e1: int, e2: any in pairs() do
+        tryint(po, e2)
+        stream$puts(po, int$unparse(e1) || " ")
+        end
+    stream$putl(po, "")
+    v1: any
+    v2: any
+    for v1, v2 in pairs() do tryint(po, v1) tryint(po, v2) end
+    tryint(po, v1)
+    stream$putl(po, force[string](v2))
+    % values of a type parameter
+    tryint(po, wrap[int](31))
+    tryint(po, wrap[string]("w"))
+    stream$putl(po, force[string](wrap[string]("w")))
+    w1, w2: any := wrap2[int](32)
+    tryint(po, w1)
+    tryint(po, w2)
+    stream$putl(po, "")
+    stream$putl(po, int$unparse(count_ints[int](ai$[1, 2, 3])) || " "
+                    || int$unparse(count_ints[string](array[string]$["a", "b"])))
+    bx: box[int] := box[int]$make(33)
+    tryint(po, box[int]$get(bx, 1))
+    tryint(po, box[int]$get(bx, 2))
+    for e: any in box[int]$elems(bx, 34) do tryint(po, e) end
+    stream$putl(po, "")
+    bs: box[string] := box[string]$make("b")
+    stream$putl(po, force[string](box[string]$get(bs, 2)))
     % an exception of force that no handler catches
     stream$putl(po, force[string](x))
     end start_up
