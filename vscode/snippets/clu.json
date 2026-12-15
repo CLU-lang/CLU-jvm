@@ -1,0 +1,108 @@
+{
+	"start_up": {
+		"prefix": "start_up",
+		"description": "The main procedure of a program, with the primary output stream",
+		"body": [
+			"start_up = proc ()",
+			"    po: stream := stream\\$primary_output()",
+			"    $0",
+			"end start_up"
+		]
+	},
+	"proc": {
+		"prefix": "proc",
+		"description": "A procedure",
+		"body": [
+			"${1:name} = proc (${2:n: int}) returns (${3:int})",
+			"    $0",
+			"end ${1:name}"
+		]
+	},
+	"iter": {
+		"prefix": "iter",
+		"description": "An iterator",
+		"body": [
+			"${1:name} = iter (${2:n: int}) yields (${3:int})",
+			"    $0",
+			"end ${1:name}"
+		]
+	},
+	"cluster": {
+		"prefix": "cluster",
+		"description": "A cluster with its representation and a creating operation",
+		"body": [
+			"${1:name} = cluster is ${2:create}",
+			"    rep = ${3:record[value: int]}",
+			"",
+			"    ${2:create} = proc (${4:value: int}) returns (cvt)",
+			"        $0",
+			"    end ${2:create}",
+			"end ${1:name}"
+		]
+	},
+	"for": {
+		"prefix": "for",
+		"description": "A loop over the integers from one bound to another",
+		"body": [
+			"for ${1:i}: int in int\\$from_to(${2:1}, ${3:n}) do",
+			"    $0",
+			"end"
+		]
+	},
+	"for elements": {
+		"prefix": "fore",
+		"description": "A loop over the elements of an array",
+		"body": [
+			"for ${1:x}: ${2:int} in ${3:array}[${2:int}]\\$elements(${4:a}) do",
+			"    $0",
+			"end"
+		]
+	},
+	"while": {
+		"prefix": "while",
+		"description": "A while loop",
+		"body": [
+			"while ${1:condition} do",
+			"    $0",
+			"end"
+		]
+	},
+	"if": {
+		"prefix": "if",
+		"description": "An if statement",
+		"body": [
+			"if ${1:condition} then",
+			"    $0",
+			"end"
+		]
+	},
+	"if else": {
+		"prefix": "ife",
+		"description": "An if statement with an else arm",
+		"body": [
+			"if ${1:condition} then",
+			"    $2",
+			"else",
+			"    $0",
+			"end"
+		]
+	},
+	"tagcase": {
+		"prefix": "tagcase",
+		"description": "A tagcase statement",
+		"body": [
+			"tagcase ${1:object}",
+			"    tag ${2:name} (${3:v}: ${4:int}): $0",
+			"    others: ",
+			"end"
+		]
+	},
+	"except": {
+		"prefix": "except",
+		"description": "An except statement that handles a signal",
+		"body": [
+			"except when ${1:signal}: $0",
+			"end"
+		]
+	}
+}

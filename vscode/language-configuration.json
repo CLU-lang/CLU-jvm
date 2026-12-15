@@ -1,0 +1,40 @@
+{
+	"comments": {
+		"lineComment": "%"
+	},
+	"brackets": [
+		["(", ")"],
+		["[", "]"],
+		["{", "}"]
+	],
+	"autoClosingPairs": [
+		{ "open": "(", "close": ")" },
+		{ "open": "[", "close": "]" },
+		{ "open": "{", "close": "}" },
+		{ "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+		{ "open": "'", "close": "'", "notIn": ["string", "comment"] }
+	],
+	"surroundingPairs": [
+		["(", ")"],
+		["[", "]"],
+		["{", "}"],
+		["\"", "\""],
+		["'", "'"]
+	],
+	"colorizedBracketPairs": [
+		["(", ")"],
+		["[", "]"],
+		["{", "}"]
+	],
+	"wordPattern": "-?[0-9]+(?:\\.[0-9]*)?(?:[eE][+-]?[0-9]+)?|[A-Za-z_][A-Za-z_0-9]*",
+	"indentationRules": {
+		"increaseIndentPattern": {
+			"pattern": "^(?!\\s*%)(?:\\s*tagcase\\b.*|.*=\\s*(?:proc|iter|cluster)\\b.*|.*\\b(?:do|then|else|begin)\\s*(?:%.*)?|.*:\\s*(?:%.*)?)$",
+			"flags": "i"
+		},
+		"decreaseIndentPattern": {
+			"pattern": "^\\s*(?:end|else|elseif)\\b",
+			"flags": "i"
+		}
+	}
+}

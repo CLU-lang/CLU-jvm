@@ -1,0 +1,431 @@
+# CLU in VS Code: extension and language server
+
+This document plans editor support for CLU in two steps:
+
+1. A VS Code extension with syntax highlighting, editing rules, snippets and a
+   command that runs the current file.
+2. A language server in Java that the extension starts. Its first version
+   reports problems while the user types, and offers an outline, hover, go to
+   definition, find references and highlighting.
+
+Completion, signature help, rename and formatting follow as a third step with a
+plan of its own, and so does the debugger (M10 of `bytecode-backend.md`).
+
+**State:** steps 1 and 2 are done (milestones L1 to L3, section 5). The
+sections below describe what was built; where the plan left a decision open,
+the decision and its numbers are given.
+
+## 1. Goals and constraints
+
+- **The same judgment as the compiler.** The server runs the front end that
+  `clu --check` runs: the same lexer, parser and checker, with the same
+  messages. A program that the editor shows without errors is accepted by
+  `clu`, and the other way round.
+- **No dependency in the server.** Like the parser, the server is plain Java on
+  JDK 25: JSON, the JSON-RPC framing and the protocol types are written by
+  hand. The protocol subset the server needs is small.
+- **The front end stays independent.** `org.clu.lsp` uses `org.clu.source`,
+  `diag`, `lex`, `parse`, `ast` and `sema`, never `interp`, `ir`, `jvm` or `rt`.
+  A test checks the imports.
+- **Robust on broken text.** Most of the time the text in the editor does not
+  parse. The front end already returns a tree and diagnostics for any input
+  and never throws; the server must keep that promise under every edit, and a
+  failure in one request must not stop the server.
+- **The client is small.** It starts the server, passes settings, offers the
+  run command and shows the bundled library sources. Everything about the
+  language lives in the server or in the grammar.
+
+## 2. Layout
+
+```
+vscode/                          the extension
+  package.json                   manifest: language, grammar, settings, commands
+  package-lock.json
+  extension.js                   client: starts the server, run command, library documents
+  language-configuration.json    comments, brackets, indentation
+  syntaxes/clu.tmLanguage.json   TextMate grammar
+  snippets/clu.json              proc, iter, cluster, for, if, tagcase, except
+  test/grammar/*.clu             grammar snapshot tests
+  README.md, CHANGELOG.md, .vscodeignore
+  server/                        generated: clu-jvm.jar for the .vsix (not in Git)
+scripts/package_vscode.sh        build the jar, copy it, build the .vsix
+src/main/java/org/clu/lsp/       the server
+src/test/java/org/clu/lsp/       its tests
+```
+
+`vscode/node_modules/`, `vscode/server/` and `*.vsix` go into `.gitignore`.
+
+**Client dependencies:** `vscode-languageclient` (runtime). **Development dependencies:** `@vscode/vsce` (packaging)
+and `vscode-tmgrammar-test` (grammar tests). The server has no
+dependencies besides JUnit for its tests.
+
+## 3. Step 1: the extension without a server
+
+### 3.1 Manifest
+
+- Language id `clu`, alias `CLU`, file extensions `.clu`, `.spc` and `.equ`.
+- Extension name `clu`, display name `CLU`, publisher `clu-jvm`. Version `0.1.0`.
+- `engines.vscode` at the version that `vscode-languageclient` 10 needs.
+- **Defaults for CLU files** (`configurationDefaults`):
+  - `files.encoding: iso88591`. CLU characters are 8 bits wide, and the
+    front end reads files as ISO-8859-1. In UTF-8, a byte above 127 would
+    otherwise turn into a different character in the editor.
+  - `editor.insertSpaces: true`, `editor.tabSize: 4`.
+
+### 3.2 Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `clu.java` | `JAVA_HOME/bin/java`, else `java` | the Java runtime, JDK 25 or later |
+| `clu.server.jar` | the bundled `server/clu-jvm.jar` | another `clu-jvm.jar`, for example a development build |
+| `clu.intBits` | `32` | width of `int`: `32` or `64`, as `--int-bits` |
+| `clu.libraries` | `[]` | library units of the program: `.clu`/`.spc` files or directories, relative to the workspace folder, as `--lib` |
+| `clu.trace.server` | `off` | protocol trace in the output channel |
+
+`clu.libraries` is a resource setting, so a folder of a multi-root workspace
+can have its own value. The client resolves the settings of every workspace
+folder (library paths become absolute) and passes them to the server in the
+`initializationOptions` of `initialize`. Changing a setting, or the set of
+folders, restarts the server.
+
+### 3.3 Grammar (`source.clu`)
+
+The grammar follows the lexer (`org.clu.lex`):
+- **Reserved words**, case-insensitive (`(?i)`), as in `TokenKind`, grouped
+  into control words, declaration words, operator words (`cand`, `cor`) and
+  constants (`true`, `false`, `nil`).
+- **Built-in type names** `int`, `bool`, `char`, `string`, `real`, `null`,
+  `any`, `type`, `array`, `sequence`, `record`, `struct`, `oneof`, `variant`,
+  `proctype`, `itertype`, `cvt`, plus the library types (`stream`, `istream`,
+  `file_name`, `date`, `pstream`, ...). These are generated from the bundled
+  library, not typed in by hand.
+- **Comments:** `%` to the end of the line.
+- **Strings and characters:** `"..."` and `'c'`, with the escapes
+  `\n \t \b \p \r \v \' \" \\`, `\ddd` and `\^c`, colored separately. An
+  unterminated literal ends at the end of the line.
+- **Numbers:** integers, and reals with a point and an exponent.
+- **Operations:** in `type$op`, the type is colored as a type and `op` as a
+  function. Definition headings (`name = proc`, `= iter`, `= cluster`) color
+  the name as a definition.
+- **Directives:** `# include`, `# extend`, `# normal`.
+- **Signal names** after `signal`, `resignal`, `exit` and `when`, and in
+  `signals (...)`. `when` starts only the arms of an `except` statement;
+  `tagcase` arms start with `tag`.
+
+**Tests:**
+- Snapshot tests with `vscode-tmgrammar-test` (`npm test` in `vscode/`) over
+  hand-written files that contain every token class.
+- A Java test reads the grammar file and checks that every reserved word of
+  `TokenKind` is in it, and that every library type is too. This way the grammar
+  cannot drift from the lexer.
+
+### 3.4 Editing rules (`language-configuration.json`)
+
+- Line comment `%`; brackets `()`, `[]`, `{}`; auto-closing `"` and `'`
+  outside strings and comments.
+- **Indentation** follows the code layout of the project: `end` is aligned with the line
+  that opens the construct.
+  - Indent after a line that ends with `do`, `then`, `else`, `begin`, a
+    heading (`proc ...`, `iter ...`, `cluster ... is ...`), `tagcase ...`,
+    `except` and `when ...:`.
+  - Outdent a line that starts with `end`, `else`, `elseif`, `when`,
+    `others` or `except`.
+  - The rules are checked by typing out a few solutions in the editor.
+- Folding uses the indentation, which this layout makes reliable.
+
+### 3.5 Snippets
+
+`proc`, `iter`, `cluster` (with `rep` and the usual operations), `for`, `if`,
+`while`, `tagcase`, `except`, `start_up` with `po: stream := stream$primary_output()`.
+The snippets use the project layout.
+
+### 3.6 Commands
+
+- **CLU: Run File** (editor title button, `Ctrl+F5` in CLU files): saves the
+  file and runs
+  `"<java>" -jar "<jar>" [--int-bits=64] [--lib X]... "<file>"`
+  in a terminal named CLU. It uses the same settings as the server.
+- **CLU: Restart Language Server.**
+
+### 3.7 Packaging
+
+1. `./mvnw package` builds `target/clu-jvm.jar`.
+2. `npm ci` and then `npm run package` in `vscode/`: `tools/copy-server.js`
+   copies the jar to `vscode/server/` and the license of the repository
+   (Apache 2.0) next to the manifest, and `vsce package` writes
+   `vscode/clu-0.1.0.vsix`, about 1 MB.
+
+The extension is installed with `code --install-extension vscode/clu-0.1.0.vsix`.
+The packaging step lives in `vscode/package.json` rather than in `scripts/`,
+which is not part of the repository.
+
+## 4. Step 2: the language server
+
+### 4.1 Start and transport
+
+- `clu --lsp` starts the server on stdin and stdout; `org.clu.cli.Main` only
+  dispatches to `org.clu.lsp.Server`.
+- The first thing the server does is keep the real stdout for the protocol and
+  point `System.out` at stderr, so no stray output can corrupt the stream.
+  Logging goes to stderr, which VS Code shows in the output channel.
+- **Framing:** `Content-Length` headers in ASCII, bodies in UTF-8. The reader
+  copes with partial reads, several messages in one read and an extra
+  `Content-Type` header.
+- **Threads:** one reader thread decodes messages and hands them to one worker
+  thread, which does all the work in order. The worker owns all state, so
+  there is no locking.
+  - Analysis after a change waits 150 ms. Further changes in that time restart the wait.
+  - A request that needs an analysis gets it at once for the latest text.
+- **`$/cancelRequest`:** a request that has not started gets the answer
+  `RequestCancelled`. A running one finishes, since every request is short.
+- **Errors:** an unknown request gets `MethodNotFound`, and an unknown
+  notification is ignored. An exception in a request is logged and answered with
+  `InternalError`; the server keeps running.
+- **Lifecycle:** `initialize`, `initialized`, `shutdown`, `exit`. The exit
+  status is 0 after `shutdown`, else 1. If the client process dies, the stream
+  ends and the server exits.
+- **Capabilities of the first version:**
+  - full text synchronization;
+  - `publishDiagnostics`;
+  - `documentSymbol` (hierarchical);
+  - `hover`, `definition`, `references`, `documentHighlight`;
+  - `workspace/didChangeWatchedFiles`: a library unit or include file that
+    changes on disk while it is not open causes a new analysis of its readers;
+  - `workspace/didChangeConfiguration` needs nothing, because the client
+    restarts the server.
+
+### 4.2 Package `org.clu.lsp`
+
+| Class | Content |
+|---|---|
+| `Json` | parser and writer; values are `Map`, `List`, `String`, `Long`/`Double`, `Boolean`, `null` |
+| `Transport` | framing, reading and writing messages |
+| `Server` | dispatch, lifecycle, worker thread, debouncing, cancellation |
+| `Documents` | open documents: URI, version, text |
+| `LineMap` | LSP positions to offsets and back |
+| `Workspace` | settings, units of a program, analyses, library unit cache |
+| `Diagnostics` (feature) | diagnostics to protocol objects |
+| `Outline`, `Hover`, `Navigation` | the features |
+| `ClientIo` | URIs to paths and back, library documents |
+
+`org.clu.ast` gets a `Walker` that lists the children of every node of the
+sealed hierarchies, and a `NodeFinder` that returns the path from the unit to
+the innermost node at an offset. Hover and navigation need them now; completion
+and the debugger will need them later.
+
+### 4.3 Documents and positions
+
+- **Full text sync:** the largest solution has under 500 lines, so incremental sync is not worth
+  it now.
+- **Line breaks:** LSP counts `\n`, `\r\n` and a lone `\r` as line ends,
+  `SourceText` only `\n`. `LineMap` therefore keeps its own line table in LSP
+  terms and converts through offsets. Positions past the end of a line or of
+  the text are clamped.
+- **Characters:** a LSP character is a UTF-16 unit, which is one Java `char`.
+  The editor text is used as it is. Files the server reads itself (library
+  units that are not open, include files) are read as ISO-8859-1, as by the
+  compiler.
+
+### 4.4 Programs: which units are analyzed together
+
+For an open file F, the server analyzes:
+- **F itself:** a program unit if it defines `start_up`, else a library unit.
+- **The library units from `clu.libraries`:** expanded as the command line
+  expands `--lib`. A `.clu` file is a library unit, a `.spc` file an interface
+  unit, and a directory stands for its files. F itself is skipped.
+
+The text of an open document takes precedence over the file on disk, also for
+`# include` files (through a `SourceResolver` that asks `Documents` first).
+
+**One expansion for CLI and server.** The expansion of `--lib` and the choice of
+roles moved from `org.clu.cli` into the front end (`org.clu.sema.LibraryFiles`),
+so that the command line and the server cannot treat the same list of files
+differently.
+
+**Compiled units** in `clu.libraries` (a directory of compiled units or a jar)
+have no source text to check against; the server skips them with one error at
+the top of the file. The run command passes them on to `clu`.
+
+**When to analyze again:**
+- A change in F analyzes F's program again.
+- A change in a library unit analyzes again every open file whose program
+  contains that unit.
+- Parse results of library units are cached by path and text.
+- The whole set is checked again each time, which is the simple form. The
+  incremental scheme of `separate-compilation.md` (section 9) comes only if
+  measurements ask for it. Today `clu --check` of the largest solution takes
+  about 270 ms including JVM start and loading the library; a warm analysis
+  should take a few milliseconds. The target is under 50 ms for the largest program.
+
+### 4.5 Diagnostics
+
+- **Sources:** the lexical and syntactic problems from `ParseResult` and the
+  semantic ones from `Analysis`.
+- **Include files:** their problems go to the include file's own URI.
+- **Library units:** their problems go to their own URI when they are open.
+  If one is not open, the diagnostics of F get one error at the top that
+  names the unit and the number of its errors, since a broken library unit
+  produces confusing errors in F.
+- **Form:** severity `Error` or `Warning`, source `clu`, and the same message
+  text as `clu --check`.
+- **Cascades after syntax errors.** The robustness test of section 6 broke
+  1000 variants of golden sources. 774 of them had syntax errors, 2181 in all,
+  and the analysis found 1315 more errors in them. Most of those are real
+  consequences of the edit, such as a misspelled name, and worth showing. The
+  real cascades sit on the line of the syntax error: the pieces of a broken
+  `for` become the undefined names `fo` and `r`. So a semantic problem on a
+  line with a syntax error is left out, and nothing else is. That shows 656 of
+  the 1315. Hiding the semantic errors of a whole routine with a syntax error
+  would also hide the misspellings elsewhere in it.
+
+### 4.6 Outline
+
+A hierarchical `documentSymbol`:
+- clusters (`Class`) with their operations (`Method`);
+- procedures and iterators (`Function`);
+- equates (`Constant`);
+- the `rep` and `own` variables of a cluster (`Field`).
+
+The detail is the heading in CLU syntax, for example
+`proc (n: int) returns (string) signals (overflow)`. The range is the whole
+definition, the selection range is the name.
+
+### 4.7 Hover
+
+The `NodeFinder` returns the innermost node at the cursor. What hover shows
+depends on that node:
+
+| Node | Hover text |
+|---|---|
+| a name of a variable or parameter | `n: int`, with `own` or `argument` where it applies |
+| a name of a routine or cluster | its heading in CLU syntax, with type parameters and `where` clauses |
+| a name of an equate | `name = value` or the type |
+| an operation `t$op` | the routine with the type arguments substituted, as the checker resolved it (`array[int]$addh: proctype (array[int], int)`) |
+| an operator, `x.f`, `a[i]` or a sugared assignment | the operation behind it (`int$add`, `record[...]$get_f`) with its signature |
+| any other expression | its type |
+
+If the definition has comment lines directly above it, in a workspace file
+or in the bundled library, hover shows them below the code block.
+
+Types are printed in CLU syntax by `Type.toString()`, which the interface
+writer uses too, so hover and interfaces spell types the same way. Headings of
+routines are built from the same parts as in `InterfaceWriter`.
+
+### 4.8 Go to definition
+
+- **A name:** goes to the declaring name of its symbol, in a workspace file or
+  an include file.
+- **`t$op`, an operator or a sugared selection:** goes to the operation that the
+  checker chose. For a user cluster, that is its `add`, `get_f` or `fetch`.
+- **The bundled library:** its modules have no file on disk. A location in the
+  library uses the URI `clu-library:/<resource name>`. The client registers a
+  read-only `TextDocumentContentProvider` for that scheme and gets the text
+  with the request `clu/libraryText`. `F12` on `array$addh` therefore opens
+  the library interface at `addh`, highlighted as CLU.
+- **Field names of structural types** (`record[a: int]`) have no single
+  declaration, so go to definition does nothing on them. Hover on `x.f` shows
+  the `get_f` operation with its type, and on a field of a user cluster it goes
+  to the cluster's `get_f`.
+
+### 4.9 References and highlighting
+
+- **`references`:** every name in the units of the program whose symbol is the
+  same object, every `t$op` and every operator that the checker resolved to that
+  routine. The declaration is included if the client asks for it.
+- **`documentHighlight`:** the same, in the current document. Declarations and
+  assignment targets are marked `Write`, everything else `Read`.
+- **Uses in the library:** for library routines, only uses in the units of the
+  program are listed, not uses inside the library.
+
+### 4.10 Gaps in the symbol table
+
+Hover, definition and references rely on `Analysis.symbol(Name)` and
+`Analysis.denotation(Expr)`. `NavigationCorpusTest` lists every `Name` of the
+golden sources that has no symbol, grouped by syntactic position. Of 162,654
+names, 21,103 had none at first. 10,628 of them are recorded now, and the other
+10,475 have none by design or are handled through their operation:
+
+- **Recorded now:** `array` and `sequence` in types, which go to the
+  specification clusters `array_` and `sequence_`; `rep` in types, which goes
+  to the `rep` equate of the cluster; and the name after the final `end` of a
+  cluster.
+- **No symbol by design:** signal names (in `signal`, `resignal`, `exit`,
+  handlers and `signals` lists), `tagcase` tags, field names in constructors
+  and in selector types, operation names in `has` clauses, and directive names.
+- **Handled through the operation instead:** selectors (`x.f`) and the
+  operations of selector and routine types (`record[a: int]$get_a`), which
+  have an `OpRef` but no routine symbol.
+
+## 5. Milestones
+
+All three are done; they were built in one go and committed together. The
+checklist for the installed extension (section 6) is worked through by hand in
+VS Code.
+
+| Milestone | Content |
+|---|---|
+| L1 | Step 1: extension, grammar with tests, editing rules, snippets, run command, packaging |
+| L2 | Server core: `Json`, `Transport`, `Server`, `Documents`, `LineMap`, `clu --lsp`, programs with `clu.libraries`, diagnostics; the client starts the server; robustness test |
+| L3 | Navigation: `Walker`/`NodeFinder`, outline, hover, definition with library documents, references and highlighting; gaps in the symbol table closed |
+
+## 6. Tests
+
+**Unit tests:**
+- `Json`: round trips, escapes, numbers, malformed input.
+- `Transport`: partial and combined reads, extra headers, UTF-8 bodies.
+- `LineMap`: `\n`, `\r\n`, a lone `\r`, an empty last line, positions past the end.
+
+**Protocol tests:** a test session runs the server in the same JVM on piped
+streams, sends requests and waits for answers and notifications. The features
+are tested on small CLU texts in which a marker gives the cursor position.
+
+**Corpus tests** over every golden source (corpus, solutions, programs of
+several units with their `lib/` directories):
+- the diagnostics equal those of `clu --check`, that is, none;
+- the outline lists every definition;
+- hover at every name and every operator answers, and is not empty where there is a symbol;
+- definition of every name lands on a name with the same spelling (ignoring case);
+- references of every declaration contain all uses that the symbol table knows.
+
+**Robustness test** on a fixed sample of 40 sources, with a fixed seed:
+- every source is cut at 20 points;
+- every tenth line is deleted;
+- random characters are deleted or inserted.
+
+After each edit the server analyzes the text and answers outline, hover and
+definition at several positions. It must not throw, every range must lie in
+the text, and each analysis must take under one second. The test also counts
+diagnostics per syntax error (section 4.5). All this takes well under a minute.
+
+**Front end independence:** a test reads the imports of `org.clu.lsp` and
+rejects `org.clu.interp`, `ir`, `jvm` and `rt`.
+
+**Measured:** the corpus test (1052 cases) takes about 2 s, the navigation
+test over all 162,654 names about 10 s, and the robustness test about 1 s for
+its 1000 analyses. Once the library is loaded, the slowest analysis takes
+3 ms.
+
+**The extension:**
+- `npm test` runs the grammar tests.
+- A written checklist for the installed extension: highlighting of a few
+  solutions, indentation while typing, the run command with and without
+  `clu.libraries`, diagnostics while typing, outline, hover, `F12` into the
+  library, references, a server restart, and a wrong `clu.java` setting with a
+  readable error.
+
+## 7. Documentation
+
+- `vscode/README.md`: features, settings, requirements (JDK 25), installation.
+- The `README.md` of the repository gets a section "Editor support".
+- `separate-compilation.md` section 9 and the M10 row of
+  `bytecode-backend.md` point to this document.
+
+## 8. Later (step 3 and beyond)
+
+- Completion (names, `type$` operations, record fields, keywords) on lines that
+  do not parse yet, and signature help.
+- Rename with a check that the result means the same.
+- Formatting in the project layout.
+- Semantic tokens: identifiers colored by what they denote.
+- Incremental analysis, if measurements ask for it.
+- The debugger (DAP), which reuses the client, `NodeFinder` and the library documents.

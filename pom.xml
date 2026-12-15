@@ -12,6 +12,15 @@
   <name>CLU-jvm</name>
   <description>An implementation of the CLU programming language on the JVM</description>
 
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+      <comments>The library files taken from PCLU (src/main/resources/org/clu/lib/pclu) keep their own notice.</comments>
+    </license>
+  </licenses>
+
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

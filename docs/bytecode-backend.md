@@ -1264,7 +1264,7 @@ two programs that the reference finishes in 0.01 s take half a second.
 | M7 | the whole library without the bridge: M7a operations without operations of type parameters, M7b the generic operations and `istream`, M7c `any`/`force`, dates, removal of the bridge |
 | M8 | cutting in rounds, stress modes; all golden cases green on both back ends; `--backend=jvm` becomes the default |
 | M9 | performance work driven by the benchmark set: range facts, constant-operand checks, loop versions, string building |
-| M10 | debug mode and the `CLU 1` text; then the DAP adapter and the language server, each with its own plan |
+| M10 | debug mode and the `CLU 1` text; then the DAP adapter with its own plan. The language server came first, see `language-server.md` |
 
 ## 15. Open questions
 

@@ -1,0 +1,19 @@
+% Comments with "quotes" and 'apostrophes' stay comments.
+print_all = proc (a: sequence[string]) % a trailing comment
+    po: stream := stream$primary_output()
+    for s: string in sequence[string]$elements(a) do
+        stream$putl(po, "100% " || s) % percent in a string
+    end
+    p: proctype (int) returns (int) := int$abs
+    it: itertype (int) yields (int) := squares
+    v: variant[a: int] := variant[a: int]$make_a(1)
+    f: int := force[int](up(down(v)))
+end print_all
+
+handlers = proc (s: string) returns (int)
+    return (int$parse(s))
+       except when overflow, bad_format: return (0)
+              when failure (why: string): return (-1)
+              others: return (-2)
+       end
+end handlers

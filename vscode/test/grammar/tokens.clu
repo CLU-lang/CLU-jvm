@@ -1,0 +1,49 @@
+% Every kind of token of the lexer.
+# extend
+# normal
+# include "defs"
+
+counter = cluster is create, bump, value
+    rep = record[n: int]
+    own made: int := 0
+
+    create = proc () returns (cvt)
+        made := made + 1
+        return (rep${n: 0})
+    end create
+
+    bump = proc (c: cvt) signals (overflow, too_big(int))
+        c.n := c.n + 1
+           except when overflow: signal overflow end
+        if c.n > 1000 then signal too_big(c.n) end
+    end bump
+
+    value = proc (c: cvt) returns (int)
+        return (c.n)
+    end value
+end counter
+
+squares = iter (n: int) yields (int)
+    for i: int in int$from_to(1, n) do
+        yield (i ** 2)
+    end
+end squares
+
+Start_Up = PROC ()
+    po: stream := stream$primary_output()
+    s: string := "tab\t quote\" octal\101 ctrl\^A bad\q"
+    c: char := '\n'
+    r: real := 1.5e-3 + .25 - 2.
+    b: bool := true cand ~false cor (3 ~= 4)
+    a: array[int] := array[int]$[1, 2, 3]
+    x: any := nil
+    o: oneof[some: int, none: null] := oneof[some: int, none: null]$make_some(7)
+    tagcase o
+        tag some (k: int): stream$putl(po, int$unparse(k // 2 || "x"))
+        others:
+    end
+    while false do break end
+    begin exit done end
+       except when done: end
+    t: table[string, int] := table[string, int]$create(10, hash, string$equal)
+end start_up

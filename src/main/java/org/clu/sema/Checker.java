@@ -457,6 +457,9 @@ final class Checker {
         for (Symbol.Cluster c : out.clusters) {
             beginModule(c.node().name(), c.node().routines(), c.node().equates());
             checkCluster(c);
+            if (c.node().endName() != null) {
+                record(c.node().endName(), c);
+            }
         }
         for (Symbol.Routine r : out.routines) {
             if (r.owner() == null) {
@@ -1248,6 +1251,7 @@ final class Checker {
         String text = name.text();
         if (text.equals("array") || text.equals("sequence")) {
             Symbol.Cluster generator = builtin(text + "_");
+            record(name, generator);
             List<TypeArg> args = typeArgs(parameters, generator.params, at, text);
             return args == null ? Type.ERROR : new ClusterType(generator, args);
         }
@@ -1255,6 +1259,9 @@ final class Checker {
             if (cluster == null) {
                 error(at, "rep can only be used inside a cluster");
                 return Type.ERROR;
+            }
+            if (cluster.scope.local("rep") instanceof Symbol.Constant k) {
+                record(name, k);
             }
             return repType(cluster, at);
         }

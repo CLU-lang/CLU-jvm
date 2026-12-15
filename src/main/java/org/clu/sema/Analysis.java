@@ -100,6 +100,16 @@ public final class Analysis {
         return symbols.get(name);
     }
 
+    /** Every recorded occurrence of a name, declarations included, with its symbol. */
+    public Map<Name, Symbol> names() {
+        return Collections.unmodifiableMap(symbols);
+    }
+
+    /** Every node that stands for an operation, with the operation; see {@link #operation(Node)}. */
+    public Map<Node, OpRef> operations() {
+        return Collections.unmodifiableMap(operations);
+    }
+
     /** The type a type specification denotes, or {@code null}. */
     public Type type(TypeSpec spec) {
         return types.get(spec);

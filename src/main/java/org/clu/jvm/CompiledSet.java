@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import org.clu.sema.LibraryFiles;
 import org.clu.source.SourceText;
 
 /**
@@ -33,7 +34,7 @@ import org.clu.source.SourceText;
 public final class CompiledSet implements Closeable {
 
     static final String META = "META-INF/clu/";
-    static final String UNITS = META + "units";
+    static final String UNITS = LibraryFiles.COMPILED_UNITS_ENTRY;
     static final String HASHED = META + "hashed";
 
     private final Path location;
@@ -50,10 +51,7 @@ public final class CompiledSet implements Closeable {
 
     /** Whether a path is a set of compiled units: a jar file, or a directory with a list of units. */
     public static boolean isCompiledSet(Path path) {
-        if (Files.isDirectory(path)) {
-            return Files.isRegularFile(path.resolve(UNITS));
-        }
-        return path.getFileName() != null && path.getFileName().toString().endsWith(".jar");
+        return LibraryFiles.isCompiledSet(path);
     }
 
     /** Opens a set of compiled units. */

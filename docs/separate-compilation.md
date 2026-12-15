@@ -282,11 +282,14 @@ written.
 
 ## 9. Language server
 
-The workspace is a set of units. A changed file is reparsed and its headings
-are collected again. If its interface hash is unchanged, only the file itself
-is rechecked; otherwise the units that use it are rechecked too. Go to
-definition and find references work across units through the shared module
-table. A `SourceResolver` already lets the editor supply unsaved text.
+The language server (`docs/language-server.md`) analyzes an open file
+together with the library units of the setting `clu.libraries`, the
+counterpart of `--lib`; `LibraryFiles` expands the names for both. The text of
+an open file takes precedence over the file on disk, also for `# include`
+files. The whole set is checked again after a change, which takes a few
+milliseconds; an incremental scheme (recheck the users of a unit only when its
+interface hash changes) is left for when measurements ask for it. Go to
+definition and find references work across the units of the set.
 
 ## 10. Implementation steps
 

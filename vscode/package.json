@@ -1,0 +1,168 @@
+{
+	"name": "clu",
+	"displayName": "CLU",
+	"description": "Syntax highlighting, live checking, an outline, hover, go to definition and find references, snippets and a run command for the CLU programming language (.clu, .spc and .equ files), with CLU-jvm.",
+	"version": "0.1.0",
+	"publisher": "clu-jvm",
+	"license": "Apache-2.0",
+	"engines": {
+		"vscode": "^1.91.0"
+	},
+	"categories": [
+		"Programming Languages",
+		"Snippets"
+	],
+	"keywords": [
+		"clu",
+		"liskov",
+		"pclu"
+	],
+	"main": "./extension.js",
+	"activationEvents": [
+		"onLanguage:clu"
+	],
+	"scripts": {
+		"test": "node --test test/unit/*.test.js && vscode-tmgrammar-snap test/grammar/*.clu",
+		"test:update": "vscode-tmgrammar-snap --updateSnapshot test/grammar/*.clu",
+		"package": "node tools/copy-server.js && vsce package --allow-missing-repository"
+	},
+	"dependencies": {
+		"vscode-languageclient": "^10.1.2"
+	},
+	"devDependencies": {
+		"@vscode/vsce": "^4.1.1",
+		"vscode-tmgrammar-test": "^0.1.3"
+	},
+	"contributes": {
+		"languages": [
+			{
+				"id": "clu",
+				"aliases": [
+					"CLU",
+					"clu"
+				],
+				"extensions": [
+					".clu",
+					".spc",
+					".equ"
+				],
+				"configuration": "./language-configuration.json"
+			}
+		],
+		"grammars": [
+			{
+				"language": "clu",
+				"scopeName": "source.clu",
+				"path": "./syntaxes/clu.tmLanguage.json"
+			}
+		],
+		"snippets": [
+			{
+				"language": "clu",
+				"path": "./snippets/clu.json"
+			}
+		],
+		"configurationDefaults": {
+			"[clu]": {
+				"files.encoding": "iso88591",
+				"editor.insertSpaces": true,
+				"editor.tabSize": 4
+			}
+		},
+		"configuration": {
+			"title": "CLU",
+			"properties": {
+				"clu.java": {
+					"type": "string",
+					"default": "",
+					"scope": "machine-overridable",
+					"description": "The Java runtime that runs CLU-jvm, JDK 25 or later: the path of the java executable. Empty means JAVA_HOME/bin/java, or java on the PATH."
+				},
+				"clu.server.jar": {
+					"type": "string",
+					"default": "",
+					"scope": "machine-overridable",
+					"description": "The path of clu-jvm.jar. Empty means the jar that comes with the extension."
+				},
+				"clu.intBits": {
+					"type": "number",
+					"enum": [
+						32,
+						64
+					],
+					"default": 32,
+					"scope": "resource",
+					"description": "The width of int: 32 bits as in the reference language, or 64 bits (--int-bits)."
+				},
+				"clu.libraries": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [],
+					"scope": "resource",
+					"description": "The library units of the program, as --lib on the command line: .clu files, .spc files, directories with such files, or compiled units. A relative path is relative to the workspace folder."
+				},
+				"clu.trace.server": {
+					"type": "string",
+					"enum": [
+						"off",
+						"messages",
+						"verbose"
+					],
+					"default": "off",
+					"scope": "window",
+					"description": "Traces the messages between VS Code and the CLU language server in the output channel."
+				}
+			}
+		},
+		"taskDefinitions": [
+			{
+				"type": "clu",
+				"required": [
+					"file"
+				],
+				"properties": {
+					"file": {
+						"type": "string",
+						"description": "The CLU file to run."
+					}
+				}
+			}
+		],
+		"commands": [
+			{
+				"command": "clu.runFile",
+				"title": "Run File",
+				"category": "CLU",
+				"icon": "$(play)"
+			},
+			{
+				"command": "clu.restartServer",
+				"title": "Restart Language Server",
+				"category": "CLU"
+			}
+		],
+		"menus": {
+			"editor/title/run": [
+				{
+					"command": "clu.runFile",
+					"when": "editorLangId == clu"
+				}
+			],
+			"commandPalette": [
+				{
+					"command": "clu.runFile",
+					"when": "editorLangId == clu"
+				}
+			]
+		},
+		"keybindings": [
+			{
+				"command": "clu.runFile",
+				"key": "ctrl+f5",
+				"when": "editorLangId == clu"
+			}
+		]
+	}
+}

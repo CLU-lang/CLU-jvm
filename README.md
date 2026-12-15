@@ -16,6 +16,7 @@ those of a PCLU build with a 64-bit `int`.
 | Parser and syntax tree (`org.clu.parse`, `org.clu.ast`) | done; parses the whole corpus |
 | Static analysis (`org.clu.sema`) | done; accepts every corpus program the reference compiler accepts |
 | Interpreter (`org.clu.interp`, `org.clu.rt`) | runs the golden cases; see below for what is missing |
+| Editor support (`vscode/`, `org.clu.lsp`) | a VS Code extension and a language server: highlighting, problems while typing, outline, hover, go to definition, find references; see below |
 | Bytecode back end | the default since M8 of `docs/bytecode-backend.md`: runs every golden case and every conformance test without the interpreter; methods too large for the JVM are cut; units can be compiled ahead of time (`--compile`); the library modules written in CLU are compiled by the build; two rounds of performance work (M9a, M9b) done; the Rosetta tasks once too slow for the interpreter are solutions now (M9c) |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
@@ -151,6 +152,30 @@ CLU-digest (SHA-256, RIPEMD-160), kept in the oracle repository under
 (`testdata/golden-solutions/<task>/main/lib/`) and the unit cases
 `word32_ops` and `digest_vectors` bring a copy of the libraries along.
 
+## Editor support
+
+`vscode/` holds a VS Code extension for CLU, and `clu --lsp` runs the language
+server it starts (`org.clu.lsp`, design in `docs/language-server.md`):
+
+- highlighting from a TextMate grammar, indentation in the layout of the
+  solutions, snippets, and *CLU: Run File*, which runs the file with the same
+  options as the command line;
+- the problems of the file while it is typed, judged by the same front end as
+  `clu --check`;
+- an outline, hover with types, headings, the operation behind an operator and
+  the comments above a definition, go to definition (also into the bundled
+  library, shown as read-only documents), find references and highlighting.
+
+The settings `clu.intBits` and `clu.libraries` (library units, as `--lib`)
+apply to the run command and to the server alike.
+
+```
+. scripts/env.sh && ./mvnw package     # builds target/clu-jvm.jar
+cd vscode && npm ci && npm test        # grammar tests
+npm run package                        # copies the jar, writes clu-0.1.0.vsix
+code --install-extension clu-0.1.0.vsix
+```
+
 ## Tests
 
 `./mvnw verify` runs
@@ -169,6 +194,14 @@ CLU-digest (SHA-256, RIPEMD-160), kept in the oracle repository under
   `testdata/golden-units` and `testdata/golden64-units` (`src.clu` with the
   library units in `lib/`), and wrong programs in `testdata/units-reject`
   (`UnitRejectTest`).
+- the language server (`org.clu.lsp`): the protocol in this JVM on piped
+  streams (`ServerTest`, `FeaturesTest`); every golden source without
+  problems and every compile-time case with the problems its markers ask for
+  (`CorpusLspTest`); go to definition of every name of every golden source
+  (`NavigationCorpusTest`); and a thousand broken variants of golden sources,
+  on which no request may fail (`RobustnessTest`). `VscodeGrammarTest` checks
+  that the grammar of the extension knows every reserved word and library
+  type; `npm test` in `vscode/` runs the snapshot tests of the grammar.
 
 `src/test/resources/golden-pass.txt` lists the golden cases that pass. A
 listed case that fails breaks the build; the list may only grow
@@ -292,7 +325,8 @@ programs that do not end (`-Dclu.jvm.cancellable=true`).
   (CLU identifiers are case-insensitive). This is what an editor integration
   needs.
 - `org.clu.lex`, `org.clu.ast`, `org.clu.parse` and `org.clu.sema` do not
-  depend on the interpreter or the command line.
+  depend on the interpreter or the command line, and the language server
+  (`org.clu.lsp`) uses only them; a test checks its imports.
 - The width of `int` is a language option (`LanguageOptions`), 32 bits by
   default. Golden outputs exist for both widths (`testdata/golden`,
   `testdata/golden64`).

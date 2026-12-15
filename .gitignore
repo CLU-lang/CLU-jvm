@@ -7,3 +7,7 @@
 .settings/
 .vscode/
 __pycache__/
+/vscode/node_modules/
+/vscode/server/
+/vscode/LICENSE
+/vscode/*.vsix

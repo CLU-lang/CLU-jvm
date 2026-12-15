@@ -1,0 +1,215 @@
+>% Comments with "quotes" and 'apostrophes' stay comments.
+#^ source.clu comment.line.percentage.clu punctuation.definition.comment.clu
+# ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ source.clu comment.line.percentage.clu
+>print_all = proc (a: sequence[string]) % a trailing comment
+#^^^^^^^^^ source.clu entity.name.function.clu
+#         ^ source.clu
+#          ^ source.clu keyword.operator.clu
+#           ^ source.clu
+#            ^^^^ source.clu storage.type.clu
+#                ^^^ source.clu
+#                   ^ source.clu punctuation.separator.colon.clu
+#                    ^ source.clu
+#                     ^^^^^^^^ source.clu support.type.builtin.clu
+#                             ^ source.clu
+#                              ^^^^^^ source.clu support.type.builtin.clu
+#                                    ^^^ source.clu
+#                                       ^ source.clu comment.line.percentage.clu punctuation.definition.comment.clu
+#                                        ^^^^^^^^^^^^^^^^^^^ source.clu comment.line.percentage.clu
+>    po: stream := stream$primary_output()
+#^^^^^^ source.clu
+#      ^ source.clu punctuation.separator.colon.clu
+#       ^ source.clu
+#        ^^^^^^ source.clu support.type.library.clu
+#              ^ source.clu
+#               ^^ source.clu keyword.operator.assignment.clu
+#                 ^ source.clu
+#                  ^^^^^^ source.clu support.type.library.clu
+#                        ^ source.clu punctuation.accessor.clu
+#                         ^^^^^^^^^^^^^^ source.clu entity.name.function.operation.clu
+#                                       ^^^ source.clu
+>    for s: string in sequence[string]$elements(a) do
+#^^^^ source.clu
+#    ^^^ source.clu keyword.control.clu
+#       ^^ source.clu
+#         ^ source.clu punctuation.separator.colon.clu
+#          ^ source.clu
+#           ^^^^^^ source.clu support.type.builtin.clu
+#                 ^ source.clu
+#                  ^^ source.clu keyword.control.clu
+#                    ^ source.clu
+#                     ^^^^^^^^ source.clu support.type.builtin.clu
+#                             ^ source.clu
+#                              ^^^^^^ source.clu support.type.builtin.clu
+#                                    ^ source.clu
+#                                     ^ source.clu punctuation.accessor.clu
+#                                      ^^^^^^^^ source.clu entity.name.function.operation.clu
+#                                              ^^^^ source.clu
+#                                                  ^^ source.clu keyword.control.clu
+>        stream$putl(po, "100% " || s) % percent in a string
+#^^^^^^^^ source.clu
+#        ^^^^^^ source.clu support.type.library.clu
+#              ^ source.clu punctuation.accessor.clu
+#               ^^^^ source.clu entity.name.function.operation.clu
+#                   ^^^ source.clu
+#                      ^ source.clu punctuation.separator.comma.clu
+#                       ^ source.clu
+#                        ^ source.clu string.quoted.double.clu punctuation.definition.string.begin.clu
+#                         ^^^^^ source.clu string.quoted.double.clu
+#                              ^ source.clu string.quoted.double.clu punctuation.definition.string.end.clu
+#                               ^ source.clu
+#                                ^^ source.clu keyword.operator.arithmetic.clu
+#                                  ^^^^ source.clu
+#                                      ^ source.clu comment.line.percentage.clu punctuation.definition.comment.clu
+#                                       ^^^^^^^^^^^^^^^^^^^^ source.clu comment.line.percentage.clu
+>    end
+#^^^^ source.clu
+#    ^^^ source.clu keyword.control.clu
+>    p: proctype (int) returns (int) := int$abs
+#^^^^^ source.clu
+#     ^ source.clu punctuation.separator.colon.clu
+#      ^ source.clu
+#       ^^^^^^^^ source.clu support.type.builtin.clu
+#               ^^ source.clu
+#                 ^^^ source.clu support.type.builtin.clu
+#                    ^^ source.clu
+#                      ^^^^^^^ source.clu keyword.other.clu
+#                             ^^ source.clu
+#                               ^^^ source.clu support.type.builtin.clu
+#                                  ^^ source.clu
+#                                    ^^ source.clu keyword.operator.assignment.clu
+#                                      ^ source.clu
+#                                       ^^^ source.clu support.type.builtin.clu
+#                                          ^ source.clu punctuation.accessor.clu
+#                                           ^^^ source.clu entity.name.function.operation.clu
+>    it: itertype (int) yields (int) := squares
+#^^^^^^ source.clu
+#      ^ source.clu punctuation.separator.colon.clu
+#       ^ source.clu
+#        ^^^^^^^^ source.clu support.type.builtin.clu
+#                ^^ source.clu
+#                  ^^^ source.clu support.type.builtin.clu
+#                     ^^ source.clu
+#                       ^^^^^^ source.clu keyword.other.clu
+#                             ^^ source.clu
+#                               ^^^ source.clu support.type.builtin.clu
+#                                  ^^ source.clu
+#                                    ^^ source.clu keyword.operator.assignment.clu
+#                                      ^^^^^^^^^ source.clu
+>    v: variant[a: int] := variant[a: int]$make_a(1)
+#^^^^^ source.clu
+#     ^ source.clu punctuation.separator.colon.clu
+#      ^ source.clu
+#       ^^^^^^^ source.clu support.type.builtin.clu
+#              ^^ source.clu
+#                ^ source.clu punctuation.separator.colon.clu
+#                 ^ source.clu
+#                  ^^^ source.clu support.type.builtin.clu
+#                     ^^ source.clu
+#                       ^^ source.clu keyword.operator.assignment.clu
+#                         ^ source.clu
+#                          ^^^^^^^ source.clu support.type.builtin.clu
+#                                 ^^ source.clu
+#                                   ^ source.clu punctuation.separator.colon.clu
+#                                    ^ source.clu
+#                                     ^^^ source.clu support.type.builtin.clu
+#                                        ^ source.clu
+#                                         ^ source.clu punctuation.accessor.clu
+#                                          ^^^^^^ source.clu entity.name.function.operation.clu
+#                                                ^ source.clu
+#                                                 ^ source.clu constant.numeric.integer.clu
+#                                                  ^^ source.clu
+>    f: int := force[int](up(down(v)))
+#^^^^^ source.clu
+#     ^ source.clu punctuation.separator.colon.clu
+#      ^ source.clu
+#       ^^^ source.clu support.type.builtin.clu
+#          ^ source.clu
+#           ^^ source.clu keyword.operator.assignment.clu
+#             ^ source.clu
+#              ^^^^^ source.clu support.function.builtin.clu
+#                   ^ source.clu
+#                    ^^^ source.clu support.type.builtin.clu
+#                       ^^ source.clu
+#                         ^^ source.clu support.function.builtin.clu
+#                           ^ source.clu
+#                            ^^^^ source.clu support.function.builtin.clu
+#                                ^^^^^^ source.clu
+>end print_all
+#^^^ source.clu keyword.control.clu
+#   ^^^^^^^^^^^ source.clu
+>
+>handlers = proc (s: string) returns (int)
+#^^^^^^^^ source.clu entity.name.function.clu
+#        ^ source.clu
+#         ^ source.clu keyword.operator.clu
+#          ^ source.clu
+#           ^^^^ source.clu storage.type.clu
+#               ^^^ source.clu
+#                  ^ source.clu punctuation.separator.colon.clu
+#                   ^ source.clu
+#                    ^^^^^^ source.clu support.type.builtin.clu
+#                          ^^ source.clu
+#                            ^^^^^^^ source.clu keyword.other.clu
+#                                   ^^ source.clu
+#                                     ^^^ source.clu support.type.builtin.clu
+#                                        ^^ source.clu
+>    return (int$parse(s))
+#^^^^ source.clu
+#    ^^^^^^ source.clu keyword.control.clu
+#          ^^ source.clu
+#            ^^^ source.clu support.type.builtin.clu
+#               ^ source.clu punctuation.accessor.clu
+#                ^^^^^ source.clu entity.name.function.operation.clu
+#                     ^^^^^ source.clu
+>       except when overflow, bad_format: return (0)
+#^^^^^^^ source.clu
+#       ^^^^^^ source.clu keyword.control.clu
+#             ^ source.clu
+#              ^^^^ source.clu keyword.control.clu
+#                  ^ source.clu
+#                   ^^^^^^^^ source.clu entity.name.exception.clu
+#                           ^ source.clu punctuation.separator.comma.clu
+#                            ^ source.clu
+#                             ^^^^^^^^^^ source.clu entity.name.exception.clu
+#                                       ^ source.clu punctuation.separator.colon.clu
+#                                        ^ source.clu
+#                                         ^^^^^^ source.clu keyword.control.clu
+#                                               ^^ source.clu
+#                                                 ^ source.clu constant.numeric.integer.clu
+#                                                  ^^ source.clu
+>              when failure (why: string): return (-1)
+#^^^^^^^^^^^^^^ source.clu
+#              ^^^^ source.clu keyword.control.clu
+#                  ^ source.clu
+#                   ^^^^^^^ source.clu entity.name.exception.clu
+#                          ^ source.clu
+#                           ^^^^ source.clu
+#                               ^ source.clu punctuation.separator.colon.clu
+#                                ^ source.clu
+#                                 ^^^^^^ source.clu support.type.builtin.clu
+#                                       ^ source.clu
+#                                        ^ source.clu punctuation.separator.colon.clu
+#                                         ^ source.clu
+#                                          ^^^^^^ source.clu keyword.control.clu
+#                                                ^^ source.clu
+#                                                  ^ source.clu keyword.operator.arithmetic.clu
+#                                                   ^ source.clu constant.numeric.integer.clu
+#                                                    ^^ source.clu
+>              others: return (-2)
+#^^^^^^^^^^^^^^ source.clu
+#              ^^^^^^ source.clu keyword.control.clu
+#                    ^ source.clu punctuation.separator.colon.clu
+#                     ^ source.clu
+#                      ^^^^^^ source.clu keyword.control.clu
+#                            ^^ source.clu
+#                              ^ source.clu keyword.operator.arithmetic.clu
+#                               ^ source.clu constant.numeric.integer.clu
+#                                ^^ source.clu
+>       end
+#^^^^^^^ source.clu
+#       ^^^ source.clu keyword.control.clu
+>end handlers
+#^^^ source.clu keyword.control.clu
+#   ^^^^^^^^^^ source.clu
+>

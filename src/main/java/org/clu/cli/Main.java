@@ -6,13 +6,11 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
-import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 
 import org.clu.LanguageOptions;
 import org.clu.diag.Diagnostic;
@@ -21,6 +19,7 @@ import org.clu.ir.Unsupported;
 import org.clu.jvm.CompiledSet;
 import org.clu.jvm.JvmProgram;
 import org.clu.jvm.Units;
+import org.clu.lsp.Server;
 import org.clu.parse.AstPrinter;
 import org.clu.parse.ParseResult;
 import org.clu.parse.Parser;
@@ -28,6 +27,7 @@ import org.clu.rt.World;
 import org.clu.sema.Analysis;
 import org.clu.sema.InterfaceWriter;
 import org.clu.sema.Library;
+import org.clu.sema.LibraryFiles;
 import org.clu.sema.Program;
 import org.clu.sema.Sema;
 import org.clu.source.SourceResolver;
@@ -41,6 +41,7 @@ public final class Main {
                    clu [options] <compiled program: a directory or .jar> [arguments of the program]
                    clu [options] --compile <out> <unit.clu>...
                    clu [options] --interface <unit.clu>
+                   clu --lsp
               --check           check the program and report problems, do not run it
               --print           print the parsed program as CLU source text
               --int-bits=N      width of int: 32 (default, the reference language) or 64
@@ -54,6 +55,7 @@ public final class Main {
                                 .jar file; the --lib units are used but not written
               --interface FILE  print the interface of the unit FILE as the text of a
                                 .spc file; the library units are used to check it
+              --lsp             run the language server on stdin and stdout
             """;
 
     /** Exit status for a wrong command line or a file that cannot be read. */
@@ -69,6 +71,12 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        if (args.length == 1 && args[0].equals("--lsp")) {
+            // The protocol owns stdout; anything printed by mistake goes to stderr.
+            OutputStream protocol = new FileOutputStream(FileDescriptor.out);
+            System.setOut(System.err);
+            System.exit(Server.run(System.in, protocol, System.err));
+        }
         PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), false);
         PrintStream err = new PrintStream(new FileOutputStream(FileDescriptor.err), true);
         int status = run(args, out, err);
@@ -194,8 +202,7 @@ public final class Main {
         }
         rq.compileFiles().forEach(f -> excluded.add(Path.of(f)));
         for (Path library : libraryFiles(sourceLibraries, excluded)) {
-            units.add(new Sema.Unit(Parser.parse(read(library), options),
-                    library.toString().endsWith(".spc") ? Sema.Role.INTERFACE : Sema.Role.LIBRARY));
+            units.add(new Sema.Unit(Parser.parse(read(library), options), LibraryFiles.role(library)));
         }
         boolean errors = false;
         List<ParseResult> parsed = new ArrayList<>(toCompile);
@@ -354,42 +361,10 @@ public final class Main {
      * program can be in a directory of library units.
      */
     private static List<Path> libraryFiles(List<String> paths, List<Path> excluded) throws UsageException {
-        List<Path> files = new ArrayList<>();
-        for (String name : paths) {
-            Path path = Path.of(name);
-            List<Path> found = new ArrayList<>();
-            if (Files.isDirectory(path)) {
-                try (Stream<Path> entries = Files.list(path)) {
-                    entries.filter(f -> isUnit(f) && Files.isRegularFile(f)).sorted().forEach(found::add);
-                } catch (IOException e) {
-                    throw new UsageException("cannot read " + name + ": " + e.getMessage());
-                }
-            } else if (!Files.exists(path)) {
-                throw new UsageException("no such file: " + name);
-            } else if (!isUnit(path)) {
-                throw new UsageException("not a .clu or .spc file: " + name);
-            } else {
-                found.add(path);
-            }
-            for (Path f : found) {
-                if (excluded.stream().noneMatch(g -> isSame(f, g)) && files.stream().noneMatch(g -> isSame(f, g))) {
-                    files.add(f);
-                }
-            }
-        }
-        return files;
-    }
-
-    private static boolean isUnit(Path file) {
-        String name = file.getFileName().toString();
-        return name.endsWith(".clu") || name.endsWith(".spc");
-    }
-
-    private static boolean isSame(Path a, Path b) {
         try {
-            return Files.isSameFile(a, b);
+            return LibraryFiles.expand(paths.stream().map(Path::of).toList(), excluded);
         } catch (IOException e) {
-            return a.toAbsolutePath().normalize().equals(b.toAbsolutePath().normalize());
+            throw new UsageException(e.getMessage());
         }
     }
 }

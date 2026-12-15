@@ -1,0 +1,57 @@
+# CLU for VS Code
+
+Editor support for [CLU](https://en.wikipedia.org/wiki/CLU_(programming_language)), the
+language of Barbara Liskov's group at MIT, as implemented by CLU-jvm (`.clu` programs and
+library units, `.spc` interfaces and `.equ` equate files).
+
+- **Highlighting** from a TextMate grammar: reserved words in any case, built-in and
+  library types, operations in `type$operation`, definitions, signal names (after `signal`,
+  `resignal`, `exit` and `when`, and in `signals (...)`), strings and characters with their
+  escapes, numbers, comments and the directives `# include`, `# extend` and `# normal`.
+- **Problems while you type**, from the CLU language server: the errors and warnings of
+  `clu --check`, with the same wording. A semantic error on a line that has a syntax error
+  is left out, since it is nearly always caused by the broken text. A library unit with
+  errors is named at the top of the file that uses it.
+- **Outline** (the Outline view, breadcrumbs, *Go to Symbol* `Ctrl+Shift+O`): clusters with
+  their operations, `rep` and `own` variables, procedures, iterators and equates.
+- **Hover**: the declaration of a variable or parameter, the heading of a routine or
+  cluster with the comment lines above it, the operation behind an operator, a selection
+  `x.f`, an element `a[i]` or a sugared assignment, as the checker resolved it
+  (`array[int]$addh: proctype (array[int], int)`), and the type of any other expression.
+- **Go to definition** (`F12`, `Ctrl`+click): variables, parameters, equates, routines,
+  clusters and operations, also behind operators, across the library units of the
+  program, and into the bundled library, whose modules open as read-only documents.
+- **Find references** (`Shift+F12`) and **highlight**: every use of the name under the
+  cursor in the units of the program, operators that stand for an operation included;
+  declarations and assignments are marked as writes.
+- **Editing:** `%` line comments (`Ctrl+/`), bracket matching and auto-closing, indentation
+  after `do`, `then`, `else`, `begin`, `tagcase`, definition headings and arms that end with
+  `:`; `end`, `else` and `elseif` move back to the line that opens the construct.
+- **Snippets:** `start_up`, `proc`, `iter`, `cluster`, `for`, `fore`, `while`, `if`, `ife`,
+  `tagcase`, `except`.
+- **Run File** (the run button in the editor title, `Ctrl+F5`, or *CLU: Run File*): saves
+  the file and runs it with CLU-jvm in a terminal, where the program can also read input.
+- **CLU: Restart Language Server**; the server also restarts when a CLU setting changes.
+
+Signal names, tags and field names have no declaration to go to.
+
+## Requirements
+
+A Java runtime of version 25 or later. The extension comes with `clu-jvm.jar`.
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `clu.java` | empty | the java executable; empty means `JAVA_HOME/bin/java`, or `java` on the PATH |
+| `clu.server.jar` | empty | another `clu-jvm.jar`; empty means the one that comes with the extension |
+| `clu.intBits` | `32` | the width of `int`, 32 or 64 bits (`--int-bits`) |
+| `clu.libraries` | `[]` | library units of the program, as `--lib`: `.clu` and `.spc` files, directories, compiled units; relative to the workspace folder |
+| `clu.trace.server` | `off` | traces the protocol messages in the output channel |
+
+The language server checks a file together with the source units of `clu.libraries`;
+compiled units in that list are used by *Run File* only. The text of an open file counts,
+also when it is a library unit or an include file of another file.
+
+CLU characters are 8 bits wide, so the extension opens CLU files as ISO-8859-1
+(`"[clu]": { "files.encoding": "iso88591" }`). A setting of your own takes precedence.
