@@ -171,7 +171,7 @@ apply to the run command and to the server alike.
 
 ```
 . scripts/env.sh && ./mvnw package     # builds target/clu-jvm.jar
-cd vscode && npm ci && npm test        # grammar tests
+cd vscode && npm ci && npm test        # client and grammar tests
 npm run package                        # copies the jar, writes clu-0.1.0.vsix
 code --install-extension clu-0.1.0.vsix
 ```
@@ -201,7 +201,8 @@ code --install-extension clu-0.1.0.vsix
   (`NavigationCorpusTest`); and a thousand broken variants of golden sources,
   on which no request may fail (`RobustnessTest`). `VscodeGrammarTest` checks
   that the grammar of the extension knows every reserved word and library
-  type; `npm test` in `vscode/` runs the snapshot tests of the grammar.
+  type; `npm test` in `vscode/` runs the unit tests of the client and the
+  snapshot tests of the grammar.
 
 `src/test/resources/golden-pass.txt` lists the golden cases that pass. A
 listed case that fails breaks the build; the list may only grow

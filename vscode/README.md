@@ -39,6 +39,10 @@ Signal names, tags and field names have no declaration to go to.
 
 A Java runtime of version 25 or later. The extension comes with `clu-jvm.jar`.
 
+Before it starts the language server or runs a file, the extension runs `java -version`. If
+that Java is older than 25, or cannot be run, it says so and offers to open the setting
+`clu.java`.
+
 ## Settings
 
 | Setting | Default | Meaning |

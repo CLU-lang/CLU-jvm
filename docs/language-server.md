@@ -42,10 +42,12 @@ vscode/                          the extension
   package.json                   manifest: language, grammar, settings, commands
   package-lock.json
   extension.js                   client: starts the server, run command, library documents
+  java.js                        checks the version of the Java runtime
   language-configuration.json    comments, brackets, indentation
   syntaxes/clu.tmLanguage.json   TextMate grammar
   snippets/clu.json              proc, iter, cluster, for, if, tagcase, except
   test/grammar/*.clu             grammar snapshot tests
+  test/unit/*.test.js            unit tests of the client (node:test)
   README.md, CHANGELOG.md, .vscodeignore
   server/                        generated: clu-jvm.jar for the .vsix (not in Git)
 scripts/package_vscode.sh        build the jar, copy it, build the .vsix
@@ -76,7 +78,7 @@ dependencies besides JUnit for its tests.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `clu.java` | `JAVA_HOME/bin/java`, else `java` | the Java runtime, JDK 25 or later |
+| `clu.java` | `JAVA_HOME/bin/java`, else `java` | the Java runtime, JDK 25 or later; checked with `java -version` before use |
 | `clu.server.jar` | the bundled `server/clu-jvm.jar` | another `clu-jvm.jar`, for example a development build |
 | `clu.intBits` | `32` | width of `int`: `32` or `64`, as `--int-bits` |
 | `clu.libraries` | `[]` | library units of the program: `.clu`/`.spc` files or directories, relative to the workspace folder, as `--lib` |
@@ -406,7 +408,9 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
 3 ms.
 
 **The extension:**
-- `npm test` runs the grammar tests.
+- `npm test` runs the unit tests of the client (the parsing of `java -version`;
+  with `CLU_TEST_JAVA` set to a java executable also a real run) and the
+  grammar tests.
 - A written checklist for the installed extension: highlighting of a few
   solutions, indentation while typing, the run command with and without
   `clu.libraries`, diagnostics while typing, outline, hover, `F12` into the
