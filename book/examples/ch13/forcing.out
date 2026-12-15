@@ -1,0 +1,5 @@
+an int: 4
+now a string: three
+x does not hold an int
+a has 3 elements
+an array[int] is not an array[any]

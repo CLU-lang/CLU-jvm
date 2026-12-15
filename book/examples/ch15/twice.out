@@ -1,0 +1,1 @@
+greeting.clu:2:1: error: duplicate definition of greet, also defined in twice.clu

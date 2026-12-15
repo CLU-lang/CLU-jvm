@@ -1,0 +1,1 @@
+fromany.clu:3:15: error: a value of type any cannot be assigned to a variable of type int

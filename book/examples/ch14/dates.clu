@@ -1,0 +1,24 @@
+% Calendar dates and times.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    d: date := date$create(12, 1, 1978, 1, 36, 59)
+    stream$putl(po, date$unparse(d))
+    stream$putl(po, date$unparse_date(d) || " / " || date$unparse_time(d))
+    day, month, year, hour, minute, second: int := date$get_all(d)
+    stream$putl(po, int$unparse(year) || "-" || int$unparse(month) || "-" || int$unparse(day))
+    stream$putl(po, "minute " || int$unparse(d.minute))
+
+    e: date := date$create(1, 2, 1978, 0, 0, 0)
+    if d < e then
+        stream$putl(po, date$unparse_date(d) || " is before " || date$unparse_date(e))
+        end
+
+    date$create(31, 2, 2001, 0, 0, 0)
+        except when bad_format:
+                   stream$putl(po, "31 February: bad_format")
+               end
+
+    if now() > d then
+        stream$putl(po, "now is later than " || date$unparse_date(d))
+        end
+    end start_up

@@ -1,0 +1,43 @@
+% Writing, appending and reading a text file.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    fn: file_name := file_name$parse("notes.txt")
+
+    out: stream := stream$open(fn, "write")
+    stream$putl(out, "first line")
+    stream$putl(out, "second line")
+    stream$close(out)
+
+    more: stream := stream$open(fn, "append")
+    stream$putl(more, "third line")
+    stream$close(more)
+
+    inp: stream := stream$open(fn, "read")
+    while true do
+        stream$putl(po, stream$getl(inp))
+        end
+        except when end_of_file: end
+    stream$close(inp)
+
+    % Operations that cannot be performed signal not_possible.
+    stream$putl(out, "too late")
+        except when not_possible(why: string):
+                   stream$putl(po, "closed stream: " || why)
+               end
+    stream$open(fn, "update")
+        except when not_possible(why: string):
+                   stream$putl(po, "open: " || why)
+               end
+
+    % Renaming and deleting files
+    old: file_name := file_name$parse("notes.old")
+    rename_file(fn, old)
+    stream$putl(po, "notes.txt exists: " || yes_no(file_exists(fn)))
+    stream$putl(po, "notes.old exists: " || yes_no(file_exists(old)))
+    delete_file(old)
+    stream$putl(po, "notes.old exists: " || yes_no(file_exists(old)))
+    end start_up
+
+yes_no = proc (b: bool) returns (string)
+    if b then return ("yes") else return ("no") end
+    end yes_no

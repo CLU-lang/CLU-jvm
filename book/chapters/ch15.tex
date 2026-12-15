@@ -1,4 +1,332 @@
 \chapter{Programs of Several Units}
 \label{ch-units}
 
-\emph{This chapter is not written yet.  It will describe units, interface files, libraries, separate compilation with clu-jvm and with PCLU.}
+The programs of the previous chapters fit into one file.  Larger programs
+do not, and parts of them, such as a set type or a parser, are worth using
+in more than one program.  CLU was designed for this.  The manual describes
+a program as ``a group of modules'' \cite{clu-manual}, and nothing in the
+language ties a module to the file it is written in: a module refers to
+other modules by name and is checked against their headings, wherever they
+are.  This chapter shows how programs are split into files, how the files
+are checked and compiled together or one at a time, and what an interface
+file is.  It ends with advice for writing a library.
+
+\section{Units}
+\label{sec-units-units}
+
+A source file is called a \term{unit}.  A program consists of one unit
+that defines \code|start_up|, the \term{program}, and any number of
+\term{library units} that define the modules the program uses.  The
+following program prints the distinct words of its input in alphabetical
+order.  It uses an iterator \code|words| and a parameterized cluster
+\code|ordset|, which are defined in two library units:
+
+\program{ch15/vocab}
+
+\noindent The cluster \code|ordset| is a set kept as a sorted array, with
+binary search to find the place of an element.  It is in the file
+\code|ordset.clu|:
+
+\program{ch15/ordset}
+
+\noindent The iterator \code|words| and two procedures it uses are in
+\code|words.clu|:
+
+\program{ch15/words}
+
+\noindent The program cannot be compiled by itself, since it uses
+\code|ordset| and \code|words| without defining them:
+
+\begin{lstlisting}[style=shell]
+$ clu vocab.clu
+vocab.clu:5:11: error: undefined type ordset
+vocab.clu:5:29: error: undefined type ordset
+vocab.clu:9:26: error: undefined name words
+...
+\end{lstlisting}
+
+\noindent clu-jvm takes the library units with the option \code|--lib|,
+which names a file or a directory with \code|.clu| files.  With the two
+library units in a directory \code|lib|:
+
+\begin{lstlisting}[style=shell]
+$ clu --lib lib vocab.clu < vocab.in
+\end{lstlisting}
+
+\noindent or, naming the files:
+
+\begin{lstlisting}[style=shell]
+$ clu --lib lib/ordset.clu --lib lib/words.clu vocab.clu < vocab.in
+\end{lstlisting}
+
+\noindent For the input
+
+\lstinputlisting[style=output]{examples/ch15/vocab.in}
+
+\noindent the program prints
+
+\outputof{ch15/vocab}
+
+PCLU compiles all units in one session.  \code|-spec| reads the headings of
+the modules of all three files, so that each can use the others;
+\code|-compile| then compiles each file to an object file, and
+\code|plink| links the object files into one program:
+
+\begin{lstlisting}[style=shell]
+$ pclu -spec ordset words vocab -opt -compile ordset words vocab
+$ plink -opt -o vocab ordset.o words.o vocab.o
+$ ./vocab < vocab.in
+\end{lstlisting}
+
+\section{The rules}
+\label{sec-units-rules}
+
+Units do not change the language.  Their rules follow from the fact that
+all units together form one program:
+
+\begin{itemize}
+\item The modules of all units share one name space.  A module of one unit
+  can use a module of another unit by its name, and the units can be given
+  in any order.  There is no \code|import| statement.
+\item No two units may define the same module.  A module of a unit hides a
+  module of the bundled library with the same name; a unit can define its
+  own \code|random|, for example.
+\item Only the program defines \code|start_up|.
+\item Equates at the top level of a unit (Section~\ref{sec-objects-equates})
+  belong to that unit.  They are not visible in other units.
+\end{itemize}
+
+\noindent The last rule needs care.  Suppose a library unit defines points
+and a procedure that computes the distance between two of them:
+
+\program{ch15/geometry}
+
+\noindent A program that uses \code|distance| needs the type \code|point|
+as well, but the equate \code|point| is local to \code|geometry.clu|:
+
+\begin{pitfall}
+  \example{ch15/noequate}
+  The procedure \code|distance| is visible; the name of the type of its
+  arguments is not.  The program could repeat the equate
+  \code|point = record[x, y: real]|, since record types are equal when
+  their fields are, but two copies of a type that must stay the same
+  are a trap.
+\end{pitfall}
+
+\noindent The solution is an \term{include file}.  A line
+\code|# include "point"| reads the equates of the file \code|point.equ|
+from the directory of the including file, as if they were written in its
+place.  The file may contain only equates:
+
+\lstinputlisting[language=CLU]{examples/ch15/point.equ}
+
+\noindent Both the library unit and the program include it:
+
+\program{ch15/geometry2}
+
+\example{ch15/triangle}
+
+The rule that two units may not define the same module is checked by
+clu-jvm:
+
+\begin{pitfall}
+  \example{ch15/twice}
+  The program defines \code|greet|, and so does the library unit
+  \code|greeting.clu|.  PCLU does not report this; it compiles both units,
+  and the order of the object files on the command line of \code|plink|
+  decides which \code|greet| the program calls.  PCLU does not check either
+  that only one unit defines \code|start_up|.
+\end{pitfall}
+
+\section{Interfaces}
+\label{sec-units-interfaces}
+
+To check a program, a compiler needs only the headings of the modules it
+uses: their arguments, results and exceptions, and for clusters the list
+and the headings of the operations.  An \term{interface file}, with the
+suffix \code|.spc|, contains exactly this.  clu-jvm writes the interface
+of a unit with the option \code|--interface|:
+
+\begin{lstlisting}[style=shell]
+$ clu --interface lib/ordset.clu > spc/ordset.spc
+\end{lstlisting}
+
+\noindent For \code|ordset.clu| the file is:
+
+\lstinputlisting[language=CLU]{examples/ch15/ordset.spc}
+
+\noindent An interface is written in CLU, with modules that have headings
+but no bodies.  The cluster has the equate \code|rep = any|, because a
+cluster needs a representation to be a cluster, and the representation is
+none of the users' business.  The hidden procedure \code|position| does
+not appear, and neither do equates: the \code|where| clause and the
+headings are written out in full.  The three comment lines at the top are
+for clu-jvm: the format of the file, the width of \code|int| the unit was
+written for, and a checksum of the interface.  Other compilers ignore them
+as comments.
+
+A program can be checked against interfaces alone.  This is how a team
+works on a program whose parts are not written yet, and it is how CLU was
+meant to be used: the specification of a module comes first, and its users
+can be written and checked before its implementation exists
+\cite{liskov-guttag}.  To run the program, the implementations are needed:
+
+\begin{lstlisting}[style=shell]
+$ clu --lib spc --check vocab.clu
+$ clu --lib spc vocab.clu
+clu: no implementation for: letter, lower, ordset, words
+\end{lstlisting}
+
+\noindent If both the interface and the implementation of a module are
+given, clu-jvm checks that they agree.  PCLU reads interface files with
+\code|-spec| as well:
+
+\begin{lstlisting}[style=shell]
+$ pclu -spec spc/ordset.spc spc/words.spc -opt -compile vocab
+\end{lstlisting}
+
+\section{Compiling units separately}
+\label{sec-units-compiling}
+
+So far every run translated all units from their source.  For a library
+that many programs use, or a large program of which only one unit changes,
+it is better to compile each unit once.
+
+\subsection*{clu-jvm}
+
+The option \code|--compile| translates units to JVM classes and writes
+them, together with their interfaces and their sources, to a \code|.jar|
+file or a directory.  Units compiled this way can be given to \code|--lib|
+in place of the sources, and a compiled program can be run like a source
+file:
+
+\begin{lstlisting}[style=shell]
+$ clu --compile text.jar lib/ordset.clu lib/words.clu
+$ clu --compile vocab.jar --lib text.jar vocab.clu
+$ clu --lib text.jar vocab.jar < vocab.in
+\end{lstlisting}
+
+\noindent The first command compiles the library, the second the program
+against the library's interfaces, and the third runs the compiled program
+with the compiled library.  A program is checked against the interfaces of
+compiled units only, which is faster than analyzing their sources.  The
+sources are kept in the \code|.jar| file because clu-jvm specializes
+parameterized modules for the types they are used with when a program
+first uses them (Section~\ref{sec-parameterized-own}), and an
+\code|ordset[string]| can only be made from the source of \code|ordset|.
+
+Every compiled unit records the interfaces of the units it was compiled
+with.  When an interface changes, the units that use it must be compiled
+again, and clu-jvm refuses to run them until they are.  Suppose the
+operation \code|insert| of \code|ordset| is changed to return whether the
+element was new, and the library is compiled again, but not the program:
+
+\begin{lstlisting}[style=shell]
+$ clu --compile text.jar lib/ordset.clu lib/words.clu
+$ clu --lib text.jar vocab.jar < vocab.in
+clu: the unit vocab in vocab.jar was compiled with another interface of the unit ordset (text.jar); compile vocab again
+\end{lstlisting}
+
+\noindent A change in the body of a module that leaves its interface alone
+does not require this; the program then simply runs with the new
+implementation.
+
+\subsection*{PCLU}
+
+PCLU keeps the headings of modules in a \term{type library}, a file with
+the suffix \code|.lib|.  The command \code|-dump| writes the type library of
+the session to a file, and \code|-merge| reads one.  A library is compiled
+once, with its type library dumped next to the object files:
+
+\begin{lstlisting}[style=shell]
+$ pclu -spec ordset words -dump text -opt -compile ordset words
+\end{lstlisting}
+
+\noindent This writes \code|ordset.o|, \code|words.o| and \code|text.lib|.
+A program merges the type library instead of reading the library's
+sources, and links the object files:
+
+\begin{lstlisting}[style=shell]
+$ pclu -merge text -opt -compile vocab
+$ plink -opt -o vocab ordset.o words.o vocab.o
+\end{lstlisting}
+
+\noindent Without the headings, PCLU cannot compile the program.  It
+reports the first operation it misses and lists the modules it could not
+find:
+
+\begin{lstlisting}[style=shell]
+$ pclu -opt -compile vocab
+5:	specifications for ordset$create missing.
+Undefined     Referencing Modules
+______________________________________________________________________
+
+ordset        start_up
+words         start_up
+\end{lstlisting}
+
+\begin{pitfall}
+  PCLU does not check that the object files fit together.  If the heading
+  of \code|insert| changes and only \code|ordset.o| is compiled again, the
+  old \code|vocab.o| links without complaint and calls \code|insert| as it
+  was; the program then runs with wrong values.  After every
+  change of a heading, the type library must be dumped again and every
+  unit that uses it compiled again.  PCLU does not check either that an
+  interface file agrees with the implementation.  This is the same
+  situation as with C's header files, and the same discipline helps: a
+  build script that compiles everything that depends on a changed
+  interface.
+\end{pitfall}
+
+\section{Writing a library}
+\label{sec-units-library}
+
+A library is a set of units whose modules are meant for programs that its
+author does not know.  The language gives no extra support for this, so
+the advice here is about conventions:
+
+\begin{itemize}
+\item \emph{Treat the interface as a contract.}  The headings are what
+  users compile against.  A new operation is harmless; a changed heading
+  forces every user to compile again, and with PCLU, a forgotten
+  recompilation is not detected.  The exceptions belong to the heading as
+  well: a new exception changes the type of the operation
+  (Section~\ref{sec-parameterized-where}).
+\item \emph{Mind the single name space.}  Every module of the library
+  competes with every module of every program that uses it.  A library
+  with a procedure \code|lower| makes \code|lower| unavailable to its
+  users, as \code|words.clu| above does.  Libraries therefore give their
+  modules distinctive names, often with a common prefix, and keep helper
+  procedures inside clusters, where they are invisible.  The
+  \code|words| unit would be better as a cluster \code|text| with the
+  operations \code|words|, \code|is_letter| and \code|lower|.
+\item \emph{Ask little of type parameters.}  Every operation listed in a
+  \code|where| clause is an operation the users' types must have.
+  \code|ordset| needs \code|lt| and \code|equal|; it does not need
+  \code|copy| or \code|unparse|, and it does not ask for them.
+\item \emph{Share types through include files.}  Record and oneof types
+  that appear in headings belong in an \code|.equ| file that the library
+  ships with its units, so that users can include the same names.
+\item \emph{Give clusters the standard operations.}  \code|equal|,
+  \code|similar| and \code|copy| (Section~\ref{sec-clusters-equal}) let
+  the users' parameterized modules work with the library's types;
+  \code|encode| and \code|decode| (Section~\ref{sec-io-istreams}) let
+  them be stored.
+\end{itemize}
+
+\begin{comparison}
+  CLU's units sit between C and the module systems of later languages.
+  Like C, CLU has one global name space for the modules of a program, and
+  PCLU, like a C compiler, compiles each unit against headings and leaves
+  the rest to the linker.  A \code|.spc| file plays the role of a C header
+  or of a Modula-2 \code|DEFINITION MODULE|; the difference is that the
+  CLU compiler extracts it from the source instead of the programmer
+  writing it twice.  Unlike Java packages, C\# namespaces, Go packages or
+  Rust crates, CLU has no qualified names (\code|java.util.List|) and no
+  \code|import| statement: a name means the same module everywhere in the
+  program.  What a cluster hides, its representation and its private
+  routines, is hidden from every other module, so the cluster, not the
+  unit, is CLU's unit of encapsulation.  Ada's packages, whose
+  specification and body are compiled separately and checked against each
+  other, come closest to what clu-jvm does with compiled units.
+\end{comparison}

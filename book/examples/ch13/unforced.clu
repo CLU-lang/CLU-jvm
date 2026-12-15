@@ -1,0 +1,7 @@
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: any := 'c'
+    stream$putl(po, "before")
+    n: int := force[int](x)
+    stream$putl(po, "after")
+    end start_up

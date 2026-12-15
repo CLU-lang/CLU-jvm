@@ -1,0 +1,41 @@
+% Writing objects to an image file and reading them back.
+point = record[x, y: int]
+shape = struct[name: string, corners: array[point]]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    fn: file_name := file_name$parse("shapes.bin")
+
+    out: istream := istream$open(fn, "write")
+    int$encode(2, out)
+    shape$encode(shape${name: "triangle",
+                        corners: array[point]$[point${x: 0, y: 0},
+                                               point${x: 4, y: 0},
+                                               point${x: 0, y: 3}]}, out)
+    shape$encode(shape${name: "segment",
+                        corners: array[point]$[point${x: 1, y: 1},
+                                               point${x: 2, y: 2}]}, out)
+    istream$close(out)
+
+    inp: istream := istream$open(fn, "read")
+    n: int := int$decode(inp)
+    for i: int in int$from_to(1, n) do
+        s: shape := shape$decode(inp)
+        stream$puts(po, s.name || ":")
+        for p: point in array[point]$elements(s.corners) do
+            stream$puts(po, " (" || int$unparse(p.x) || "," || int$unparse(p.y) || ")")
+            end
+        stream$putl(po, "")
+        end
+    stream$putl(po, "more: " || yes_no(~istream$empty(inp)))
+    int$decode(inp)
+        except when end_of_file:
+                   stream$putl(po, "end_of_file")
+               end
+    istream$close(inp)
+    delete_file(fn)
+    end start_up
+
+yes_no = proc (b: bool) returns (string)
+    if b then return ("yes") else return ("no") end
+    end yes_no

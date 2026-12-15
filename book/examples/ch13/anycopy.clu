@@ -1,0 +1,4 @@
+start_up = proc ()
+    a: array[any] := array[any]$[1, "two"]
+    b: array[any] := array[any]$copy(a)
+    end start_up

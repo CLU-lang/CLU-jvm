@@ -1,0 +1,18 @@
+region   product   units    price     amount
+north    pencils    120     0.35      42.00
+north    paper       40     4.80     192.00
+south    pencils     75     0.35      26.25
+south    ink         12    11.50     138.00
+west     paper       64     4.80     307.20
+west     pencils    210     0.30      63.00
+north    ink          5    11.50      57.50
+-------------------------------------------
+north                                291.50
+south                                164.25
+west                                 370.20
+all regions                          825.95
+
+summary written to sales.sum:
+  north 291.50
+  south 164.25
+  west 370.20

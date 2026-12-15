@@ -1,0 +1,22 @@
+% force[t] is a procedure object like any other.
+first_of = proc [t: type] (items: array[any], get: proctype (any) returns (t)
+                                                   signals (wrong_type))
+             returns (t) signals (not_found)
+    for x: any in array[any]$elements(items) do
+        return (get(x))
+            except when wrong_type: end
+        end
+    signal not_found
+    end first_of
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    items: array[any] := array[any]$['x', "yes", 7, "no", 2.5]
+    stream$putl(po, first_of[string](items, force[string]))
+    stream$putl(po, int$unparse(first_of[int](items, force[int])))
+    b: bool := first_of[bool](items, force[bool])
+        except when not_found:
+                   stream$putl(po, "no bool")
+                   b := false
+               end
+    end start_up

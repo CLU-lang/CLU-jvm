@@ -1,0 +1,17 @@
+% Prints the distinct words of the input in alphabetical order.
+start_up = proc ()
+    pi: stream := stream$primary_input()
+    po: stream := stream$primary_output()
+    seen: ordset[string] := ordset[string]$create()
+    while true do
+        line: string := stream$getl(pi)
+            except when end_of_file: break end
+        for w: string in words(line) do
+            ordset[string]$insert(seen, w)
+            end
+        end
+    for w: string in ordset[string]$elements(seen) do
+        stream$putl(po, w)
+        end
+    stream$putl(po, int$unparse(ordset[string]$size(seen)) || " words")
+    end start_up

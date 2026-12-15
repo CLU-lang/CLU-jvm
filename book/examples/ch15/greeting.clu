@@ -1,0 +1,4 @@
+% A library unit that defines greet.
+greet = proc (name: string) returns (string)
+    return ("Hello, " || name)
+    end greet

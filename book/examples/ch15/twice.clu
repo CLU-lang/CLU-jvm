@@ -1,0 +1,8 @@
+% The program defines greet as well.
+greet = proc (name: string) returns (string)
+    return ("Hi, " || name)
+    end greet
+
+start_up = proc ()
+    stream$putl(stream$primary_output(), greet("world"))
+    end start_up

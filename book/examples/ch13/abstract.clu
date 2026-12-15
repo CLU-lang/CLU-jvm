@@ -1,0 +1,32 @@
+% Inside a cluster, force[rep] does not open an abstract object.
+counter = cluster is create, value, peek
+    rep = int
+
+    create = proc (n: int) returns (cvt)
+        return (n)
+        end create
+
+    value = proc (c: cvt) returns (int)
+        return (c)
+        end value
+
+    % What does an object of type any hold, seen as a rep?
+    peek = proc (x: any) returns (string)
+        return (int$unparse(force[rep](x)))
+            except when wrong_type: return ("not a rep")
+                   end
+        end peek
+    end counter
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    c: counter := counter$create(5)
+    stream$putl(po, "counter: " || counter$peek(c))
+    stream$putl(po, "int:     " || counter$peek(5))
+    d: counter := force[counter](up_any(c))
+    stream$putl(po, "back:    " || int$unparse(counter$value(d)))
+    end start_up
+
+up_any = proc (x: any) returns (any)
+    return (x)
+    end up_any

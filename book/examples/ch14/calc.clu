@@ -1,0 +1,59 @@
+% Adds and subtracts the numbers on each line of the input, from left
+% to right: "12 + 345 - 7" gives 350.
+start_up = proc ()
+    pi: stream := stream$primary_input()
+    po: stream := stream$primary_output()
+    while true do
+        line: int := stream$get_lineno(pi)
+        value: int := evaluate(pi)
+            except when bad_format(why: string):
+                       stream$putl(po, "line " || int$unparse(line) || ": " || why)
+                       stream$getl(pi)
+                       continue
+                   end
+        stream$putl(po, "line " || int$unparse(line) || ": " || int$unparse(value))
+        end
+        except when end_of_file: end
+    end start_up
+
+% begin excerpt evaluate
+% Reads one line of the form "n op n op ... n" and computes its value.
+evaluate = proc (st: stream) returns (int)
+             signals (end_of_file, bad_format(string))
+    if stream$empty(st) then signal end_of_file end
+    total: int := number(st)
+        resignal bad_format
+    while true do
+        skip_blanks(st)
+        c: char := stream$getc(st)
+        if c = '\n' then return (total) end
+        n: int := number(st)
+            resignal bad_format
+        if c = '+' then
+            total := total + n
+        elseif c = '-' then
+            total := total - n
+        else
+            signal bad_format("unknown operator " || string$c2s(c))
+            end
+        end
+        except when end_of_file: return (total)
+               end
+    end evaluate
+
+number = proc (st: stream) returns (int) signals (bad_format(string))
+    skip_blanks(st)
+    digits: string := stream$gets(st, " +-\n")
+    return (int$parse(digits))
+        except when bad_format, overflow:
+                   signal bad_format("bad number \"" || digits || "\"")
+               end
+    end number
+
+skip_blanks = proc (st: stream)
+    while stream$peekc(st) = ' ' do
+        stream$getc(st)
+        end
+        except when end_of_file: end
+    end skip_blanks
+% end excerpt

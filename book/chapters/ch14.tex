@@ -1,4 +1,503 @@
 \chapter{Input and Output}
 \label{ch-io}
 
-\emph{This chapter is not written yet.  It will describe streams, files and file names; formatting numbers; program arguments; time and date.}
+The reference manual does not count input and output as part of the
+language.  Its Appendix~III describes ``a set of standard `library' data
+types and procedures'' and calls the facility minimal on purpose: it was
+meant to be implementable under almost any operating system, and the
+authors expected programs with more than the simplest input and output to
+need care to be portable \cite{clu-manual}.  The facility consists of four
+types:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Type & Purpose \\
+\midrule
+\code|stream| & reading and writing text \\
+\code|istream| & reading and writing objects in binary form \\
+\code|file_name| & the names of files \\
+\code|date| & calendar dates and times \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent and a few procedures for files, for the program's arguments and
+for formatting numbers.  There is no type \code|file|.  The manual explains
+why: a file name refers to a file only indirectly, through a directory
+whose contents can change, and a channel to a file often locks it.
+Operations on the contents of a file are therefore operations of the
+streams, and operations on directories are procedures that take file
+names.
+
+The previous chapters have used streams since the first program.  This
+chapter describes them completely.
+
+\section{Streams}
+\label{sec-io-streams}
+
+A \term{stream} reads or writes a text file: a sequence of characters,
+divided into lines by newline characters (\code|'\n'|).  Three streams
+exist when a program starts:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Procedure & Stream \\
+\midrule
+\code|stream$primary_input()| & the standard input \\
+\code|stream$primary_output()| & the standard output \\
+\code|stream$error_output()| & the standard error stream, for messages \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Each call returns the same stream object, so it does not matter
+whether a program calls \code|primary_output| once and passes the stream
+around, as the examples in this book do, or calls it again where it is
+needed.  Streams are mutable objects; \code|equal| compares them by
+identity.
+
+Other streams are opened on files (Section~\ref{sec-io-files}) or on
+strings (Section~\ref{sec-io-strings}).  Whether a stream can be read or
+written depends on how it was made; \code|stream$can_read| and
+\code|stream$can_write| tell.  Every operation that cannot be performed,
+because the stream was opened for the other direction, because it is
+closed, or because the operating system refuses, signals
+\code|not_possible| with a string that says why.  The message is meant for
+people; its wording depends on the implementation and the operating system.
+
+\section{Writing}
+\label{sec-io-writing}
+
+The output operations write characters at the end of a stream:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Operation & Writes \\
+\midrule
+\code|putc(st, c)| & the character \code|c| \\
+\code|puts(st, s)| & the string \code|s| \\
+\code|putl(st, s)| & the string \code|s| and a newline \\
+\code|putleft(st, s, n)| & \code|s|, then blanks up to a width of \code|n| \\
+\code|putright(st, s, n)| & blanks up to a width of \code|n|, then \code|s| \\
+\code|putzero(st, s, n)| & \code|s| with zeros inserted up to a width of \code|n| \\
+\code|putspace(st, n)| & \code|n| blanks \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent \code|putzero| is meant for numbers: it inserts the zeros before
+the first digit, after a sign, or, if there is no digit, at the end.  A
+field that is too small is not an error; the string is written in full.
+A negative width signals \code|negative_field_width|:
+
+\example{ch14/fields}
+
+\noindent Writing a newline character with \code|putc| or inside a string
+ends the current line, exactly as \code|putl| does.  A stream may keep its
+output in a buffer before it writes it to the file; \code|stream$flush|
+writes the buffer out.  This matters for a program that reports its
+progress and might be stopped before it ends, and for a file that is read
+while it is still open for writing (Section~\ref{sec-io-files}).
+
+\section{Reading}
+\label{sec-io-reading}
+
+The input operations take characters from the front of a stream:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Operation & Result \\
+\midrule
+\code|getc(st)| & the next character, removed from the stream \\
+\code|peekc(st)| & the next character, left in the stream \\
+\code|getl(st)| & the rest of the current line, without the newline \\
+\code|gets(st, term)| & the characters up to one that occurs in \code|term| \\
+\code|empty(st)| & true if no characters are left \\
+\code|get_lineno(st)| & the number of the line being read, from 1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent All of them except \code|empty| and \code|get_lineno| signal
+\code|end_of_file| when there is nothing left to read.  \code|getl| and
+\code|gets| signal it only if there are no characters at all before the
+end; a last line without a newline is returned like any other.
+\code|getl| removes the newline from the stream, \code|gets| leaves the
+terminating character in the stream, where the next \code|getc| or
+\code|peekc| finds it.  On a terminal, \code|empty| and \code|peekc| may
+have to wait until the user types something.
+
+Reading a file line by line with \code|getl| and an \code|end_of_file|
+handler was the subject of Chapter~\ref{ch-intro}.  The following program
+reads character by character.  Each line of its input is a sum such as
+\code|12 + 345 - 7|, and the program prints the value of each line:
+
+\example{ch14/calc}
+
+\noindent The input was:
+
+\lstinputlisting[style=output]{examples/ch14/calc.in}
+
+\noindent The work is done by three procedures:
+
+\programpart{ch14/calc}{evaluate}
+
+\noindent \code|skip_blanks| looks at the next character with \code|peekc|
+and removes it with \code|getc| as long as it is a blank.  \code|number|
+reads the digits with \code|gets|, which stops in front of a blank, an
+operator or the newline, and converts them with \code|int$parse|.
+\code|evaluate| reads a number, then pairs of an operator and a number,
+until it finds the newline.
+
+Two details concern exceptions.  \code|number| turns the exceptions of
+\code|int$parse| into its own exception \code|bad_format| with a message.
+\code|evaluate| has \code|bad_format| in its heading as well, but this does
+not pass the exception of \code|number| through by itself: an exception
+that a procedure does not handle becomes a \code|failure|
+(Section~\ref{sec-exceptions-failure}), whatever the procedure's own
+exceptions are called.  So both calls of \code|number| are followed by
+\code|resignal bad_format|.  In \code|start_up|, the handler for
+\code|bad_format| reports the error, reads the rest of the line with
+\code|getl| so that the next line starts fresh, and continues with the
+next iteration.
+
+\code|get_lineno| returns the number of the line that is being read or is
+about to be read.  \code|start_up| asks for it before it evaluates a line,
+so the number refers to that line.
+
+\begin{pitfall}
+  \code|gets| stops \emph{in front of} the terminator.  A second
+  \code|gets| with the same terminators finds the same character at once
+  and returns the empty string, and a loop that only calls \code|gets|
+  never gets past it:
+  \example{ch14/gets}
+  After each word, the terminator must be removed with \code|getc|, as in
+  the second loop, or skipped as \code|skip_blanks| does in \code|calc|.
+\end{pitfall}
+
+\section{String streams}
+\label{sec-io-strings}
+
+A stream does not have to be connected to a file.  Two operations make
+streams on strings:
+
+\begin{itemize}
+\item The operation \code|stream$create_output()| returns a stream that
+  collects its output in a buffer.  \code|stream$get_contents(st)| returns what has
+  been written so far.
+\item \code|stream$create_input(s)| returns a stream that reads the
+  characters of \code|s|.  If \code|s| is not empty and does not end with
+  a newline, the stream adds one at the end, so that the text consists of
+  complete lines.
+\end{itemize}
+
+\noindent A procedure that writes to a stream can thus write into a
+string, and a procedure that reads from a stream can read a string.  This
+is useful for testing and for building text piece by piece:
+
+\example{ch14/strstreams}
+
+\noindent A string stream has no file name, no date, and no line or page
+length.  \code|get_contents| on any other stream signals
+\code|not_possible|.
+
+\begin{implnote}
+  clu-jvm does not add the newline at the end of a string passed to
+  \code|create_input| that lacks one: \code|create_input("ab")| yields the
+  two characters \code|a| and \code|b| and then \code|end_of_file|, where
+  PCLU yields a third character, the newline.  \code|getl| returns the
+  same lines in both cases; programs that read characters see the
+  difference.  The examples of this book pass strings that end with a
+  newline.
+\end{implnote}
+
+\section{File names}
+\label{sec-io-filenames}
+
+Files are named by objects of type \code|file_name|.  A file name is
+immutable and consists of four strings, which the manual defines so that
+they fit many operating systems:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Part & Meaning \\
+\midrule
+\code|dir| & the directory or device \\
+\code|name| & the name of the file \\
+\code|suffix| & the kind of file, such as \code|clu| \\
+\code|other| & everything else the system's names can contain \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The operation \code|file_name$parse(s)| splits a string in the
+system's syntax into the four parts, \code|file_name$unparse(fn)| puts
+them together again, and the operation
+\code|file_name$create(dir, name, suffix, other)| makes a file name from
+its parts.  \code|get_dir|, \code|get_name|, \code|get_suffix| and
+\code|get_other| return the parts, so a program can write \code|fn.dir|
+and \code|fn.suffix|.  On Unix systems, the directory is everything up to
+the last slash, the name is the part up to the first dot after it, the
+suffix the part between the first and the second dot, and \code|other| the
+rest:
+
+\example{ch14/filenames}
+
+\noindent An empty directory means the current directory.  Two file names
+are equal if they unparse to the same string.
+\code|file_name$make_output(fn, suffix)| returns the name of an output file
+derived from an input file: the same name with the given suffix.  The
+manual also allows it to change a directory that cannot be written to; on
+Unix systems it keeps the directory.
+
+\section{Files}
+\label{sec-io-files}
+
+\code|stream$open(fn, mode)| opens the file named \code|fn|.  The mode is
+one of three strings:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Mode & Meaning \\
+\midrule
+\code|"read"| & read the file, which must exist \\
+\code|"write"| & create the file, or overwrite an existing one \\
+\code|"append"| & write at the end of the file, creating it if necessary \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent \code|stream$close(st)| ends the connection; afterwards every
+operation that signals \code|not_possible| does so, and
+\code|stream$is_closed| returns true.  \code|stream$get_name| returns the
+name of the file, possibly with the directory filled in.  Three procedures
+work on files by name: \code|delete_file(fn)| and
+\code|rename_file(from, to)|, which the manual describes, and
+\code|file_exists(fn)| from PCLU's library:
+
+\example{ch14/files}
+
+\noindent If the file to be read does not exist, \code|open| signals
+\code|not_possible|.  When the exception is not handled, the program fails,
+and the reason is lost, because \code|failure| reports only the name of the
+unhandled exception:
+
+\begin{pitfall}
+  \example{ch14/missing}
+  A program that opens a file named by its user should handle
+  \code|not_possible| and print the string it carries, which says what
+  went wrong: \code|No such file or directory|, a missing permission, a
+  directory in place of a file.  The example at the end of this chapter
+  does so.
+\end{pitfall}
+
+\code|stream$reset(st)| starts over: the next operation reads or writes
+the first character of the file again, and the line number starts at 1
+again.
+
+\begin{implnote}
+  In clu-jvm, \code|stream$reset| works for string streams but has no
+  effect on streams opened on files; reading continues where it was.
+  PCLU starts reading again at the beginning of the file, as the manual
+  describes.
+\end{implnote}
+
+\begin{pitfall}
+  A program that writes a file and reads it again must close the writing
+  stream first, or at least \code|flush| it.  Until then, the text may
+  still be in the buffer of the stream, and the reading stream does not
+  see it.  The two implementations differ here: PCLU writes every line to
+  the file at once, so the mistake goes unnoticed, while clu-jvm keeps the
+  text in its buffer until \code|flush| or \code|close|.
+\end{pitfall}
+
+\section{Formatting numbers}
+\label{sec-io-numbers}
+
+\code|int$unparse| and \code|real$unparse| return the standard text of a
+number (Chapter~\ref{ch-basics}); for reals, this is exponent notation with
+seven significant digits.  Three procedures give more control over reals.
+Their arguments are the number \code|x| and two widths \code|i| and
+\code|f|:
+
+\begin{itemize}
+\item \code|f_form(x, i, f)| writes \code|x| in fixed-point notation with
+  \code|f| digits after the point.  \code|i| is the number of digits that
+  may stand before the point; leading zeros are not written, but if
+  \code|i| is greater than 0 there is at least one digit.  If the integer
+  part of \code|x| needs more than \code|i| digits, \code|f_form| signals
+  \code|insufficient_field_width|.
+\item \code|e_form(x, i, f)| writes \code|x| in exponent notation with
+  \code|i| digits before the point and \code|f| after it.  If \code|f| is 0,
+  the point is left out as well.
+\item \code|g_form(x, i, f)| uses \code|f_form(x, i, f)| if the number fits
+  and is not too small, and \code|e_form| with one digit before the point
+  otherwise.
+\end{itemize}
+
+\noindent All three round \code|x| as needed and signal
+\code|illegal_field_width| if a width is negative or both are 0.  They do
+not pad their result to a fixed width; that is the job of
+\code|stream$putright|:
+
+\example{ch14/formats}
+
+\noindent \code|f_form(0.25, 0, 2)| writes no digit before the point at
+all, and \code|f_form(7.0, 1, 0)| writes the point without digits after it.
+The integer part of 1234.5 needs four digits, so \code|f_form(1234.5, 2, 1)|
+signals.  For tables, the usual combination is \code|f_form| with a
+generous \code|i| and \code|putright| with the width of the column, as in
+the example at the end of this chapter.
+
+\section{Binary files}
+\label{sec-io-istreams}
+
+A text file is a good format for people and a slow one for programs: to
+store an array of records, a program must turn every number into text and
+parse it again when reading.  The type \code|istream| reads and writes
+\term{image files}, which hold objects in a binary form.  An istream is
+opened like a stream, with \code|istream$open(fn, mode)| and the same
+modes, and it has \code|close|, \code|empty|, \code|reset| and
+\code|flush| like a stream.  But it has no operations for reading and
+writing.  Those are operations of the types whose objects are stored:
+
+\begin{lstlisting}[language=CLU]
+encode = proc (x: T, ist: istream) signals (not_possible(string))
+decode = proc (ist: istream) returns (T)
+           signals (end_of_file, not_possible(string))
+\end{lstlisting}
+
+\noindent All the built-in types have them, and so do \code|file_name| and
+\code|date|.  The types built by \code|array|, \code|sequence|,
+\code|record|, \code|struct|, \code|oneof| and \code|variant| have them if
+their components have them; their \code|encode| writes the components with
+the components' \code|encode|:
+
+\example{ch14/binary}
+
+\noindent The file does not record which types its objects have.  A file
+written by a sequence of \code|encode| operations must be read with the same
+sequence of \code|decode| operations; otherwise \code|decode| returns
+nonsense or, if it notices, signals \code|not_possible("bad format")|.  The
+program above writes the number of shapes first, so that the reader knows
+how many to decode.  The manual encourages the designers of abstract types
+to give their clusters \code|encode| and \code|decode| as well.  A cluster
+usually implements them by passing its representation to the
+representation's operations: \code|rep$encode(down(x), ist)| and
+\code|up(rep$decode(ist))|.
+
+\begin{comparison}
+  Image files resemble Java's \code|DataOutputStream| more than Java's
+  object serialization: the file holds the values, not their classes, and
+  the reader must know the order in which they were written.  Shared
+  objects are not preserved: an array that occurs twice in the written
+  structure is read back as two arrays.  Python's \code|pickle| and Java's
+  serialization record types and sharing; Protocol Buffers and similar
+  formats record a schema outside the data.  Like \code|DataOutputStream|,
+  CLU's format is defined per type, so a cluster decides how its objects
+  are stored.
+\end{comparison}
+
+\section{The program's arguments}
+\label{sec-io-args}
+
+\code|start_up| has no arguments.  A program asks for the words on its
+command line with \code|get_argv()|, which returns them as a
+\code|sequence[string]|, without the name of the program.  \code|get_jcl()|
+returns the whole command line after the program's name as one string; the
+name stands for ``job control language'', a relic of the systems CLU was
+designed on.  For the command line \code|args alpha beta 42|:
+
+\example{ch14/args}
+
+\noindent The arguments are strings; a number must be converted with
+\code|int$parse| or \code|real$parse|.  \code|get_argv| and \code|get_jcl|
+are not described in the reference manual; they come from the library of
+PCLU, and clu-jvm provides them as well.
+
+A program ends when \code|start_up| returns.  Its exit status is then 0;
+after an unhandled exception it is not 0 (Section~\ref{sec-procedures-startup}).
+Messages that are not part of the program's regular output belong on
+\code|stream$error_output()|, so that they do not mix with the output when
+it is redirected into a file.
+
+\section{Dates}
+\label{sec-io-dates}
+
+A \code|date| is an immutable calendar date with a time of day.
+\code|date$create(day, month, year, hour, minute, second)| makes one and
+signals \code|bad_format| if the arguments do not denote a valid date.
+\code|get_day|, \code|get_month|, \code|get_year|, \code|get_hour|,
+\code|get_minute| and \code|get_second| return the parts, and
+\code|get_all| all six at once in the order of \code|create|.  Three
+operations turn a date into text, \code|unparse|, \code|unparse_date| and
+\code|unparse_time|; dates can be compared with \code|=|, \code|<|,
+\code|<=|, \code|>| and \code|>=|.  The procedure \code|now()| returns the
+current date and time:
+
+\example{ch14/dates}
+
+\noindent There is no arithmetic on dates.  To compute the number of days
+between two dates, a program converts them to day numbers itself.  PCLU's
+library has a type \code|time| for durations, with addition and
+subtraction; Appendix~\ref{app-library} describes it.
+
+\section{Example: a sales report}
+\label{sec-io-example}
+
+The last program of this chapter reads a table of sales from a file whose
+name is the program's argument, prints a report with an amount for each
+line and a total for each region, and writes the totals into a second file
+next to the input file.  The input file is:
+
+\lstinputlisting[style=output]{examples/ch14/sales.txt}
+
+\noindent and the program, run as \code|report sales.txt|, prints:
+
+\outputof{ch14/report}
+
+\noindent Reading the file is the work of \code|read_sales|:
+
+\programpart{ch14/report}{read}
+
+\noindent It opens the file and resignals \code|not_possible|, so that the
+caller can report the reason.  \code|get_lineno| is called before each
+line is read, so that an error message can name the line.  Lines that are
+empty or start with \code|#| are comments.  The other lines are split into
+words by \code|fields|, which reads the line through a string stream: it
+skips blanks with \code|peekc| and \code|getc| and collects each word with
+\code|gets|.  A line with the wrong number of words, or with a number that
+\code|parse| does not accept, makes \code|read_sales| signal
+\code|bad_line| with the line number.
+
+The report is printed by \code|print_report|:
+
+\programpart{ch14/report}{print}
+
+\noindent The columns are made with \code|putleft| for text and
+\code|putright| for numbers, and \code|f_form| gives every amount two
+decimals.  The totals per region are collected in an array of \code|sale|
+records, which \code|add_to| either updates or extends; the field
+\code|price| holds the total.  A record type of its own for the totals
+would be cleaner; reusing \code|sale| keeps the example short.
+
+The rest of the program is \code|start_up|, which checks the arguments and
+handles the exceptions of \code|read_sales|,
+
+\programpart{ch14/report}{main}
+
+\noindent and two small procedures that write and read the summary file:
+
+\programpart{ch14/report}{files}
+
+\noindent The summary goes to the file that \code|file_name$make_output|
+names: \code|sales.txt| with the suffix \code|sum|.  Error messages go to
+the error stream, and in each case the program returns from
+\code|start_up| instead of failing, so that the user sees a message that
+names the file and the problem.

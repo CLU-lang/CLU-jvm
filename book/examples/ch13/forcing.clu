@@ -1,0 +1,30 @@
+% Putting objects into variables of type any and getting them out again.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: any := 3
+    n: int := force[int](x)
+    stream$putl(po, "an int: " || int$unparse(n + 1))
+
+    x := "three"
+    stream$putl(po, "now a string: " || force[string](x))
+
+    % Asking for the wrong type
+    n := force[int](x)
+        except when wrong_type:
+                   stream$putl(po, "x does not hold an int")
+               end
+
+    % force returns the object itself, not a copy
+    a: array[int] := array[int]$[1, 2]
+    y: any := a
+    b: array[int] := force[array[int]](y)
+    array[int]$addh(b, 3)
+    stream$putl(po, "a has " || int$unparse(array[int]$size(a)) || " elements")
+
+    % An array of ints is not an array of any
+    c: array[any] := force[array[any]](y)
+        except when wrong_type:
+                   stream$putl(po, "an array[int] is not an array[any]")
+                   c := array[any]$[]
+               end
+    end start_up

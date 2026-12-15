@@ -1,0 +1,10 @@
+% The arguments of the program.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    args: sequence[string] := get_argv()
+    stream$putl(po, int$unparse(sequence[string]$size(args)) || " arguments")
+    for i: int in sequence[string]$indexes(args) do
+        stream$putl(po, int$unparse(i) || ": " || args[i])
+        end
+    stream$putl(po, "command line: " || get_jcl())
+    end start_up

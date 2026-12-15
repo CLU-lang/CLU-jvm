@@ -1,0 +1,2 @@
+% The type of points, shared by several units.
+point = record[x, y: real]

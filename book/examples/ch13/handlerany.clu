@@ -1,0 +1,11 @@
+lookup = proc (key: string) returns (string) signals (missing(int))
+    signal missing(string$size(key))
+    end lookup
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, lookup("pi"))
+        except when missing(code: any):
+                   stream$putl(po, "missing")
+               end
+    end start_up

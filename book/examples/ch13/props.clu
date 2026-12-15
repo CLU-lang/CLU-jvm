@@ -1,0 +1,48 @@
+% A property list: names with values of different types.
+prop = record[name: string, value: any]
+plist = array[prop]
+
+get = proc [t: type] (props: plist, name: string) returns (t)
+        signals (not_found, wrong_type)
+    for p: prop in plist$elements(props) do
+        if p.name = name then
+            return (force[t](p.value))
+                resignal wrong_type
+            end
+        end
+    signal not_found
+    end get
+
+put = proc (props: plist, name: string, value: any)
+    for p: prop in plist$elements(props) do
+        if p.name = name then
+            p.value := value
+            return
+            end
+        end
+    plist$addh(props, prop${name: name, value: value})
+    end put
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    window: plist := plist$new()
+    put(window, "title", "Report")
+    put(window, "width", 40)
+    put(window, "visible", true)
+    put(window, "width", 50)
+
+    stream$putl(po, get[string](window, "title"))
+    stream$putl(po, int$unparse(get[int](window, "width")))
+    if get[bool](window, "visible") then
+        stream$putl(po, "visible")
+        end
+
+    stream$putl(po, get[string](window, "width"))
+        except when wrong_type:
+                   stream$putl(po, "width is not a string")
+               end
+    stream$putl(po, get[string](window, "color"))
+        except when not_found:
+                   stream$putl(po, "no color")
+               end
+    end start_up

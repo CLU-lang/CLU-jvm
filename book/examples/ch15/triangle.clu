@@ -1,0 +1,10 @@
+# include "point"
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    p: point := point${x: 0.0, y: 0.0}
+    q: point := point${x: 3.0, y: 4.0}
+    stream$putl(po, "distance:  " || f_form(distance(p, q), 3, 2))
+    t: array[point] := array[point]$[p, q, point${x: 3.0, y: 0.0}]
+    stream$putl(po, "perimeter: " || f_form(perimeter(t), 3, 2))
+    end start_up

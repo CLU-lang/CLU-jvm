@@ -1,4 +1,362 @@
 \chapter{The Type any and force}
 \label{ch-any}
 
-\emph{This chapter is not written yet.  It will describe the type \code|any|, the procedure \code|force|, and when they are needed.}
+Every variable of the programs so far had one type, and the compiler made
+sure that it only ever denoted objects of that type.  Sometimes this is too
+strict.  A table that maps names to values of different types, a list that
+holds numbers and strings, a procedure that prints whatever it is given: in
+each case the program does not know, when it is written, the type of some
+objects.  For such cases CLU has the type \code|any| and the procedure
+\code|force|.  The reference manual gives exactly the first example as the
+reason for \code|any|: a lookup operation of a table ``mapping strings to
+arbitrary objects'' must declare its result to be of type \code|any|
+\cite{clu-manual}.
+
+This chapter is short, because \code|any| itself has almost nothing to say:
+it has no operations at all.  What matters is how objects get into
+variables of type \code|any|, how they get out again, and when a program
+should use \code|any| instead of the alternatives the previous chapters
+described.
+
+\section{The type any}
+\label{sec-any-type}
+
+\code|any| is the union of all types.  Every object belongs to exactly one
+type, its \term{base type}: \code|3| is an \code|int|, \code|"three"| a
+\code|string|, a queue of Chapter~\ref{ch-clusters} a \code|queue|.  In
+addition, every object belongs to \code|any|.  CLU has no other union type;
+\code|oneof| and \code|variant| (Chapter~\ref{ch-records}) are types of
+their own, whose objects carry a tag and a value.
+
+Assignment in CLU follows the \term{type inclusion rule}: an assignment
+\code|v := e| is legal only if the type of \code|e| is included in the type
+of \code|v|.  Without \code|any| this would simply mean that the two types
+are equal.  With \code|any| the rule reads \cite{clu-manual}:
+
+\begin{quote}
+  The type of a variable being assigned an expression must be either the
+  type of the expression, or \code|any|.
+\end{quote}
+
+\noindent The rule applies to every assignment, also to the implicit ones:
+an argument is assigned to a formal argument, a result to the variables
+that receive it, a yielded item to the variables of a \code|for|
+statement.  So a procedure with an argument of type \code|any| accepts an
+object of every type, a procedure that returns \code|any| may return an
+integer, and an \code|array[any]| takes elements of every type:
+
+\begin{lstlisting}[language=CLU]
+x: any := 3
+x := "three"
+items: array[any] := array[any]$[1, "two", 'c', 4.5, true]
+\end{lstlisting}
+
+\noindent The object does not change when it is assigned to \code|x|.  It
+remains an integer, and it remembers that it is one.  \code|x| merely
+promises nothing about the type of the object it denotes.
+
+The rule works only in one direction.  An object of type \code|any| cannot
+be assigned to a variable of another type, because the compiler cannot
+know that the object belongs to it:
+
+\begin{pitfall}
+  \example{ch13/fromany}
+  Even though \code|x| obviously holds an integer, the compiler checks the
+  type of the expression \code|x|, which is \code|any|.  The way out is
+  \code|force|, described in the next section.
+\end{pitfall}
+
+The type \code|any| has no operations.  There is no \code|any$equal|, no
+\code|any$copy|, and no \code|any$unparse|.  So two objects of type
+\code|any| cannot even be compared:
+
+\begin{pitfall}
+  \example{ch13/anyequal}
+  The objects denoted by \code|x| and \code|y| are integers, and integers
+  can be compared, but the compiler only sees \code|any|.  This also
+  applies to the operations of types built from \code|any|, as far as they
+  need an operation of the element type.  \code|array[any]$copy| would
+  have to copy the elements, so it does not exist:
+  \example{ch13/anycopy}
+  The operations of \code|array| that do not depend on the element type
+  work for \code|array[any]| as for every other array: \code|size|,
+  \code|fetch|, \code|addh|, \code|elements|, and \code|equal|, which
+  compares arrays by identity.  The same holds for the other types built
+  from \code|any|: what needs an operation of \code|any| is missing, the
+  rest is there.  \code|record|'s \code|equal| compares identities and
+  exists for every record type; \code|sequence|'s \code|equal| compares
+  the elements and does not exist for \code|sequence[any]|.
+\end{pitfall}
+
+\section{Getting objects out: force}
+\label{sec-any-force}
+
+To do something with an object of type \code|any|, a program has to find
+out what it is.  The procedure \code|force| does this.  It is the only
+built-in parameterized procedure of CLU, and \code|force[T]| has the type
+
+\begin{lstlisting}[language=CLU]
+proctype (any) returns (T) signals (wrong_type)
+\end{lstlisting}
+
+\noindent \code|force[T](x)| returns the object \code|x| as an object of
+type \code|T|, if it belongs to \code|T|, and signals \code|wrong_type|
+otherwise.  The check happens at run time, and after it the compiler
+knows the type of the result:
+
+\example{ch13/forcing}
+
+\noindent Several details deserve attention:
+\begin{itemize}
+\item \code|force| does not convert anything.  \code|force[real](3)|
+  signals \code|wrong_type|; it does not return \code|3.0|.  The object
+  must already belong to the type.
+\item \code|force| returns the object itself, not a copy.  In the example,
+  \code|a| and \code|b| denote the same array, so the element added
+  through \code|b| is visible through \code|a|.
+\item \code|force| compares types, not their names or their text.  The
+  types \code|oneof[a: int, b: string]| and
+  \code|oneof[b: string, a: int]| are the same type, so an object created
+  as one can be forced to the other.  An abstract type, on the other hand,
+  is never its representation (Section~\ref{sec-any-abstraction}), and a
+  \code|struct| is not a \code|record| with the same fields.
+\item An \code|array[int]| is not an \code|array[any]|, even though every
+  integer is an \code|any|.  The two array types have different
+  operations: an \code|array[any]| accepts \code|addh(a, "x")|, an
+  \code|array[int]| does not.  If \code|force| allowed the conversion, a
+  string could end up in an array that the rest of the program believes to
+  hold integers.
+\item \code|force[any]| is allowed; it returns its argument unchanged.
+\end{itemize}
+
+If \code|wrong_type| is not handled, it becomes a \code|failure| like every
+unhandled exception (Section~\ref{sec-exceptions-failure}):
+
+\example{ch13/unforced}
+
+\section{force as a procedure object}
+\label{sec-any-forceproc}
+
+\code|force[T]| is an instance of a parameterized procedure, so it is a
+procedure object like \code|maximum[int]| in Chapter~\ref{ch-parameterized}.
+It can be stored in a variable or passed as an argument.  The following
+procedure returns the first element of an array that a given procedure
+accepts; with \code|force[string]| it finds the first string:
+
+\example{ch13/forceproc}
+
+\noindent \code|first_of| uses the procedure \code|get| only through its
+type; it does not know that \code|get| is \code|force|.  In practice it is
+more common to write \code|force[t]| directly inside a module with a type
+parameter \code|t|, as the next section does.
+
+\section{Where the inclusion rule stops}
+\label{sec-any-limits}
+
+The inclusion rule applies to assignments.  It does not make types
+compatible in other places.  The most important case is a procedure type.
+A procedure that returns an \code|int| can be used to compute a value for a
+variable of type \code|any|, but its type is not
+\code|proctype (int) returns (any)|:
+
+\begin{pitfall}
+  \example{ch13/procany}
+  The types of procedures must be equal; \code|returns (int)| and
+  \code|returns (any)| are different, and the compiler does not consider
+  that every \code|int| result could be assigned to \code|any|.  (In the
+  vocabulary of today's languages, CLU's procedure types are neither
+  covariant in their results nor contravariant in their arguments.)  The
+  fix is a small procedure with the right type,
+  \code|double_any = proc (n: int) returns (any)|, that calls
+  \code|double|.
+\end{pitfall}
+
+The variables of a \code|when| arm and of a \code|tagcase| arm are not
+assigned by the inclusion rule either.  They must have exactly the type of
+the value they receive:
+
+\begin{pitfall}
+  \example{ch13/handlerany}
+  To catch the exception with a variable of type \code|any|, catch it with
+  an \code|int| variable and assign that to a variable of type
+  \code|any|.
+\end{pitfall}
+
+\section{Values of different types}
+\label{sec-any-props}
+
+A typical use of \code|any| is a \term{property list}: a list of names,
+each with a value whose type depends on the name.  The window of a user
+interface has a title (a string), a width (an integer) and a flag that
+says whether it is visible:
+
+\example{ch13/props}
+
+\noindent \code|put| takes the value as an \code|any| and stores it in a
+record whose field \code|value| has the type \code|any|.  \code|get| is
+parameterized by the type \code|t| of the value the caller expects and
+uses \code|force[t]| to check it.  The caller writes the expected type
+once, in \code|get[int](window, "width")|, and receives an \code|int|; no
+\code|force| appears in \code|start_up|.  When the value has another type,
+\code|get| passes \code|wrong_type| on to the caller, and a missing name
+gives \code|not_found|.
+
+This is about as convenient as \code|any| gets, and the example also shows
+its price.  Nothing stops a program from storing a string under
+\code|"width"|; the error shows only when the value is fetched as an
+\code|int|, possibly in a different part of the program.  A record type
+with three fields would have found the same error at compile time.  A
+property list is the right choice when the set of names is open: when
+users or plug-ins can add properties that the program itself does not
+know.
+
+\section{any and data abstraction}
+\label{sec-any-abstraction}
+
+An object of an abstract type keeps its type when it is assigned to a
+variable of type \code|any|.  Inside a cluster, a program might hope to use
+\code|force[rep]| to look into an abstract object that arrives as an
+\code|any|.  This does not work:
+
+\example{ch13/abstract}
+
+\noindent The object created by \code|counter$create| is a
+\code|counter|, not an \code|int|, so \code|force[rep]| signals
+\code|wrong_type|.  The integer \code|5|, on the other hand, is an
+\code|int| and is accepted, but that is just an integer that the cluster
+could have received as an \code|int| argument; it does not open any
+abstract object.  Outside the cluster, \code|force[counter]| gets the
+abstract object back.  The types that the compiler checks are kept at run
+time, so \code|any| is no back door through the walls of a cluster
+(Section~\ref{sec-clusters-wall}).
+
+\section{When to use any}
+\label{sec-any-when}
+
+\code|any| gives up the compile-time checking that is otherwise the
+backbone of CLU, and the earlier chapters offer better tools for most
+problems that seem to need it:
+
+\begin{itemize}
+\item A container for elements of one, but any, type is a parameterized
+  module (Chapter~\ref{ch-parameterized}).  An \code|ordset[t]| or a
+  \code|stack[t]| is checked when it is used and needs no \code|force|.
+  \code|array[any]| as a container for integers is a mistake.
+\item A value that is one of a fixed set of kinds is a \code|oneof| or a
+  \code|variant| (Chapter~\ref{ch-records}).  The \code|tagcase| statement
+  takes it apart, and the compiler reports a kind that is not handled.
+  With \code|any|, a forgotten type falls through silently.
+\item Values of an open set of types, unknown when the module is written,
+  are what \code|any| is for: property lists as above, a table that a
+  library offers for objects of the caller's types, a message passed
+  between parts of a program that do not know each other's types, a
+  general printer for debugging.
+\end{itemize}
+
+\noindent Since \code|any| has no operations, a module that receives an
+\code|any| can do nothing with it except store it, pass it on, or
+\code|force| it to a type it knows.  A procedure that wants to treat all
+objects alike, for example print them, must try the types it knows one
+after the other, as the example at the end of this chapter does.  CLU has
+no statement for this; the chain of \code|force| calls is the CLU form of a
+type switch.
+
+\begin{comparison}
+  \begin{itemize}
+  \item \emph{Java and C\#.}  \code|any| corresponds to \code|Object| and
+    \code|object|, and \code|force[T](x)| to the cast \code|(T) x|, which
+    throws a \code|ClassCastException| or \code|InvalidCastException|
+    where CLU signals \code|wrong_type|.  Pattern matching
+    (\code|x instanceof Integer n|, \code|x is int n|, and \code|switch|
+    on types) gives both languages the type switch that CLU lacks.  But
+    \code|Object| has operations, \code|equals|, \code|hashCode| and
+    \code|toString|, that every class inherits; \code|any| has none.
+    Java's generics are erased: at run time a \code|List<Integer>| cannot
+    be told from a \code|List<Object>|.  CLU keeps the full type, and
+    \code|force[array[any]]| rejects an \code|array[int]|.
+  \item \emph{Go.}  The empty interface \code|interface{}|, now called
+    \code|any|, is the closest relative by name and by use.  The type
+    assertion \code|x.(int)| panics when it fails, and its second form
+    \code|n, ok := x.(int)| reports failure as a value; CLU's
+    \code|wrong_type| is the exception-based version of the same idea.  Go
+    also has a type switch.
+  \item \emph{Rust.}  \code|Box<dyn Any>| with \code|downcast_ref::<T>()|
+    is CLU's \code|any| with \code|force| almost exactly: the value keeps
+    its concrete type, \code|Any| has no useful operations of its own, and
+    the downcast checks the exact type and returns \code|None| on failure.
+  \item \emph{Python} and other dynamically typed languages treat every
+    variable as \code|any| and look up operations on the object at run
+    time.  CLU makes the programmer ask for this explicitly, one variable
+    at a time.
+  \end{itemize}
+\end{comparison}
+
+\section{Example: nested lists}
+\label{sec-any-example}
+
+Lisp programs build all their data from nested lists of numbers, strings,
+symbols and other lists.  With \code|array[any]|, CLU can do the same.  The
+program below builds the list
+
+\begin{lstlisting}[style=output]
+[1, [2, 3], "four", [[5], "six"], []]
+\end{lstlisting}
+
+\noindent prints it, computes how deeply it is nested and the sum of its
+integers, and flattens it into a list of its integers and strings:
+
+\example{ch13/nested}
+
+\noindent The type \code|list| is an equate for \code|array[any]|, so
+\code|list$[2, 3]| is an \code|array[any]| whose elements are integers
+that became \code|any| by the inclusion rule.
+
+The procedure \code|show| turns an item into text:
+
+\programpart{ch13/nested}{show}
+
+\noindent It is a type switch written with \code|force|.  The statement
+\code|return (int$unparse(force[int](x)))| returns if \code|x| is an
+integer.  Otherwise \code|force| signals \code|wrong_type|, the handler,
+which is empty, catches it, and execution continues with the next
+statement, which tries \code|string|.  The last case, \code|list|, needs
+the list in a variable, so it is a declaration with a handler that returns
+\code|"?"| for every other type.  The list is printed recursively: each
+element is again an \code|any| and goes to \code|show|.
+
+The other three routines walk the list in the same way:
+
+\programpart{ch13/nested}{rest}
+
+\noindent \code|depth| treats everything that is not a list as depth 0.
+\code|sum| returns an integer directly; for a list it adds the sums of the
+elements; and for a string, \code|force[list]| in the \code|for| statement
+signals \code|wrong_type|, which the handler after the loop catches, so
+the result is 0.  The handler belongs to the whole \code|for| statement:
+an exception from the iterator's argument ends the statement before the
+body runs once.  \code|leaves| is a recursive iterator, like those of
+Section~\ref{sec-iterators-recursion}: it yields a leaf itself and, for a
+list, everything the leaves of its elements yield.  The objects it yields
+have the type \code|any|, and \code|start_up| collects them in another
+\code|list|.
+
+The program is short because \code|any| asks so little: every object can
+go into a list.  It is also fragile in the way described above.  A
+\code|real| in the list prints as \code|?| and adds nothing to the sum, and
+the compiler cannot warn about it.  A program that has to live long would
+define a cluster for these lists with a \code|oneof| inside, and let the
+compiler check that every kind of element is handled.
+
+\begin{implnote}
+  PCLU has two errors with \code|any|.  First, an integer literal that is
+  converted to \code|any| directly, as in \code|x: any := 80| or
+  \code|array[any]$[1, 100]|, produces C code that does not compile
+  (\texttt{CLU\_80 undeclared}) when the literal is negative or larger
+  than 62.  Smaller literals, and integers that come from a variable or an
+  expression, as in \code|n: int := 80| followed by \code|x: any := n|,
+  work.  The examples of this chapter keep their literals small for this
+  reason.  Second, \code|force| to a procedure type, as in
+  \code|force[proctype (int) returns (string)](x)|, stops the program at
+  run time with an internal error of the run-time library.  clu-jvm has
+  neither restriction.
+\end{implnote}

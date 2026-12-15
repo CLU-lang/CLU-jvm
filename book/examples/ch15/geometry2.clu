@@ -1,0 +1,18 @@
+% The library unit again, with the equate from an include file.
+# include "point"
+
+distance = proc (p, q: point) returns (real)
+    dx: real := p.x - q.x
+    dy: real := p.y - q.y
+    return (sqrt(dx * dx + dy * dy))
+    end distance
+
+perimeter = proc (corners: array[point]) returns (real)
+    total: real := 0.0
+    prev: point := array[point]$top(corners)
+    for p: point in array[point]$elements(corners) do
+        total := total + distance(prev, p)
+        prev := p
+        end
+    return (total)
+    end perimeter

@@ -1,0 +1,74 @@
+% Nested lists of integers and strings: printed, measured and flattened.
+list = array[any]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    l: list := list$[1, list$[2, 3], "four", list$[list$[5], "six"], list$[]]
+    stream$putl(po, show(l))
+    stream$putl(po, "depth: " || int$unparse(depth(l)))
+    stream$putl(po, "sum:   " || int$unparse(sum(l)))
+    flat: list := list$[]
+    for x: any in leaves(l) do
+        list$addh(flat, x)
+        end
+    stream$putl(po, "flat:  " || show(flat))
+    end start_up
+
+% begin excerpt show
+% The text of an item: an int, a string in quotes, or a list in brackets.
+show = proc (x: any) returns (string)
+    return (int$unparse(force[int](x)))
+        except when wrong_type: end
+    return ("\"" || force[string](x) || "\"")
+        except when wrong_type: end
+    l: list := force[list](x)
+        except when wrong_type: return ("?") end
+    s: string := "["
+    for i: int in list$indexes(l) do
+        if i > list$low(l) then
+            s := s || ", "
+            end
+        s := s || show(l[i])
+        end
+    return (s || "]")
+    end show
+% end excerpt
+
+% begin excerpt rest
+% How deeply lists are nested in x: 0 for an int or a string.
+depth = proc (x: any) returns (int)
+    l: list := force[list](x)
+        except when wrong_type: return (0) end
+    d: int := 0
+    for y: any in list$elements(l) do
+        d := int$max(d, depth(y))
+        end
+    return (d + 1)
+    end depth
+
+% The sum of the ints in x, at any depth.
+sum = proc (x: any) returns (int)
+    return (force[int](x))
+        except when wrong_type: end
+    total: int := 0
+    for y: any in list$elements(force[list](x)) do
+        total := total + sum(y)
+        end
+        except when wrong_type: end
+    return (total)
+    end sum
+
+% Yields the ints and strings of x from left to right.
+leaves = iter (x: any) yields (any)
+    l: list := force[list](x)
+        except when wrong_type:
+                   yield (x)
+                   return
+               end
+    for y: any in list$elements(l) do
+        for z: any in leaves(y) do
+            yield (z)
+            end
+        end
+    end leaves
+% end excerpt

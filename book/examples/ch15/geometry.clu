@@ -1,0 +1,8 @@
+% A library unit with an equate for points.
+point = record[x, y: real]
+
+distance = proc (p, q: point) returns (real)
+    dx: real := p.x - q.x
+    dy: real := p.y - q.y
+    return (sqrt(dx * dx + dy * dy))
+    end distance

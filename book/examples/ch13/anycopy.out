@@ -1,0 +1,1 @@
+anycopy.clu:3:22: error: type any has no operation copy, which array[any]$copy requires

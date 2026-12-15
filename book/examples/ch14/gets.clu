@@ -1,0 +1,15 @@
+% gets leaves the terminator in the stream.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    st: stream := stream$create_input("one two three\n")
+    for i: int in int$from_to(1, 3) do
+        stream$putl(po, "[" || stream$gets(st, " \n") || "]")
+        end
+
+    % Removing the terminator after each word
+    st := stream$create_input("one two three\n")
+    while true do
+        stream$putl(po, "<" || stream$gets(st, " \n") || ">")
+        if stream$getc(st) = '\n' then break end
+        end
+    end start_up

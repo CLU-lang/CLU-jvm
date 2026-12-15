@@ -1,0 +1,9 @@
+/usr/snyder/doc/refman.r  dir=/usr/snyder/doc  name=refman  suffix=r  other=
+prog.clu                  dir=  name=prog  suffix=clu  other=
+archive.tar.gz            dir=  name=archive  suffix=tar  other=gz
+src/                      dir=src  name=  suffix=  other=
+README                    dir=  name=README  suffix=  other=
+a/b.c.d                   dir=a  name=b  suffix=c  other=d
+src/main.clu
+src/main.lst
+the same file name

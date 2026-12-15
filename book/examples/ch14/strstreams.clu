@@ -1,0 +1,35 @@
+% Streams that read from a string and write into a string.
+start_up = proc ()
+    po: stream := stream$primary_output()
+
+    % A procedure that writes to a stream works with every stream.
+    squares(po, 3)
+    out: stream := stream$create_output()
+    squares(out, 4)
+    text: string := stream$get_contents(out)
+    stream$putl(po, "the table has " || int$unparse(string$size(text)) || " characters")
+
+    % Reading the text again, line by line
+    inp: stream := stream$create_input(text)
+    count: int := 0
+    while true do
+        line: string := stream$getl(inp)
+        count := count + 1
+        stream$putl(po, int$unparse(count) || ": " || line)
+        end
+        except when end_of_file: end
+
+    % get_contents works only for streams made by create_output.
+    stream$get_contents(inp)
+        except when not_possible(why: string):
+                   stream$putl(po, "not_possible: " || why)
+               end
+    end start_up
+
+squares = proc (st: stream, n: int)
+    for i: int in int$from_to(1, n) do
+        stream$putright(st, int$unparse(i), 3)
+        stream$putright(st, int$unparse(i * i), 5)
+        stream$putl(st, "")
+        end
+    end squares

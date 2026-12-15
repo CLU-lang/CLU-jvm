@@ -24,6 +24,12 @@ reader (Appendix C collects those).
 | Ch. 12 | `where` clause listing more signals than the actual operation has | accepted | accepted | §9.1 states type inclusion as equality; §13.4 only says "the operations (and signatures)" |
 | Ch. 12 | value parameter of a procedure or iterator assigned or passed as an argument (`k: int := n`) | works | the generated C code does not compile (`'n' undeclared`), on all three oracles | allowed |
 | Ch. 12 | routine named like a C library function (`select`) | works | the generated C code does not compile (conflicting types for `select`) | allowed |
+| Ch. 13 | integer literal below 0 or above 62 converted to `any` directly (`x: any := 80`, `array[any]$[100]`, `r${v: 80}`) | works | the generated C code does not compile (`CLU_80 undeclared`) on oracle32 and oracle64-jon; works on oracle64-oclu | allowed |
+| Ch. 13 | `force` to a procedure type (`force[proctype (int) returns (string)](x)`) | works | stops at run time ("force: look out below", "test_pb: force: others") | allowed |
+| Ch. 14 | `stream$reset` on a stream opened on a file | no effect: reading continues where it was | reads the file again from the start | starts over at the first character (App. III.4) |
+| Ch. 14 | `stream$create_input(s)` for a non-empty `s` without a final newline | no newline added | a newline added | a newline is added (App. III.5) |
+| Ch. 14 | `stream$gets` on a string input stream that reaches the end | returns the characters up to the end | returns them with an extra newline (`create_input("a\nb\n")`, `gets(st, "x")` gives `"a\nb\n\n"`) | the characters up to the end |
+| Ch. 14 | file output before `flush` or `close`, read by another stream on the same file | not visible (buffered) | visible at once | unspecified; `flush` writes the buffer (App. III.4) |
 
 The row on uninitialized `string` variables is a fault of clu-jvm: an internal error is never the right
 answer. It should at least signal `failure("uninitialized variable")`, as the
@@ -53,3 +59,41 @@ start_up = proc ()
 ```
 
 prints 1 on clu-jvm and 0 on PCLU.
+
+The `reset` and `create_input` rows of Ch. 14 are faults of clu-jvm.
+`CluStream.reset` handles string streams only. Programs:
+
+```
+start_up = proc ()
+    po: stream := stream$primary_output()
+    fn: file_name := file_name$parse("r.txt")
+    out: stream := stream$open(fn, "write")
+    stream$putl(out, "first")
+    stream$putl(out, "second")
+    stream$close(out)
+    inp: stream := stream$open(fn, "read")
+    stream$getl(inp)
+    stream$reset(inp)
+    stream$putl(po, stream$getl(inp))
+    end start_up
+```
+
+prints `second` on clu-jvm and `first` on PCLU.
+
+```
+start_up = proc ()
+    po: stream := stream$primary_output()
+    s: stream := stream$create_input("ab")
+    while true do
+        stream$putl(po, int$unparse(char$c2i(stream$getc(s))))
+        end
+        except when end_of_file: end
+    end start_up
+```
+
+prints 97 98 on clu-jvm and 97 98 10 on PCLU.
+
+The two Ch. 13 rows and the `gets` row of Ch. 14 are faults of PCLU. The literal
+row: `x: any := 62` compiles, `x: any := 63` and `x: any := -1` do not; the
+generated C code refers to a constant `CLU_63` that the run-time library does
+not define. Converting a variable (`n: int := 80`, `x: any := n`) works.

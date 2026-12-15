@@ -1,0 +1,4 @@
+start_up = proc ()
+    x: any := 3
+    n: int := x
+    end start_up

@@ -1,0 +1,24 @@
+% Splits a line into words: maximal runs of letters, in lower case.
+words = iter (line: string) yields (string)
+    w: string := ""
+    for c: char in string$chars(line) do
+        if letter(c) then
+            w := string$append(w, lower(c))
+        elseif w ~= "" then
+            yield (w)
+            w := ""
+            end
+        end
+    if w ~= "" then yield (w) end
+    end words
+
+letter = proc (c: char) returns (bool)
+    return ('a' <= c cand c <= 'z' cor 'A' <= c cand c <= 'Z')
+    end letter
+
+lower = proc (c: char) returns (char)
+    if 'A' <= c cand c <= 'Z' then
+        return (char$i2c(char$c2i(c) + 32))
+        end
+    return (c)
+    end lower

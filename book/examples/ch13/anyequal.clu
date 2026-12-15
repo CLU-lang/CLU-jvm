@@ -1,0 +1,7 @@
+start_up = proc ()
+    x: any := 3
+    y: any := 3
+    if x = y then
+        stream$putl(stream$primary_output(), "equal")
+        end
+    end start_up

@@ -1,0 +1,20 @@
+% The four parts of a file name.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    names: array[string] := array[string]$["/usr/snyder/doc/refman.r", "prog.clu",
+                                           "archive.tar.gz", "src/", "README",
+                                           "a/b.c.d"]
+    for s: string in array[string]$elements(names) do
+        fn: file_name := file_name$parse(s)
+        stream$putleft(po, s, 26)
+        stream$putl(po, "dir=" || fn.dir || "  name=" || fn.name || "  suffix="
+                        || fn.suffix || "  other=" || fn.other)
+        end
+
+    src: file_name := file_name$create("src", "main", "clu", "")
+    stream$putl(po, file_name$unparse(src))
+    stream$putl(po, file_name$unparse(file_name$make_output(src, "lst")))
+    if src = file_name$parse("src/main.clu") then
+        stream$putl(po, "the same file name")
+        end
+    end start_up

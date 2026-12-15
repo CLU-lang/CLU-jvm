@@ -1,0 +1,4 @@
+noequate.clu:2:8: error: undefined type point
+noequate.clu:2:17: error: undefined type point
+noequate.clu:3:8: error: undefined type point
+noequate.clu:3:17: error: undefined type point

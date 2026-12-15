@@ -167,8 +167,13 @@ class BookConsistencyTest {
                 .map(p -> DynamicTest.dynamicTest(EXAMPLES.relativize(p).toString(), () -> checkExample(p)));
     }
 
+    /**
+     * The text of an example file, named by its absolute path so that its {@code # include}
+     * directives find the equate files next to it; {@link #checkExample} removes the directory
+     * from the messages again.
+     */
     private static SourceText source(Path file) throws IOException {
-        return new SourceText(file.getFileName().toString(),
+        return new SourceText(file.toAbsolutePath().toString(),
                 new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1));
     }
 
@@ -207,8 +212,9 @@ class BookConsistencyTest {
                 }
             }
         }
-        String out = new String(r.out(), StandardCharsets.ISO_8859_1).replace("\r\n", "\n");
-        String err = new String(r.err(), StandardCharsets.ISO_8859_1).replace("\r\n", "\n");
+        String prefix = program.toAbsolutePath().getParent() + java.io.File.separator;
+        String out = new String(r.out(), StandardCharsets.ISO_8859_1).replace("\r\n", "\n").replace(prefix, "");
+        String err = new String(r.err(), StandardCharsets.ISO_8859_1).replace("\r\n", "\n").replace(prefix, "");
         String expect = cfg.getOrDefault("expect", "");
         String shown;
         switch (expect) {
