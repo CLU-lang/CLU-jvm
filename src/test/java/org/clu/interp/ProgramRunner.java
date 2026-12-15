@@ -52,7 +52,12 @@ final class ProgramRunner {
         /** As {@link #JVM}, with the library units compiled ahead of time and the program from source. */
         JVM_LIBRARIES,
         /** As {@link #JVM}, with all units, the program among them, compiled ahead of time. */
-        JVM_COMPILED;
+        JVM_COMPILED,
+        /**
+         * As {@link #JVM}, with every statement in a method of its own, to test cutting large
+         * methods; the classes of the library are made from its sources, so they are cut too.
+         */
+        JVM_CUT;
 
         /** The suffix of the names of the pass lists of this back end. */
         String suffix() {
@@ -67,6 +72,7 @@ final class ProgramRunner {
                 case JVM_KEYS -> "-jvm-keys";
                 case JVM_LIBRARIES -> "-jvm-libraries";
                 case JVM_COMPILED -> "-jvm-compiled";
+                case JVM_CUT -> "-jvm-cut";
             };
         }
 
@@ -157,7 +163,9 @@ final class ProgramRunner {
         int status;
         if (backend.isJvm()) {
             JvmProgram.Options jvm = JvmProgram.Options.of(options).withVerify(true)
-                    .withDecode(backend == Backend.JVM_KEYS).withBundled(backend != Backend.JVM_KEYS);
+                    .withDecode(backend == Backend.JVM_KEYS)
+                    .withBundled(backend != Backend.JVM_KEYS && backend != Backend.JVM_CUT)
+                    .withCutEvery(backend == Backend.JVM_CUT);
             try {
                 if (backend == Backend.JVM_LIBRARIES && units.size() > 1 || backend == Backend.JVM_COMPILED) {
                     status = runCompiled(units, backend == Backend.JVM_COMPILED, options, world, jvm);

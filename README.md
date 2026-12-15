@@ -16,7 +16,7 @@ those of a PCLU build with a 64-bit `int`.
 | Parser and syntax tree (`org.clu.parse`, `org.clu.ast`) | done; parses the whole corpus |
 | Static analysis (`org.clu.sema`) | done; accepts every corpus program the reference compiler accepts |
 | Interpreter (`org.clu.interp`, `org.clu.rt`) | runs the golden cases; see below for what is missing |
-| Bytecode back end | in progress (M6 of `docs/bytecode-backend.md` done): `--backend=jvm` runs every golden case without the interpreter; units can be compiled ahead of time (`--compile`); the library modules written in CLU are compiled by the build |
+| Bytecode back end | the default since M8 of `docs/bytecode-backend.md`: runs every golden case and every conformance test without the interpreter; methods too large for the JVM are cut; units can be compiled ahead of time (`--compile`); the library modules written in CLU are compiled by the build |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
 `useful.lib` (string routines, sorting, `heap`, `table`, `maybe`, `time`,
@@ -65,8 +65,8 @@ clu [options] --interface <unit.clu>
   --check           check the program and report problems, do not run it
   --print           print the parsed program as CLU source text
   --int-bits=N      width of int: 32 (default, the reference language) or 64
-  --backend=NAME    how the program runs: interp (default), the interpreter,
-                    or jvm, translated to JVM classes (incomplete)
+  --backend=NAME    how the program runs: jvm (default), translated to JVM
+                    classes, or interp, the interpreter
   --lib PATH        a library unit that the program uses: a .clu file, a .spc
                     file (headings only), a directory with such files, or a
                     directory or .jar file of compiled units; may be given
@@ -121,9 +121,9 @@ with their interfaces and sources, to a directory or a `.jar` file:
 ```
 clu --compile word32 libraries/word32.clu            # a library
 clu --compile digest.jar --lib word32 libraries/digest.clu
-clu --backend=jvm --lib word32 --lib digest.jar prog.clu
+clu --lib word32 --lib digest.jar prog.clu
 clu --compile prog.jar --lib word32 --lib digest.jar prog.clu
-clu --backend=jvm --lib word32 --lib digest.jar prog.jar
+clu --lib word32 --lib digest.jar prog.jar
 ```
 
 - A program is checked against the interfaces of the compiled units only.
@@ -136,7 +136,8 @@ clu --backend=jvm --lib word32 --lib digest.jar prog.jar
   and a message that names the unit to compile again.
 - A library unit that uses modules of the program is compiled with the
   program's source given with `--lib`.
-- The interpreter runs the sources stored with the compiled units.
+- The interpreter (`--backend=interp`) runs the sources stored with the
+  compiled units.
 - The library modules written in CLU are compiled by the build
   (`mvn process-classes` and later phases) and work the same way: on the JVM
   a program is checked against their interfaces and takes their classes; a
@@ -180,9 +181,9 @@ every case.
 Every golden set also runs on the bytecode back end, with pass lists of its
 own (`golden-jvm-pass.txt`, `golden64-jvm-pass.txt`, ...) and reports in
 `target/golden-jvm-report.txt` and so on. Every generated class goes through
-the class-file verifier. A case that uses a construct the back end does not
-translate yet counts as unsupported; the test prints the most frequent
-reasons.
+the class-file verifier, and no generated method may have more than 8000 bytes
+of code. A case the back end cannot run counts as unsupported; the test prints
+the most frequent reasons.
 
 On the bytecode back end a program is checked against the interfaces of the
 library modules written in CLU and takes the classes the build compiled, as
@@ -190,8 +191,11 @@ on the command line. Some golden sets run on it in three more ways, with the
 same pass lists: with every class made from its key alone, as when a class
 compiled ahead of time names it, and with the classes of the library
 generated from its sources (`golden-jvm-keys-report.txt`); with all
-units compiled ahead of time (`-jvm-compiled`); and, for the programs of
-several units, with only the library units compiled (`-jvm-libraries`).
+units compiled ahead of time (`-jvm-compiled`); for the programs of
+several units, with only the library units compiled (`-jvm-libraries`); and
+with every statement in a method of its own, the library included, which
+tests the cutting of large methods (`-jvm-cut`; `-Dclu.cut=every` does the
+same on the command line).
 
 The golden cases run in parallel, each in a working directory of its own:
 `-Dclu.golden.threads=N` cases at a time, by default half the number of

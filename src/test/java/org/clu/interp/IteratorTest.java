@@ -274,6 +274,25 @@ class IteratorTest {
         assertNoDifferences();
     }
 
+    /**
+     * A variable declared without a value before the loop and used only in the body is the
+     * variable of the routine: it keeps its value from one iteration to the next.
+     */
+    @Test
+    void variablesDeclaredBeforeTheLoop() {
+        both("""
+                    s: string
+                    n: int
+                    for j: int in count(1, 5) do
+                        if j = 1 then s := "" n := 100 end
+                        s := s || int$unparse(j)
+                        n := n + j
+                        if j = 5 then stream$putl(po, s || " " || int$unparse(n)) end
+                    end
+                """);
+        assertNoDifferences();
+    }
+
     /** Edges that end the program: each in a program of its own. */
     @Test
     void failures() {

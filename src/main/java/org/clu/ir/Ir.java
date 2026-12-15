@@ -518,6 +518,18 @@ public final class Ir {
         }
     }
 
+    /**
+     * A declaration without initialization: no code, but it places the variables, which belong to
+     * the block of the declaration. A variable declared before a loop and used only in its body
+     * keeps its value from one iteration to the next.
+     */
+    public record Declare(List<Var> vars, Origin origin) implements Stmt {
+
+        public Declare {
+            vars = List.copyOf(vars);
+        }
+    }
+
     /** {@code target := value} */
     public record Assign(Var target, Expr value, Origin origin) implements Stmt {
     }

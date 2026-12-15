@@ -1,14 +1,15 @@
 package org.clu.ir;
 
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /** Where the variables of a routine instance are used. */
 public final class Uses {
 
-    private final Map<Ir.Var, Integer> counts = new IdentityHashMap<>();
+    // variables are equal only to themselves; the order is the order of first occurrence
+    private final Map<Ir.Var, Integer> counts = new LinkedHashMap<>();
     private boolean yields;
     private final List<Ir.ForIter> fors = new ArrayList<>();
 
@@ -69,6 +70,7 @@ public final class Uses {
     private void stmt(Ir.Stmt s) {
         switch (s) {
             case Ir.Block b -> b.statements().forEach(this::stmt);
+            case Ir.Declare d -> d.vars().forEach(this::use);
             case Ir.Assign a -> {
                 expr(a.value());
                 use(a.target());

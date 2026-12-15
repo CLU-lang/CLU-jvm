@@ -445,6 +445,23 @@ class GoldenTest {
         runJvm("golden64-units", 64, temp, ProgramRunner.Backend.JVM_LIBRARIES);
     }
 
+    // Cutting large methods: the same cases, with every statement in a method of its own.
+
+    @Test
+    void goldenCasesCutEverywhere(@TempDir Path temp) throws IOException {
+        runJvm("golden", 32, temp, ProgramRunner.Backend.JVM_CUT);
+    }
+
+    @Test
+    void golden64SolutionCasesCutEverywhere(@TempDir Path temp) throws IOException {
+        runJvm("golden64-solutions", 64, temp, ProgramRunner.Backend.JVM_CUT);
+    }
+
+    @Test
+    void goldenUnitCasesCutEverywhere(@TempDir Path temp) throws IOException {
+        runJvm("golden-units", 32, temp, ProgramRunner.Backend.JVM_CUT);
+    }
+
     @Test
     void goldenCasesOnTheJvm(@TempDir Path temp) throws IOException {
         runJvm("golden", 32, temp);

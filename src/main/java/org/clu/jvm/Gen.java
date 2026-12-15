@@ -63,6 +63,11 @@ final class Gen {
     static final ClassDesc CD_RECORD = ClassDesc.of("org.clu.rt.CluRecord");
     static final ClassDesc CD_ONEOF = ClassDesc.of("org.clu.rt.CluOneof");
     static final ClassDesc CD_ARRAY_OPS = ClassDesc.of("org.clu.rt.ArrayOps");
+    static final ClassDesc CD_DISPLAYS = ClassDesc.of("org.clu.rt.Displays");
+    /** Displays of constants with at least this many elements are decoded from strings. */
+    static final int LARGE_DISPLAY = 128;
+    /** The size of a piece of an encoded display; its string constant must stay under 64 KiB. */
+    static final int DISPLAY_CHUNK = 16000;
     /** The class of a program that holds its pending exception. */
     static final String SIG_CLASS = "clu.Sig";
     static final ClassDesc CD_SIG = ClassDesc.of(SIG_CLASS);
@@ -102,6 +107,50 @@ final class Gen {
     /** The body executed {@code signal}: the routine ends with the exception in the field {@code sig}. */
     static final int SIGNAL = 5;
 
+    /*
+     * The status that a part returns: a run of statements that went to a method of its own,
+     * because its method would have too much code otherwise. The method that invokes the part
+     * does what the status says.
+     */
+    /** The method type of a part: the holders of its variables; it returns its status. */
+    static final MethodTypeDesc PART_TYPE = MethodTypeDesc.of(CD_int, CD_long.arrayType(), CD_Object.arrayType());
+    /** The statements of the part completed. */
+    static final int PART_NORMAL = 0;
+    /** The method ends with the value in element 0 of a holder, if it has one. */
+    static final int PART_RETURN = 1;
+    /** {@code signal failure}: the pending exception goes past all handlers of the routine. */
+    static final int PART_FAIL = 2;
+    /** BODY: the method {@code yield} ends with the status in element 0 of the holder of longs. */
+    static final int PART_EXIT_BODY = 3;
+    /** {@code break} of the loop around the part. */
+    static final int PART_BREAK = 4;
+    /** {@code continue} of the loop around the part. */
+    static final int PART_CONTINUE = 5;
+
+    /**
+     * A run of statements that goes to a private static method of its own. The method takes two
+     * holders: an array of longs for the variables of primitive kinds and an array of objects
+     * for the others. Element 0 of each is for the value the routine returns; element 1 of the
+     * holder of objects is the body object (CLONE) or the object {@code this} (BODY). The
+     * variables the part assigns go back into the holders on every way out, also when an
+     * exception leaves the part, and the method that invokes the part copies them back.
+     *
+     * @param name    the name of the method
+     * @param run     the statements
+     * @param parent  the block they are in, or the statement if it is not in a block
+     * @param base    the index of the first statement in the block
+     * @param passed  the variables the part takes from the method that invokes it
+     * @param written those of them the part assigns
+     * @param index   the element of each of them in its holder
+     * @param prims   the size of the holder of longs
+     * @param refs    the size of the holder of objects
+     * @param loop    whether there is a loop around the part in the method that invokes it
+     * @param depth   the number of loops around the part
+     */
+    private record Part(String name, List<Ir.Stmt> run, Object parent, int base, List<Ir.Var> passed,
+            List<Ir.Var> written, Map<Ir.Var, Integer> index, int prims, int refs, boolean loop, int depth) {
+    }
+
     private final Realm realm;
     private final Mode mode;
     private final Ir.Function function;
@@ -127,6 +176,25 @@ final class Gen {
      */
     private Label failureExit;
     private CodeBuilder cb;
+    /** The runs of statements that go to methods of their own, and whether to mark statements. */
+    private Cuts cuts = new Cuts();
+    /** The part being generated, or {@code null}. */
+    private Part part;
+    /** The parts the method being generated invokes. */
+    private List<Part> newParts = new ArrayList<>();
+    /** A part: where its ways out go, with the status on the stack. */
+    private Label partExit;
+    /** A part: where {@code signal failure} goes, {@code null} until it is needed. */
+    private Label partFail;
+    /** A part: the slots of its holders. */
+    private int primsSlot;
+    private int refsSlot;
+    /** BODY: the slot of the object {@code this}. */
+    private int thisSlot;
+    /** The number of loops around the code being generated, inside its method. */
+    private int loopNest;
+    /** How often each variable occurs in the statements of the method being generated. */
+    private Map<Ir.Var, Integer> methodUses;
 
     /** A generator for the class of a procedure instance. */
     Gen(Realm realm, Ir.Function function, String className) {
@@ -233,6 +301,12 @@ final class Gen {
         return MethodTypeDesc.of(results.isEmpty() ? CD_void : desc(results.get(0)), params);
     }
 
+    /** Generates the class with these cuts. */
+    Gen cuts(Cuts c) {
+        this.cuts = c;
+        return this;
+    }
+
     private List<Ir.Kind> kinds(List<Type> types) {
         List<Ir.Kind> list = new ArrayList<>();
         for (Type t : types) {
@@ -266,6 +340,7 @@ final class Gen {
                 start(b);
                 body(params.size());
             });
+            parts(clb);
             for (int i = 1; i < function.results().size(); i++) {
                 clb.withField("r" + i, desc(function.results().get(i)), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC);
             }
@@ -301,6 +376,7 @@ final class Gen {
                 }
                 body(0);
             });
+            parts(clb);
             constants(clb, null);
         });
     }
@@ -329,6 +405,7 @@ final class Gen {
                 start(b);
                 body(params.size());
             });
+            parts(clb);
             constants(clb, b -> {
                 b.new_(self);
                 b.dup();
@@ -381,6 +458,7 @@ final class Gen {
                 start(b);
                 body(body.yields().size());
             });
+            parts(clb);
             for (Ir.Var v : body.shared()) {
                 clb.withField(body.field(v), desc(v.kind()), ClassFile.ACC_PUBLIC);
             }
@@ -406,6 +484,26 @@ final class Gen {
         slots.clear();
         loops.clear();
         failureExit = null;
+        part = null;
+        newParts = new ArrayList<>();
+        partExit = null;
+        partFail = null;
+        thisSlot = 0;
+        loopNest = 0;
+        methodUses = null;
+    }
+
+    /** Generates the parts the statement method invokes, and the parts they invoke. */
+    private void parts(java.lang.classfile.ClassBuilder clb) {
+        ArrayDeque<Part> work = new ArrayDeque<>(newParts);
+        while (!work.isEmpty()) {
+            Part p = work.poll();
+            clb.withMethodBody(p.name(), PART_TYPE, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC, b -> {
+                start(b);
+                partMethod(p);
+            });
+            work.addAll(newParts);
+        }
     }
 
     /**
@@ -586,6 +684,15 @@ final class Gen {
 
     /** Leaves the method yield of a body: copies the shared variables back and returns a status. */
     private void exitBody(int status) {
+        if (part != null) {
+            cb.aload(primsSlot);
+            cb.iconst_0();
+            cb.loadConstant((long) status);
+            cb.lastore();
+            cb.loadConstant(PART_EXIT_BODY);
+            cb.goto_(partExit);
+            return;
+        }
         for (Ir.Var v : body.shared()) {
             cb.aload(0);
             load(v);
@@ -606,6 +713,7 @@ final class Gen {
     private static void collect(Ir.Stmt s, List<Ir.Var> out) {
         switch (s) {
             case Ir.Block b -> b.statements().forEach(x -> collect(x, out));
+            case Ir.Declare d -> out.addAll(d.vars());
             case Ir.Assign a -> out.add(a.target());
             case Ir.MultiAssign m -> out.addAll(m.targets());
             case Ir.If i -> {
@@ -686,9 +794,73 @@ final class Gen {
         cb.lineNumber(s.origin().line());
     }
 
+    /** Generates a statement, or the invocation of its part if it goes to a method of its own. */
     private void stmt(Ir.Stmt s) {
+        if (s instanceof Ir.Block b) {
+            seq(b.statements(), b, 0, false);
+        } else if (cuts.length(s, 1, -1) == 1) {
+            emitPart(List.of(s), s, 0, 0);
+        } else {
+            marked(s, s, 0, 0);
+        }
+    }
+
+    /**
+     * Generates statements of a block, the runs that go to methods of their own as invocations.
+     *
+     * @param parent the block, or the statement if it is not in a block
+     * @param base   the index of the first statement in the block
+     * @param root   whether they are the run of the part being generated, which does not go to
+     *               a method of its own again
+     */
+    private void seq(List<Ir.Stmt> list, Object parent, int base, boolean root) {
+        int rootLength = root ? list.size() : 0;
+        if (cuts.precut()) {
+            cuts.precut(list, root);
+        }
+        for (int i = 0; i < list.size();) {
+            int n = cuts.length(list.get(i), list.size() - i, root && i == 0 ? list.size() : -1);
+            if (n > 0) {
+                emitPart(list.subList(i, i + n), parent, base + i, rootLength);
+                i += n;
+            } else {
+                marked(list.get(i), parent, base + i, rootLength);
+                i++;
+            }
+        }
+    }
+
+    /** Generates a statement; when measuring, with a mark around its code. */
+    private void marked(Ir.Stmt s, Object parent, int index, int root) {
+        if (!cuts.measuring()) {
+            stmtNoCut(s);
+            return;
+        }
+        Label start = cb.newBoundLabel();
+        stmtNoCut(s);
+        Label end = cb.newBoundLabel();
+        cb.localVariable(0, cuts.mark(s, parent, index, depth(), root, 1), CD_int, start, end);
+    }
+
+    /** The number of loops around the code being generated. */
+    private int depth() {
+        int base = part != null ? part.depth() : mode == Mode.BODY ? 1 : 0;
+        return base + loopNest;
+    }
+
+    /** Generates the body of a loop. */
+    private void loopBody(Ir.Stmt s) {
+        loopNest++;
+        stmt(s);
+        loopNest--;
+    }
+
+    private void stmtNoCut(Ir.Stmt s) {
         switch (s) {
-            case Ir.Block b -> b.statements().forEach(this::stmt);
+            case Ir.Block b -> seq(b.statements(), b, 0, false);
+            case Ir.Declare d -> {
+                // no code: the variables keep the value they have
+            }
             case Ir.Assign a -> {
                 line(a);
                 expr(a.value());
@@ -726,7 +898,7 @@ final class Gen {
                 branch(w.test(), false, end);
                 cancelCheck();
                 loops.push(new Label[] { end, test });
-                stmt(w.body());
+                loopBody(w.body());
                 loops.pop();
                 cb.goto_(test);
                 cb.labelBinding(end);
@@ -789,6 +961,467 @@ final class Gen {
         }
     }
 
+    // ---------------------------------------------------------------- parts
+
+    /**
+     * Ends the method with the value on the stack, of the given kind, or with none if it is
+     * {@code null}. A part leaves the value in its holder and returns the status PART_RETURN;
+     * the method that invokes it ends with the value.
+     */
+    private void methodReturn(Ir.Kind kind) {
+        if (part == null) {
+            if (kind == null) {
+                cb.return_();
+            } else {
+                cb.return_(typeKind(kind));
+            }
+            return;
+        }
+        if (kind != null) {
+            TypeKind tk = typeKind(kind);
+            int temp = cb.allocateLocal(tk);
+            cb.storeLocal(tk, temp);
+            if (kind == Ir.Kind.REF) {
+                cb.aload(refsSlot);
+                cb.iconst_0();
+                cb.aload(temp);
+                cb.aastore();
+            } else {
+                cb.aload(primsSlot);
+                cb.iconst_0();
+                cb.loadLocal(tk, temp);
+                toLong(kind);
+                cb.lastore();
+            }
+        }
+        cb.loadConstant(PART_RETURN);
+        cb.goto_(partExit);
+    }
+
+    /** The kind of the value the statement method returns, or {@code null}; not for BODY. */
+    private Ir.Kind returnKind() {
+        if (mode == Mode.CLONE) {
+            return Ir.Kind.INT;
+        }
+        if (mode == Mode.HOLDER || function.results().isEmpty()) {
+            return null;
+        }
+        return packsResults() ? Ir.Kind.REF : function.results().get(0);
+    }
+
+    /** Where {@code signal failure} goes, with the exception pending. */
+    private Label failureLabel() {
+        if (part != null) {
+            if (partFail == null) {
+                partFail = cb.newLabel();
+            }
+            return partFail;
+        }
+        if (failureExit == null) {
+            failureExit = cb.newLabel();
+        }
+        return failureExit;
+    }
+
+    /** BODY: puts the body object on the stack. */
+    private void loadThis() {
+        cb.aload(part != null ? thisSlot : 0);
+    }
+
+    /** How often each variable occurs in the statements of the method being generated. */
+    private Map<Ir.Var, Integer> methodUses() {
+        if (methodUses == null) {
+            Ir.Stmt root = part != null ? new Ir.Block(part.run(), part.run().get(0).origin())
+                    : mode == Mode.BODY ? body.site().body() : function.body();
+            methodUses = Uses.count(root);
+        }
+        return methodUses;
+    }
+
+    /** Whether a variable has its value before the statements of the method being generated run. */
+    private boolean predefined(Ir.Var v) {
+        if (part != null) {
+            return part.index().containsKey(v);
+        }
+        if (mode == Mode.BODY) {
+            return body.shared().contains(v) || body.site().vars().contains(v);
+        }
+        return function.params().contains(v);
+    }
+
+    /**
+     * Invokes a run of statements that goes to a method of its own: puts the variables it uses
+     * into holders, invokes it, copies back the variables it assigns, also when an exception
+     * leaves it, and does what its status says.
+     */
+    private void emitPart(List<Ir.Stmt> run, Object parent, int base, int root) {
+        if (!cuts.measuring()) {
+            emitPartCode(run, parent, base);
+            return;
+        }
+        // the invocation is marked too: later rounds may move it, with its neighbours, into a part
+        Label start = cb.newBoundLabel();
+        emitPartCode(run, parent, base);
+        Label end = cb.newBoundLabel();
+        cb.localVariable(0, cuts.mark(run.get(0), parent, base, depth(), root, run.size()), CD_int, start, end);
+    }
+
+    private void emitPartCode(List<Ir.Stmt> run, Object parent, int base) {
+        Ir.Block block = new Ir.Block(run, run.get(0).origin());
+        Map<Ir.Var, Integer> used = Uses.count(block);
+        // a variable that occurs only in the part, its declaration among them, is the part's own:
+        // it is declared afresh every time the part runs
+        Map<Ir.Var, Integer> outer = methodUses();
+        List<Ir.Var> passed = new ArrayList<>();
+        for (var e : used.entrySet()) {
+            Ir.Var v = e.getKey();
+            if (predefined(v) || outer.getOrDefault(v, 0) > e.getValue()) {
+                passed.add(v);
+            }
+        }
+        List<Ir.Var> assigned = new ArrayList<>();
+        collect(block, assigned);
+        List<Ir.Var> written = passed.stream().filter(v -> assigned.stream().anyMatch(a -> a == v)).toList();
+        Map<Ir.Var, Integer> index = new IdentityHashMap<>();
+        int prims = 1;
+        int refs = 2;
+        for (Ir.Var v : passed) {
+            index.put(v, v.kind() == Ir.Kind.REF ? refs++ : prims++);
+        }
+        String name = (part != null ? part.name() : "part") + "$" + newParts.size();
+        Part p = new Part(name, List.copyOf(run), parent, base, List.copyOf(passed), written, index, prims, refs,
+                !loops.isEmpty(), depth());
+        newParts.add(p);
+        int hp = cb.allocateLocal(TypeKind.REFERENCE);
+        int hr = cb.allocateLocal(TypeKind.REFERENCE);
+        cb.loadConstant(prims);
+        cb.newarray(TypeKind.LONG);
+        cb.astore(hp);
+        cb.loadConstant(refs);
+        cb.anewarray(CD_Object);
+        cb.astore(hr);
+        if (mode == Mode.BODY || mode == Mode.CLONE) {
+            cb.aload(hr);
+            cb.iconst_1();
+            if (mode == Mode.BODY) {
+                loadThis();
+            } else {
+                cb.aload(bodySlot);
+            }
+            cb.aastore();
+        }
+        for (Ir.Var v : passed) {
+            boolean ref = v.kind() == Ir.Kind.REF;
+            cb.aload(ref ? hr : hp);
+            cb.loadConstant(index.get(v));
+            load(v);
+            if (ref) {
+                cb.aastore();
+            } else {
+                toLong(v.kind());
+                cb.lastore();
+            }
+        }
+        Label start = cb.newBoundLabel();
+        cb.aload(hp);
+        cb.aload(hr);
+        cb.invokestatic(self, name, PART_TYPE);
+        Label end = cb.newBoundLabel();
+        int status = cb.allocateLocal(TypeKind.INT);
+        cb.istore(status);
+        if (written.isEmpty()) {
+            dispatch(block, hp, hr, status);
+            return;
+        }
+        int thrown = cb.allocateLocal(TypeKind.REFERENCE);
+        cb.aconst_null();
+        cb.astore(thrown);
+        Label join = cb.newBoundLabel();
+        for (Ir.Var v : written) {
+            boolean ref = v.kind() == Ir.Kind.REF;
+            cb.aload(ref ? hr : hp);
+            cb.loadConstant(index.get(v));
+            if (ref) {
+                cb.aaload();
+            } else {
+                cb.laload();
+                fromLong(v.kind());
+            }
+            store(v);
+        }
+        Label ok = cb.newLabel();
+        cb.aload(thrown);
+        cb.ifnull(ok);
+        cb.aload(thrown);
+        cb.athrow();
+        cb.labelBinding(ok);
+        dispatch(block, hp, hr, status);
+        Label after = cb.newLabel();
+        cb.goto_(after);
+        // an exception left the part: the variables come back before it goes on
+        Label handler = cb.newBoundLabel();
+        cb.astore(thrown);
+        cb.iconst_0();
+        cb.istore(status);
+        cb.goto_(join);
+        cb.exceptionCatchAll(start, end, handler);
+        cb.labelBinding(after);
+    }
+
+    /** Does what the status of a part says: go on, end the method, break or continue a loop. */
+    private void dispatch(Ir.Stmt run, int hp, int hr, int status) {
+        boolean[] exits = new boolean[3];
+        scan(run, 0, exits);
+        if (!exits[0] && !exits[1] && !exits[2]) {
+            return;
+        }
+        Label next = cb.newLabel();
+        cb.iload(status);
+        cb.ifeq(next);
+        if (exits[2]) {
+            Label skip = cb.newLabel();
+            if (mode == Mode.BODY) {
+                cb.iload(status);
+                cb.loadConstant(PART_EXIT_BODY);
+                cb.if_icmpne(skip);
+                exitBodyFrom(hp);
+            } else {
+                cb.iload(status);
+                cb.loadConstant(PART_FAIL);
+                cb.if_icmpeq(failureLabel());
+                cb.iload(status);
+                cb.loadConstant(PART_RETURN);
+                cb.if_icmpne(skip);
+                Ir.Kind k = returnKind();
+                if (k == Ir.Kind.REF) {
+                    cb.aload(hr);
+                    cb.iconst_0();
+                    cb.aaload();
+                    if (packsResults()) {
+                        cb.checkcast(CD_Object.arrayType());
+                    }
+                } else if (k != null) {
+                    cb.aload(hp);
+                    cb.iconst_0();
+                    cb.laload();
+                    fromLong(k);
+                }
+                methodReturn(k);
+            }
+            cb.labelBinding(skip);
+        }
+        if (exits[0]) {
+            cb.iload(status);
+            cb.loadConstant(PART_BREAK);
+            cb.if_icmpeq(loops.peek()[0]);
+        }
+        if (exits[1]) {
+            cb.iload(status);
+            cb.loadConstant(PART_CONTINUE);
+            cb.if_icmpeq(loops.peek()[1]);
+        }
+        cb.labelBinding(next);
+    }
+
+    /** BODY: ends the method yield with the status a part left in its holder of longs. */
+    private void exitBodyFrom(int hp) {
+        if (part != null) {
+            cb.aload(primsSlot);
+            cb.iconst_0();
+            cb.aload(hp);
+            cb.iconst_0();
+            cb.laload();
+            cb.lastore();
+            cb.loadConstant(PART_EXIT_BODY);
+            cb.goto_(partExit);
+            return;
+        }
+        for (Ir.Var v : body.shared()) {
+            cb.aload(0);
+            load(v);
+            cb.putfield(self, body.field(v), desc(v.kind()));
+        }
+        cb.aload(hp);
+        cb.iconst_0();
+        cb.laload();
+        cb.l2i();
+        cb.ireturn();
+    }
+
+    /**
+     * The ways out of a run of statements: {@code exits[0]} a {@code break} and
+     * {@code exits[1]} a {@code continue} of the loop around it, {@code exits[2]} an end of the
+     * method, as by {@code return}, {@code signal} or {@code yield}.
+     */
+    private static void scan(Ir.Stmt s, int depth, boolean[] exits) {
+        switch (s) {
+            case Ir.Block b -> b.statements().forEach(x -> scan(x, depth, exits));
+            case Ir.Declare d -> {
+                // no code
+            }
+            case Ir.If i -> {
+                i.bodies().forEach(x -> scan(x, depth, exits));
+                if (i.otherwise() != null) {
+                    scan(i.otherwise(), depth, exits);
+                }
+            }
+            case Ir.While w -> scan(w.body(), depth + 1, exits);
+            case Ir.ForRange f -> scan(f.body(), depth + 1, exits);
+            case Ir.ForChars f -> scan(f.body(), depth + 1, exits);
+            case Ir.ForElements f -> scan(f.body(), depth + 1, exits);
+            // the body of a for statement over an iterator is a class of its own, which reports
+            // how the loop ended
+            case Ir.ForIter f -> exits[2] = true;
+            case Ir.TagCase t -> {
+                t.arms().forEach(a -> scan(a.body(), depth, exits));
+                if (t.others() != null) {
+                    scan(t.others(), depth, exits);
+                }
+            }
+            case Ir.Except x -> {
+                scan(x.body(), depth, exits);
+                x.handlers().forEach(h -> scan(h.body(), depth, exits));
+                if (x.others() != null) {
+                    scan(x.others(), depth, exits);
+                }
+            }
+            case Ir.Resignal r -> {
+                exits[2] = true;
+                scan(r.body(), depth, exits);
+            }
+            case Ir.Return r -> exits[2] = true;
+            case Ir.Signal g -> exits[2] = true;
+            case Ir.Yield y -> exits[2] = true;
+            case Ir.Break b -> exits[0] |= depth == 0;
+            case Ir.Continue c -> exits[1] |= depth == 0;
+            case Ir.Assign a -> {
+                // completes or throws
+            }
+            case Ir.MultiAssign m -> {
+                // completes or throws
+            }
+            case Ir.Eval e -> {
+                // completes or throws
+            }
+            case Ir.Exit x -> {
+                // throws, to a handler around it
+            }
+        }
+    }
+
+    /**
+     * The method of a part: it takes its variables from the holders, runs the statements and
+     * leaves by its exit, which puts the variables it assigns back into the holders and returns
+     * the status; an exception that leaves the statements does the same and goes on.
+     */
+    private void partMethod(Part p) {
+        part = p;
+        primsSlot = cb.parameterSlot(0);
+        refsSlot = cb.parameterSlot(1);
+        if (mode == Mode.BODY || mode == Mode.CLONE) {
+            int slot = cb.allocateLocal(TypeKind.REFERENCE);
+            cb.aload(refsSlot);
+            cb.iconst_1();
+            cb.aaload();
+            cb.checkcast(mode == Mode.BODY ? self : bodyType);
+            cb.astore(slot);
+            if (mode == Mode.BODY) {
+                thisSlot = slot;
+            } else {
+                bodySlot = slot;
+            }
+        }
+        for (Ir.Var v : p.passed()) {
+            int slot = cb.allocateLocal(typeKind(v.kind()));
+            slots.put(v, slot);
+            boolean ref = v.kind() == Ir.Kind.REF;
+            cb.aload(ref ? refsSlot : primsSlot);
+            cb.loadConstant(p.index().get(v));
+            if (ref) {
+                cb.aaload();
+            } else {
+                cb.laload();
+                fromLong(v.kind());
+            }
+            store(v);
+        }
+        for (Ir.Var v : methodUses().keySet()) {
+            if (!slots.containsKey(v)) {
+                slots.put(v, cb.allocateLocal(typeKind(v.kind())));
+                zero(v.kind());
+                store(v);
+            }
+        }
+        partExit = cb.newLabel();
+        Label[] outer = null;
+        if (p.loop()) {
+            outer = new Label[] { cb.newLabel(), cb.newLabel() };
+            loops.push(outer);
+        }
+        boolean protect = !p.written().isEmpty();
+        Label start = cb.newBoundLabel();
+        if (protect) {
+            // an empty range is not allowed in the exception table
+            cb.nop();
+        }
+        seq(p.run(), p.parent(), p.base(), true);
+        Label end = cb.newBoundLabel();
+        cb.loadConstant(PART_NORMAL);
+        cb.labelBinding(partExit);
+        int status = cb.allocateLocal(TypeKind.INT);
+        int thrown = cb.allocateLocal(TypeKind.REFERENCE);
+        cb.istore(status);
+        cb.aconst_null();
+        cb.astore(thrown);
+        Label join = cb.newBoundLabel();
+        for (Ir.Var v : p.written()) {
+            boolean ref = v.kind() == Ir.Kind.REF;
+            cb.aload(ref ? refsSlot : primsSlot);
+            cb.loadConstant(p.index().get(v));
+            load(v);
+            if (ref) {
+                cb.aastore();
+            } else {
+                toLong(v.kind());
+                cb.lastore();
+            }
+        }
+        if (protect) {
+            Label ok = cb.newLabel();
+            cb.aload(thrown);
+            cb.ifnull(ok);
+            cb.aload(thrown);
+            cb.athrow();
+            cb.labelBinding(ok);
+        }
+        cb.iload(status);
+        cb.ireturn();
+        if (outer != null) {
+            cb.labelBinding(outer[0]);
+            cb.loadConstant(PART_BREAK);
+            cb.goto_(partExit);
+            cb.labelBinding(outer[1]);
+            cb.loadConstant(PART_CONTINUE);
+            cb.goto_(partExit);
+        }
+        if (partFail != null) {
+            cb.labelBinding(partFail);
+            cb.loadConstant(PART_FAIL);
+            cb.goto_(partExit);
+        }
+        if (protect) {
+            Label handler = cb.newBoundLabel();
+            cb.astore(thrown);
+            cb.iconst_0();
+            cb.istore(status);
+            cb.goto_(join);
+            cb.exceptionCatchAll(start, end, handler);
+        }
+        for (var e : slots.entrySet()) {
+            cb.localVariable(e.getValue(), e.getKey().name(), desc(e.getKey().kind()), start, end);
+        }
+    }
+
     // ---------------------------------------------------------------- signals
 
     /** Creates a {@code CluSignal} with the given name and boxed values and leaves it on the stack. */
@@ -818,7 +1451,7 @@ final class Gen {
     /** Ends the routine with the exception on the stack: it becomes the pending exception. */
     private void returnSignal() {
         if (mode == Mode.BODY) {
-            cb.aload(0);
+            loadThis();
             cb.swap();
             cb.putfield(self, "sig", CD_SIGNAL);
             exitBody(SIGNAL);
@@ -827,16 +1460,16 @@ final class Gen {
         cb.putstatic(CD_SIG, "pending", CD_SIGNAL);
         if (mode == Mode.CLONE) {
             cb.iconst_0();
-            cb.ireturn();
+            methodReturn(Ir.Kind.INT);
         } else if (function.results().isEmpty()) {
-            cb.return_();
+            methodReturn(null);
         } else if (packsResults()) {
             cb.aconst_null();
-            cb.areturn();
+            methodReturn(Ir.Kind.REF);
         } else {
             Ir.Kind k = function.results().get(0);
             zero(k);
-            cb.return_(typeKind(k));
+            methodReturn(k);
         }
     }
 
@@ -853,10 +1486,7 @@ final class Gen {
         newSignal(g.name(), g.values());
         if (g.name().equals("failure") && mode != Mode.BODY) {
             cb.putstatic(CD_SIG, "pending", CD_SIGNAL);
-            if (failureExit == null) {
-                failureExit = cb.newLabel();
-            }
-            cb.goto_(failureExit);
+            cb.goto_(failureLabel());
         } else {
             returnSignal();
         }
@@ -973,7 +1603,7 @@ final class Gen {
         if (mode == Mode.CLONE) {
             // the iterator ends
             cb.iconst_0();
-            cb.ireturn();
+            methodReturn(Ir.Kind.INT);
             return;
         }
         if (mode == Mode.BODY) {
@@ -990,7 +1620,7 @@ final class Gen {
             }
             for (int i = 0; i < values.size(); i++) {
                 Ir.Kind k = function.results().get(i);
-                cb.aload(0);
+                loadThis();
                 cb.loadLocal(typeKind(k), temps[i]);
                 cb.putfield(self, "rv" + i, desc(k));
             }
@@ -1001,13 +1631,13 @@ final class Gen {
             if (!function.results().isEmpty()) {
                 failure("no return values");
             } else {
-                cb.return_();
+                methodReturn(null);
             }
             return;
         }
         if (values.size() == 1) {
             expr(values.get(0));
-            cb.return_(typeKind(function.results().get(0)));
+            methodReturn(function.results().get(0));
             return;
         }
         if (packsResults()) {
@@ -1020,7 +1650,7 @@ final class Gen {
                 box(function.results().get(i));
                 cb.aastore();
             }
-            cb.areturn();
+            methodReturn(Ir.Kind.REF);
             return;
         }
         // compute all values before any result field changes: computing one may invoke this
@@ -1039,7 +1669,7 @@ final class Gen {
         }
         Ir.Kind first = function.results().get(0);
         cb.loadLocal(typeKind(first), temps[0]);
-        cb.return_(typeKind(first));
+        methodReturn(first);
     }
 
     /**
@@ -1068,7 +1698,7 @@ final class Gen {
             cb.loadLocal(tk, counter);
             store(f.var());
             loops.push(new Label[] { end, next });
-            stmt(f.body());
+            loopBody(f.body());
             loops.pop();
             cb.labelBinding(next);
             cb.loadLocal(tk, counter);
@@ -1121,7 +1751,7 @@ final class Gen {
         cb.loadLocal(tk, counter);
         store(f.var());
         loops.push(new Label[] { end, next });
-        stmt(f.body());
+        loopBody(f.body());
         loops.pop();
         cb.labelBinding(next);
         if (wide) {
@@ -1202,7 +1832,7 @@ final class Gen {
         cb.invokevirtual(CD_STRING, "charAt", MethodTypeDesc.of(CD_char, CD_int));
         store(f.var());
         loops.push(new Label[] { end, next });
-        stmt(f.body());
+        loopBody(f.body());
         loops.pop();
         cb.labelBinding(next);
         cb.iinc(i, 1);
@@ -1676,6 +2306,16 @@ final class Gen {
         cb.loadConstant(a.elements().size());
         cb.invokespecial(CD_ARRAY, "<init>", MethodTypeDesc.of(CD_void, CD_boolean, CD_long, CD_int));
         cb.astore(array);
+        List<String> chunks = displayChunks(a.prim(), a.elements());
+        if (chunks != null) {
+            cb.aload(array);
+            decodeDisplay(a.prim(), a.elements().size(), chunks);
+            cb.loadConstant(wide() ? 1 : 0);
+            cb.invokestatic(CD_DISPLAYS, "addAll", MethodTypeDesc.of(CD_void, CD_ARRAY,
+                    a.prim() ? CD_long.arrayType() : CD_Object.arrayType(), CD_boolean));
+            cb.aload(array);
+            return;
+        }
         for (Ir.Expr e : a.elements()) {
             cb.aload(array);
             element(a.prim(), e, e.kind());
@@ -1688,6 +2328,18 @@ final class Gen {
 
     /** {@code sequence[t]$[elements]} */
     private void newSeq(Ir.NewSeq q) {
+        ClassDesc storeType = q.prim() ? CD_long.arrayType() : CD_Object.arrayType();
+        List<String> chunks = displayChunks(q.prim(), q.elements());
+        if (chunks != null) {
+            int temp = cb.allocateLocal(TypeKind.REFERENCE);
+            decodeDisplay(q.prim(), q.elements().size(), chunks);
+            cb.astore(temp);
+            cb.new_(CD_SEQ);
+            cb.dup();
+            cb.aload(temp);
+            cb.invokespecial(CD_SEQ, "<init>", MethodTypeDesc.of(CD_void, storeType));
+            return;
+        }
         int store = cb.allocateLocal(TypeKind.REFERENCE);
         cb.loadConstant(q.elements().size());
         if (q.prim()) {
@@ -1707,11 +2359,74 @@ final class Gen {
                 cb.aastore();
             }
         }
-        ClassDesc storeType = q.prim() ? CD_long.arrayType() : CD_Object.arrayType();
         cb.new_(CD_SEQ);
         cb.dup();
         cb.aload(store);
         cb.invokespecial(CD_SEQ, "<init>", MethodTypeDesc.of(CD_void, storeType));
+    }
+
+    /**
+     * The elements of a large display of constants, encoded for {@link org.clu.rt.Displays} in
+     * pieces that each fit a string constant; {@code null} if the display is small or has other
+     * elements.
+     */
+    private static List<String> displayChunks(boolean prim, List<Ir.Expr> elements) {
+        if (elements.size() < LARGE_DISPLAY) {
+            return null;
+        }
+        List<String> chunks = new ArrayList<>();
+        StringBuilder b = new StringBuilder();
+        for (Ir.Expr e : elements) {
+            if (!(e instanceof Ir.Const c)) {
+                return null;
+            }
+            if (prim) {
+                long v = switch (c.kind()) {
+                    case INT -> (Integer) c.value();
+                    case LONG -> (Long) c.value();
+                    case BOOL -> (Boolean) c.value() ? 1 : 0;
+                    case CHAR -> (Character) c.value();
+                    case REAL -> org.clu.rt.Reals.bits((Float) c.value());
+                    case REF -> throw new IllegalStateException("an object in a display of longs");
+                };
+                b.append(v).append(',');
+            } else if (c.value() instanceof String str) {
+                b.append(str.length()).append(':').append(str);
+            } else {
+                return null;
+            }
+            if (b.length() >= DISPLAY_CHUNK) {
+                chunks.add(b.toString());
+                b.setLength(0);
+            }
+        }
+        if (!b.isEmpty()) {
+            chunks.add(b.toString());
+        }
+        return chunks;
+    }
+
+    /** Leaves the array of the elements of a large display of constants on the stack. */
+    private void decodeDisplay(boolean prim, int size, List<String> chunks) {
+        cb.loadConstant(size);
+        if (prim) {
+            cb.newarray(TypeKind.LONG);
+        } else {
+            cb.anewarray(CD_Object);
+        }
+        ClassDesc store = prim ? CD_long.arrayType() : CD_Object.arrayType();
+        MethodTypeDesc decode = MethodTypeDesc.of(CD_int, store, CD_int, CD_STRING);
+        // the offset of each piece follows from the one before
+        cb.iconst_0();
+        int offset = cb.allocateLocal(TypeKind.INT);
+        for (String chunk : chunks) {
+            cb.istore(offset);
+            cb.dup();
+            cb.iload(offset);
+            cb.loadConstant(chunk);
+            cb.invokestatic(CD_DISPLAYS, prim ? "longs" : "strings", decode);
+        }
+        cb.pop();
     }
 
     /** A record or struct constructor: the values in source order, then the record. */
@@ -1804,7 +2519,7 @@ final class Gen {
         }
         store(f.var());
         loops.push(new Label[] { end, next });
-        stmt(f.body());
+        loopBody(f.body());
         loops.pop();
         cb.labelBinding(next);
         cb.iinc(k, 1);
@@ -1831,7 +2546,7 @@ final class Gen {
             cb.invokevirtual(bodyType, "yield", type);
             cb.dup();
             cb.ifeq(next);
-            cb.ireturn();
+            methodReturn(Ir.Kind.INT);
             cb.labelBinding(next);
             cb.pop();
             return;
@@ -1840,7 +2555,7 @@ final class Gen {
             throw new IllegalStateException("yield outside an iterator in " + function.name());
         }
         ClassDesc up = ClassDesc.of(body.upBase());
-        cb.aload(0);
+        loadThis();
         cb.getfield(self, "up", CD_Object);
         cb.checkcast(up);
         for (Ir.Expr v : y.values()) {
@@ -1851,7 +2566,7 @@ final class Gen {
         cb.ifeq(next);
         int status = cb.allocateLocal(TypeKind.INT);
         cb.istore(status);
-        cb.aload(0);
+        loadThis();
         cb.iload(status);
         cb.putfield(self, "ps", CD_int);
         exitBody(PROPAGATE);
@@ -1915,7 +2630,7 @@ final class Gen {
             Label done = cb.newLabel();
             cb.dup();
             cb.ifeq(done);
-            cb.ireturn();
+            methodReturn(Ir.Kind.INT);
             cb.labelBinding(done);
             cb.pop();
             checkPending(signature);
@@ -1934,7 +2649,7 @@ final class Gen {
             if (mode == Mode.CLONE) {
                 cb.aload(bodySlot);
             } else {
-                cb.aload(0);
+                loadThis();
                 cb.getfield(self, "up", CD_Object);
             }
             cb.putfield(type, "up", CD_Object);
@@ -1984,12 +2699,12 @@ final class Gen {
             case ROUTINE -> returnFields(b, type);
             case CLONE -> {
                 cb.iconst_0();
-                cb.ireturn();
+                methodReturn(Ir.Kind.INT);
             }
             case BODY -> {
                 for (int i = 0; i < function.results().size(); i++) {
                     ClassDesc d = desc(function.results().get(i));
-                    cb.aload(0);
+                    loadThis();
                     cb.aload(b);
                     cb.getfield(type, "rv" + i, d);
                     cb.putfield(self, "rv" + i, d);
@@ -2007,10 +2722,10 @@ final class Gen {
             case CLONE -> {
                 cb.aload(b);
                 cb.getfield(type, "ps", CD_int);
-                cb.ireturn();
+                methodReturn(Ir.Kind.INT);
             }
             case BODY -> {
-                cb.aload(0);
+                loadThis();
                 cb.aload(b);
                 cb.getfield(type, "ps", CD_int);
                 cb.putfield(self, "ps", CD_int);
@@ -2033,10 +2748,7 @@ final class Gen {
             returnSignal();
             cb.labelBinding(failed);
             cb.putstatic(CD_SIG, "pending", CD_SIGNAL);
-            if (failureExit == null) {
-                failureExit = cb.newLabel();
-            }
-            cb.goto_(failureExit);
+            cb.goto_(failureLabel());
         }
         cb.labelBinding(after);
     }
@@ -2081,7 +2793,7 @@ final class Gen {
     private void returnFields(int b, ClassDesc type) {
         List<Ir.Kind> results = function.results();
         if (results.isEmpty()) {
-            cb.return_();
+            methodReturn(null);
             return;
         }
         for (int i = 1; i < results.size(); i++) {
@@ -2091,7 +2803,7 @@ final class Gen {
         }
         cb.aload(b);
         cb.getfield(type, "rv0", desc(results.get(0)));
-        cb.return_(typeKind(results.get(0)));
+        methodReturn(results.get(0));
     }
 
     /** {@code tagcase}: a table switch on the tag. */

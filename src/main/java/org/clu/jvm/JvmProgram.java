@@ -66,25 +66,31 @@ public final class JvmProgram {
      *                    the build compiled them ({@link BundledLibrary}) instead of being generated
      */
     public record Options(LanguageOptions language, boolean cancellable, boolean verify, Path dump,
-            boolean decode, boolean bundled) {
+            boolean decode, boolean bundled, boolean cutEvery) {
 
         public static Options of(LanguageOptions language) {
             String dump = System.getProperty("clu.jvm.dump");
             return new Options(language, true, Boolean.getBoolean("clu.jvm.verify"),
                     dump == null ? null : Path.of(dump), Boolean.getBoolean("clu.jvm.decode"),
-                    !"false".equals(System.getProperty("clu.jvm.bundled")));
+                    !"false".equals(System.getProperty("clu.jvm.bundled")),
+                    "every".equals(System.getProperty("clu.cut")));
         }
 
         public Options withVerify(boolean v) {
-            return new Options(language, cancellable, v, dump, decode, bundled);
+            return new Options(language, cancellable, v, dump, decode, bundled, cutEvery);
         }
 
         public Options withDecode(boolean d) {
-            return new Options(language, cancellable, verify, dump, d, bundled);
+            return new Options(language, cancellable, verify, dump, d, bundled, cutEvery);
         }
 
         public Options withBundled(boolean b) {
-            return new Options(language, cancellable, verify, dump, decode, b);
+            return new Options(language, cancellable, verify, dump, decode, b, cutEvery);
+        }
+
+        /** Moves every statement to a method of its own, to test cutting. */
+        public Options withCutEvery(boolean c) {
+            return new Options(language, cancellable, verify, dump, decode, bundled, c);
         }
     }
 
@@ -415,7 +421,9 @@ public final class JvmProgram {
     /** Generates a class of the program and checks it. */
     byte[] translate(String className) {
         Object[] e = entry(className);
-        byte[] bytes = ((Realm) e[0]).generate(className, e[1]);
+        Realm realm = (Realm) e[0];
+        byte[] bytes = Cuts.fit(classFile, className, cuts -> realm.generate(className, e[1], cuts),
+                options.cutEvery());
         check(className, bytes);
         return bytes;
     }
@@ -425,8 +433,8 @@ public final class JvmProgram {
         ClassModel model = classFile.parse(bytes);
         for (MethodModel m : model.methods()) {
             if (m.code().orElse(null) instanceof CodeAttribute code && code.codeLength() > HUGE_METHOD_LIMIT) {
-                throw new Unsupported("method " + className + "." + m.methodName().stringValue() + " has "
-                        + code.codeLength() + " bytes of code; methods are not cut yet");
+                throw new IllegalStateException("method " + className + "." + m.methodName().stringValue()
+                        + " has " + code.codeLength() + " bytes of code");
             }
         }
         if (options.verify()) {

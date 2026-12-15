@@ -44,8 +44,8 @@ public final class Main {
               --check           check the program and report problems, do not run it
               --print           print the parsed program as CLU source text
               --int-bits=N      width of int: 32 (default, the reference language) or 64
-              --backend=NAME    how the program runs: interp (default), the interpreter,
-                                or jvm, translated to JVM classes (incomplete)
+              --backend=NAME    how the program runs: jvm (default), translated to JVM
+                                classes, or interp, the interpreter
               --lib PATH        a library unit that the program uses: a .clu file, a .spc
                                 file (headings only), a directory with such files, or a
                                 directory or .jar file of compiled units; may be given
@@ -81,7 +81,7 @@ public final class Main {
         boolean check = false;
         boolean print = false;
         int intBits = 32;
-        boolean jvm = false;
+        boolean jvm = true;
         String file = null;
         String interfaceOf = null;
         String compileTo = null;
@@ -282,7 +282,7 @@ public final class Main {
                     status[0] = JvmProgram.run(program, full, link.classPath(), world, jvmOptions);
                 }
             } catch (Unsupported e) {
-                err.println("clu: " + e.getMessage());
+                err.println("clu: " + e.getMessage() + "; --backend=interp runs the program on the interpreter");
             } catch (RuntimeException | Error e) {
                 crash[0] = e;
             }

@@ -124,8 +124,10 @@ class MainTest {
         assertEquals("", err);
         assertEquals(0, run("--backend=jvm", "--lib", "@libs", "@prog.clu"), err);
         assertEquals("4 lib\n", out);
-        // The interpreter runs the sources of the compiled units.
         assertEquals(0, run("--lib", "@libs", "@prog.clu"), err);
+        assertEquals("4 lib\n", out);
+        // The interpreter runs the sources of the compiled units.
+        assertEquals(0, run("--backend=interp", "--lib", "@libs", "@prog.clu"), err);
         assertEquals("4 lib\n", out);
         assertEquals(0, run("--check", "--lib", "@libs", "@prog.clu"), err);
         assertEquals("", out);

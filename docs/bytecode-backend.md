@@ -625,39 +625,92 @@ bridge still receive them:
 
 ## 10. Method size
 
-**Rule.** No generated method exceeds 8000 bytes in normal mode. The generator
-measures; it does not estimate.
+**Rule.** No generated method has more than 8000 bytes of code; the class
+loader checks every class. The generator measures; it does not estimate.
+`org.clu.jvm.Cuts` does the planning, `Gen` the parts (M8).
 
-- **Round 1:** generate the class. Parse it back with the ClassFile API and read
-  each method's `codeLength()`. If all methods fit, round 1 is the result,
-  byte for byte.
-- **Later rounds:**
-  - Put `CharacterRange` markers around cut candidates: statement runs, the
-    arms of `if` and `tagcase`, loop bodies, `except` arms.
-  - Measure each candidate with `CodeAttribute.labelToBci`.
-  - Plan cuts bottom-up against a budget of 7000 bytes, preferring the smallest
-    candidate that suffices and cutting a loop body only as a last resort.
-  - Generate again without markers. At most 12 rounds.
-  - Above 64 KiB the ClassFile API throws; the method is then split in
-    proportion to IR node counts first.
-- **A part** is a private static method:
-  - locals it reads are parameters (at most 200 slots);
-  - locals it writes travel in a holder (`long[]` for primitives, with `float`
-    as raw bits, plus `Object[]`) and are copied back;
-  - it returns an `int` status: completed, `return`, `break`, an `exit`, or a
-    pending signal. Because signals use the status ABI, parts need no
-    exception handlers for control flow.
-- **Run-once code.** Loops in `start_up`, in own-variable initialization and in
-  other code that runs once are always moved into methods of their own, so C2
-  compiles them with a profile instead of OSR.
-- **Large constants** (sequence or array displays with 128 elements or more)
-  are encoded in a string constant and decoded once, or loaded with a dynamic
-  constant (`condy`).
+- **Round 1:** generate the class. Parse it back with the ClassFile API and
+  read each method's `codeLength()`. If all methods fit, round 1 is the
+  result, byte for byte.
+- **Later rounds** (at most 12):
+  - Generate the class again with a mark around every statement and around
+    every invocation of a part: a local-variable entry named `$cut<n>` whose
+    range is the code of the statement. (The design first used
+    `CharacterRange` entries; they cannot have an empty range, which the
+    code of some statements is.) `CodeAttribute.labelToBci` gives the size
+    of every statement and of every run of neighbouring statements of a
+    block.
+  - For every method above 8000 bytes, plan cuts until it is down to the
+    budget of 7000 bytes. The candidates are runs of statements of a block,
+    invocations of earlier parts among them, and single statements that are
+    not in a block (an arm that is one statement), each of at most 7000
+    bytes and more than a guessed overhead of 100 bytes. The plan prefers a
+    candidate in fewer loops, then the smallest that removes the rest of the
+    excess, else the one that removes most; candidates whose code overlaps a
+    chosen one are out. A run is not moved into a part of its own again.
+  - Generate again without marks and check. A method that is too large and
+    has nothing to cut (one statement of more than 7000 bytes with no
+    statements inside, such as a display of thousands of computed elements)
+    is reported as unsupported, and the program runs with
+    `--backend=interp`.
+- **Above 64 KiB** the ClassFile API cannot build the method, so nothing can
+  be measured. The class is then generated once with a guess: about 4 bytes
+  for every IR node; a block whose statements seem to have more than 16000
+  bytes is cut into runs that seem to have at most 6000. The rounds above
+  correct the guess by measuring.
+- **A part** is a private static method `part$i` (`part$i$j` for a part of a
+  part) of the same class, with the type `([J[Ljava/lang/Object;)I`:
+  - Its variables travel in two holders, an array of longs for the variables
+    of primitive kinds (`float` as raw bits) and an array of objects. A
+    variable goes into the holders if the method that invokes the part has
+    it before the part runs (a parameter, a variable of a body class, a
+    variable the invoking part takes) or uses it outside the run; the other
+    variables of the run are the part's own. Holders instead of parameters
+    keep the type of every part the same and put no limit on the number of
+    variables.
+  - Element 0 of a holder is for the value the method returns; element 1 of
+    the holder of objects is the body object of an iterator clone, or the
+    object `this` of a body class, whose fields the part uses directly.
+  - Every way out of the part, an exception included, puts the variables the
+    part assigns back into the holders; the invoking method copies them back,
+    also when an exception leaves the part, before its handlers see it.
+  - It returns a status: completed; return (the method ends with the value
+    in element 0, if it has one); `signal failure` (the pending exception
+    goes past every handler of the routine); the end of the method `yield`
+    of a body class, with its status in element 0; `break`; `continue`.
+    Because signals use the status ABI, parts need no exception handlers for
+    control flow; an exception thrown by `exit` or by an invoked routine
+    passes through the part to the handlers of the invoking method.
+  - The invoking method tests only the statuses the run can produce.
+- **Declarations.** A declaration without a value is an IR statement of its
+  own (`Ir.Declare`), without code. It places the variables, so that a
+  variable declared before a loop and used only in its body is a variable of
+  the routine, shared with a body class and passed to a part; it keeps its
+  value from one iteration to the next. Before M8 the declaration was lost,
+  and the body class of a for statement started such a variable afresh in
+  every iteration.
+- **Large constants** (sequence and array displays with 128 elements or more,
+  all constants) are encoded in string constants, numbers in decimal and
+  strings with their length, and `org.clu.rt.Displays` decodes them, each
+  time the display is evaluated, into the array of elements.
+- **Not done: run-once code.** The plan moved loops in `start_up`, in the
+  initialization of own variables and in other code that runs once into
+  methods of their own, so that C2 compiles them with a profile instead of
+  OSR. A loop in a method that runs once still runs through OSR, so the gain
+  is doubtful; M9 measures it before anything changes.
 - **Testing:**
-  - `MethodSizeTest` compiles all golden programs plus generated stress
-    programs and checks every method.
-  - The switch `-Dclu.cut=every` cuts at every candidate and must give the same
-    output on all golden cases.
+  - The class loader checks every method of every generated class, so every
+    test checks the rule.
+  - `MethodSizeTest` generates programs far beyond the limit: long straight
+    code, loops with every way out, iterators, loop bodies and bodies that
+    yield, `resignal` and failures, own variables, arms in loops, large
+    displays; each runs on the interpreter, on the bytecode back end and
+    with every statement cut, with 32-bit and 64-bit `int`, and the outputs
+    must be the same. A statement that cannot be cut must be reported.
+  - With `-Dclu.cut=every` (`JvmProgram.Options.withCutEvery`) every
+    statement goes to a method of its own; `GoldenTest` runs the golden
+    corpus, the 64-bit solutions and the programs of several units so
+    (`-jvm-cut`), the library generated from its sources.
 
 ## 11. Debug information and the debugger
 
@@ -897,10 +950,11 @@ not end; measurements of its cost and a switch to turn it off belong to M9.
   launcher script.
 
 **Command line:**
-- `clu [--backend=jvm|interp] prog.clu`: the default stays `interp` until the
-  back end passes all golden cases. The system properties
-  `clu.jvm.verify=true` (run the class-file verifier on every generated class)
-  and `clu.jvm.dump=DIR` (write the generated classes) help with debugging.
+- `clu [--backend=jvm|interp] prog.clu`: `jvm` is the default since M8, when
+  the back end passed all golden cases. The system properties
+  `clu.jvm.verify=true` (run the class-file verifier on every generated class),
+  `clu.jvm.dump=DIR` (write the generated classes) and `clu.cut=every` (every
+  statement in a method of its own) help with debugging.
 - `cluc [--int-bits=N] [--lib PATH]... [-g] -d DIR FILE.clu...` compiles units to
   class files with their interface and intermediate-form attributes. With
   `--jar` it writes a runnable jar whose `Main-Class` is the launcher.
@@ -947,13 +1001,17 @@ the library written in CLU at build time moves to M6, which writes compiled
 classes in any case. M6 is done in two parts as well: M6a, compiled units;
 M6b, the library compiled at build time with the same means.
 
-**Status:** M6 done. M6b (see section 6, "The library compiled at build
+**Status:** M8 done (see section 10): methods too large for the JVM are
+cut in measured rounds, large displays of constants are decoded from string
+constants, and `--backend=jvm` is the default of the command line. Every
+golden case and every conformance test runs on the bytecode back end; the
+golden sets also run with every statement cut. M9, performance, is next. M6 done. M6b (see section 6, "The library compiled at build
 time"): the build compiles the library modules written in CLU; a program on
 the JVM is checked against their interfaces and takes their classes. M6a
 (see section 6, "Compiled units"): units are compiled
 ahead of time with `--compile`, and a program runs with them, checked
 against their interfaces only; every golden case passes with every class
-made from its key, and with all units compiled. M8, cutting methods, is next. M7c done (see section 12, "`any`, `force` and dates"): the
+made from its key, and with all units compiled. M7c done (see section 12, "`any`, `force` and dates"): the
 generated code needs nothing of the interpreter; the bridge, the constants of
 generated classes and `CompiledRoutine` are gone. M7b done (see section 12,
 "Generic operations"). M7a done (see
@@ -961,10 +1019,8 @@ section 12, "Operations of the library"). M5 done. Since M5 the
 back end runs every golden case: 221 corpus cases (223 with 64-bit `int`),
 200 solutions (200) and 14 programs of several units, the slow cases
 included, with output equal to the golden output. `SpecTest` runs the
-conformance tests on both back ends and skips those the bytecode back end
-does not support yet: `bigint_arith` and `int_bits` have methods longer
-than 8000 bytes (M8); `hash` runs since M7a, whose invocations of the runtime
-make its code smaller. `PrimOpsTest` and `AggregateOpsTest` compare
+conformance tests on both back ends; since M8 none is skipped (`bigint_arith`
+and `int_bits` had methods longer than 8000 bytes). `PrimOpsTest` and `AggregateOpsTest` compare
 the two back ends on the operations the generator translates itself, at the
 edges of their domains; `IteratorTest` on iterators written in CLU and every
 way out of a loop body; `OwnAndValueTest` on own variables (of routines and

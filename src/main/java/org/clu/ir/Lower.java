@@ -417,10 +417,11 @@ public final class Lower {
     private Ir.Stmt statement(Stmt s) {
         switch (s) {
             case Stmt.DeclStmt d -> {
+                List<Ir.Var> vars = new ArrayList<>();
                 for (Symbol.Variable v : declared(List.of(d.decl()))) {
-                    var(v);
+                    vars.add(var(v));
                 }
-                return new Ir.Block(List.of(), origin(s.span()));
+                return new Ir.Declare(vars, origin(s.span()));
             }
             case Stmt.DeclInit d -> {
                 return assign(declared(d.decls()), List.of(d.value()), d.span());

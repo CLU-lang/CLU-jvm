@@ -49,6 +49,9 @@ public final class IrVerifier {
     private void stmt(Ir.Stmt s) {
         switch (s) {
             case Ir.Block b -> b.statements().forEach(this::stmt);
+            case Ir.Declare d -> {
+                // no code
+            }
             case Ir.Assign a -> expect(a.target().kind(), a.value(), "the value assigned to " + a.target());
             case Ir.MultiAssign m -> {
                 List<Ir.Kind> results = switch (m.call()) {

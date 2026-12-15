@@ -278,16 +278,16 @@ final class Realm {
     }
 
     /** Generates the class of a spec. */
-    byte[] generate(String className, Object spec) {
+    byte[] generate(String className, Object spec, Cuts cuts) {
         return switch (spec) {
-            case Ir.Instance inst -> new Gen(this, function(inst), className).generate();
-            case JvmProgram.BodySpec body -> new Gen(this, body, className).generate();
+            case Ir.Instance inst -> new Gen(this, function(inst), className).cuts(cuts).generate();
+            case JvmProgram.BodySpec body -> new Gen(this, body, className).cuts(cuts).generate();
             case JvmProgram.CloneSpec clone -> new Gen(this, function(clone.iterator()), className, clone.body())
-                    .generate();
+                    .cuts(cuts).generate();
             case JvmProgram.BaseSpec base -> Gen.baseClass(this, className, base.kinds());
-            case Ir.Holder h -> new Gen(this, owns(h), className).generate();
-            case Ir.Generic g -> new Gen(this, genericFunction(g), className).generate();
-            case Ir.RoutineValue v -> new Gen(this, v, className).generate();
+            case Ir.Holder h -> new Gen(this, owns(h), className).cuts(cuts).generate();
+            case Ir.Generic g -> new Gen(this, genericFunction(g), className).cuts(cuts).generate();
+            case Ir.RoutineValue v -> new Gen(this, v, className).cuts(cuts).generate();
             case JvmProgram.Iface i -> Gen.interfaceClass(this, className, i.iter(), i.params(), i.results());
             default -> throw new IllegalStateException("no class for " + spec);
         };
