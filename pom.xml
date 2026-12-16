@@ -121,6 +121,7 @@
           <archive>
             <manifest>
               <mainClass>org.clu.cli.Main</mainClass>
+              <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
             </manifest>
           </archive>
         </configuration>

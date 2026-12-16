@@ -55,7 +55,8 @@ import org.junit.jupiter.api.io.TempDir;
  * listed case that fails fails the test; a case that passes without being listed is reported.
  * Running with {@code -Dclu.golden.update=true} rewrites the list in the source tree; the list may
  * only grow. Cases that took the reference implementation three seconds or more (in either set)
- * are skipped unless {@code -Dclu.golden.slow=true} is given.
+ * are skipped unless {@code -Dclu.golden.slow=true} is given; so are, on the interpreter, the
+ * cases listed in {@code golden-interp-slow.txt}, which take it 30 seconds or more of CPU time.
  *
  * <p>The cases of a set run in parallel, each in a working directory of its own. The number of
  * cases at a time is {@code -Dclu.golden.threads=N}; the default is half the number of available
@@ -93,6 +94,12 @@ class GoldenTest {
     private static final ThreadMXBean CPU = ManagementFactory.getThreadMXBean();
     /** A case is slow if the reference implementation needed at least this long for it. */
     private static final double SLOW_SECONDS = 3.0;
+    /**
+     * The cases that are slow on the interpreter although the reference implementation is fast:
+     * they take it 30 seconds of CPU time or more, too close to the time limit when other cases
+     * run at the same time.
+     */
+    private static final Path INTERP_SLOW = Path.of("src", "test", "resources", "golden-interp-slow.txt");
 
     private record Case(String name, Path dir, boolean slow) {
     }
@@ -149,6 +156,17 @@ class GoldenTest {
         return !other.equals(golden.resolve(task).resolve(unit))
                 && Files.isRegularFile(other.resolve("case.json"))
                 && number(other, "seconds") >= SLOW_SECONDS;
+    }
+
+    /** The names in a list of cases: one per line, without blank lines and {@code #} comments. */
+    private static Set<String> listed(Path list) throws IOException {
+        Set<String> names = new TreeSet<>();
+        for (String line : Files.readAllLines(list)) {
+            if (!line.isBlank() && !line.startsWith("#")) {
+                names.add(line.trim());
+            }
+        }
+        return names;
     }
 
     /** A number from the {@code case.json} of a case. */
@@ -498,14 +516,7 @@ class GoldenTest {
         Path data = Files.createDirectories(temp.resolve(DATA_COPY));
         copyFiles(TestData.root().resolve("corpus").resolve("data"), data);
         boolean runSlow = Boolean.getBoolean("clu.golden.slow");
-        Set<String> listed = new TreeSet<>();
-        if (Files.exists(passList)) {
-            for (String line : Files.readAllLines(passList)) {
-                if (!line.isBlank() && !line.startsWith("#")) {
-                    listed.add(line.trim());
-                }
-            }
-        }
+        Set<String> listed = Files.exists(passList) ? listed(passList) : new TreeSet<>();
         TreeMap<String, String> results = new TreeMap<>();
         Set<String> skipped = new TreeSet<>();
         // Programs run on threads with a large stack; each worker waits for one program at a time,
@@ -523,7 +534,9 @@ class GoldenTest {
         Map<String, String> timing = new ConcurrentHashMap<>();
         try {
             TreeMap<String, Future<String>> pending = new TreeMap<>();
-            for (Case c : cases(suite.dir())) {
+            Set<String> interpSlow = suite.backend() == ProgramRunner.Backend.INTERP ? listed(INTERP_SLOW) : Set.of();
+            for (Case found : cases(suite.dir())) {
+                Case c = interpSlow.contains(found.name()) ? new Case(found.name(), found.dir(), true) : found;
                 if (c.slow() && !runSlow) {
                     skipped.add(c.name());
                     continue;

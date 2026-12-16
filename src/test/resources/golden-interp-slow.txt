@@ -1,0 +1,6 @@
+# Golden cases that the interpreter runs only with -Dclu.golden.slow=true, although the
+# reference implementation needs less than three seconds for them: they take the interpreter
+# 30 seconds of CPU time or more, too close to the time limit of 60 seconds when other cases
+# run at the same time. The names hold for the 32-bit and the 64-bit set.
+Amicable_pairs/prog1
+Prime_triangle/main
