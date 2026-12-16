@@ -1,0 +1,221 @@
+# CLU-jvm: technical details
+
+How programs are run, the packages, the parts of the library that are not
+implemented, the tests, the test data and the design of the front end of
+[CLU-jvm](../README.md). Paths are relative to the root of the repository.
+
+## Packages
+
+| Part | Packages |
+|---|---|
+| Source texts, diagnostics, language options | `org.clu.source`, `org.clu.diag`, `org.clu.LanguageOptions` |
+| Lexer | `org.clu.lex` |
+| Parser and syntax tree | `org.clu.parse`, `org.clu.ast` |
+| Static analysis | `org.clu.sema` |
+| Interpreter and run-time library | `org.clu.interp`, `org.clu.rt` |
+| Bytecode back end | `org.clu.ir`, `org.clu.jvm` |
+| Language server | `org.clu.lsp`; the VS Code extension is in `vscode/` |
+| Command line | `org.clu.cli` |
+
+## Library
+
+Not implemented, because they only make sense inside PCLU: the low-level
+types (`_vec`, `_obj`, `_cvt`, `_chan`, `_bytevec`, `_wordvec`, ...) and the
+routines that need them (`_read_link`, `_rusage`, ...), heap dumps (`_gcd`,
+`gc_dump`, `gc_read`), processes and signals (`_job`, `_signal`, `_event`),
+profiling (`_gprof`), and terminal control (`_ioctl`, `_select`). No stream is
+a terminal: the terminal operations of `stream` behave as for a file. A
+routine that is specified in `src/main/resources/org/clu/lib/builtin.spc` but
+has no implementation ends the program with `failure: <name> is not
+implemented`.
+
+## How programs are run
+
+The interpreter translates a routine, when it is first invoked, into a tree of
+executable nodes, once per combination of actual parameters of the routine and
+of its cluster. In such an instance every type is known, so operations are
+bound to their implementations and variables of the types `int`, `bool`,
+`char` and `real` are unboxed.
+
+The library has two parts, both in `src/main/resources/org/clu/lib`:
+
+- `builtin.spc` specifies the built-in types and the routines implemented in
+  Java (`org.clu.interp.Builtins`).
+- `bigint.clu`, `date.clu`, `file_name.clu`, `file_spec.clu` and the files in
+  `pclu/` (among them `pstream.clu`) are library modules written in CLU, taken from the Portable CLU distribution
+  (`pclu/NOTICE.txt`); they are compiled like user code. `table`, `maybe`
+  and `array_replace` are rewritten without the low-level types of PCLU.
+  The top-level equates of each file are local to it.
+
+Behavior follows the reference implementation where it differs from the
+manual; `testdata/pclu-notes.md` lists these points (single-precision reals,
+real constants with seven digits, `failure` for unhandled exceptions, and so
+on). Faults of PCLU are corrected in the reference implementation, and this
+implementation follows the corrected behavior: `sqrt`, `exp`, `sin`, `cos`
+and `tan` (not implemented in PCLU), the division and remainder of `bigint`
+(this implementation runs PCLU's `bigint.clu` with the same fix; see
+`testdata/spec/bigint_arith`), the bit operations and hash
+routines, `int$print` and the printing of deeply nested values, the istream
+file format and the checks of `decode`, `array$trim`, array bounds beyond the
+int range (a failure, as the manual says), `int$parse` (bad format before
+overflow), `real$parse` of a blank string, and `real$mantissa`,
+`real$exponent`, `e_form`, `f_form` and `g_form` of zero, infinities and NaN,
+which never returned (sections "Bit operations", "Printing", "Binary
+streams", "Arrays", "Integers", "Reals" and "Libraries" of
+`testdata/pclu-notes.md`).
+
+The static analysis rejects the programs the reference compiler rejects
+(section "Compile-time checking"), including two rules beyond the reference
+manual: in one module a name cannot stand both for a routine, cluster or type
+and for a local name, and an `others` arm of a `tagcase` is an error when
+every tag has an arm. As in PCLU, the value of an equate, and an operator
+whose operands are constants, are computed when the program is compiled; if
+that signals, the program has an error. The only warning is PCLU's: own
+variables of which none is initialized. An istream file is a sequence of 8-byte
+little-endian words, the same for both widths of `int`
+(`org.clu.rt.CluIstream`).
+
+Speed: the interpreter runs the golden cases about 3.5 to 5 times slower
+than the natively compiled reference programs. The bytecode back end needs
+about 0.4 s to start. On 38 benchmark programs (the golden cases that ran
+longest when the golden outputs were made), start included, the geometric mean of its
+time over the reference's is 1.10; over the 23 programs for which the
+reference takes a second or more it is 0.59, and the fastest run in an
+eighth of the reference's time (`docs/bytecode-backend.md`, section 14).
+
+A program on the command line is not checked for interrupts, which makes
+loops up to five times faster; the tests turn the checks on to stop
+programs that do not end (`-Dclu.jvm.cancellable=true`).
+
+## Tests
+
+`./mvnw verify` runs
+
+- unit tests of lexer, parser, static analysis and interpreter,
+- the corpus tests: every program scans, parses (and prints back to the same
+  tree) and passes the static analysis,
+- the golden cases (`GoldenTest`): each program must produce exactly the
+  standard output, standard error and exit status of the reference
+  implementation,
+- the compile-time cases (`RejectTest`, `testdata/reject*`, `testdata/accept*`):
+  wrong programs, each with a `% error` comment on the line that must get an
+  error, and correct programs at the edges of the rules. The reference
+  implementation agrees with every case; the messages are not compared.
+- the same for programs of several units: golden cases in
+  `testdata/golden-units` and `testdata/golden64-units` (`src.clu` with the
+  library units in `lib/`), and wrong programs in `testdata/units-reject`
+  (`UnitRejectTest`).
+- the language server (`org.clu.lsp`): the protocol in this JVM on piped
+  streams (`ServerTest`, `FeaturesTest`); every golden source without
+  problems and every compile-time case with the problems its markers ask for
+  (`CorpusLspTest`); go to definition of every name of every golden source
+  (`NavigationCorpusTest`); completion and signature help at about 5,000
+  places of golden sources whose line is cut off there
+  (`CompletionCorpusTest`, `CompletionTest`); about 1,000 renames in golden
+  programs, each run by the interpreter, which must print the same as before
+  (`RenameCorpusTest`, `RenameTest`); semantic tokens of every name
+  (`SemanticTokensCorpusTest`, `SemanticTokensTest`); and a thousand broken variants of golden sources,
+  on which no request may fail (`RobustnessTest`). `VscodeGrammarTest` checks
+  that the grammar of the extension knows every reserved word and library
+  type; `npm test` in `vscode/` runs the unit tests of the client and the
+  snapshot tests of the grammar.
+
+`src/test/resources/golden-pass.txt` lists the golden cases that pass. A
+listed case that fails breaks the build; the list may only grow
+(`-Dclu.golden.update=true` rewrites it). Cases that took the reference
+implementation three seconds or more are skipped unless
+`-Dclu.golden.slow=true` is given; they take several minutes each.
+`target/golden-report.txt` has the result and the CPU and wall-clock time of
+every case.
+
+Every golden set also runs on the bytecode back end, with pass lists of its
+own (`golden-jvm-pass.txt`, `golden64-jvm-pass.txt`, ...) and reports in
+`target/golden-jvm-report.txt` and so on. Every generated class goes through
+the class-file verifier, and no generated method may have more than 8000 bytes
+of code. A case the back end cannot run counts as unsupported; the test prints
+the most frequent reasons.
+
+On the bytecode back end a program is checked against the interfaces of the
+library modules written in CLU and takes the classes the build compiled, as
+on the command line. Some golden sets run on it in three more ways, with the
+same pass lists: with every class made from its key alone, as when a class
+compiled ahead of time names it, and with the classes of the library
+generated from its sources (`golden-jvm-keys-report.txt`); with all
+units compiled ahead of time (`-jvm-compiled`); for the programs of
+several units, with only the library units compiled (`-jvm-libraries`); and
+with every statement in a method of its own, the library included, which
+tests the cutting of large methods (`-jvm-cut`; `-Dclu.cut=every` does the
+same on the command line).
+
+The golden cases run in parallel, each in a working directory of its own:
+`-Dclu.golden.threads=N` cases at a time, by default half the number of
+available processors. The time limit of a case, `-Dclu.golden.timeout=SECONDS`
+(default 60), counts the CPU time of the program, so it does not depend on the
+load of the machine; it only has to catch programs that do not end.
+
+`scripts/check_golden.sh` checks the built jar end to end with the oracle
+harness (`check_impl.py`).
+
+Two larger comparisons with the reference run only on request; their data is
+made in the oracle harness (see its README) and read from there:
+
+```
+# about 5,000 variants of the corpus programs with one change each: the
+# static analysis must accept exactly the variants the reference accepts
+./mvnw test -Dtest=MutationCampaignTest -Dsurefire.failIfNoSpecifiedTests=false \
+    -Dclu.mutants=/path/to/mutants
+#   with -Dclu.mutants.oracle=oracle64-jon -Dclu.mutants.intBits=64 for a 64-bit int
+
+# random programs: their output must be that of the reference
+./mvnw test -Dtest=DifferentialTest -Dsurefire.failIfNoSpecifiedTests=false \
+    -Dclu.random=/path/to/random32
+#   with -Dclu.random.intBits=64 for the programs made for a 64-bit int
+```
+
+They write `target/mutants-report.tsv` and `target/differential-report.txt`.
+
+## Design notes
+
+- The frontend is a library: it works on text in memory, never exits and has
+  no global state. Lexer and parser do not fail; they return a result together
+  with a list of diagnostics, and the syntax tree contains `Bad` nodes where
+  the text made no sense. Every token and every tree node carries its source
+  range, comments stay in the token list, and identifiers keep their spelling
+  (CLU identifiers are case-insensitive). The frontend finds the files of
+  `# include` through a `SourceResolver`, so an editor can supply unsaved
+  text. This is what an editor integration needs.
+- `org.clu.lex`, `org.clu.ast`, `org.clu.parse` and `org.clu.sema` do not
+  depend on the interpreter or the command line, and the language server
+  (`org.clu.lsp`) uses only them; a test checks its imports.
+- The width of `int` is a language option (`LanguageOptions`), 32 bits by
+  default. Golden outputs exist for both widths (`testdata/golden`,
+  `testdata/golden64`).
+
+## Test data
+
+`testdata/` is a copy of the oracle harness data, made by
+`scripts/sync_testdata.py`:
+
+| Path | Contents |
+|---|---|
+| `testdata/corpus/rosetta/` | CLU programs from Rosetta Code, one directory per task |
+| `testdata/corpus/data/` | input files many programs read (`unixdict.txt`) |
+| `testdata/corpus/input/` | standard input, arguments and files prepared for single programs |
+| `testdata/golden/` | expected stdout, stderr and exit status per program, with the input of the case |
+| `testdata/golden64/` | the same from the 64-bit build, run with `--int-bits=64` |
+| `testdata/golden-solutions/`, `testdata/golden64-solutions/` | the same for the new Rosetta Code solutions of the oracle harness (`solutions/`), from the 32-bit and the 64-bit build |
+| `testdata/golden-units/`, `testdata/golden64-units/` | golden cases for programs of several units: `src.clu`, the library units in `lib/`, and the expected output |
+| `testdata/units-reject/` | wrong programs of several units; `expected.tsv` has the verdict of the reference, which accepts some of them (`README.md` there) |
+| `testdata/spec/`, `testdata/spec64/` | conformance tests derived from the reference manual (`int`, `array$trim`) and, for the bit operations and hash routines, from `testdata/pclu-notes.md` |
+| `testdata/lib/`, `testdata/lib64/` | tests of the libraries and of `stream`, expected output from the reference |
+| `testdata/reject/`, `testdata/reject64/` | wrong programs (and programs that deserve a warning); `expected.tsv` has the verdict and first message of the reference |
+| `testdata/accept/`, `testdata/accept64/` | correct programs at the edges of the compile-time rules |
+| `testdata/pclu-notes.md` | PCLU behavior a compatible implementation has to reproduce |
+
+The programs in `testdata/corpus/rosetta/` and their copies in
+`testdata/golden/` come from [Rosetta Code](https://rosettacode.org/wiki/Category:CLU)
+and are available under the GNU Free Documentation License 1.3; see
+`testdata/corpus/README.md`.
+
+The tests compare these files byte for byte. `.gitattributes` therefore
+disables line-ending conversion under `testdata/`.
