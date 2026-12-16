@@ -1,0 +1,6 @@
+{
+ "test": "local_time",
+ "source": "PCLU library, _local_time (etc.spc)",
+ "note": "the local date of an instant given in two halves; only parts the same in every time zone",
+ "exit_status": 0
+}

@@ -1,0 +1,6 @@
+{
+ "test": "jcl_after_set_argv",
+ "source": "PCLU library, get_jcl and set_argv (etc.spc)",
+ "note": "set_argv changes get_argv but not get_jcl",
+ "exit_status": 0
+}

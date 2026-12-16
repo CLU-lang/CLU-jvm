@@ -1,0 +1,21 @@
+[a\nb\n]
+terminator end_of_file
+[a\nb\n]
+terminator end_of_file
+[ab\n]
+terminator end_of_file
+[a]
+terminator [\n]
+[b]
+terminator [\n]
+end_of_file
+[a]
+terminator [\n]
+[b]
+terminator [\n]
+end_of_file
+[a]
+terminator [x]
+[b\n]
+terminator end_of_file
+end_of_file

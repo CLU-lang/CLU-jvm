@@ -117,8 +117,14 @@ programs that depend on these points behave differently.
   numbers wrong: \code|f_form(1.0, 2, 3)| returned \code|"0.000"|.
   \code|real$mantissa| and \code|real$exponent| of 0, of an infinity and
   of a NaN did not end; \code|e_form|, \code|f_form| and \code|g_form| of an
-  infinity or a NaN did not work; \code|real$parse| of an empty or blank
-  string did not signal \code|bad_format|.
+  infinity or a NaN did not work.  \code|real$r2i| never signaled
+  \code|overflow|, and \code|real$trunc| only above the largest integer;
+  \code|real$power| signaled \code|overflow| instead of
+  \code|complex_result| and returned infinity instead of signaling
+  \code|zero_divide|; \code|real$mantissa| of 1000.0 was 10.0; and
+  \code|real$parse| ignored what followed the number, accepted blanks,
+  \code|inf| and hexadecimal numbers, and did not signal \code|overflow| or
+  \code|underflow| (Section~\ref{app-lib-real}).
 \item \textbf{Arrays.} \code|array$trim| did not behave as the Reference
   Manual defines it, and some operations could give an array bounds
   outside the range of \code|int|; \code|int$parse| accepted some malformed
@@ -130,9 +136,15 @@ programs that depend on these points behave differently.
   too deep to print produced malformed output.
 \item \textbf{istream.} The format of binary files depended on the width of
   \code|int|, and \code|decode| did not check what it read.
-\item \textbf{Scripts.} \code|getl| did not copy the newline that
-  \code|create_input| adds to the scripts of a stream
+\item \textbf{String streams.} \code|getl| did not copy the newline that
+  \code|create_input| adds to the scripts of a stream, and \code|gets|
+  returned an extra newline at the end of a string that ended with one
   (Section~\ref{sec-io-strings}).
+\item \textbf{Library routines.} \code|date_sub| got leap years wrong;
+  \code|link_file| and \code|symlink_file| always failed; and
+  \code|_local_time| was missing from the libraries
+  (Sections~\ref{app-lib-dateroutines}, \ref{app-lib-fileroutines}
+  and~\ref{app-lib-timeroutines}).
 \item \textbf{Multiple assignment.} The compiler failed on some multiple
   assignments in which a variable appears on both sides, such as
   \code|a, b, c := c, b, a| (Section~\ref{sec-objects-assign}).
@@ -163,9 +175,6 @@ avoids them.
 \item Using an uninitialized variable of a type other than \code|int| and
   \code|bool| ends the program with an internal error instead of a
   \code|failure|.
-\item \code|get_jcl| after \code|set_argv| returns the new arguments;
-  \code|stream$get_name| returns the name of a file as it was given, not
-  the full path.
 \end{itemize}
 
 \subsection*{Errors and limits of PCLU}
@@ -189,18 +198,14 @@ avoids them.
 \item Nothing checks that separately compiled units agree with each other,
   that two units do not define the same module, or that an interface file
   agrees with its implementation (Section~\ref{sec-units-compiling}).
-\item \code|stream$gets| on a string stream returns an extra newline when it
-  reaches the end of the string.
-\item \code|link_file| and \code|symlink_file| always fail, and
-  \code|_local_time| is declared but missing from the libraries
-  (Sections~\ref{app-lib-fileroutines} and~\ref{app-lib-timeroutines}).
 \item The stack is much smaller than clu-jvm's; a deep recursion, about a
   hundred thousand levels of a small interpreter, ends with a segmentation
   fault instead of a \code|failure|.  So does the use of an uninitialized
   variable of most types.
 \item The program must be compiled with additional options to use the
-  types and routines of the libraries \code|misc| and \code|useful|, such as
-  \code|bigint| and \code|get_argv| (Appendix~\ref{app-tools}).
+  types and routines of the libraries \code|misc|, \code|useful| and
+  \code|lowlev|, such as \code|bigint|, \code|get_argv| and
+  \code|set_argv| (Appendix~\ref{app-tools}).
 \end{itemize}
 
 \subsection*{Other differences}
@@ -217,18 +222,12 @@ Reference Manual specifies.  The book describes what the implementations
 do.
 
 \begin{itemize}
-\item \code|real$r2i| truncates instead of rounding, and never signals
-  \code|overflow|: a real outside the range of \code|int| gives the
-  smallest integer (Chapter~\ref{ch-basics} and Section~\ref{app-lib-real}).
+\item \code|real$r2i| truncates instead of rounding (Chapter~\ref{ch-basics}
+  and Section~\ref{app-lib-real}).
 \item \code|real$unparse| always writes the exponent form,
   \code|7.000000e+00|, not the shortest literal.
 \item Real operations do not signal \code|overflow| and \code|underflow|:
-  they produce infinities, zeros and NaNs.  \code|real$power| of a negative
-  base and a fractional exponent signals \code|overflow| instead of
-  \code|complex_result|, and \code|0.0 ** -1.0| is infinite.
-  \code|real$parse| ignores characters after the number.
-  For some numbers \code|real$mantissa| returns 10.0 instead of a number
-  below 10: for 1000.0 it returns 10.0, and \code|real$exponent| 2.
+  they produce infinities, zeros and NaNs.
 \item Reals have the precision of 32-bit IEEE numbers, about seven decimal
   digits, the least that the Reference Manual allows.
 \item Uninitialized variables are not detected
@@ -244,8 +243,8 @@ do.
   with the digit 1.  The Reference Manual's typesetting does not
   distinguish the digit from the letter l.
 \item \code|date$create| and \code|date_parse| accept days that the month
-  does not have, and \code|date_sub| gets leap years wrong
-  (Section~\ref{app-lib-dateroutines}).  These routines are not in the
+  does not have, and \code|date_sub| can produce one when it subtracts
+  years (Section~\ref{app-lib-dateroutines}).  These routines are not in the
   Reference Manual; they are the same library code in both
   implementations.
 \item Both accept top-level equates and the directives of

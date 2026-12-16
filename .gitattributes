@@ -5,6 +5,10 @@ mvnw text eol=lf
 *.cmd text eol=crlf
 
 *.tex linguist-documentation
+*.html linguist-documentation
+*.js linguist-documentation
+*.css linguist-documentation
+
 # '-linguist-vendored' for files under /lib
 *.spc linguist-language=Nim -linguist-vendored linguist-documentation
 *.clu linguist-language=Nim -linguist-vendored linguist-documentation

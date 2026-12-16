@@ -176,7 +176,10 @@ them:
   as \code|get_argv|, \code|sqrt|, \code|log|, the bit operations
   \code|i_and|, \code|i_shift| and so on, and \code|open_read|;
 \item \texttt{\textasciitilde CLU/lib/lowlev} contains the low-level
-  routines whose names begin with an underscore, such as \code|_environ|.
+  routines whose names begin with an underscore, such as \code|_environ|
+  and \code|_local_time|, and \code|set_argv|.  A program that uses one
+  of them together with routines of \code|useful| merges both libraries,
+  \code|lowlev| last.
 \end{itemize}
 
 \noindent \texttt{pclu} replaces \texttt{\textasciitilde CLU} with the value

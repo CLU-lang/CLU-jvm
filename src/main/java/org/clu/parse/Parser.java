@@ -198,8 +198,13 @@ public final class Parser {
         while (true) {
             T element = item.get();
             if (element == null) {
-                error(list.isEmpty() ? "expected " + what + ", found " + kind().describe()
-                        : "extra comma at end of " + what + " list");
+                if (kind().isReservedWord() && !what.equals("expression")) {
+                    error(kind().describe() + " is a reserved word and cannot be "
+                            + (what.matches("[aeio].*") ? "an " : "a ") + what);
+                } else {
+                    error(list.isEmpty() ? "expected " + what + ", found " + kind().describe()
+                            : "extra comma at end of " + what + " list");
+                }
                 return list;
             }
             list.add(element);

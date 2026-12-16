@@ -35,6 +35,11 @@ October 1979), cited below as "the manual".
 | 0020 | Compiler: conversions to `any` in multiple assignments, `for` statements and of values of type parameters: see "The type any" below |
 | 0021 | Compiler: a carriage return directly before a newline ends a comment: see "Line ends" below |
 | 0022 | `stream$getl` copies the newline that `create_input` adds to the scripts of the stream: see "String streams" below |
+| 0023 | `stream$gets` on a string stream adds no newline that the string did not lack: see "String streams" below |
+| 0024 | `date_sub` uses the Gregorian leap-year rule: see "Libraries" below |
+| 0025 | `link_file` and `symlink_file` pass the characters of the file names: see "Libraries" below |
+| 0026 | `_local_time` is in `lowlev.lib`: see "Libraries" below |
+| 0027 | `real$r2i`, `trunc`, `power`, `exponent`, `mantissa` and `parse` signal as the manual specifies: see "Reals" below |
 
 Patches 0007 and 0019 to 0021 change the compiler, which is written in CLU
 (`cmpclu/`) and shipped as generated C (`code/cmp/`). The C files were
@@ -48,7 +53,7 @@ then `cd code/cmp && make` and move `pclu` to `exe/`.
 `oracle64-jon` is jon2allen/pclu `64_bit_branch` (8d10308) plus
 `oracle-patches/oracle64-jon/`: patches 0002 to 0007 of oracle32 in a different
 order (0001 is not needed on x86-64, which always uses SSE2), with `code/cmp/*.c`
-regenerated in the same way, and 0008 to 0022 of oracle32 as 0007 to 0021.
+regenerated in the same way, and 0008 to 0027 of oracle32 as 0007 to 0026.
 
 `oracle64-oclu` is OpenCLU/pclu (5211b19) plus `oracle-patches/oracle64-oclu/`:
 the same changes, rewritten for OpenCLU's reformatted sources, and one more
@@ -58,7 +63,7 @@ as the smallest `int`, so `-(-2147483648)`, `abs(-2147483648)` and
 `-2147483648 * 2` signalled `overflow`, and `real$r2i` signalled `overflow`
 above 2147483647. Patch 0005 gives them their 64-bit values. Patches 0008
 and 0009 are those of oracle32; OpenCLU's `oneof$print` had the same fault
-as `variant$print`, so its 0009 corrects both; 0010 to 0022 are those of
+as `variant$print`, so its 0009 corrects both; 0010 to 0027 are those of
 oracle32, adapted where OpenCLU's code differs. In OpenCLU,
 `cd cmpclu && make lib regen` regenerates the compiler's C files (its
 `cmp.xfile` names no `bindir`; the Makefile passes `-bindir ../code/cmp`).
@@ -105,7 +110,8 @@ from an implementation. All three oracles pass the tests for their width.
 Known remaining deviation: the parts of the runtime written in CLU
 (`sys/clu`, `lib/clu`, shipped as generated C in `code/sysclu` and
 `code/libclu`, e.g. `bigint`) were not regenerated with the patched compiler,
-except `bigint`, `istream` and `stream` (patches 0010, 0018 and 0022).
+except `bigint`, `istream`, `stream` and `dparse` (patches 0010, 0018, 0022,
+0023 and 0024).
 Their inline `+`, `-` and loops still have the old edge cases at `leastint`
 and `Int_Max`. That affects only arithmetic inside those library routines.
 
@@ -187,13 +193,9 @@ the runtime), not a double:
   that is 7 significant digits. The manual (Appendix II.4, p. 102) only
   requires a precision of at least 7 digits.
 - Arithmetic does not signal `overflow` or `underflow`; a result can be an
-  infinity or a NaN. Only `real$div` checks its divisor (`zero_divide`), and
-  `real$power` signals `overflow` if C's `pow` returns a NaN.
+  infinity or a NaN. Only `real$div` checks its divisor (`zero_divide`).
 - `real$r2i` truncates toward zero (`real$r2i(2.9)` is `2`, `real$r2i(-2.9)`
-  is `-2`); the manual specifies rounding. It does not check the range.
-- `real$parse` is C's `sscanf("%f")`: it accepts a number followed by any
-  text and signals `bad_format` only if no number is found (for an empty or
-  blank string only since the patch described below).
+  is `-2`); the manual specifies rounding.
 
 **Real constants have 7 significant digits.** The compiler writes a real
 constant into the C code with `real$unparse`, and the C compiler reads it
@@ -230,7 +232,28 @@ three oracles: for an infinity or NaN they give the text of `real$unparse`
 0, but for such a string it returns EOF. Patched in all three oracles: anything
 but one converted number signals `bad_format`. Otherwise `real$parse` still
 accepts what `sscanf("%f")` accepts, a number followed by anything (`"3abc"`
-gives 3.0).
+gives 3.0); patch 0027 below changes that.
+
+**Signals of `real` (patch 0027).** Several operations did not raise the
+signals that the manual specifies. Patched in all three oracles
+(`code/sysasm/Opt/real.c`; `tests/spec/real_signals`):
+
+| Case | Unpatched | Patched, as the manual specifies |
+|---|---|---|
+| `real$r2i(1.0e20)` | the least `int`, no signal | `overflow` |
+| `real$trunc(-1.0e20)` | the least `int` (only values above `maxint` were checked) | `overflow` |
+| `(-8.0) ** 0.5` | `overflow` | `complex_result` |
+| `0.0 ** -1.0` | `inf` | `zero_divide` |
+| `real$exponent(1000.0)`, `real$mantissa(1000.0)` | 2 and 10.0 | 3 and 1.0 |
+| `real$parse("1.5x")`, `" 1.5"`, `"inf"`, `"0x10"` | 1.5, 1.5, inf, 16.0 | `bad_format` |
+| `real$parse("1e50")`, `real$parse("1e-50")` | inf, 0.0 | `overflow`, `underflow` |
+
+`real$parse` now accepts a string only if all of it is a real: an optional
+sign, digits with an optional point and fraction or a point and digits, and
+an optional exponent (`e` or `E`, optional sign, digits); there are no blanks,
+as in `int$parse`. The signal of `r2i` was misspelled `oveflow` in
+`basic.types` (the compiler's specification of the built-in types, read at
+start-up) and in `debug/libinfo.h`; it is `overflow` now.
 
 ## Random numbers
 
@@ -269,7 +292,8 @@ used here:
 
 The installation has three type libraries: `~CLU/lib/misc` (`bigint` and
 other types), `~CLU/lib/useful` (`get_argv`, the bit operations `i_and`,
-`i_shift`, ...) and `~CLU/lib/lowlev`. Their object code is in the runtime
+`i_shift`, ...) and `~CLU/lib/lowlev` (low-level routines such as `set_argv`
+and `_local_time`). Their object code is in the runtime
 library, so they need no object file at link time. `pclu` exits with status
 255 if a file has errors; for a module it does not know it lists the
 external references it could not resolve.
@@ -328,6 +352,7 @@ All commands of this section were run with `oracle32`.
 2. `pclu -spec src -opt -compile src` (forward references between modules)
 3. `pclu -merge ~CLU/lib/misc -spec src ...` (`bigint` and other library types)
 4. `pclu -merge ~CLU/lib/misc -merge ~CLU/lib/useful -spec src ...` (`get_argv`, `log`, ...)
+5. the same with `-merge ~CLU/lib/lowlev` as well (`set_argv`, `_local_time`)
 
 Then `plink -opt -o prog src.o`. The flags each golden case needed are in its
 `case.json`. Whether a program is correct is decided without the first step;
@@ -546,6 +571,24 @@ also have conformance tests (`tests/spec*/int_bits`, `tests/spec*/hash`).
 - `file_spec` (`sys/clu/file_spec.clu`), an older form of `file_name`,
   splits names with the same routines; `.hidden` has the suffix `hidden`
   and an empty name (`tests/lib/lib_file_spec`).
+- `date_sub` (`lib/clu/dparse.clu`) had the leap-year test the wrong way
+  round: February had 29 days in every year not divisible by 100, so one day
+  before 1 March 2023 was 29 February 2023, and 2000 was no leap year. Patch
+  0024 uses the Gregorian rule (`code/libclu/Opt/dparse.c` regenerated;
+  `tests/spec/date_sub_leap`).
+- `link_file` and `symlink_file` (`code/libasm/`) passed the CLU string
+  objects of the names to `link(2)` and `symlink(2)` instead of their
+  characters, so they always signaled `not_possible("No such file or
+  directory")`. Patch 0025 passes the characters (`tests/spec/link_file`).
+  The build flags `-Wno-int-conversion` had hidden the mistake. OpenCLU's
+  `link_file` also tested the result of `link(2)` the wrong way round (it
+  signaled `not_possible` when the link was made); its patch 0025 corrects
+  that as well.
+- `_local_time` (`lib/etc.spc`) is implemented in the runtime library, but
+  `lib/Makefile` left it out of `lowlev.lib` and `useful.lib`, so no program
+  that calls it compiled. Patch 0026 puts it into `lowlev.lib`
+  (`tests/spec/local_time`). `set_argv` is in `lowlev.lib` only, not in
+  `useful.lib`, so it also needs `-merge ~CLU/lib/lowlev`.
 - `maybe[int]$make` fails for the least 32-bit integer, which `maybe` uses to
   represent `none` (also on the 64-bit builds).
 
@@ -734,6 +777,12 @@ is regenerated from `sys/clu/stream.clu` with the patched compiler
 (`pclu -merge ~CLU/lib/lowlev -cfiles true -opt -compile stream`).
 `tests/spec/string_input` checks the added newline and the scripts,
 `tests/lib/lib_streams` the scripts of a string stream read with `getl`.
+
+`gets` with terminators that do not include a newline reads to the end of the
+stream and returns the rest with the added newline. It appended a newline
+whether or not one had been added: `gets(create_input("a\nb\n"), "x")` gave
+`"a\nb\n\n"`. Patch 0023 appends it only if `create_input` added one
+(`stream.c` regenerated again; `tests/spec/string_gets_end`).
 
 ## Arrays
 

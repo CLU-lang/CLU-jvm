@@ -1,0 +1,13 @@
+% date_sub across the end of February: the Gregorian calendar has 29 days in
+% February of a year divisible by 4, except in one divisible by 100 but not
+% by 400 (PCLU library, dparse.clu).
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for year: int in sequence[int]$elements(sequence[int]$[2023, 2024, 2000, 1900, 2100, 1996]) do
+        d: date := date_sub(date$create(1, 3, year, 12, 0, 0), 1, 0, 0)
+        stream$putl(po, date$unparse(d))
+    end
+    % 365 or 366 days back from 1 March
+    stream$putl(po, date$unparse(date_sub(date$create(1, 3, 2024, 0, 0, 0), 366, 0, 0)))
+    stream$putl(po, date$unparse(date_sub(date$create(1, 3, 2001, 0, 0, 0), 366, 0, 0)))
+end start_up

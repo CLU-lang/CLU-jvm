@@ -22,20 +22,11 @@ reader (Appendix C collects those).
 | Ch. 12 | routine named like a C library function (`select`) | works | the generated C code does not compile (conflicting types for `select`) | allowed |
 | Ch. 13 | integer literal below 0 or above 62 converted to `any` directly (`x: any := 80`, `array[any]$[100]`, `r${v: 80}`) | works | the generated C code does not compile (`CLU_80 undeclared`) on oracle32 and oracle64-jon; works on oracle64-oclu | allowed |
 | Ch. 13 | `force` to a procedure type (`force[proctype (int) returns (string)](x)`) | works | stops at run time ("force: look out below", "test_pb: force: others") | allowed |
-| Ch. 14 | `stream$gets` on a string input stream that reaches the end | returns the characters up to the end | returns them with an extra newline (`create_input("a\nb\n")`, `gets(st, "x")` gives `"a\nb\n\n"`) | the characters up to the end |
 | Ch. 14 | file output before `flush` or `close`, read by another stream on the same file | not visible (buffered) | visible at once | unspecified; `flush` writes the buffer (App. III.4) |
 | Ch. 3, 16 | top-level equate used by a module that stands before it in the file | works | rejected ("constructor has illegal type_spec", "Undefined ... Referencing Modules"); equates of one group may still refer to each other in any order | top-level equates are not described |
-| Ch. 16 | reserved word as a field name (`record[value: int, up: link_list]`) | "extra comma at end of field list" | "extra comma at end of fieldspec_list" | a syntax error; a message that names the reserved word would help in both |
-| App. B | `real$r2i(1.0e20)` | -2147483648, no signal (the library specification misspells the signal as `oveflow`) | the same (same misspelling in `basic.types`) | signals `overflow` |
-| App. B | `real$parse("1.5x")` | 1.5 | 1.5 | signals `bad_format` |
-| App. B | `real$power(-8.0, 0.5)`; `0.0 ** -1.0` | signals `overflow`; infinity | the same | `complex_result`; `zero_divide` |
-| App. B | `real$exponent(1000.0)`, `real$mantissa(1000.0)` | 2 and 10.0 | the same | 3 and 1.0 (mantissa between 1 and 10) |
-| App. B | `date_sub(date$create(1, 3, 2023, 0, 0, 0), 1, 0, 0)` | 29 February 2023 | the same (library code shared: the leap-year test in `dparse.clu` is inverted) | not in the manual |
+| Ch. 16 | reserved word as a field name (`record[value: int, up: link_list]`) | "'up' is a reserved word and cannot be a field" | "extra comma at end of fieldspec_list" | a syntax error; PCLU's message does not name the reserved word |
 | App. B | `date$create(31, 2, 2023, 0, 0, 0)`, `date_parse("31 June 2024")` | accepted | accepted | — |
-| App. B | `link_file(old, new)`, `symlink_file(old, new)` | the link is made | always `not_possible("No such file or directory")` | not in the manual |
-| App. B | `get_jcl()` after `set_argv(...)` | the new arguments, each followed by a blank | the original command line | not in the manual |
-| App. B | `stream$get_name` of a file opened as `file_name$parse("w.txt")` | `w.txt` | the full path | the name of the file |
-| App. B | `_local_time(0, 0)` | the date of the epoch | specified in `etc.spc` but in no library: the program cannot be linked | not in the manual |
+| App. B | `date_sub(date$create(29, 2, 2024, 0, 0, 0), 0, 0, 1)` | 29 February 2023 (the day is not checked when only years are subtracted) | the same (shared library code) | not in the manual |
 
 The row on uninitialized `string` variables is a fault of clu-jvm: an internal error is never the right
 answer. It should at least signal `failure("uninitialized variable")`, as the
@@ -50,17 +41,10 @@ start_up = proc ()
     end start_up
 ```
 
-The two Ch. 13 rows and the `gets` row of Ch. 14 are faults of PCLU. The literal
+The two Ch. 13 rows are faults of PCLU. The literal
 row: `x: any := 62` compiles, `x: any := 63` and `x: any := -1` do not; the
 generated C code refers to a constant `CLU_63` that the run-time library does
 not define. Converting a variable (`n: int := 80`, `x: any := n`) works.
-
-The `link_file` row of App. B is a fault of PCLU: `code/libasm/Opt/link_file.c`
-(and `symlink_file.c`) pass `oname.ref`, the CLU string object, to `link(2)`
-where the characters of the string are needed. The `date_sub` row is a fault
-of the library procedure itself, which both implementations share: it uses
-29 days for February unless the year is divisible by 100
-(`if year//4 ~= 0 cor year//100 ~= 0 then adj := lm2d end`).
 
 ## Corrected
 
@@ -78,3 +62,14 @@ corrected; the book describes the corrected behavior.
 | Ch. 14 | `getl` on the newline that `create_input` added | PCLU did not copy it to the scripts of the stream | PCLU patch 0022 (oracle64-jon 0021) |
 | Ch. 16 | the stack of the program runs out before any exception was signaled | `NoClassDefFoundError` in clu-jvm | clu-jvm: `failure("stack overflow")` |
 | App. B | `set_connected_dir("nonexistent")` | no signal in clu-jvm | clu-jvm: `not_possible` with the message of the operating system (spec case `connected_dir`) |
+| Ch. 14 | `stream$gets` at the end of a string stream whose string ends with a newline | PCLU returned an extra newline (`"a\nb\n\n"`) | PCLU patch 0023 (oracle64-jon 0022); spec case `string_gets_end` |
+| Ch. 16 | reserved word as a field name | clu-jvm: "extra comma at end of field list" | clu-jvm names the word: "'up' is a reserved word and cannot be a field" |
+| App. B | `real$r2i(1.0e20)`, `real$trunc(-1.0e20)` | the least int, no signal; the specification spelled the signal `oveflow` | both: `overflow`; PCLU patch 0027 (oracle64-jon 0026); spec case `real_signals` |
+| App. B | `real$parse("1.5x")`, `" 1.5"`, `"inf"`, `"1e50"`, `"1e-50"` | 1.5, 1.5, inf (PCLU), inf, 0.0 | both: `bad_format` for anything but a whole real literal, `overflow`, `underflow`; same patch |
+| App. B | `real$power(-8.0, 0.5)`; `0.0 ** -1.0` | `overflow`; infinity | both: `complex_result`; `zero_divide`; same patch |
+| App. B | `real$exponent(1000.0)`, `real$mantissa(1000.0)` | 2 and 10.0 | both: 3 and 1.0; same patch |
+| App. B | `date_sub(date$create(1, 3, 2023, 0, 0, 0), 1, 0, 0)` | 29 February 2023 (inverted leap-year test in `dparse.clu`) | both: the Gregorian rule; PCLU patch 0024 (oracle64-jon 0023); spec case `date_sub_leap` |
+| App. B | `link_file(old, new)`, `symlink_file(old, new)` | PCLU: always `not_possible("No such file or directory")` | PCLU patch 0025 (oracle64-jon 0024; OpenCLU's `link_file` also tested the result the wrong way round); spec cases `link_file`, `symlink_file` |
+| App. B | `_local_time(0, 0)` | PCLU: in no library, the program could not be compiled | PCLU patch 0026 (oracle64-jon 0025): in `lowlev.lib`; spec case `local_time` |
+| App. B | `get_jcl()` after `set_argv(...)` | clu-jvm returned the new arguments | clu-jvm: the original command line, as PCLU; spec case `jcl_after_set_argv` |
+| App. B | `stream$get_name` of a file opened as `file_name$parse("w.txt")` | clu-jvm: `w.txt` | clu-jvm: the full path, as PCLU |

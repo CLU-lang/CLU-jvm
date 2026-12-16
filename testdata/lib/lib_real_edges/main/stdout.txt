@@ -16,6 +16,6 @@ inf [inf] [inf] [inf]
 [   ] bad_format
 [abc] bad_format
 [1.5] 1.500000e+00
-[ 2] 2.000000e+00
-[3abc] 3.000000e+00
+[ 2] bad_format
+[3abc] bad_format
 [-4e2] -4.000000e+02

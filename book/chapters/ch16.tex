@@ -509,12 +509,13 @@ them is easy to make again.
 \begin{pitfall}
   The first version of \code|env| called the field for the parent
   \code|up|.  But \code|up| is a reserved word
-  (Section~\ref{sec-basics-reserved}), and the message does not say so:
+  (Section~\ref{sec-basics-reserved}):
 
   \example{ch16/fieldname}
 
-  \noindent PCLU reports the same.  The parser sees the reserved word where
-  a field name should be and concludes that the comma before it is one too
+  \noindent PCLU's message does not say so: it reports ``extra comma at end
+  of fieldspec\_list'', because its parser sees the reserved word where a
+  field name should be and concludes that the comma before it is one too
   many.  The pitfall in Section~\ref{sec-basics-reserved} lists other
   reserved words that look like good names.
 \end{pitfall}

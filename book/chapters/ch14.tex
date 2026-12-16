@@ -283,7 +283,7 @@ Mode & Meaning \\
 \noindent \code|stream$close(st)| ends the connection; afterwards every
 operation that signals \code|not_possible| does so, and
 \code|stream$is_closed| returns true.  \code|stream$get_name| returns the
-name of the file, possibly with the directory filled in.  Three procedures
+full name of the file, with its directory.  Three procedures
 work on files by name: \code|delete_file(fn)| and
 \code|rename_file(from, to)|, which the manual describes, and
 \code|file_exists(fn)| from PCLU's library:
@@ -467,8 +467,9 @@ current date and time:
 
 \noindent The type \code|date| has no arithmetic.  PCLU's library adds a
 procedure \code|date_sub|, which moves a date by days, months and years,
-but it gets leap years wrong (Section~\ref{app-lib-dateroutines}); to
-compute with dates reliably, a program converts them to day numbers itself.
+but subtracting years can give a day that the month does not have
+(Section~\ref{app-lib-dateroutines}); to compute with dates reliably, a
+program converts them to day numbers itself.
 The library also has a type \code|time| for durations, with addition and
 subtraction (Section~\ref{app-lib-time}).
 

@@ -70,6 +70,6 @@ div 0: bad_divisor
 date_parse 3 March 1999 10:11:12
 date_parse 4 July 1976 00:00:00
 date_parse 25 December 2000 23:59:00
-date_sub 29 December 1997 10:11:12
-date_sub 3 January 1999 10:11:12
+date_sub 28 December 1997 10:11:12
+date_sub 2 January 1999 10:11:12
 date_parse: invalid_format

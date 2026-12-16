@@ -1,0 +1,6 @@
+{
+ "test": "string_gets_end",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), stream$create_input and stream$gets (Appendix III.5)",
+ "note": "gets returns the newline that create_input added, and no other",
+ "exit_status": 0
+}

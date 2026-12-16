@@ -1,0 +1,48 @@
+r2i 1.000000e+20: overflow
+trunc 1.000000e+20: overflow
+r2i -1.000000e+20: overflow
+trunc -1.000000e+20: overflow
+r2i 2.500000e+00: 2
+trunc 2.500000e+00: 2
+r2i -2.500000e+00: -2
+trunc -2.500000e+00: -2
+r2i 0.000000e+00: 0
+trunc 0.000000e+00: 0
+power -8.000000e+00 5.000000e-01: complex_result
+power -8.000000e+00 2.000000e+00: 6.400000e+01
+power -8.000000e+00 -1.000000e+00: -1.250000e-01
+power 0.000000e+00 -1.000000e+00: zero_divide
+power 0.000000e+00 0.000000e+00: 1.000000e+00
+power 2.000000e+00 1.000000e+01: 1.024000e+03
+exponent/mantissa 1.000000e+03: 3 1.000000e+00
+exponent/mantissa 1.000000e+02: 2 1.000000e+00
+exponent/mantissa 1.000000e+01: 1 1.000000e+00
+exponent/mantissa 1.000000e+00: 0 1.000000e+00
+exponent/mantissa 5.000000e-01: -1 5.000000e+00
+exponent/mantissa -1.000000e+03: 3 -1.000000e+00
+exponent/mantissa 1.000000e-03: -3 1.000000e+00
+parse [1.5] 1.500000e+00
+parse [-.25] -2.500000e-01
+parse [5.] 5.000000e+00
+parse [+1.5] 1.500000e+00
+parse [7] 7.000000e+00
+parse [1.5e3] 1.500000e+03
+parse [2E-2] 2.000000e-02
+parse [1.5x] bad_format
+parse [ 1.5] bad_format
+parse [1.5 ] bad_format
+parse [] bad_format
+parse [.] bad_format
+parse [-] bad_format
+parse [e5] bad_format
+parse [1e] bad_format
+parse [1e+] bad_format
+parse [1.5e3.0] bad_format
+parse [inf] bad_format
+parse [nan] bad_format
+parse [0x10] bad_format
+parse [1e50] overflow
+parse [-1e50] overflow
+parse [1e-50] underflow
+parse [0.0] 0.000000e+00
+parse [0e-99] 0.000000e+00

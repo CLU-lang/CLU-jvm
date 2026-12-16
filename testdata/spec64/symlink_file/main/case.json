@@ -1,0 +1,7 @@
+{
+ "test": "symlink_file",
+ "source": "PCLU library, symlink_file (etc.spc)",
+ "note": "a symbolic link reads the same lines; a second link signals not_possible",
+ "needs": "symbolic links",
+ "exit_status": 0
+}

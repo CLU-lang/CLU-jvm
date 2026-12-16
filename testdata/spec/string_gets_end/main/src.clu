@@ -1,0 +1,33 @@
+% stream$gets at the end of a string stream: CLU Reference Manual
+% (MIT/LCS/TR-225, 1979), Appendix III.5. create_input adds a newline only if
+% the string is nonempty and does not end with one; gets returns the rest of
+% the stream, with that newline if it was added, and no other.
+show = proc (po: stream, s: string)
+    t: string := ""
+    for c: char in string$chars(s) do
+        if c = '\n' then t := t || "\\n" else t := string$append(t, c) end
+    end
+    stream$putl(po, "[" || t || "]")
+end show
+
+% gets leaves the terminator in the stream; getc reads it
+read_all = proc (po: stream, text, term: string)
+    st: stream := stream$create_input(text)
+    while true do
+        show(po, stream$gets(st, term))
+        stream$puts(po, "terminator ")
+        show(po, string$c2s(stream$getc(st)))
+    end
+        except when end_of_file: stream$putl(po, "end_of_file") end
+end read_all
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    read_all(po, "a\nb\n", "x")
+    read_all(po, "a\nb", "x")
+    read_all(po, "ab", "x")
+    read_all(po, "a\nb\n", "\n")
+    read_all(po, "a\nb", "\n")
+    read_all(po, "axb", "x")
+    read_all(po, "", "x")
+end start_up

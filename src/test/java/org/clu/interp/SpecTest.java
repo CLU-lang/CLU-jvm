@@ -24,7 +24,9 @@ import org.junit.jupiter.params.provider.MethodSource;
  * The sets ending in 64 are for a 64-bit {@code int}. A test runs in an empty directory.
  *
  * <p>Every test runs on the interpreter and on the bytecode back end; on the latter, a test that
- * uses something the back end does not support yet is skipped.
+ * uses something the back end does not support yet is skipped. A test whose {@code case.json}
+ * says {@code "needs": "symbolic links"} is skipped where the process may not make them (on
+ * Windows, without administrator rights or developer mode).
  */
 class SpecTest {
 
@@ -55,6 +57,9 @@ class SpecTest {
     void spec(String name, Path dir, LanguageOptions options, ProgramRunner.Backend backend, @TempDir Path work)
             throws IOException {
         assumeTrue(Files.isDirectory(dir), "no " + dir);
+        if (Files.readString(dir.resolve("case.json")).contains("\"needs\": \"symbolic links\"")) {
+            assumeTrue(symbolicLinksAllowed(work), "this process may not make symbolic links");
+        }
         ProgramRunner.Result r = ProgramRunner.run(org.clu.source.SourceText.read(dir.resolve("src.clu")), List.of(),
                 work, options, new byte[0], List.of(), backend);
         assumeTrue(r.status() != ProgramRunner.UNSUPPORTED, () -> "the bytecode back end: " + r.errText());
@@ -62,5 +67,17 @@ class SpecTest {
         assertEquals(Files.readString(dir.resolve("stdout.txt"), StandardCharsets.ISO_8859_1), r.outText());
         assertEquals(Files.readString(dir.resolve("stderr.txt"), StandardCharsets.ISO_8859_1), r.errText());
         assertEquals((int) GoldenTest.number(dir, "exit_status"), r.status());
+    }
+
+    /** Whether this process may make a symbolic link in {@code dir}. */
+    private static boolean symbolicLinksAllowed(Path dir) {
+        Path link = dir.resolve("symlink-probe");
+        try {
+            Files.createSymbolicLink(link, dir.resolve("absent"));
+            Files.delete(link);
+            return true;
+        } catch (IOException | UnsupportedOperationException e) {
+            return false;
+        }
     }
 }

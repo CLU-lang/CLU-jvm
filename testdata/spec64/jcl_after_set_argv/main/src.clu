@@ -1,0 +1,12 @@
+% get_jcl, get_argv and set_argv (PCLU library, etc.spc): set_argv replaces
+% the arguments that get_argv returns; get_jcl still returns the command line
+% the program was started with.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "jcl [" || get_jcl() || "]")
+    set_argv(sequence[string]$["x", "yy"])
+    stream$putl(po, "jcl [" || get_jcl() || "]")
+    for a: string in sequence[string]$elements(get_argv()) do
+        stream$putl(po, "arg [" || a || "]")
+    end
+end start_up

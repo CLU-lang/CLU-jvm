@@ -1,0 +1,18 @@
+% _local_time(high, low) (PCLU library, etc.spc): the local date and time of
+% the instant high * 2**16 + low seconds after 1 January 1970 00:00 UTC.
+% Only parts that are the same in every time zone are printed.
+start_up = proc ()
+    po: stream := stream$primary_output()
+    epoch: date := _local_time(0, 0)
+    y: int := date$get_year(epoch)
+    stream$putl(po, "epoch year 1969 or 1970: " || bool_text(y = 1969 cor y = 1970))
+    % 1000000000 seconds = 15258 * 65536 + 51712: 9 September 2001 01:46:40 UTC
+    d: date := _local_time(15258, 51712)
+    stream$putl(po, "year " || int$unparse(date$get_year(d)) ||
+                    ", month " || int$unparse(date$get_month(d)) ||
+                    ", second " || int$unparse(date$get_second(d)))
+end start_up
+
+bool_text = proc (b: bool) returns (string)
+    if b then return("yes") else return("no") end
+end bool_text

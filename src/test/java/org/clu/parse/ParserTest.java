@@ -317,4 +317,13 @@ class ParserTest {
                 messages("p = proc ()\n except when a: end\n end p"));
         assertEquals(List.of("expression used as a statement"), messages("p = proc ()\n a + b\n end p"));
     }
+
+    @Test
+    void reservedWordWhereANameIsExpected() {
+        assertEquals(List.of("'up' is a reserved word and cannot be a field"),
+                messages("t = record[value: int, up: int]"));
+        assertEquals(List.of("'up' is a reserved word and cannot be a field"), messages("t = record[up: int]"));
+        assertEquals(List.of("'end' is a reserved word and cannot be a name"),
+                messages("p = proc ()\n a, end: int := 1, 2\n end p").subList(0, 1));
+    }
 }

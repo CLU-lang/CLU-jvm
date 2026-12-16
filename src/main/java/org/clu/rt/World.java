@@ -24,6 +24,9 @@ public final class World {
     public final Path directory;
     /** The command line arguments of the program; set_argv replaces them. */
     public List<String> arguments;
+
+    /** The command line arguments the program was started with, for get_jcl. */
+    public final List<String> commandLine;
     /**
      * The working directory set by {@code set_working_dir}, with a trailing slash; empty if the
      * program has not set one.
@@ -52,11 +55,20 @@ public final class World {
         this.error = CluStream.writing("/dev/e", err);
         this.directory = directory;
         this.arguments = List.copyOf(arguments);
+        this.commandLine = this.arguments;
     }
 
     /** The file a file name of the program refers to. */
     public Path resolve(String fileName) {
         return workingDir.isEmpty() ? directory.resolve(fileName) : Path.of(workingDir).resolve(fileName);
+    }
+
+    /**
+     * The full name of a file as the reference implementation gives it for a stream: absolute,
+     * with {@code .}, {@code ..} and repeated slashes resolved.
+     */
+    public String fullName(String fileName) {
+        return resolve(fileName).toAbsolutePath().normalize().toString().replace('\\', '/');
     }
 
     public boolean isStandard(CluStream s) {
@@ -124,16 +136,17 @@ public final class World {
      */
     public CluStream open(String fileName, String mode) {
         Path path = resolve(fileName);
+        String name = fullName(fileName);
         try {
             CluStream s;
             switch (mode) {
-                case "read" -> s = CluStream.readingFile(fileName, path);
-                case "write" -> s = CluStream.writingFile(fileName, java.nio.channels.FileChannel.open(path,
+                case "read" -> s = CluStream.readingFile(name, path);
+                case "write" -> s = CluStream.writingFile(name, java.nio.channels.FileChannel.open(path,
                         StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE));
                 case "append" -> {
                     OutputStream out = Files.newOutputStream(path, StandardOpenOption.CREATE,
                             StandardOpenOption.APPEND);
-                    s = CluStream.writing(fileName, new java.io.BufferedOutputStream(out));
+                    s = CluStream.writing(name, new java.io.BufferedOutputStream(out));
                 }
                 default -> throw new CluSignal("not_possible", "bad access mode");
             }

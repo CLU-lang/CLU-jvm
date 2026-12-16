@@ -1,0 +1,24 @@
+% symlink_file (PCLU library, etc.spc): a symbolic link to a file reads the same
+% lines. A link to a name that exists signals not_possible with the message of
+% the operating system.
+remove = proc (name: string)
+    delete_file(file_name$parse(name))
+        except when not_possible (*): end
+end remove
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    remove("lf_soft.txt")
+    old: file_name := file_name$parse("lf_old.txt")
+    out: stream := stream$open(old, "write")
+    stream$putl(out, "the original")
+    stream$close(out)
+    symlink_file(old, file_name$parse("lf_soft.txt"))
+    inp: stream := stream$open(file_name$parse("lf_soft.txt"), "read")
+    stream$putl(po, "lf_soft.txt: " || stream$getl(inp))
+    stream$close(inp)
+    symlink_file(old, file_name$parse("lf_soft.txt"))
+        except when not_possible (why: string): stream$putl(po, "again: " || why) end
+    remove("lf_soft.txt")
+    remove("lf_old.txt")
+end start_up

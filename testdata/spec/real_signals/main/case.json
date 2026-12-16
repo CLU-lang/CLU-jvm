@@ -1,0 +1,6 @@
+{
+ "test": "real_signals",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), real (Appendix II.4)",
+ "note": "r2i and trunc signal overflow, power complex_result and zero_divide, exponent and mantissa give 1 <= |m| < 10, parse takes only a whole real",
+ "exit_status": 0
+}

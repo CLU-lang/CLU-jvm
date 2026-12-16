@@ -156,7 +156,7 @@ date_sub = proc (d: date, days, months, years: int) returns (date)
           end
        end
     adj := m2d
-    if year//4 ~= 0 cor year//100 ~= 0 then adj := lm2d end
+    if year//4 = 0 cand (year//100 ~= 0 cor year//400 = 0) then adj := lm2d end
     dim: int := adj[month]
     if day < 1 then % adjust for # of days in month
            day := day + dim

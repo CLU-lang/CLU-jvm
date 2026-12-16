@@ -1,4 +1,4 @@
-# PCLU oracles, built 2026-12-16T00:57Z on Ubuntu 26.04.1 LTS, gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
-oracle32  https://github.com/jon2allen/pclu  oracle  dac5b68e060f1ba7e5ec46d0da6c71c99b01bd8f  upstream-base: 8951bc71cab3ca5dcf3f4ab66d19de4f26afb1b2  pclu: ELF 32-bit LSB pie executable
-oracle64-jon  https://github.com/jon2allen/pclu  oracle  c72f634cd7d5336e7489fdd2f96203757750a751  upstream-base: 8d1030837cb17d1c440c1b32cf2f6d4cf51f5a1a  pclu: ELF 64-bit LSB pie executable
-oracle64-oclu  https://github.com/OpenCLU/pclu  oracle  3fc976650177bf0579021be034c31aa9ccebd240  upstream-base: 5211b19eab2aa77698a26ec5d95ccfbd3f0206bc  pclu: ELF 64-bit LSB pie executable
+# PCLU oracles, built 2026-12-16T09:40Z on Ubuntu 26.04.1 LTS, gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+oracle32  https://github.com/jon2allen/pclu  oracle  3c2f96f8db85fbd627754a3efca1ce74f4cb4ef3  upstream-base: 8951bc71cab3ca5dcf3f4ab66d19de4f26afb1b2  pclu: ELF 32-bit LSB pie executable
+oracle64-jon  https://github.com/jon2allen/pclu  oracle  9f1818ae7f1febb846228618f79e7bd0210cbb71  upstream-base: 8d1030837cb17d1c440c1b32cf2f6d4cf51f5a1a  pclu: ELF 64-bit LSB pie executable
+oracle64-oclu  https://github.com/OpenCLU/pclu  oracle  bd68d353e36e477c0048f1f09a0430f9305a1471  upstream-base: 5211b19eab2aa77698a26ec5d95ccfbd3f0206bc  pclu: ELF 64-bit LSB pie executable

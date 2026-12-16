@@ -1,0 +1,52 @@
+% Signals of real operations: CLU Reference Manual (MIT/LCS/TR-225, 1979),
+% Appendix II.4. r2i and trunc signal overflow if the result is no int;
+% power signals complex_result and zero_divide; exponent and mantissa give
+% 1 <= |m| < 10; parse takes only a whole real literal, optionally signed,
+% and signals overflow and underflow. The values are computed at run time.
+rlist = sequence[real]
+slist = sequence[string]
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for r: real in rlist$elements(rlist$[1.0e20, -1.0e20, 2.5, -2.5, 0.0]) do
+        show_int(po, "r2i", r, real$r2i)
+        show_int(po, "trunc", r, real$trunc)
+    end
+    try_power(po, -8.0, 0.5)
+    try_power(po, -8.0, 2.0)
+    try_power(po, -8.0, -1.0)
+    try_power(po, 0.0, -1.0)
+    try_power(po, 0.0, 0.0)
+    try_power(po, 2.0, 10.0)
+    for r: real in rlist$elements(rlist$[1000.0, 100.0, 10.0, 1.0, 0.5, -1000.0, 1.0e-3]) do
+        stream$putl(po, "exponent/mantissa " || real$unparse(r) || ": " ||
+                        int$unparse(real$exponent(r)) || " " || real$unparse(real$mantissa(r)))
+    end
+    for s: string in slist$elements(slist$["1.5", "-.25", "5.", "+1.5", "7", "1.5e3", "2E-2",
+                                           "1.5x", " 1.5", "1.5 ", "", ".", "-", "e5", "1e",
+                                           "1e+", "1.5e3.0", "inf", "nan", "0x10", "1e50",
+                                           "-1e50", "1e-50", "0.0", "0e-99"]) do
+        stream$puts(po, "parse [" || s || "] ")
+        stream$putl(po, real$unparse(real$parse(s)))
+            except when bad_format: stream$putl(po, "bad_format")
+                   when overflow: stream$putl(po, "overflow")
+                   when underflow: stream$putl(po, "underflow")
+                   end
+    end
+end start_up
+
+show_int = proc (po: stream, name: string, r: real,
+                 f: proctype (real) returns (int) signals (overflow))
+    stream$putl(po, name || " " || real$unparse(r) || ": " || int$unparse(f(r)))
+        except when overflow: stream$putl(po, name || " " || real$unparse(r) || ": overflow") end
+end show_int
+
+try_power = proc (po: stream, x, y: real)
+    stream$puts(po, "power " || real$unparse(x) || " " || real$unparse(y) || ": ")
+    stream$putl(po, real$unparse(x ** y))
+        except when complex_result: stream$putl(po, "complex_result")
+               when zero_divide: stream$putl(po, "zero_divide")
+               when overflow: stream$putl(po, "overflow")
+               when underflow: stream$putl(po, "underflow")
+               end
+end try_power

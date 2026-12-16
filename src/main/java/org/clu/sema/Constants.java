@@ -494,12 +494,7 @@ final class Constants {
         float x = r(a.get(0));
         return switch (op) {
             case "r2i" -> Reals.toInt(x, options.intMin(), options.intMax());
-            case "trunc" -> {
-                if (x > (float) options.intMax()) {
-                    throw signal("overflow");
-                }
-                yield Reals.toInt(x, options.intMin(), options.intMax());
-            }
+            case "trunc" -> Reals.trunc(x, options.intMin(), options.intMax());
             case "unparse" -> Reals.unparse(x);
             case "exponent" -> Reals.exponent(x);
             case "minus" -> -x;
@@ -515,13 +510,7 @@ final class Constants {
                 }
                 yield x / r(a.get(1));
             }
-            case "power" -> {
-                double p = Math.pow(x, r(a.get(1)));
-                if (Double.isNaN(p)) {
-                    throw signal("overflow");
-                }
-                yield (float) p;
-            }
+            case "power" -> Reals.power(x, r(a.get(1)));
             case "min" -> x <= r(a.get(1)) ? x : r(a.get(1));
             case "max" -> x >= r(a.get(1)) ? x : r(a.get(1));
             default -> compare(op, x < r(a.get(1)) ? -1 : x > r(a.get(1)) ? 1 : x == r(a.get(1)) ? 0 : 2);

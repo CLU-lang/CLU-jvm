@@ -1,5 +1,5 @@
 % real$mantissa, real$exponent, e_form, f_form and g_form of 0.0, -0.0,
-% infinities and NaN, and real$parse of strings without a number
+% infinities and NaN, and real$parse of strings that are not a whole real
 % (docs/pclu-notes.md, Reals).
 start_up = proc ()
     po: stream := stream$primary_output()

@@ -276,24 +276,21 @@ Division by zero signals \code|zero_divide|.
   The headings list \code|overflow| and \code|underflow|, as the Reference
   Manual does, but neither implementation signals them: a result too large
   for a \code|real| is infinite, and \code|unparse| writes it as
-  \code|inf|; a result too small is 0.  The same holds for \code|parse| and
-  for \code|power|.  A program that must detect overflow compares the
-  result with a bound itself.
+  \code|inf|; a result too small is 0.  The same holds for \code|power|
+  (\code|parse| does signal them).  A program that must detect overflow
+  compares the result with a bound itself.
 \end{implnote}
 
 \begin{lstlisting}[style=heading]
 power = proc (x, y: real) returns (real) signals (zero_divide, complex_result, overflow, underflow)
 \end{lstlisting}
 \begin{opdesc}\index{real@\texttt{real}!power@\texttt{power}}%
-$x^y$ (\code|x ** y|); \code|0.0 ** 0.0| is 1.0.
+$x^y$ (\code|x ** y|); \code|0.0 ** 0.0| is 1.0.  A negative \code|x|
+with a \code|y| that is not a whole number signals \code|complex_result|:
+\code|(-8.0) ** 0.5| has no real value, but \code|(-8.0) ** 2.0| is 64.0.
+Zero to a negative power, such as \code|0.0 ** -1.0|, signals
+\code|zero_divide|.
 \end{opdesc}
-
-\begin{implnote}
-  For a negative \code|x| and a \code|y| that is not a whole number, the
-  Reference Manual specifies \code|complex_result|; both implementations
-  signal \code|overflow| instead.  \code|0.0 ** -1.0| is infinite rather
-  than \code|zero_divide|.
-\end{implnote}
 
 \begin{lstlisting}[style=heading]
 abs = proc (x: real) returns (real)
@@ -312,18 +309,11 @@ trunc = proc (x: real) returns (int) signals (overflow)
 \begin{opdesc}\index{real@\texttt{real}!i2r@\texttt{i2r}}\index{real@\texttt{real}!r2i@\texttt{r2i}}\index{real@\texttt{real}!trunc@\texttt{trunc}}%
 \code|i2r| converts an integer to the nearest real; with seven digits, a
 large integer loses its last digits.  \code|trunc| drops the fraction,
-toward zero: \code|trunc(-2.7)| is $-2$; a result outside the range of
-\code|int| signals \code|overflow|.  \code|r2i| should round to the nearest
-integer but truncates like \code|trunc| in both implementations (see the
-note in Chapter~\ref{ch-basics}).
+toward zero: \code|trunc(-2.7)| is $-2$.  \code|r2i| should round to the
+nearest integer but truncates like \code|trunc| in both implementations
+(see the note in Chapter~\ref{ch-basics}).  For both, a result outside the
+range of \code|int| signals \code|overflow|: \code|trunc(1.0e20)| does.
 \end{opdesc}
-
-\begin{implnote}
-  The specification of \code|r2i| in both implementations misspells its
-  signal as \code|oveflow|, and \code|r2i| never signals it: a real
-  outside the range of \code|int| gives the smallest integer.  Use
-  \code|trunc|, which signals \code|overflow|.
-\end{implnote}
 
 \begin{lstlisting}[style=heading]
 parse = proc (s: string) returns (real) signals (bad_format, overflow, underflow)
@@ -332,20 +322,16 @@ unparse = proc (x: real) returns (string)
 \begin{opdesc}\index{real@\texttt{real}!parse@\texttt{parse}}\index{real@\texttt{real}!unparse@\texttt{unparse}}%
 \code|parse| reads a real number in the form of a literal, an integer, or
 either with a sign: \code|"1.5e3"|, \code|"-.25"|, \code|"5."|,
-\code|"+1.5"| and \code|"7"| are all accepted.  A string that does not begin
-with a number, such as \code|""|, \code|"abc"| or \code|"e5"|, signals
-\code|bad_format|.  \code|unparse| writes the number in exponent form with
+\code|"+1.5"| and \code|"7"| are all accepted.  The whole string must be
+such a number: any other string, such as \code|""|, \code|"abc"|,
+\code|"e5"|, \code|" 1.5"| or \code|"1.5x"|, signals \code|bad_format|.
+A number too large for a \code|real|, such as \code|"1e50"|, signals
+\code|overflow|, and one that is not zero but too small for a \code|real|,
+such as \code|"1e-50"|, signals \code|underflow|.  \code|unparse| writes the number in exponent form with
 seven significant digits, like C's \texttt{\%e}: \code|1.500000e+03|.
 For other formats see \code|e_form|, \code|f_form| and \code|g_form| in
 Section~\ref{app-lib-mathroutines}.
 \end{opdesc}
-
-\begin{implnote}
-  \code|parse| ignores what follows a number: \code|real$parse("1.5x")|
-  is 1.5 in both implementations, where the Reference Manual expects
-  \code|bad_format|.  To reject such strings, check the characters before
-  parsing.
-\end{implnote}
 
 \begin{lstlisting}[style=heading]
 exponent = proc (x: real) returns (int) signals (undefined)
@@ -356,7 +342,7 @@ The decimal exponent and mantissa of \code|x|, such that $x$ is
 approximately $m \cdot 10^e$ with $1 \le |m| < 10$: for 0.01 the exponent
 is $-3$ and the mantissa \code|-9.999999| for $-0.01$, which shows that the
 split is computed in floating point and can land just beside a power of
-ten (\code|exponent(1000.0)| is 2, with mantissa 10.0).  \code|exponent(0.0)|
+ten.  \code|exponent(1000.0)| is 3, with mantissa 1.0.  \code|exponent(0.0)|
 signals \code|undefined|.
 \end{opdesc}
 
@@ -1205,7 +1191,10 @@ get_date = proc (st: stream) returns (date) signals (not_possible(string))
 set_date = proc (st: stream, d: date) signals (not_possible(string))
 \end{lstlisting}
 \begin{opdesc}\index{stream@\texttt{stream}!get_name@\texttt{get\_name}}\index{stream@\texttt{stream}!get_date@\texttt{get\_date}}\index{stream@\texttt{stream}!set_date@\texttt{set\_date}}%
-The name of the file, and its date of last change.  String streams have
+The name of the file, and its date of last change.  The name is the full
+name of the file: absolute, with \code|.| and \code|..| resolved, so a
+stream opened on \code|w.txt| has a name such as \code|/home/ann/w.txt|.
+String streams have
 neither and signal \code|not_possible|.  \code|set_date| is meant to change
 the date of the file; neither implementation can do it, and both signal
 \code|not_possible|.
@@ -1490,14 +1479,10 @@ symlink_file = proc (old, new: file_name) signals (not_possible(string))
 \end{lstlisting}
 \begin{opdesc}\index{link_file@\texttt{link\_file}}\index{symlink_file@\texttt{symlink\_file}}%
 Make \code|new| a second name of the file \code|old| (a hard link), or a
-symbolic link that refers to it.
+symbolic link that refers to it.  If \code|new| exists already, or the
+operating system does not allow the link, they signal \code|not_possible|
+with its message, such as \code|"File exists"|.
 \end{opdesc}
-
-\begin{implnote}
-  In PCLU both routines always signal \code|not_possible("No such file or directory")|,
-  because they pass the file names to the operating system in a wrong form.
-  clu-jvm makes the links.
-\end{implnote}
 
 \begin{lstlisting}[style=heading]
 working_dir = proc () returns (string)
@@ -1629,11 +1614,10 @@ unparsed date that lies that far before \code|now()|.
 \end{opdesc}
 
 \begin{implnote}
-  \code|date_sub|, the same code in both implementations, gets leap years
-  wrong: it gives February 29 days in every year except those divisible
-  by 100, so one day before 1 March 2023 is ``29 February 2023''.
-  Subtracting months or years can also produce a day that the month does
-  not have.  Use it only where a day of error does not matter.
+  Subtracting years can produce a day that the month does not have: in
+  both implementations, one year before 29 February 2024 is
+  ``29 February 2023''.  Subtracting months moves such a day into the
+  next month, so one month before 31 March 2023 is 3 March 2023.
 \end{implnote}
 
 %% type time
@@ -1766,8 +1750,8 @@ in two numbers so that it fits into 32-bit integers.
 \end{opdesc}
 
 \begin{implnote}
-  PCLU specifies \code|_local_time|, but its libraries do not contain it,
-  so a program that calls it cannot be linked.
+  In PCLU, \code|_local_time| is in the library \texttt{lowlev}, which a
+  program that calls it names when it is compiled (Appendix~\ref{app-tools}).
 \end{implnote}
 
 %% type pstream
@@ -2406,14 +2390,10 @@ set_argv = proc (args: sequence[string])
 The arguments of the program, without its name, as a sequence and as one
 string (Section~\ref{sec-io-args}).  \code|set_argv| replaces the sequence
 that \code|get_argv| returns, so that a program can run a part of itself
-with other arguments.
+with other arguments; \code|get_jcl| still returns the command line the
+program was started with.  In PCLU, \code|set_argv| is in the library
+\texttt{lowlev} (Appendix~\ref{app-tools}).
 \end{opdesc}
-
-\begin{implnote}
-  After \code|set_argv|, clu-jvm's \code|get_jcl| returns the new arguments
-  as well, with a blank after each; PCLU's \code|get_jcl| still returns the
-  original command line.
-\end{implnote}
 
 \begin{lstlisting}[style=heading]
 _environ = proc (name: string) returns (string) signals (not_found)

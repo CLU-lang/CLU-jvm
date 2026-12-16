@@ -2,7 +2,6 @@ package org.clu.rt;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -92,19 +91,30 @@ public final class Reals {
     }
 
     private static final Pattern NUMBER = Pattern.compile(
-            "[ \\t\\n\\x0B\\f\\r]*([+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)");
+            "[+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?");
 
     /**
-     * {@code real$parse}: {@code sscanf("%f")}, which accepts a number followed by anything. A
-     * string without a number, empty and blank ones included, signals {@code bad_format}.
+     * {@code real$parse}: the whole string must be a real: an optional sign, digits with an
+     * optional point and fraction or a point and digits, and an optional exponent; no blanks.
+     * Anything else signals {@code bad_format}. A value too large for a real signals
+     * {@code overflow}, a nonzero value too small for one {@code underflow}.
      */
     public static float parse(String s) {
-        Matcher m = NUMBER.matcher(s);
-        if (!m.lookingAt()) {
+        if (!NUMBER.matcher(s).matches()) {
             throw new CluSignal("bad_format");
         }
-        return Float.parseFloat(m.group(1));
+        float v = Float.parseFloat(s);
+        if (Float.isInfinite(v)) {
+            throw new CluSignal("overflow");
+        }
+        if (v == 0.0f && NONZERO_DIGIT.matcher(s).find()) {
+            throw new CluSignal("underflow");
+        }
+        return v;
     }
+
+    /** A nonzero digit before the exponent. */
+    private static final Pattern NONZERO_DIGIT = Pattern.compile("^[^eE]*[1-9]");
 
     /**
      * The value a real constant has in a compiled program. The reference compiler writes
@@ -125,7 +135,7 @@ public final class Reals {
         }
         float mant = Math.abs(r);
         long exp = 0;
-        while (mant > 10.0) {
+        while (mant >= 10.0) {
             mant = (float) (mant / 10.0);
             exp++;
         }
@@ -142,7 +152,7 @@ public final class Reals {
             return r;
         }
         float mant = Math.abs(r);
-        while (mant > 10.0) {
+        while (mant >= 10.0) {
             mant = (float) (mant / 10.0);
         }
         while (mant < 1.0) {
@@ -174,8 +184,18 @@ public final class Reals {
         return a >= b ? a : b;
     }
 
-    /** {@code real$power}: signals {@code overflow} if the result is not a number. */
+    /**
+     * {@code real$power}: {@code complex_result} for a negative number to a power that is not
+     * whole, {@code zero_divide} for zero to a negative power, and {@code overflow} if the result
+     * is otherwise not a number.
+     */
     public static float power(float a, float b) {
+        if (a < 0 && b != Math.floor(b)) {
+            throw new CluSignal("complex_result");
+        }
+        if (a == 0 && b < 0) {
+            throw new CluSignal("zero_divide");
+        }
         double result = Math.pow(a, b);
         if (Double.isNaN(result)) {
             throw new CluSignal("overflow");
@@ -193,11 +213,8 @@ public final class Reals {
         return toInt(r, Long.MIN_VALUE, Long.MAX_VALUE);
     }
 
-    /** {@code real$trunc}: {@link #toInt}, but {@code overflow} above the largest int. */
+    /** {@code real$trunc}: the same as {@code r2i}, which truncates as well. */
     public static long trunc(float r, long intMin, long intMax) {
-        if (r > (float) intMax) {
-            throw new CluSignal("overflow");
-        }
         return toInt(r, intMin, intMax);
     }
 
@@ -211,10 +228,13 @@ public final class Reals {
         return trunc(r, Long.MIN_VALUE, Long.MAX_VALUE);
     }
 
-    /** {@code (long) r} in C on x86: truncation; a value out of range gives the least int. */
+    /**
+     * {@code r} truncated toward zero; {@code overflow} if that is not an int (the reals from
+     * {@code intMin} up to, but not including, {@code -intMin}), and for NaN.
+     */
     public static long toInt(float r, long intMin, long intMax) {
-        if (Float.isNaN(r) || r >= -(float) intMin || r < (float) intMin) {
-            return intMin;
+        if (!(r >= (float) intMin && r < -(float) intMin)) {
+            throw new CluSignal("overflow");
         }
         return (long) r;
     }

@@ -1,0 +1,6 @@
+{
+ "test": "link_file",
+ "source": "PCLU library, link_file (etc.spc)",
+ "note": "a hard link reads the same lines; a second link signals not_possible",
+ "exit_status": 0
+}

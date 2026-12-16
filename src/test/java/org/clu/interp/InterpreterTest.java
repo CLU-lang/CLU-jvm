@@ -466,6 +466,31 @@ class InterpreterTest {
         assertEquals("5.000000e-01 1.234568e+04 1.234618e+04 1.000000e+00\n", r.outText() + r.errText());
     }
 
+    /**
+     * The name of a file stream is the full name of the file, as in the reference implementation:
+     * absolute, with {@code .}, {@code ..} and repeated slashes resolved.
+     */
+    @Test
+    void streamNameIsTheFullName(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws java.io.IOException {
+        java.nio.file.Files.createDirectory(dir.resolve("sub"));
+        java.nio.file.Path prog = dir.resolve("prog.clu");
+        java.nio.file.Files.writeString(prog, """
+                start_up = proc ()
+                    po: stream := stream$primary_output()
+                    for s: string in sequence[string]$elements(sequence[string]$["w.txt", "./sub/../w.txt",
+                                                                                "sub//x.txt"]) do
+                        st: stream := stream$open(file_name$parse(s), "write")
+                        stream$putl(po, file_name$unparse(stream$get_name(st)))
+                        stream$close(st)
+                    end
+                end start_up
+                """);
+        ProgramRunner.Result r = ProgramRunner.run(prog, dir, new byte[0], java.util.List.of());
+        String base = dir.toAbsolutePath().normalize().toString().replace('\\', '/');
+        assertEquals(base + "/w.txt\n" + base + "/w.txt\n" + base + "/sub/x.txt\n", r.outText() + r.errText());
+    }
+
     @Test
     void commandLine() {
         ProgramRunner.Result r = ProgramRunner.run(new org.clu.source.SourceText("test", PRELUDE + """

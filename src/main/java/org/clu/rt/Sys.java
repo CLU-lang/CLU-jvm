@@ -80,9 +80,10 @@ public final class Sys {
         w.arguments = List.copyOf(args);
     }
 
+    /** The command line the program was started with, each argument followed by a blank. */
     public static String getJcl(World w) {
         StringBuilder b = new StringBuilder();
-        for (String arg : w.arguments) {
+        for (String arg : w.commandLine) {
             b.append(arg).append(' ');
         }
         return b.toString();
