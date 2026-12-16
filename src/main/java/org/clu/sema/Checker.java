@@ -160,6 +160,11 @@ final class Checker {
         this.options = options;
     }
 
+    /** The language options of the unit, for a unit that includes no files. */
+    void options(LanguageOptions options) {
+        this.options = options;
+    }
+
     // ---------------------------------------------------------------- diagnostics and tables
 
     private void error(Span span, String message) {
@@ -1511,6 +1516,8 @@ final class Checker {
             if (o.value() != null) {
                 initialized = true;
                 initialize(declared, o.value(), o.span());
+            } else {
+                declared.forEach(v -> v.withoutValue = true);
             }
         }
         // As PCLU: own variables that are never initialized are probably a mistake.
@@ -1618,7 +1625,7 @@ final class Checker {
 
     private void statement(Stmt s) {
         switch (s) {
-            case Stmt.DeclStmt d -> declareAll(List.of(d.decl()), Storage.LOCAL, false);
+            case Stmt.DeclStmt d -> declareAll(List.of(d.decl()), Storage.LOCAL, false).forEach(v -> v.withoutValue = true);
             case Stmt.DeclInit d -> {
                 List<Symbol.Variable> variables = declareAll(d.decls(), Storage.LOCAL, true);
                 initialize(variables, d.value(), d.span());

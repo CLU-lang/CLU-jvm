@@ -10,6 +10,7 @@ import org.clu.ast.Equate;
 import org.clu.ast.Expr;
 import org.clu.ast.Name;
 import org.clu.ast.Stmt;
+import org.clu.ir.ProgramIndex;
 import org.clu.rt.CluNull;
 import org.clu.rt.CluRoutine;
 import org.clu.rt.Reals;
@@ -147,6 +148,36 @@ final class Lowerer {
 
     private Nodes.Target target(Name declaredOrUsed) {
         return target((Symbol.Variable) analysis.symbol(declaredOrUsed));
+    }
+
+    /** Reads a variable for an expression. */
+    private E read(Symbol.Variable v) {
+        Nodes.Target t = target(v);
+        if (!v.declaredWithoutValue() || t.prim()) {
+            return load(t);
+        }
+        // as the back end on the JVM: a variable whose objects are primitive there reads as
+        // zero until it is assigned, every other one must be assigned before it is read
+        boolean zero = primitiveRep(v.type());
+        if (t.owns() != null) {
+            return zero ? new Nodes.OwnLoadOrZero(t.owns(), t.slot()) : new Nodes.OwnLoadChecked(t.owns(), t.slot());
+        }
+        return zero ? new Nodes.LoadOrZero(t.slot()) : new Nodes.LoadChecked(t.slot());
+    }
+
+    /** Whether the type is a cluster represented, directly or through other clusters, by int, bool, char or real. */
+    private boolean primitiveRep(Type type) {
+        Type t = conc(type);
+        for (int depth = 0; depth <= 32; depth++) {
+            if (in.isPrim(t)) {
+                return true;
+            }
+            if (!(t instanceof Type.ClusterType ct) || ct.cluster().rep() == null) {
+                return false;
+            }
+            t = ProgramIndex.rep(ct);
+        }
+        return false;
     }
 
     private E load(Nodes.Target t) {
@@ -723,7 +754,7 @@ final class Lowerer {
                 }
                 Den den = analysis.denotation(e);
                 return switch (den) {
-                    case Den.Var v -> load(target(v.variable()));
+                    case Den.Var v -> read(v.variable());
                     case Den.ParamValue p -> constant(bindings.get(p.param()));
                     case Den.Routine r -> new Nodes.ConstO(resolve(r.ref()));
                     case null, default -> throw new IllegalStateException("not a value: " + id.name().text());

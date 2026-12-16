@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Properties;
 
 import org.clu.diag.Diagnostic;
+import org.clu.LanguageOptions;
 import org.clu.parse.ParseResult;
 import org.clu.parse.Parser;
 import org.clu.source.SourceText;
@@ -51,11 +52,11 @@ public final class Library {
             "pclu/table.clu", "pclu/time.clu", "pclu/unify_spacing.clu");
 
     private static final class Holder {
-        static final Library INSTANCE = new Library(false);
+        static final Library INSTANCE = new Library(false, LanguageOptions.DEFAULT);
     }
 
     private static final class FrontHolder {
-        static final Library INSTANCE = isBundled() ? new Library(true) : Holder.INSTANCE;
+        static final Library INSTANCE = isBundled() ? new Library(true, LanguageOptions.DEFAULT) : Holder.INSTANCE;
     }
 
     private static String sourceHash;
@@ -150,22 +151,38 @@ public final class Library {
         return source.substring(0, source.length() - ".clu".length()) + ".spc";
     }
 
-    private Library(boolean interfaces) {
+    /**
+     * The full library checked with other language options. The library is checked with the
+     * default options, a 32-bit {@code int}, also for a program with a 64-bit {@code int}: the
+     * width enters the check only through the range of integer literals, which is the narrower
+     * one at 32 bits, and the constants of the library are not folded here: the lowered
+     * program computes them, with its own width. {@code LibraryWidthTest} checks that the library means the
+     * same at both widths.
+     */
+    static Library checkedWith(LanguageOptions options) {
+        return new Library(false, options);
+    }
+
+    private Library(boolean interfaces, LanguageOptions options) {
         this.interfaces = interfaces;
         List<Checker> checkers = new ArrayList<>();
         List<Analysis> all = new ArrayList<>();
         for (String name : SPECIFICATIONS) {
-            Analysis a = new Analysis(Parser.parse(read(name)));
+            Analysis a = new Analysis(Parser.parse(read(name), options));
             specifications.add(a);
             all.add(a);
-            checkers.add(new Checker(a, scope, true, true));
+            Checker c = new Checker(a, scope, true, true);
+            c.options(options);
+            checkers.add(c);
         }
         for (String name : SOURCES) {
             SourceText text = interfaces ? bundled(interfaceName(name)) : read(name);
-            Analysis a = new Analysis(Parser.parse(text));
+            Analysis a = new Analysis(Parser.parse(text, options));
             sources.add(a);
             all.add(a);
-            checkers.add(new Checker(a, scope, true, interfaces));
+            Checker c = new Checker(a, scope, true, interfaces);
+            c.options(options);
+            checkers.add(c);
         }
         for (int i = 0; i < all.size(); i++) {
             checkers.get(i).collect(all.get(i).parse().unit());

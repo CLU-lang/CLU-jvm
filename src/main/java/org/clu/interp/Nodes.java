@@ -71,6 +71,52 @@ final class Nodes {
         }
     }
 
+    /**
+     * A read of a variable declared without a value whose objects are not primitive: it signals
+     * {@code failure("uninitialized variable")} while the variable has not been assigned. The
+     * back end on the JVM checks the same variables.
+     */
+    static final class LoadChecked extends E.Ref {
+        private final int slot;
+
+        LoadChecked(int slot) {
+            this.slot = slot;
+        }
+
+        @Override
+        Object exec(Frame f) {
+            return assigned(f.o[slot]);
+        }
+    }
+
+    /**
+     * A read of a variable declared without a value whose objects are a cluster represented by
+     * int, bool, char or real: until it is assigned it reads as zero, as on the JVM, where such
+     * a variable is a primitive.
+     */
+    static final class LoadOrZero extends E.Ref {
+        private final int slot;
+
+        LoadOrZero(int slot) {
+            this.slot = slot;
+        }
+
+        @Override
+        Object exec(Frame f) {
+            Object v = f.o[slot];
+            return v == null ? ZERO : v;
+        }
+    }
+
+    private static final Long ZERO = 0L;
+
+    static Object assigned(Object value) {
+        if (value == null) {
+            throw CluSignal.failure("uninitialized variable");
+        }
+        return value;
+    }
+
     /** The own variables of a routine or cluster instance. */
     static final class Owns {
         long[] p = new long[0];
@@ -104,6 +150,39 @@ final class Nodes {
         @Override
         Object exec(Frame f) {
             return owns.o[slot];
+        }
+    }
+
+    /** A read of an own variable declared without a value, see {@link LoadChecked}. */
+    static final class OwnLoadChecked extends E.Ref {
+        private final Owns owns;
+        private final int slot;
+
+        OwnLoadChecked(Owns owns, int slot) {
+            this.owns = owns;
+            this.slot = slot;
+        }
+
+        @Override
+        Object exec(Frame f) {
+            return assigned(owns.o[slot]);
+        }
+    }
+
+    /** A read of an own variable declared without a value, see {@link LoadOrZero}. */
+    static final class OwnLoadOrZero extends E.Ref {
+        private final Owns owns;
+        private final int slot;
+
+        OwnLoadOrZero(Owns owns, int slot) {
+            this.owns = owns;
+            this.slot = slot;
+        }
+
+        @Override
+        Object exec(Frame f) {
+            Object v = owns.o[slot];
+            return v == null ? ZERO : v;
         }
     }
 

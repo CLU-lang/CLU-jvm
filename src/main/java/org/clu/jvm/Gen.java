@@ -549,15 +549,15 @@ final class Gen {
         if (mode == Mode.CLONE) {
             bodySlot = cb.parameterSlot(paramCount);
         }
-        // every other variable starts as zero or nil: the verifier demands that locals are
-        // assigned before use, and the interpreter gives an unassigned variable that value too
+        // every other variable starts as zero, nil or unassigned (see initial): the verifier
+        // demands that locals are assigned before use
         List<Ir.Var> locals = new ArrayList<>();
         collect(function.body(), locals);
         for (Ir.Var v : locals) {
             if (!slots.containsKey(v) && v.own() == null) {
                 int slot = cb.allocateLocal(typeKind(v.kind()));
                 slots.put(v, slot);
-                zero(v.kind());
+                initial(v);
                 store(v);
             }
         }
@@ -644,7 +644,7 @@ final class Gen {
         for (Ir.Var v : Uses.count(site.body()).keySet()) {
             if (!slots.containsKey(v)) {
                 slots.put(v, cb.allocateLocal(typeKind(v.kind())));
-                zero(v.kind());
+                initial(v);
                 store(v);
             }
         }
@@ -1356,7 +1356,7 @@ final class Gen {
         for (Ir.Var v : methodUses().keySet()) {
             if (!slots.containsKey(v)) {
                 slots.put(v, cb.allocateLocal(typeKind(v.kind())));
-                zero(v.kind());
+                initial(v);
                 store(v);
             }
         }
@@ -1965,6 +1965,31 @@ final class Gen {
         return s;
     }
 
+    /**
+     * The value of a variable that was not assigned: Java {@code null} for a checked variable
+     * (see {@link Ir.Var#checked()}), else zero or nil, as the interpreter gives it.
+     */
+    private void initial(Ir.Var v) {
+        if (v.checked()) {
+            cb.aconst_null();
+        } else {
+            zero(v.kind());
+        }
+    }
+
+    /** Reads a variable for an expression: a checked variable must have been assigned. */
+    private void read(Ir.Var v) {
+        load(v);
+        if (v.checked()) {
+            Label ok = cb.newLabel();
+            cb.dup();
+            cb.ifnonnull(ok);
+            cb.pop();
+            failure("uninitialized variable");
+            cb.labelBinding(ok);
+        }
+    }
+
     private void zero(Ir.Kind kind) {
         switch (kind) {
             case INT, BOOL, CHAR -> cb.iconst_0();
@@ -2027,7 +2052,7 @@ final class Gen {
     private void expr(Ir.Expr e) {
         switch (e) {
             case Ir.Const c -> constant(c);
-            case Ir.Local l -> load(l.var());
+            case Ir.Local l -> read(l.var());
             case Ir.CallUser c -> {
                 if (c.results().isEmpty()) {
                     throw new IllegalStateException("the invocation of " + c.callee() + " has no value");

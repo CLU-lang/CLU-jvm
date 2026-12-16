@@ -255,6 +255,8 @@ public abstract sealed class Symbol {
 
         private final Type type;
         private final Storage storage;
+        /** Whether the variable is declared without a value, see {@link #declaredWithoutValue()}. */
+        boolean withoutValue;
 
         Variable(Name declaration, Type type, Storage storage) {
             super(declaration.text(), declaration);
@@ -268,6 +270,16 @@ public abstract sealed class Symbol {
 
         public Storage storage() {
             return storage;
+        }
+
+        /**
+         * Whether the variable is declared without a value ({@code x: T}, or an own variable
+         * without {@code :=}), so that it may be read before it is assigned. Arguments, variables
+         * declared with a value and the variables of {@code for} statements, handlers and
+         * {@code tagcase} arms always have a value.
+         */
+        public boolean declaredWithoutValue() {
+            return withoutValue;
         }
 
         @Override

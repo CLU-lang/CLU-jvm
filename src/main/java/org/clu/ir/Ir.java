@@ -102,16 +102,35 @@ public final class Ir {
         private final Type type;
         private final Kind kind;
         private final Own own;
+        private final boolean checked;
 
         public Var(String name, Type type, Kind kind) {
-            this(name, type, kind, null);
+            this(name, type, kind, null, false);
         }
 
         public Var(String name, Type type, Kind kind, Own own) {
+            this(name, type, kind, own, false);
+        }
+
+        public Var(String name, Type type, Kind kind, Own own, boolean checked) {
+            if (checked && kind != Kind.REF) {
+                throw new IllegalArgumentException("only a variable of kind REF is checked: " + name);
+            }
             this.name = name;
             this.type = type;
             this.kind = kind;
             this.own = own;
+            this.checked = checked;
+        }
+
+        /**
+         * Whether a read of the variable checks that it was assigned: a variable of kind
+         * {@code REF} that is declared without a value starts as Java {@code null}, and reading
+         * it then signals {@code failure("uninitialized variable")}. Variables of the other kinds
+         * read as zero, as in PCLU.
+         */
+        public boolean checked() {
+            return checked;
         }
 
         /** Where the variable lives if it is an own variable; {@code null} for a local variable. */

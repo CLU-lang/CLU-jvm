@@ -279,7 +279,8 @@ public final class Lower {
                 }
             }
             Type t = conc(v.type());
-            var = new Ir.Var(v.name(), t, index.kind(t), own);
+            Ir.Kind kind = index.kind(t);
+            var = new Ir.Var(v.name(), t, kind, own, v.declaredWithoutValue() && kind == Ir.Kind.REF);
             variables.put(v, var);
         }
         return var;
