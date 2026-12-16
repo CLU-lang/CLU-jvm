@@ -90,6 +90,7 @@ Hofstadter_Q_sequence	prog1	0	exact	same
 Honaker_primes	prog1	0	exact	same		
 ISBN13_check_digit	prog1	0	exact	same		
 I_before_E_except_after_C	prog1	0	exact	same		
+Idoneal_numbers	prog1	0	exact	same		
 Inventory_sequence	prog1	0	exact	same		
 Isqrt_integer_square_root_of_X	prog1	0	exact	same		-merge ~CLU/lib/misc -spec src
 Jaro_similarity	prog1	0	exact	same		

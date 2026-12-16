@@ -92,6 +92,7 @@ Hofstadter_Q_sequence/prog1
 Honaker_primes/prog1
 ISBN13_check_digit/prog1
 I_before_E_except_after_C/prog1
+Idoneal_numbers/prog1
 Inventory_sequence/prog1
 Isqrt_integer_square_root_of_X/prog1
 Jaro_similarity/prog1

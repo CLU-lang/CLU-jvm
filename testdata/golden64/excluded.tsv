@@ -7,7 +7,6 @@ Doomsday_rule	prog1	uses clock, time-based seed or unprepared command line
 Evolutionary_algorithm	prog1	uses clock, time-based seed or unprepared command line
 Greatest_common_divisor	prog1	reads standard input, no input prepared
 Guess_the_number_With_feedback	prog1	reads standard input, no input prepared
-Idoneal_numbers	prog1	reads standard input, no input prepared
 Integer_sequence	prog1	killed by signal 25
 Knuth_shuffle	prog1	uses clock, time-based seed or unprepared command line
 Largest_five_adjacent_number	prog1	uses clock, time-based seed or unprepared command line
