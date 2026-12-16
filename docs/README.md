@@ -113,11 +113,11 @@ little-endian words, the same for both widths of `int`
 
 The interpreter runs the golden cases about 3.5 to 5 times slower
 than the natively compiled reference programs. The bytecode back end needs
-about 0.4 s to start. On 38 benchmark programs (the golden cases that ran
+about 0.3 s to start. On 38 benchmark programs (the golden cases that ran
 longest when the golden outputs were made), start included, the geometric mean of its
-time over the reference's is 1.10; over the 23 programs for which the
-reference takes a second or more it is 0.59, and the fastest run in an
-eighth of the reference's time (`docs/bytecode-backend.md`, section 13).
+time over the reference's is 0.96; over the 22 programs for which the
+reference takes a second or more it is 0.51, and the fastest run in a
+tenth of the reference's time (`docs/bytecode-backend.md`, section 13).
 
 A program on the command line is not checked for interrupts, which makes
 loops up to five times faster; the tests turn the checks on to stop

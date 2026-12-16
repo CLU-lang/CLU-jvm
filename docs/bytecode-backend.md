@@ -530,54 +530,54 @@ to that file), and a `LocalVariableTable` with the CLU names.
 one JVM at a time, the median of the rounds. The benchmark set is every golden
 case for which the reference took a second or more when its golden output was
 made and that needs no input file. After the performance work, with the start of the JVM
-included and the reference compiled with `-opt` (median and range of 3 rounds,
+included and the reference compiled with `-opt` (median and range of 5 rounds,
 2 for the programs above 10 s):
 
 | Program | Reference | Bytecode back end | Ratio |
 |---|---|---|---|
-| a program that prints one line | 0.01 s (0.01–0.01) | 0.37 s (0.36–0.39) | |
-| `JSON_pointer` | 0.01 s (0.01–0.02) | 0.48 s (0.47–0.49) | 60.00 |
-| `Schieber-Vishkin_algorithm` | 0.01 s (0.01–0.02) | 0.51 s (0.51–0.52) | 51.20 |
-| `Closest-pair_problem` | 0.13 s (0.12–0.14) | 0.68 s (0.65–0.70) | 5.33 |
-| `Latin_Squares_in_reduced_form_Randomizing_using_Jacobson_and_Matthews_technique` | 0.16 s (0.15–0.16) | 0.73 s (0.72–0.76) | 4.64 |
-| `Check_Machin-like_formulas` | 0.23 s (0.21–0.24) | 0.71 s (0.69–0.80) | 3.16 |
-| `N-smooth_numbers` | 0.34 s (0.33–0.36) | 0.72 s (0.71–0.76) | 2.16 |
-| `Anaprimes` | 0.39 s (0.36–0.41) | 0.86 s (0.81–0.86) | 2.21 |
-| `Legendre_prime_counting_function` | 0.42 s (0.41–0.45) | 0.57 s (0.56–0.57) | 1.36 |
-| `Extensible_prime_generator` | 0.43 s (0.43–0.47) | 0.73 s (0.72–0.73) | 1.68 |
-| `Fermat_pseudoprimes` | 0.44 s (0.42–0.46) | 0.52 s (0.52–0.55) | 1.18 |
-| `Lychrel_numbers` | 0.49 s (0.48–0.54) | 0.80 s (0.80–0.82) | 1.63 |
-| `Multiplicative_order` | 0.54 s (0.51–0.57) | 1.05 s (1.03–1.06) | 1.95 |
-| `Factorial_primes` | 0.63 s (0.62–0.78) | 0.88 s (0.87–0.98) | 1.40 |
-| `Minimum_multiple_of_m_where_digital_sum_equals_m` | 0.84 s (0.84–0.86) | 0.70 s (0.69–0.73) | 0.83 |
-| `Disarium_numbers` | 0.93 s (0.93–0.95) | 0.62 s (0.61–0.64) | 0.66 |
-| `Vampire_number` | 1.06 s (1.05–1.20) | 0.93 s (0.88–0.99) | 0.88 |
-| `Pseudo-random_numbers_Combined_recursive_generator_MRG32k3a` | 1.06 s (1.00–1.08) | 0.95 s (0.95–0.96) | 0.89 |
-| `Pierpont_primes` | 1.06 s (1.03–1.08) | 1.23 s (1.21–1.29) | 1.15 |
-| `Amicable_pairs` | 1.18 s (1.16–1.33) | 0.97 s (0.96–1.00) | 0.83 |
-| `Pancake_numbers` | 1.20 s (1.12–1.37) | 1.17 s (1.14–1.20) | 0.98 |
-| `Earliest_difference_between_prime_gaps` | 1.56 s (1.53–1.58) | 2.22 s (2.16–2.25) | 1.42 |
-| `Cut_a_rectangle` | 1.62 s (1.59–1.66) | 1.08 s (1.02–1.09) | 0.67 |
-| `Numbers_with_equal_rises_and_falls` | 1.83 s (1.77–1.91) | 1.10 s (1.09–1.22) | 0.60 |
-| `Composite_numbers_k_with_no_single_digit_factors_whose_factors_are_all_substrings_of_k` | 2.03 s (1.94–2.27) | 1.69 s (1.55–1.74) | 0.83 |
-| `Numbers_k_such_that_the_last_letter_of_k_is_the_same_as_the_first_letter_of_k_1` | 2.14 s (2.08–2.33) | 0.88 s (0.83–0.91) | 0.41 |
-| `Universal_Turing_machine` | 2.46 s (2.43–2.58) | 2.48 s (2.47–2.51) | 1.01 |
-| `Forbidden_numbers` | 2.75 s (2.70–2.92) | 1.01 s (1.00–1.03) | 0.37 |
-| `Paraffins` | 2.94 s (2.93–3.00) | 2.31 s (2.25–2.33) | 0.78 |
-| `Four_is_the_number_of_letters_in_the` | 3.01 s (3.00–3.17) | 1.93 s (1.84–1.97) | 0.64 |
-| `Aliquot_sequence_classifications` | 8.62 s (8.59–8.66) | 3.62 s (3.54–3.71) | 0.42 |
-| `Recaman_s_sequence` | 17.5 s (17.5–17.5) | 8.69 s (8.46–8.93) | 0.50 |
-| `Summarize_and_say_sequence` | 20.9 s (20.9–21.0) | 3.73 s (3.52–3.94) | 0.18 |
-| `Peaceful_chess_queen_armies` | 27.1 s (27.0–27.1) | 20.5 s (20.5–20.5) | 0.76 |
-| `Super-d_numbers` | 29.5 s (28.9–30.1) | 7.05 s (6.99–7.12) | 0.24 |
-| `Chowla_numbers` | 38.5 s (38.1–38.8) | 16.8 s (16.6–16.9) | 0.44 |
-| `Self-describing_numbers` | 50.7 s (50.7–50.8) | 5.84 s (5.75–5.93) | 0.12 |
-| `Radical_of_an_integer` | 58.9 s (54.6–63.1) | 50.0 s (49.6–50.4) | 0.85 |
-| `Arbitrary-precision_integers_included` | 69.2 s (66.8–71.6) | 42.9 s (42.7–43.1) | 0.62 |
+| a program that prints one line | 0.01 s (0.01–0.02) | 0.29 s (0.28–0.30) | |
+| `JSON_pointer` | 0.01 s (0.01–0.01) | 0.37 s (0.37–0.40) | 37.30 |
+| `Schieber-Vishkin_algorithm` | 0.01 s (0.01–0.02) | 0.38 s (0.38–0.40) | 38.10 |
+| `Closest-pair_problem` | 0.11 s (0.10–0.12) | 0.53 s (0.52–0.54) | 4.91 |
+| `Latin_Squares_in_reduced_form_Randomizing_using_Jacobson_and_Matthews_technique` | 0.13 s (0.13–0.14) | 0.54 s (0.53–0.60) | 4.04 |
+| `Check_Machin-like_formulas` | 0.20 s (0.19–0.20) | 0.54 s (0.53–0.57) | 2.72 |
+| `N-smooth_numbers` | 0.32 s (0.29–0.32) | 0.57 s (0.55–0.58) | 1.79 |
+| `Extensible_prime_generator` | 0.32 s (0.30–0.37) | 0.61 s (0.60–0.63) | 1.91 |
+| `Anaprimes` | 0.33 s (0.32–0.33) | 0.66 s (0.65–0.70) | 2.00 |
+| `Legendre_prime_counting_function` | 0.40 s (0.37–0.41) | 0.47 s (0.47–0.49) | 1.19 |
+| `Fermat_pseudoprimes` | 0.40 s (0.37–0.41) | 0.43 s (0.42–0.44) | 1.08 |
+| `Lychrel_numbers` | 0.46 s (0.44–0.46) | 0.64 s (0.63–0.65) | 1.40 |
+| `Multiplicative_order` | 0.51 s (0.46–0.51) | 0.82 s (0.81–0.85) | 1.63 |
+| `Factorial_primes` | 0.59 s (0.54–0.60) | 0.72 s (0.70–0.73) | 1.23 |
+| `Minimum_multiple_of_m_where_digital_sum_equals_m` | 0.84 s (0.78–0.87) | 0.61 s (0.61–0.61) | 0.73 |
+| `Disarium_numbers` | 0.90 s (0.83–0.94) | 0.50 s (0.49–0.51) | 0.55 |
+| `Pseudo-random_numbers_Combined_recursive_generator_MRG32k3a` | 0.98 s (0.90–0.99) | 0.72 s (0.71–0.74) | 0.73 |
+| `Vampire_number` | 1.00 s (0.94–1.06) | 0.76 s (0.72–0.77) | 0.76 |
+| `Pierpont_primes` | 1.04 s (0.97–1.08) | 0.92 s (0.90–1.00) | 0.89 |
+| `Pancake_numbers` | 1.12 s (1.03–1.15) | 1.01 s (0.98–1.03) | 0.90 |
+| `Amicable_pairs` | 1.17 s (1.08–1.20) | 0.90 s (0.84–0.91) | 0.76 |
+| `Earliest_difference_between_prime_gaps` | 1.55 s (1.43–1.57) | 1.90 s (1.63–1.97) | 1.22 |
+| `Cut_a_rectangle` | 1.61 s (1.49–1.64) | 0.83 s (0.82–0.84) | 0.52 |
+| `Numbers_with_equal_rises_and_falls` | 1.82 s (1.71–1.87) | 1.03 s (1.00–1.03) | 0.56 |
+| `Composite_numbers_k_with_no_single_digit_factors_whose_factors_are_all_substrings_of_k` | 1.84 s (1.74–1.88) | 1.43 s (1.37–1.49) | 0.78 |
+| `Numbers_k_such_that_the_last_letter_of_k_is_the_same_as_the_first_letter_of_k_1` | 2.09 s (1.97–2.13) | 0.71 s (0.71–0.85) | 0.34 |
+| `Universal_Turing_machine` | 2.47 s (2.40–3.31) | 2.15 s (2.04–2.99) | 0.87 |
+| `Forbidden_numbers` | 2.76 s (2.74–3.61) | 0.94 s (0.92–1.33) | 0.34 |
+| `Four_is_the_number_of_letters_in_the` | 2.79 s (2.77–3.83) | 1.44 s (1.42–2.23) | 0.52 |
+| `Paraffins` | 2.96 s (2.88–3.91) | 1.95 s (1.94–2.72) | 0.66 |
+| `Aliquot_sequence_classifications` | 8.68 s (8.37–11.3) | 2.71 s (2.52–2.93) | 0.31 |
+| `Recaman_s_sequence` | 16.7 s (16.3–17.0) | 7.11 s (6.91–7.32) | 0.43 |
+| `Summarize_and_say_sequence` | 20.2 s (19.4–20.9) | 2.64 s (2.55–2.72) | 0.13 |
+| `Peaceful_chess_queen_armies` | 26.5 s (25.9–27.1) | 19.5 s (19.2–19.8) | 0.74 |
+| `Super-d_numbers` | 27.9 s (27.4–28.4) | 6.38 s (5.41–7.36) | 0.23 |
+| `Chowla_numbers` | 36.7 s (36.2–37.2) | 16.5 s (16.2–16.8) | 0.45 |
+| `Self-describing_numbers` | 50.0 s (49.3–50.7) | 5.02 s (4.34–5.70) | 0.10 |
+| `Radical_of_an_integer` | 56.9 s (53.7–60.1) | 49.9 s (49.4–50.4) | 0.88 |
+| `Arbitrary-precision_integers_included` | 69.0 s (68.2–69.7) | 42.6 s (42.2–43.0) | 0.62 |
 
-The geometric mean of the ratio is 1.10 over all 38 programs, and 0.59 over
-the 23 for which the reference takes a second or more; the back end is faster
-on 22 of the 38. Below a second the start decides.
+The geometric mean of the ratio is 0.96 over all 38 programs, and 0.51 over
+the 22 for which the reference takes a second or more; the back end is faster
+on 24 of the 38. Below a second the start decides.
 
 How the slowest case was found: Java models of the generated code had
 missed the cause twice, so the generated class itself ran from a Java harness
