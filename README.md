@@ -64,6 +64,7 @@ clu [options] <source.clu> [arguments of the program]
 clu [options] <compiled program: a directory or .jar> [arguments of the program]
 clu [options] --compile <out> <unit.clu>...
 clu [options] --interface <unit.clu>
+clu --format [--check] <source.clu>
   --check           check the program and report problems, do not run it
   --print           print the parsed program as CLU source text
   --int-bits=N      width of int: 32 (default, the reference language) or 64
@@ -77,6 +78,9 @@ clu [options] --interface <unit.clu>
                     .jar file; the --lib units are used but not written
   --interface FILE  print the interface of the unit FILE as the text of a
                     .spc file; the library units are used to check it
+  --format          print the source file in the project layout: only the
+                    indentation changes; with --check, print nothing and
+                    exit with 1 if the file is not in that layout
 ```
 
 Without `--check` or `--print` the program is run: `start_up` is invoked, the
@@ -169,7 +173,9 @@ server it starts (`org.clu.lsp`, design in `docs/language-server.md`):
 - completion of operations after `type$`, fields after `value.` and the names
   visible at the cursor, also on unfinished lines, and signature help in calls;
 - rename, refused with a message if the renamed program would mean something
-  else, and semantic highlighting of names by what they denote.
+  else, and semantic highlighting of names by what they denote;
+- formatting of the file or a selection, which only re-indents the lines, as
+  `clu --format` does.
 
 The settings `clu.intBits` and `clu.libraries` (library units, as `--lib`)
 apply to the run command and to the server alike.
@@ -177,8 +183,8 @@ apply to the run command and to the server alike.
 ```
 ./mvnw package                         # builds target/clu-jvm.jar
 cd vscode && npm ci && npm test        # client and grammar tests
-npm run package                        # copies the jar, writes clu-0.3.0.vsix
-code --install-extension clu-0.3.0.vsix
+npm run package                        # copies the jar, writes clu-0.4.0.vsix
+code --install-extension clu-0.4.0.vsix
 ```
 
 ## Technical details

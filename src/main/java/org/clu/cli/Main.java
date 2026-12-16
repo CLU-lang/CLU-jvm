@@ -14,6 +14,7 @@ import java.util.function.Supplier;
 
 import org.clu.LanguageOptions;
 import org.clu.diag.Diagnostic;
+import org.clu.format.Formatter;
 import org.clu.interp.Interpreter;
 import org.clu.ir.Unsupported;
 import org.clu.jvm.CompiledSet;
@@ -42,6 +43,7 @@ public final class Main {
                    clu [options] <compiled program: a directory or .jar> [arguments of the program]
                    clu [options] --compile <out> <unit.clu>...
                    clu [options] --interface <unit.clu>
+                   clu --format [--check] <source.clu>
                    clu --lsp
               --check           check the program and report problems, do not run it
               --print           print the parsed program as CLU source text
@@ -56,6 +58,9 @@ public final class Main {
                                 .jar file; the --lib units are used but not written
               --interface FILE  print the interface of the unit FILE as the text of a
                                 .spc file; the library units are used to check it
+              --format          print the source file in the project layout: only the
+                                indentation changes; with --check, print nothing and
+                                exit with 1 if the file is not in that layout
               --lsp             run the language server on stdin and stdout
             """;
 
@@ -90,6 +95,9 @@ public final class Main {
 
     /** Runs the command line and returns the exit status. */
     public static int run(String[] args, PrintStream out, PrintStream err) {
+        if (List.of(args).contains("--format")) {
+            return format(args, out, err);
+        }
         boolean check = false;
         boolean print = false;
         int intBits = 32;
@@ -347,6 +355,51 @@ public final class Main {
         UsageException(String message) {
             super(message);
         }
+    }
+
+    /** {@code clu --format [--check] file}: prints the file in the project layout. */
+    private static int format(String[] args, PrintStream out, PrintStream err) {
+        boolean check = false;
+        String file = null;
+        for (String arg : args) {
+            if (arg.equals("--check")) {
+                check = true;
+            } else if (!arg.equals("--format")) {
+                if (arg.startsWith("-") || file != null) {
+                    err.print(USAGE);
+                    return EXIT_USAGE;
+                }
+                file = arg;
+            }
+        }
+        if (file == null) {
+            err.print(USAGE);
+            return EXIT_USAGE;
+        }
+        SourceText source;
+        try {
+            source = read(Path.of(file));
+        } catch (UsageException e) {
+            err.println("clu: " + e.getMessage());
+            return EXIT_USAGE;
+        }
+        Formatter.Result r = Formatter.format(source.name(), source.text(), 4);
+        if (r.refused()) {
+            for (Diagnostic d : r.diagnostics()) {
+                err.println(d.format(source));
+            }
+            err.println(file + ": " + r.refusal());
+            return EXIT_ERRORS;
+        }
+        if (check) {
+            if (r.changed()) {
+                err.println(file + ": not formatted");
+                return EXIT_ERRORS;
+            }
+            return 0;
+        }
+        out.print(r.text());
+        return 0;
     }
 
     private static SourceText read(Path file) throws UsageException {

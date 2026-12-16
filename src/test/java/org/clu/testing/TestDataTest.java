@@ -9,6 +9,6 @@ class TestDataTest {
     @Test
     void testDataIsComplete() {
         assertEquals(252, TestData.corpusSources().size(), "corpus programs");
-        assertEquals(221, TestData.goldenSources().size(), "golden cases");
+        assertEquals(222, TestData.goldenSources().size(), "golden cases");
     }
 }

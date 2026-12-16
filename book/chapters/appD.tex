@@ -70,6 +70,14 @@ go to the standard error.
   \texttt{jvm}, the default, translates it to Java bytecode;
   \texttt{interp} interprets it.  Both give the same results; the
   interpreter is slower.
+\item[\texttt{--format} \textit{file.clu}] Print the source file with its
+  lines indented in the layout of the CLU programs on Rosetta Code: four
+  spaces per level, \code|end| aligned with the line that opens the
+  construct, and an \code|except| on a line of its own at the indent of its
+  statement.  Only the indentation changes, so the program stays the same.
+  With \texttt{--check} as well, \texttt{clu} prints nothing and only
+  reports whether the file is already in this layout (exit status 0) or not
+  (exit status 1).  A file with syntax errors is not formatted.
 \item[\texttt{--lsp}] Run the language server for an editor on the standard
   input and output.  The editor extension starts it; it is not meant to be
   used by hand.
@@ -241,7 +249,7 @@ offer for download.  It is installed with the
 command \emph{Extensions: Install from VSIX} or on the command line:
 
 \begin{lstlisting}[style=shell]
-$ code --install-extension clu-0.3.0.vsix
+$ code --install-extension clu-0.4.0.vsix
 \end{lstlisting}
 
 \noindent The extension contains \texttt{clu-jvm.jar} and needs Java~25 or
@@ -267,6 +275,9 @@ later.  It opens files with the suffixes \texttt{.clu}, \texttt{.spc} and
 \item \textbf{Rename} of variables, parameters, equates, routines, clusters
   and operations, which refuses to rename when the program would change its
   meaning.
+\item \textbf{Formatting} of the file or of a selection
+  (\texttt{Shift+Alt+F}): the lines are indented as by
+  \texttt{clu --format}.
 \item \textbf{Run File} (\texttt{Ctrl+F5}): saves the file and runs it with
   clu-jvm in a terminal, where the program can also read input.
 \end{itemize}

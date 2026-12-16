@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.clu.ast.Definition;
 import org.clu.ast.Equate;
@@ -61,8 +62,17 @@ final class Features {
     private final Signatures signatures;
     private final Rename rename;
 
+    /** Receives warnings for the user, such as why a document was not formatted. */
+    private final Consumer<String> warnings;
+
     Features(Workspace workspace) {
+        this(workspace, message -> {
+        });
+    }
+
+    Features(Workspace workspace, Consumer<String> warnings) {
         this.workspace = workspace;
+        this.warnings = warnings;
         this.completion = new Completion(workspace, this);
         this.signatures = new Signatures(workspace, this);
         this.rename = new Rename(workspace, this);
@@ -76,7 +86,8 @@ final class Features {
                 "signatureHelpProvider", Json.object("triggerCharacters", List.of("(", ","),
                         "retriggerCharacters", List.of(")")),
                 "renameProvider", Json.object("prepareProvider", true),
-                "semanticTokensProvider", Json.object("legend", SemanticTokens.legend(), "full", true, "range", true));
+                "semanticTokensProvider", Json.object("legend", SemanticTokens.legend(), "full", true, "range", true),
+                "documentFormattingProvider", true, "documentRangeFormattingProvider", true);
     }
 
     static boolean isLibraryUri(String uri) {
@@ -146,6 +157,12 @@ final class Features {
                 Map<?, ?> range = Server.map(params.get("range"));
                 yield SemanticTokens.encode(SemanticTokens.tokens(c.analysis()), c.lines(),
                         c.lines().offset(Server.map(range.get("start"))), c.lines().offset(Server.map(range.get("end"))));
+            }
+            case "textDocument/formatting", "textDocument/rangeFormatting" -> {
+                String uri = Server.string(Server.map(params.get("textDocument")).get("uri"));
+                Documents.Document d = isLibraryUri(uri) ? null : workspace.documents().get(uri);
+                yield d == null ? List.of()
+                        : Formatting.edits(d, params, method.equals("textDocument/rangeFormatting"), warnings);
             }
             case "clu/libraryText" -> libraryText(Server.string(params.get("uri")));
             default -> UNKNOWN;

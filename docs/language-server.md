@@ -6,11 +6,11 @@ Editor support for CLU has two parts:
    command that runs the current file (section 3).
 2. A language server in Java that the extension starts. It reports problems
    while the user types, and offers an outline, hover, go to definition, find
-   references, highlighting, completion, signature help, rename and semantic
-   tokens (section 4).
+   references, highlighting, completion, signature help, rename, semantic
+   tokens and formatting (section 4).
 
-This document describes both and the reasons for their design. Formatting and
-the debugger are not built yet (section 7).
+This document describes both and the reasons for their design. The debugger is
+not built yet (section 7).
 
 ## 1. Goals and constraints
 
@@ -64,7 +64,7 @@ dependencies besides JUnit for its tests.
 
 - Language id `clu`, alias `CLU`, file extensions `.clu`, `.spc` and `.equ`.
 - Extension name `clu`, display name `CLU`, publisher `clu-jvm`, version
-  `0.3.0`.
+  `0.4.0`.
 - `engines.vscode` at the version that `vscode-languageclient` 10 needs.
 - **Defaults for CLU files** (`configurationDefaults`):
   - `files.encoding: iso88591`. CLU characters are 8 bits wide, and the
@@ -153,9 +153,9 @@ The snippets use the project layout.
 2. `npm ci` and then `npm run package` in `vscode/`: `tools/copy-server.js`
    copies the jar to `vscode/server/` and the license of the repository
    (Apache 2.0) next to the manifest, and `vsce package` writes
-   `vscode/clu-0.3.0.vsix`, about 1 MB.
+   `vscode/clu-0.4.0.vsix`, about 1 MB.
 
-The extension is installed with `code --install-extension vscode/clu-0.3.0.vsix`.
+The extension is installed with `code --install-extension vscode/clu-0.4.0.vsix`.
 
 ## 4. The language server
 
@@ -208,6 +208,7 @@ The extension is installed with `code --install-extension vscode/clu-0.3.0.vsix`
 | `Outline`, `Hover`, `Navigation` | the features |
 | `Completion`, `Scopes`, `Signatures` | completion, the names visible at a place, signature help |
 | `Rename`, `SemanticTokens` | rename with its check, semantic tokens |
+| `Formatting` | formatting of documents and ranges, with `org.clu.format.Formatter` |
 | `ClientIo` | URIs to paths and back, library documents |
 
 `org.clu.ast` has a `Walker` that lists the children of every node of the
@@ -486,6 +487,74 @@ without rules for semantic tokens still color them.
 **Measured:** on the largest golden solution, the tokens take under 1 ms; the
 request including a new analysis of a changed document 6 to 10 ms.
 
+### 4.15 Formatting
+
+`textDocument/formatting` and `.../rangeFormatting` indent the text in the
+layout of the CLU programs on Rosetta Code. The formatter is the package
+`org.clu.format`, which uses only the lexer and the parser; `clu --format`
+runs the same code.
+
+**Only the indentation changes.** Line breaks and the spacing inside a line
+stay as the author wrote them. Authors of CLU programs align arguments,
+`when` arms and continued expressions by hand, and often put two short
+statements on one line; a formatter that set the text anew would undo that,
+and it would have to place every comment again. White space between tokens
+has no meaning in CLU and no token spans a line, so re-indenting cannot change
+the program. Besides the indent, white space at the end of lines is removed,
+tabs at the start of a line become spaces, and the text ends with exactly one
+line end. Each line keeps its own line end.
+
+**The indent of a line** follows from its first token and the syntax tree,
+line by line from the top, so that the new indent of every earlier line is
+known. `w` is the indent width:
+
+| first token of the line | indent |
+|---|---|
+| a definition, equate or directive at the top level | 0 |
+| an element of a body: statement, declaration, equate, `own`; an operation of a cluster | the line of the opener + `w` |
+| `end` | the line of the opener |
+| `elseif`, `else` | the line of the `if`; the column of `then` if `then` starts a line |
+| `tag`, `others` of a `tagcase` | the `tagcase` line + `w` |
+| `except`, `resignal` | the line where the protected statement starts |
+| `when`, `others` of an `except` | the column of the first `when` if it is on the `except` line, else the `except` line + `w` |
+| any other token: a continuation line | its old distance to the line where its statement or heading starts; one level deeper than that line if it was not indented at least as far |
+
+The opener is the first token of the construct: the name of a routine or
+cluster, `if`, `elseif`, `else`, `for`, `while`, `begin`, `tagcase`, `tag`,
+`when` or `others`, and for the `end` of an except statement the `except`.
+An opener in the middle of a line counts too: after
+`n: int := f(s) except when bad:` the handler body is one level deeper than
+that line, and its `end` is aligned with it. If the first element of a body
+follows its opener on the same line (`when bad: stmt`), the other elements
+of the body are aligned with it; if the arms of an except are aligned under
+a first `when` on the `except` line, their bodies are one level right of
+their `when`.
+
+A comment line takes the indent of the next line of code, or the indent of a
+body if that line is an `end`. A line whose leading white space holds a form
+feed or vertical tab is left alone.
+
+**Why `except` is not deeper.** The Reference Manual and the PCLU library
+indent an `except` on its own line one level deeper than its statement and
+put `end` at body depth. In the Rosetta Code programs, 29 of 31 such
+`except` lines are at the indent of the statement, and `end` is aligned with
+the line that opens the construct; the formatter follows them.
+
+**Text with syntax errors is not formatted.** The tree of a broken text may
+not reflect what the author meant, and while a line is half typed the
+formatter would move the lines after it. The server answers no edits and
+shows a warning; semantic errors do not matter. Integer literals are read as
+64 bits, so that a literal of a 64-bit program is no error.
+
+**Range formatting** formats the whole text and answers only the edits of
+lines in the range, so that the indent always follows from the lines above.
+The width is `tabSize` from the request; the extension fixes it to 4 for CLU.
+Every changed line is one edit, which leaves the line end alone. Documents
+of the bundled library are read-only and get no edits.
+
+**Measured:** formatting the 1,640 CLU sources of the test data and the book
+takes under 10 s in all, including the checks of the corpus test.
+
 ## 5. History
 
 Editor support was built in this order:
@@ -502,6 +571,7 @@ Editor support was built in this order:
    and a corpus test of both (0.2.0).
 5. Rename with the check of the meaning, semantic tokens, and corpus tests of
    both (0.3.0).
+6. Formatting of documents and ranges, and `clu --format` (0.4.0).
 
 ## 6. Tests
 
@@ -540,16 +610,28 @@ several units with their `lib/` directories):
   do not overlap, and the answer of the server encodes the same list. Of the
   162,654 names, only the two directive names have no token.
 
+- formatting (`FormatCorpusTest`, in `org.clu.format`) over every CLU source
+  of the test data and the book examples, 1,640 files: the tokens are the
+  same before and after (comments without trailing white space), formatting
+  again changes nothing, the result has no syntax errors, and every `end` at
+  the start of a line is aligned with the line of its opener, checked on the
+  syntax tree independently of the formatter. 17 sources are not formatted
+  because they have syntax errors on purpose: tests of rejected programs,
+  corpus programs that the reference compiler rejects, and book examples of
+  errors.
+  `FormatterTest` has a small text for each rule.
+
 **Robustness test** on a fixed sample of 40 sources, with a fixed seed:
 - every source is cut at 20 points;
 - every tenth line is deleted;
 - random characters are deleted or inserted.
 
 After each edit the server analyzes the text and answers outline, hover and
-definition at several positions, semantic tokens once, and completion,
+definition at several positions, semantic tokens and formatting once, and completion,
 signature help, prepare rename and rename at some of them; rename may refuse,
-but only with a message. It must not throw, every range must lie in
-the text, and each analysis must take under one second. The test also counts
+but only with a message. Formatting may answer no edits; if it answers some,
+the formatted text must have the same tokens. Nothing may throw, every range
+must lie in the text, and each analysis must take under one second. The test also counts
 diagnostics per syntax error (section 4.5). All this takes well under a minute.
 
 **Front end independence:** a test reads the imports of `org.clu.lsp` and
@@ -572,7 +654,6 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
 
 ## 7. Not built yet
 
-- Formatting in the project layout.
 - Renaming fields, tags and exception names, which have no symbol.
 - Incremental analysis, if measurements ask for it.
 - The debugger (DAP), which will reuse the client, `NodeFinder` and the

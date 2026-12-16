@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Formatting (*Format Document*, `Shift+Alt+F`, and *Format Selection*): the lines are
+  indented in the layout of the CLU programs on Rosetta Code, with `end` aligned with the line
+  that opens the construct. Line breaks and the spacing inside lines stay as they are. A file
+  with syntax errors is left alone, with a message.
+
 ## 0.3.0
 
 - Rename (`F2`): variables, parameters, `own` variables, equates, routines, clusters and

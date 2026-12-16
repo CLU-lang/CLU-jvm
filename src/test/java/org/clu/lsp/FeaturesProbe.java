@@ -1,9 +1,17 @@
 package org.clu.lsp;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
+import org.clu.LanguageOptions;
+import org.clu.diag.Diagnostics;
+import org.clu.lex.Lexer;
+import org.clu.lex.Token;
+import org.clu.source.SourceText;
 
 /** Asks the features of the server about a text at many positions; none may fail. */
 final class FeaturesProbe {
@@ -29,6 +37,13 @@ final class FeaturesProbe {
         assertTrue(data.size() % 5 == 0, name + ": semantic tokens");
         for (Object n : data) {
             assertTrue(((Number) n).intValue() >= 0, name + ": semantic tokens " + data);
+        }
+        Object edits = f.request("textDocument/formatting",
+                Json.object("textDocument", doc, "options", Json.object("tabSize", 4, "insertSpaces", true)));
+        assertTrue(edits instanceof List<?>, name + ": formatting " + edits);
+        check(edits, lines, name);
+        if (!((List<?>) edits).isEmpty()) {
+            assertEquals(tokens(text), tokens(apply(text, lines, (List<?>) edits)), name + ": formatting");
         }
         int step = Math.max(1, text.length() / POSITIONS);
         int position = 0;
@@ -64,6 +79,26 @@ final class FeaturesProbe {
                 }
             }
         }
+    }
+
+    /** Applies text edits, in order and not overlapping, to a text. */
+    private static String apply(String text, LineMap lines, List<?> edits) {
+        StringBuilder sb = new StringBuilder(text);
+        for (int i = edits.size() - 1; i >= 0; i--) {
+            Map<?, ?> range = (Map<?, ?>) ((Map<?, ?>) edits.get(i)).get("range");
+            sb.replace(lines.offset((Map<?, ?>) range.get("start")), lines.offset((Map<?, ?>) range.get("end")),
+                    (String) ((Map<?, ?>) edits.get(i)).get("newText"));
+        }
+        return sb.toString();
+    }
+
+    /** The tokens of a text as kind and text; comments without trailing white space. */
+    private static List<String> tokens(String text) {
+        List<String> list = new ArrayList<>();
+        for (Token t : Lexer.lex(new SourceText("t", text), new LanguageOptions(64), new Diagnostics())) {
+            list.add(t.kind() + " " + text.substring(t.start(), t.end()).stripTrailing());
+        }
+        return list;
     }
 
     /** Checks the ranges of an answer about the document itself: inside the text and in order. */

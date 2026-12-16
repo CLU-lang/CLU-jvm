@@ -76,6 +76,41 @@ class MainTest {
     }
 
     @Test
+    void formatPrintsTheFileInTheProjectLayout() {
+        assertEquals(0, run("--format", "@lib/twice.clu"), err);
+        assertEquals("twice = proc (n: int) returns (int)\n    return(n * step())\nend twice\n", out);
+        assertEquals("", err);
+    }
+
+    @Test
+    void formatWithCheckOnlyTellsWhetherTheFileIsFormatted() throws IOException {
+        assertEquals(1, run("--format", "--check", "@lib/twice.clu"));
+        assertEquals("", out);
+        assertTrue(err.endsWith("twice.clu: not formatted\n"), err);
+        Files.writeString(dir.resolve("lib/twice.clu"), TWICE.replace("    end twice", "end twice"));
+        assertEquals(0, run("--check", "--format", "@lib/twice.clu"), err);
+        assertEquals("", out);
+        assertEquals("", err);
+    }
+
+    @Test
+    void aFileWithSyntaxErrorsIsNotFormatted() throws IOException {
+        Files.writeString(dir.resolve("lib/twice.clu"), TWICE.replace("end twice", ""));
+        assertEquals(1, run("--format", "@lib/twice.clu"));
+        assertEquals("", out);
+        assertTrue(err.matches("(?s).*twice\\.clu:\\d+:\\d+: error: .*not formatted: the text has syntax errors\n"), err);
+    }
+
+    @Test
+    void formatTakesOneFileAndNoOtherOptions() {
+        assertEquals(2, run("--format"));
+        assertEquals(2, run("--format", "@lib/twice.clu", "@lib/name.clu"));
+        assertEquals(2, run("--format", "--int-bits=64", "@lib/twice.clu"));
+        assertEquals(2, run("--format", "@missing.clu"));
+        assertTrue(err.contains("no such file"), err);
+    }
+
+    @Test
     void withoutItsLibraryUnitsTheProgramHasErrors() {
         assertEquals(1, run("@prog.clu"));
         assertTrue(err.contains("undefined name twice"), err);

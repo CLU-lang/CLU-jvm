@@ -57,7 +57,7 @@ public final class Server {
     private final long delayMillis;
     private final ScheduledThreadPoolExecutor worker;
     private final Workspace workspace = new Workspace();
-    private final Features features = new Features(workspace);
+    private final Features features = new Features(workspace, this::showWarning);
     private final Set<Object> cancelled = ConcurrentHashMap.newKeySet();
     private final CountDownLatch done = new CountDownLatch(1);
     private volatile int exitStatus = 1;
@@ -331,6 +331,12 @@ public final class Server {
                 }
             }
         }
+    }
+
+    /** Shows a warning to the user. */
+    private void showWarning(String message) {
+        send(Json.object("jsonrpc", "2.0", "method", "window/showMessage",
+                "params", Json.object("type", 2, "message", message)));
     }
 
     private void publishDiagnostics(String uri, Integer version, List<Map<String, Object>> diagnostics) {

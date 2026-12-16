@@ -87,7 +87,7 @@ class CorpusSemaTest {
             }
         }
         assertEquals(List.of(), problems, checked + " programs checked");
-        assertEquals(22, checked, "programs without golden output");
+        assertEquals(21, checked, "programs without golden output");
     }
 
     /** The errors among the diagnostics; warnings are allowed, as PCLU warns too. */

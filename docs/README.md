@@ -14,6 +14,7 @@ implemented, the tests, the test data and the design of the front end of
 | Static analysis | `org.clu.sema` |
 | Interpreter and run-time library | `org.clu.interp`, `org.clu.rt` |
 | Bytecode back end | `org.clu.ir`, `org.clu.jvm` |
+| Formatter (`clu --format`, also used by the language server) | `org.clu.format` |
 | Language server | `org.clu.lsp`; the VS Code extension is in `vscode/` |
 | Command line | `org.clu.cli` |
 
@@ -150,8 +151,13 @@ programs that do not end (`-Dclu.jvm.cancellable=true`).
   (`CompletionCorpusTest`, `CompletionTest`); about 1,000 renames in golden
   programs, each run by the interpreter, which must print the same as before
   (`RenameCorpusTest`, `RenameTest`); semantic tokens of every name
-  (`SemanticTokensCorpusTest`, `SemanticTokensTest`); and a thousand broken variants of golden sources,
-  on which no request may fail (`RobustnessTest`). `VscodeGrammarTest` checks
+  (`SemanticTokensCorpusTest`, `SemanticTokensTest`); formatting through the
+  protocol (`FormattingTest`); and a thousand broken variants of golden
+  sources, on which no request may fail (`RobustnessTest`).
+- the formatter (`org.clu.format`): a small text for each rule
+  (`FormatterTest`), and every CLU source of the test data and the book
+  examples, whose tokens must not change and whose `end` lines must be
+  aligned with their openers (`FormatCorpusTest`). `VscodeGrammarTest` checks
   that the grammar of the extension knows every reserved word and library
   type; `npm test` in `vscode/` runs the unit tests of the client and the
   snapshot tests of the grammar.
@@ -227,7 +233,9 @@ They write `target/mutants-report.tsv` and `target/differential-report.txt`.
   text. This is what an editor integration needs.
 - `org.clu.lex`, `org.clu.ast`, `org.clu.parse` and `org.clu.sema` do not
   depend on the interpreter or the command line, and the language server
-  (`org.clu.lsp`) uses only them; a test checks its imports.
+  (`org.clu.lsp`) uses only them and the formatter; the formatter
+  (`org.clu.format`) uses only the lexer and the parser. A test checks the
+  imports of both.
 - The width of `int` is a language option (`LanguageOptions`), 32 bits by
   default. Golden outputs exist for both widths (`testdata/golden`,
   `testdata/golden64`).
