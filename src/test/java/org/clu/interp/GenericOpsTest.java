@@ -226,7 +226,7 @@ class GenericOpsTest {
                 cell$v_gets_v(c2, cell$make_n(3))
                 stream$putl(po, show_bool(cell$is_n(c2)) || int$unparse(cell$value_n(c2)))
                 ov: vo := so$o2v(so$make_s("t"))
-                stream$putl(po, vo$value_s(ov) || show_bool(vo$v2o(ov) = so$make_s("t")))
+                stream$putl(po, vo$value_s(ov) || show_bool(so$v2o(ov) = so$make_s("t")))
                 f1: proctype (int) returns (string) := int$unparse
                 stream$putl(po, show_bool(f1 = int$unparse) || show_bool(proctype (int) returns (string)$similar(f1, f1))
                     || f1(4) || proctype (int) returns (string)$copy(f1)(5))

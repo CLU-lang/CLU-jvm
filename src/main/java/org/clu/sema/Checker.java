@@ -353,8 +353,10 @@ final class Checker {
     private void declare(Scope target, Symbol symbol) {
         Symbol existing = target.conflict(symbol.name());
         if (existing != null) {
-            error(symbol.declaration().span(), "redeclaration of " + symbol.name() + " (already a "
-                    + existing.kind() + ")");
+            String kind = existing.kind();
+            String article = !kind.isEmpty() && "aeiou".indexOf(kind.charAt(0)) >= 0 ? "an " : "a ";
+            error(symbol.declaration().span(), "redeclaration of " + symbol.name() + " (already " + article
+                    + kind + ")");
         }
         if (trackNames && (symbol instanceof Symbol.Variable || symbol instanceof Symbol.Constant)
                 && target.level != Scope.Level.GLOBAL && target.level != Scope.Level.LIBRARY) {
@@ -1022,9 +1024,50 @@ final class Checker {
         };
     }
 
+    /**
+     * The operation that {@code name} of a record, struct, oneof or variant type requires of
+     * every component type (Reference Manual, Appendix II), or {@code null} if it requires none.
+     */
+    private static String componentRequirement(SelectorType t, String name) {
+        return switch (name) {
+            case "equal" -> t.isMutable() ? null : "equal";
+            case "similar" -> "similar";
+            case "copy" -> "copy";
+            case "similar1" -> t.isMutable() ? "equal" : null;
+            default -> null;
+        };
+    }
+
+    /**
+     * The first component of {@code t} whose type lacks the operation that {@code name}
+     * requires, or {@code null} if every component has it.
+     */
+    private Type.Field componentLacking(SelectorType t, String name) {
+        String required = componentRequirement(t, name);
+        if (required == null) {
+            return null;
+        }
+        for (Type.Field f : t.fields()) {
+            Type ft = f.type();
+            if (ft == Type.ERROR) {
+                continue;
+            }
+            ApplyType wanted = required.equals("copy") ? proc(List.of(ft), List.of(ft))
+                    : proc(List.of(ft, ft), List.of(boolType()));
+            ApplyType op = operationType(ft, required);
+            if (op == null || !conforms(op, wanted)) {
+                return f;
+            }
+        }
+        return null;
+    }
+
     /** The operations of record, struct, oneof and variant types. */
     private ApplyType selectorOperation(SelectorType t, String name) {
         Type bool = boolType();
+        if (componentLacking(t, name) != null) {
+            return null;
+        }
         switch (name) {
             case "equal", "similar":
                 return proc(List.of(t, t), List.of(bool));
@@ -1091,11 +1134,12 @@ final class Checker {
                 if (variant && name.equals("v_gets_v")) {
                     return proc(List.of(t, t), List.of());
                 }
-                if (variant && name.equals("v2o")) {
-                    return proc(List.of(t), List.of(new SelectorType(TypeSpec.SelectorKind.ONEOF, t.fields())));
-                }
+                // o2v and v2o are both operations of the oneof type (Reference Manual II.11)
                 if (!variant && name.equals("o2v")) {
                     return proc(List.of(t), List.of(new SelectorType(TypeSpec.SelectorKind.VARIANT, t.fields())));
+                }
+                if (!variant && name.equals("v2o")) {
+                    return proc(List.of(new SelectorType(TypeSpec.SelectorKind.VARIANT, t.fields())), List.of(t));
                 }
                 Type f = field(t, name, "make_");
                 if (f != null) {
@@ -1153,6 +1197,9 @@ final class Checker {
             if (type instanceof ParamType) {
                 error(at, "parameter " + type + " is not known to have operation " + name
                         + "; a where clause must require it");
+            } else if (type instanceof SelectorType st && componentLacking(st, name) instanceof Type.Field f) {
+                error(at, "type " + f.type() + " has no operation " + componentRequirement(st, name) + ", which "
+                        + type + "$" + name + " requires");
             } else {
                 error(at, "type " + type + " has no operation " + name);
             }

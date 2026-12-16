@@ -1,0 +1,6 @@
+{
+ "test": "stream_reset",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), stream$reset (Appendix III.4)",
+ "note": "reset of streams that read or write a file, and of string streams; the line number starts again",
+ "exit_status": 0
+}

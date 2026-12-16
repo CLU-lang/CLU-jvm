@@ -815,29 +815,24 @@ final class Lowerer {
     }
 
     private E recordConstructor(Expr.RecordCons r) {
-        // all (selector, expression) pairs in source order
-        List<String> names = new ArrayList<>();
-        List<Integer> valueOf = new ArrayList<>();
-        for (int i = 0; i < r.fields().size(); i++) {
-            for (Name n : r.fields().get(i).names()) {
-                names.add(n.text());
-                valueOf.add(i);
-            }
-        }
+        // One value per (selector, expression) pair, in source order: in a, b: e the
+        // expression e is evaluated once for each selector (Reference Manual 10.6.3).
         OpRef sugar = analysis.operation(r);
         Type.SelectorType type = sugar != null ? (Type.SelectorType) conc(sugar.type().args().get(0))
                 : (Type.SelectorType) conc(analysis.type(r.type()));
-        E[] values = new E[r.fields().size()];
-        int[] source = new int[type.fields().size()];
-        for (int k = 0; k < source.length; k++) {
-            Type.Field field = type.fields().get(k);
-            int at = names.indexOf(field.name());
-            source[k] = valueOf.get(at);
-            if (values[source[k]] == null) {
-                values[source[k]] = coerce(r.fields().get(source[k]).value(), field.type());
+        List<String> names = new ArrayList<>();
+        List<E> values = new ArrayList<>();
+        for (Expr.Field f : r.fields()) {
+            for (Name n : f.names()) {
+                names.add(n.text());
+                values.add(coerce(f.value(), type.field(n.text())));
             }
         }
-        E record = new Nodes.MakeRecord(values, source);
+        int[] source = new int[type.fields().size()];
+        for (int k = 0; k < source.length; k++) {
+            source[k] = names.indexOf(type.fields().get(k).name());
+        }
+        E record = new Nodes.MakeRecord(values.toArray(new E[0]), source);
         if (sugar == null) {
             return record;
         }

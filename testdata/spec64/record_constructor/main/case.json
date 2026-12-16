@@ -1,0 +1,6 @@
+{
+ "test": "record_constructor",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), record and struct constructors (10.6.3)",
+ "note": "selectors that share an expression get one evaluation of it each, in the order of the text",
+ "exit_status": 0
+}

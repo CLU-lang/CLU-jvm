@@ -130,7 +130,8 @@ final class RuntimeCalls {
             case "set_argv" -> call("Sys", "setArgv", results, a.get(0));
             case "connected_dir" -> call("Sys", "connectedDir", results);
             case "working_dir" -> call("Sys", "workingDir", results);
-            case "set_working_dir", "set_connected_dir" -> call("Sys", "setWorkingDir", results, a.get(0));
+            case "set_working_dir" -> call("Sys", "setWorkingDir", results, a.get(0));
+            case "set_connected_dir" -> call("Sys", "setConnectedDir", results, a.get(0));
             case "file_exists" -> call("Sys", "fileExists", results, text(a.get(0)));
             case "delete_file" -> call("Sys", "deleteFile", results, text(a.get(0)));
             case "rename_file" -> call("Sys", "renameFile", results, text(a.get(0)), text(a.get(1)));

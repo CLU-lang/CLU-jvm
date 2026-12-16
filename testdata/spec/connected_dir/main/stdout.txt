@@ -1,0 +1,4 @@
+no_such_directory: not_possible No such file or directory
+plain.txt: not_possible Not a directory
+no_such_directory/below: not_possible No such file or directory
+.: ok

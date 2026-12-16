@@ -1,0 +1,13 @@
+% equal of a record compares the objects themselves and requires nothing of the
+% component types (manual, Appendix II), so a record with a component of type
+% any has it; so has copy1.
+ra = record[v: any, n: int]
+
+start_up = proc ()
+    r: ra := ra${v: 3, n: 4}
+    same: bool := r = r
+    r2: ra := ra$copy1(r)
+    if same cand r2.n = 4 then
+        stream$putl(stream$primary_output(), "ok")
+    end
+end start_up

@@ -1,0 +1,6 @@
+num 7
+text seven
+text seven
+num 8
+true
+text via a procedure object

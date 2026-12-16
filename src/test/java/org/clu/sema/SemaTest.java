@@ -65,8 +65,8 @@ class SemaTest {
     @Test
     void redeclaration() {
         one("redeclaration of n (already a variable)", inBody("n: int := 2\nif n > 1 then n: int := 3 end"));
-        one("redeclaration of n (already a equate)", errors("n = 10\np = proc ()\n n: int := 2\n end p"));
-        one("redeclaration of a (already a argument)", errors("p = proc (a: int)\n a: int := 2\n end p"));
+        one("redeclaration of n (already an equate)", errors("n = 10\np = proc ()\n n: int := 2\n end p"));
+        one("redeclaration of a (already an argument)", errors("p = proc (a: int)\n a: int := 2\n end p"));
     }
 
     @Test

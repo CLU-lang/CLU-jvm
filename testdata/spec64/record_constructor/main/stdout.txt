@@ -1,0 +1,20 @@
+eval d
+eval ab
+eval ab
+eval c
+size of b: 0
+a = b: false
+eval xyz 1
+eval xyz 2
+eval xyz 3
+2 3 1
+eval abcd
+eval abcd
+eval abcd
+eval abcd
+eval abcd
+eval abcd
+eval abcd
+eval abcd
+left = right: false
+left.a = left.d: false

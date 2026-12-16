@@ -1,0 +1,45 @@
+% stream$create_input: CLU Reference Manual (MIT/LCS/TR-225, 1979), Appendix
+% III.5. If the string is nonempty and does not end with a newline, an extra
+% newline is appended to the stream.
+dump = proc (s: string)
+    po: stream := stream$primary_output()
+    st: stream := stream$create_input(s)
+    stream$puts(po, "[")
+    while true do
+        stream$puts(po, " " || int$unparse(char$c2i(stream$getc(st))))
+    end
+        except when end_of_file: end
+    stream$putl(po, " ]")
+end dump
+
+yn = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+end yn
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    dump("")
+    dump("ab")
+    dump("ab\n")
+    dump("a\n\n")
+    dump("\n")
+    st: stream := stream$create_input("one\ntwo")
+    stream$putl(po, stream$getl(st))
+    stream$putl(po, stream$getl(st))
+    stream$putl(po, yn(stream$empty(st)))
+    st := stream$create_input("xy")
+    stream$putl(po, int$unparse(string$size(stream$gets(st, "q"))))
+    % getl does not copy the added newline to a script, getc does
+    st := stream$create_input("ab")
+    so: stream := stream$create_output()
+    stream$add_script(st, so)
+    stream$getl(st)
+    stream$putl(po, "getl [" || stream$get_contents(so) || "]")
+    st := stream$create_input("ab")
+    so := stream$create_output()
+    stream$add_script(st, so)
+    stream$getc(st)
+    stream$getc(st)
+    stream$getc(st)
+    stream$putl(po, "getc [" || stream$get_contents(so) || "]")
+end start_up

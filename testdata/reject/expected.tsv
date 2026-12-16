@@ -74,7 +74,10 @@ names/type_name_as_local.clu	reject	6	6	declaration of external 'stream' used on
 names/undefined_procedure.clu	reject	4	4	specifications for frobnicate missing.
 names/undefined_variable.clu	reject	4	4	argument 1 to 'int$unparse' of wrong type
 params/missing_where.clu	reject	8	8	't$lt' does not exist 3
+params/oneof_similar_any.clu	reject	7	7	type 'any' has no operations
 params/parameter_count.clu	reject	4	4	illegal parameters to DU 'biggest'
+params/record_copy_any.clu	reject	7	7	type 'any' has no operations
+params/struct_equal_any.clu	reject	7	7	type 'any' has no operations
 params/unsatisfied_where.clu	reject	4	4	type 'any' has no operations
 params/value_for_type_parameter.clu	reject	4	4	illegal parameters to DU 'biggest'
 signals/duplicate_in_signals_clause.clu	reject	7	7	duplicate name 'bad' in exception_list

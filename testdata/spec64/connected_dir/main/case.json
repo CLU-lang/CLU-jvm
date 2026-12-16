@@ -1,0 +1,6 @@
+{
+ "test": "connected_dir",
+ "source": "PCLU library, set_connected_dir (sys.spc)",
+ "note": "not_possible with the message of the operating system if the directory does not exist or is a file",
+ "exit_status": 0
+}

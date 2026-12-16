@@ -1,0 +1,6 @@
+{
+ "test": "oneof_variant",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), oneof types (Appendix II.11)",
+ "note": "o2v and v2o are both operations of the oneof type",
+ "exit_status": 0
+}

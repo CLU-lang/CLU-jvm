@@ -30,6 +30,12 @@ public final class CluStream {
     private final List<CluStream> scripts = new ArrayList<>();
     /** Whether output is flushed after every operation. */
     private boolean unbuffered;
+    /** The file a stream opened for reading reads, to read it again on {@link #reset()}. */
+    private java.nio.file.Path file;
+    /** The channel a stream opened for writing writes to, to start over on {@link #reset()}. */
+    private java.nio.channels.FileChannel channel;
+    /** Whether a string input stream ends with a newline that {@link #ofString} added. */
+    private boolean addedNewline;
 
     private CluStream(String name, InputStream in, OutputStream out) {
         this.name = name;
@@ -45,9 +51,33 @@ public final class CluStream {
         return new CluStream(name, null, out);
     }
 
-    /** A stream that reads the characters of a string. */
+    /** A stream that reads a file. */
+    public static CluStream readingFile(String name, java.nio.file.Path file) throws IOException {
+        CluStream s = new CluStream(name, new java.io.BufferedInputStream(java.nio.file.Files.newInputStream(file)),
+                null);
+        s.file = file;
+        return s;
+    }
+
+    /** A stream that writes to a file through {@code channel}. */
+    public static CluStream writingFile(String name, java.nio.channels.FileChannel channel) {
+        CluStream s = new CluStream(name, null,
+                new java.io.BufferedOutputStream(java.nio.channels.Channels.newOutputStream(channel)));
+        s.channel = channel;
+        return s;
+    }
+
+    /**
+     * A stream that reads the characters of a string. A nonempty string that does not end with a
+     * newline gets one (Reference Manual III.5).
+     */
     public static CluStream ofString(String s) {
-        return new CluStream("", new java.io.ByteArrayInputStream(s.getBytes(StandardCharsets.ISO_8859_1)), null);
+        boolean add = !s.isEmpty() && !s.endsWith("\n");
+        String text = add ? s + "\n" : s;
+        CluStream st = new CluStream("", new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.ISO_8859_1)),
+                null);
+        st.addedNewline = add;
+        return st;
     }
 
     /** A stream that collects its output, see {@link #contents()}. */
@@ -252,7 +282,10 @@ public final class CluStream {
         int c = read();
         if (c == '\n') {
             line++;
-            script(c);
+            // as in PCLU, getl does not copy the newline that create_input added to the scripts
+            if (!(addedNewline && in instanceof java.io.ByteArrayInputStream b && b.available() == 0)) {
+                script(c);
+            }
         } else {
             peeked = c;
         }
@@ -343,17 +376,36 @@ public final class CluStream {
         }
     }
 
-    /** Starts over: a string output stream becomes empty, a string input stream is read again. */
+    /**
+     * Starts over, so that the next input or output reads or writes the first character
+     * (Reference Manual III.4): a string output stream becomes empty, a string input stream or a
+     * file is read again, and output to a file is written from its start again, over what is
+     * there.
+     */
     public void reset() {
         if (contents != null) {
             contents.reset();
         } else if (in instanceof java.io.ByteArrayInputStream bytes) {
             bytes.reset();
-            peeked = NONE;
-            line = 1;
         } else if (closed) {
             throw notPossible("stream is closed");
+        } else if (file != null) {
+            try {
+                in.close();
+                in = new java.io.BufferedInputStream(java.nio.file.Files.newInputStream(file));
+            } catch (IOException e) {
+                throw notPossible("No such file or directory");
+            }
+        } else if (channel != null) {
+            try {
+                out.flush();
+                channel.position(0);
+            } catch (IOException e) {
+                throw notPossible(e.getMessage() == null ? "cannot reset" : e.getMessage());
+            }
         }
+        peeked = NONE;
+        line = 1;
     }
 
     /** What has been written to a string stream. */

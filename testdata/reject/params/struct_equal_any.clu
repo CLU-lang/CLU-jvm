@@ -1,0 +1,8 @@
+% equal of a struct requires equal of every component type (manual, Appendix II);
+% any has no operations.
+sa = struct[v: any, n: int]
+
+start_up = proc ()
+    s: sa := sa${v: 3, n: 4}
+    same: bool := s = s   % error
+end start_up

@@ -1,0 +1,21 @@
+% set_connected_dir signals not_possible if the directory does not exist or
+% is not a directory (PCLU, sys.spc; the operating system's message).
+try = proc (po: stream, d: string)
+    begin
+        set_connected_dir(d)
+        stream$putl(po, d || ": ok")
+    end
+        except when not_possible (why: string): stream$putl(po, d || ": not_possible " || why)
+               when bad_format: stream$putl(po, d || ": bad_format")
+        end
+end try
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    out: stream := stream$open(file_name$parse("plain.txt"), "write")
+    stream$close(out)
+    try(po, "no_such_directory")
+    try(po, "plain.txt")
+    try(po, "no_such_directory/below")
+    try(po, ".")
+end start_up

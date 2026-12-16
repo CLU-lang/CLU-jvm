@@ -1,0 +1,15 @@
+first
+second
+line 3
+line 1
+first
+second
+third
+
+f
+after reset of an output stream:
+  <1>
+  <e>
+  <two>
+abc
+kept

@@ -1,0 +1,8 @@
+% similar of a oneof requires similar of every component type (manual,
+% Appendix II); any has no operations.
+oa = oneof[v: any, n: int]
+
+start_up = proc ()
+    o: oa := oa$make_n(4)
+    same: bool := oa$similar(o, o)   % error
+end start_up

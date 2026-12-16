@@ -326,9 +326,9 @@ final class Completion {
                 boolean isVariant = t.kind() == TypeSpec.SelectorKind.VARIANT;
                 if (isVariant) {
                     ops.add(new String[] { "v_gets_v", "proctype (" + self + ", " + self + ")" });
-                    ops.add(new String[] { "v2o", "proctype (" + self + ") returns (" + oneof + ")" });
                 } else {
                     ops.add(new String[] { "o2v", "proctype (" + self + ") returns (" + variant + ")" });
+                    ops.add(new String[] { "v2o", "proctype (" + variant + ") returns (" + self + ")" });
                 }
                 for (Type.Field f : t.fields()) {
                     ops.add(new String[] { "make_" + f.name(), "proctype (" + f.type() + ") returns (" + self + ")" });

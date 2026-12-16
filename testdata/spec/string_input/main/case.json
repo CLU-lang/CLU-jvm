@@ -1,0 +1,6 @@
+{
+ "test": "string_input",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), stream$create_input (Appendix III.5)",
+ "note": "a nonempty string that does not end with a newline gets one",
+ "exit_status": 0
+}

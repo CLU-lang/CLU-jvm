@@ -1401,7 +1401,7 @@ final class Builtins {
             return null;
         });
         put("set_connected_dir", a -> {
-            Sys.setWorkingDir(world, str(a[0]));
+            Sys.setConnectedDir(world, str(a[0]));
             return null;
         });
         put("rename_file", a -> {

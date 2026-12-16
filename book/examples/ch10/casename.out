@@ -1,1 +1,1 @@
-casename.clu:6:5: error: redeclaration of p (already a equate)
+casename.clu:6:5: error: redeclaration of p (already an equate)

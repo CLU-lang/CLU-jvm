@@ -1,0 +1,35 @@
+% Record and struct constructors: CLU Reference Manual (MIT/LCS/TR-225, 1979),
+% section 10.6.3. Selectors that share an expression get one evaluation of it
+% each; the expressions are evaluated in the order of the text.
+rt = record[c, a, b, d: array[int]]
+st = struct[x, y, z: int]
+nested = record[left, right: rt]
+
+mk = proc (what: string) returns (array[int])
+    stream$putl(stream$primary_output(), "eval " || what)
+    return (array[int]$new())
+end mk
+
+count = proc (what: string) returns (int)
+    own n: int := 0
+    n := n + 1
+    stream$putl(stream$primary_output(), "eval " || what || " " || int$unparse(n))
+    return (n)
+end count
+
+yn = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+end yn
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    r: rt := rt${d: mk("d"), a, b: mk("ab"), c: mk("c")}
+    array[int]$addh(r.a, 1)
+    stream$putl(po, "size of b: " || int$unparse(array[int]$size(r.b)))
+    stream$putl(po, "a = b: " || yn(r.a = r.b))
+    s: st := st${z, x, y: count("xyz")}
+    stream$putl(po, int$unparse(s.x) || " " || int$unparse(s.y) || " " || int$unparse(s.z))
+    n: nested := nested${left, right: rt${a, b, c, d: mk("abcd")}}
+    stream$putl(po, "left = right: " || yn(n.left = n.right))
+    stream$putl(po, "left.a = left.d: " || yn(n.left.a = n.left.d))
+end start_up

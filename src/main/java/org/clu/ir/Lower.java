@@ -1224,28 +1224,24 @@ public final class Lower {
 
     /** A record or struct constructor, or {@code T${...}} of a type that extends one. */
     private Ir.Expr recordConstructor(Expr.RecordCons r) {
-        // all (selector, expression) pairs in source order
-        List<String> names = new ArrayList<>();
-        List<Integer> valueOf = new ArrayList<>();
-        for (int i = 0; i < r.fields().size(); i++) {
-            for (Name n : r.fields().get(i).names()) {
-                names.add(n.text());
-                valueOf.add(i);
-            }
-        }
+        // One value per (selector, expression) pair, in source order: in a, b: e the
+        // expression e is evaluated once for each selector (Reference Manual 10.6.3).
         OpRef sugar = analysis.operation(r);
         Type.SelectorType type = sugar != null ? (Type.SelectorType) conc(sugar.type().args().get(0))
                 : (Type.SelectorType) conc(analysis.type(r.type()));
-        Ir.Expr[] values = new Ir.Expr[r.fields().size()];
-        List<Integer> source = new ArrayList<>();
-        for (Type.Field field : type.fields()) {
-            int at = valueOf.get(names.indexOf(field.name()));
-            source.add(at);
-            if (values[at] == null) {
-                values[at] = coerce(r.fields().get(at).value(), field.type());
+        List<String> names = new ArrayList<>();
+        List<Ir.Expr> values = new ArrayList<>();
+        for (Expr.Field f : r.fields()) {
+            for (Name n : f.names()) {
+                names.add(n.text());
+                values.add(coerce(f.value(), type.field(n.text())));
             }
         }
-        Ir.Expr record = new Ir.NewRecord(List.of(values), source);
+        List<Integer> source = new ArrayList<>();
+        for (Type.Field field : type.fields()) {
+            source.add(names.indexOf(field.name()));
+        }
+        Ir.Expr record = new Ir.NewRecord(values, source);
         // T${...} after # extend: T$create(struct)
         return sugar == null ? record : callWith(sugar, List.of(record));
     }

@@ -1,0 +1,31 @@
+% Converting between oneofs and variants: CLU Reference Manual (MIT/LCS/TR-225,
+% 1979), Appendix II.11. Both o2v and v2o are operations of the oneof type.
+ov = oneof[num: int, text: string]
+vv = variant[num: int, text: string]
+
+show = proc (o: ov) returns (string)
+    tagcase o
+        tag num (n: int): return ("num " || int$unparse(n))
+        tag text (s: string): return ("text " || s)
+    end
+end show
+
+yn = proc (b: bool) returns (string)
+    if b then return ("true") else return ("false") end
+end yn
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    o: ov := ov$make_num(7)
+    v: vv := ov$o2v(o)
+    vv$change_text(v, "seven")
+    stream$putl(po, show(o))
+    back: ov := ov$v2o(v)
+    stream$putl(po, show(back))
+    vv$change_num(v, 8)
+    stream$putl(po, show(back))
+    stream$putl(po, show(ov$v2o(v)))
+    stream$putl(po, yn(ov$v2o(v) = ov$make_num(8)))
+    f: proctype (vv) returns (ov) := ov$v2o
+    stream$putl(po, show(f(vv$make_text("via a procedure object"))))
+end start_up

@@ -127,12 +127,9 @@ public final class World {
         try {
             CluStream s;
             switch (mode) {
-                case "read" -> s = CluStream.reading(fileName,
-                        new java.io.BufferedInputStream(Files.newInputStream(path)));
-                case "write" -> {
-                    OutputStream out = Files.newOutputStream(path);
-                    s = CluStream.writing(fileName, new java.io.BufferedOutputStream(out));
-                }
+                case "read" -> s = CluStream.readingFile(fileName, path);
+                case "write" -> s = CluStream.writingFile(fileName, java.nio.channels.FileChannel.open(path,
+                        StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE));
                 case "append" -> {
                     OutputStream out = Files.newOutputStream(path, StandardOpenOption.CREATE,
                             StandardOpenOption.APPEND);
@@ -151,6 +148,25 @@ public final class World {
     public String connectedDir() {
         String d = directory.toAbsolutePath().normalize().toString().replace('\\', '/');
         return d.endsWith("/") ? d : d + "/";
+    }
+
+    /**
+     * Connects to the directory {@code s}, which must exist.
+     *
+     * @throws CluSignal {@code not_possible} if there is no such directory
+     */
+    public void setConnectedDir(String s) {
+        if (!s.isEmpty()) {
+            String base = workingDir.isEmpty() ? connectedDir() : workingDir;
+            Path p = s.startsWith("/") ? Path.of(s) : Path.of(base).resolve(s);
+            if (!Files.exists(p)) {
+                throw new CluSignal("not_possible", "No such file or directory");
+            }
+            if (!Files.isDirectory(p)) {
+                throw new CluSignal("not_possible", "Not a directory");
+            }
+        }
+        setWorkingDir(s);
     }
 
     /** Sets the working directory; the empty string returns to the connected directory. */

@@ -7,6 +7,7 @@ folding/not_folded.clu	accept	-	-	-
 names/declared_before_use.clu	accept	-	-	-
 names/separate_modules.clu	accept	-	-	-
 names/sequential_loops.clu	accept	-	-	-
+params/record_equal_any.clu	accept	-	-	-
 params/where_satisfied.clu	accept	-	-	-
 signals/exit_caught.clu	accept	-	-	-
 signals/handlers.clu	accept	-	-	-

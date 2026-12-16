@@ -262,6 +262,10 @@ public final class Sys {
         w.setWorkingDir(dir);
     }
 
+    public static void setConnectedDir(World w, String dir) {
+        w.setConnectedDir(dir);
+    }
+
     public static boolean fileExists(World w, String fileName) {
         return Files.exists(w.resolve(fileName));
     }

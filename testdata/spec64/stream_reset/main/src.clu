@@ -1,0 +1,55 @@
+% stream$reset: CLU Reference Manual (MIT/LCS/TR-225, 1979), Appendix III.4.
+% The next input or output reads or writes the first character of the file,
+% and the line number starts again.
+show_file = proc (po: stream, fn: file_name)
+    inp: stream := stream$open(fn, "read")
+    while true do
+        stream$putl(po, "  <" || stream$getl(inp) || ">")
+    end
+        except when end_of_file: end
+    stream$close(inp)
+end show_file
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    fn: file_name := file_name$parse("reset.txt")
+    out: stream := stream$open(fn, "write")
+    stream$putl(out, "first")
+    stream$putl(out, "second")
+    stream$putl(out, "third")
+    stream$close(out)
+
+    % reading a file again
+    inp: stream := stream$open(fn, "read")
+    stream$putl(po, stream$getl(inp))
+    stream$putl(po, stream$getl(inp))
+    stream$putl(po, "line " || int$unparse(stream$get_lineno(inp)))
+    stream$reset(inp)
+    stream$putl(po, "line " || int$unparse(stream$get_lineno(inp)))
+    stream$putl(po, stream$getl(inp))
+    stream$putl(po, stream$gets(inp, "x"))
+    stream$reset(inp)
+    stream$putl(po, string$c2s(stream$getc(inp)))
+    stream$close(inp)
+
+    % writing a file from its start again, over what is there
+    out := stream$open(fn, "write")
+    stream$putl(out, "one")
+    stream$putl(out, "two")
+    stream$reset(out)
+    stream$putl(out, "1")
+    stream$close(out)
+    stream$putl(po, "after reset of an output stream:")
+    show_file(po, fn)
+
+    % string streams
+    sin: stream := stream$create_input("abc\ndef\n")
+    stream$getl(sin)
+    stream$reset(sin)
+    stream$putl(po, stream$getl(sin))
+    sout: stream := stream$create_output()
+    stream$puts(sout, "gone")
+    stream$reset(sout)
+    stream$puts(sout, "kept")
+    stream$putl(po, stream$get_contents(sout))
+end start_up
