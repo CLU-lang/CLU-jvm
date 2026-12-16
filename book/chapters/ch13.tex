@@ -353,15 +353,8 @@ define a cluster for these lists with a \code|oneof| inside, and let the
 compiler check that every kind of element is handled.
 
 \begin{implnote}
-  PCLU has two errors with \code|any|.  First, an integer literal that is
-  converted to \code|any| directly, as in \code|x: any := 80| or
-  \code|array[any]$[1, 100]|, produces C code that does not compile
-  (\texttt{CLU\_80 undeclared}) when the literal is negative or larger
-  than 62.  Smaller literals, and integers that come from a variable or an
-  expression, as in \code|n: int := 80| followed by \code|x: any := n|,
-  work.  The examples of this chapter keep their literals small for this
-  reason.  Second, \code|force| to a procedure type, as in
-  \code|force[proctype (int) returns (string)](x)|, stops the program at
-  run time with an internal error of the run-time library.  clu-jvm has
-  neither restriction.
+  PCLU has an error with \code|any|: \code|force| to a procedure type, as
+  in \code|force[proctype (int) returns (string)](x)|, stops the program
+  at run time with an internal error of the run-time library.  clu-jvm has
+  no such restriction.
 \end{implnote}

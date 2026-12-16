@@ -41,8 +41,9 @@ October 1979), cited below as "the manual".
 | 0026 | `_local_time` is in `lowlev.lib`: see "Libraries" below |
 | 0027 | `real$r2i`, `trunc`, `power`, `exponent`, `mantissa` and `parse` signal as the manual specifies: see "Reals" below |
 | 0028 | `date_sub` moves a day the month lacks after subtracting years: see "Libraries" below |
+| 0029 | Compiler: an `int` argument without a `CLU_n` constant (a literal converted to `any`, a large actual parameter) is written as its value: see "The type any" below |
 
-Patches 0007 and 0019 to 0021 change the compiler, which is written in CLU
+Patches 0007, 0019 to 0021 and 0029 change the compiler, which is written in CLU
 (`cmpclu/`) and shipped as generated C (`code/cmp/`). The C files were
 regenerated in two bootstrap stages; a third stage reproduces them byte for
 byte. Note that
@@ -54,7 +55,7 @@ then `cd code/cmp && make` and move `pclu` to `exe/`.
 `oracle64-jon` is jon2allen/pclu `64_bit_branch` (8d10308) plus
 `oracle-patches/oracle64-jon/`: patches 0002 to 0007 of oracle32 in a different
 order (0001 is not needed on x86-64, which always uses SSE2), with `code/cmp/*.c`
-regenerated in the same way, and 0008 to 0028 of oracle32 as 0007 to 0027.
+regenerated in the same way, and 0008 to 0029 of oracle32 as 0007 to 0028.
 
 `oracle64-oclu` is OpenCLU/pclu (5211b19) plus `oracle-patches/oracle64-oclu/`:
 the same changes, rewritten for OpenCLU's reformatted sources, and one more
@@ -65,7 +66,8 @@ as the smallest `int`, so `-(-2147483648)`, `abs(-2147483648)` and
 above 2147483647. Patch 0005 gives them their 64-bit values. Patches 0008
 and 0009 are those of oracle32; OpenCLU's `oneof$print` had the same fault
 as `variant$print`, so its 0009 corrects both; 0010 to 0028 are those of
-oracle32, adapted where OpenCLU's code differs. In OpenCLU,
+oracle32, adapted where OpenCLU's code differs. OpenCLU needs no counterpart
+of 0029: its commit 8388319 made the same correction. In OpenCLU,
 `cd cmpclu && make lib regen` regenerates the compiler's C files (its
 `cmp.xfile` names no `bindir`; the Makefile passes `-bindir ../code/cmp`).
 
@@ -726,6 +728,24 @@ longer logs `test_pb: force: others` for `force[any]`. `tests/spec/any_force`
 covers these cases as well: declarations and old and own variables, `for`
 statements over built-in and user iterators with one and two variables, and
 values of type parameters in procedures, cluster operations and iterators.
+
+**Integer literals (patch 0029).** The code generator writes an `int` that is
+an argument of a call as `CLU_n` (`g_int_const`, `cmpclu/gexpr.clu`), but the
+run-time headers define `CLU_n` only for small values. Unpatched, an integer
+literal converted to `any` directly (`x: any := 80`, `array[any]$[100]`,
+`r${v: 80}`) and a large actual parameter (`times[100](3)`, `counter[1000]`)
+gave C code that did not compile (`'CLU_80' undeclared`); a negative literal
+gave `CLU_-1`, read as `CLU_ - 1`. Literals that come from a variable or an
+expression were not affected. The patch writes every other `int` as
+`((CLUREF){.num = n})`, the form in which the headers define the `CLU_n`
+themselves; oracle64-oclu has had the same correction since OpenCLU's commit
+8388319. `tests/spec/int_literal_args` and `tests/spec64/int_literal_args`
+cover literals from -7 to 2147483647 as values of type `any`, in arrays and
+records, and as actual parameters of a procedure and a cluster.
+
+A negative actual parameter (`times[-2](3)`, `box[-3]`) still does not
+compile on any of the three oracles: the compiler builds the C names of the
+instance from the value (`times_of_-2_ops`).
 
 ## Binary streams
 

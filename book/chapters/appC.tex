@@ -153,6 +153,10 @@ programs that depend on these points behave differently.
   in a multiple assignment from an invocation, for the variables of a
   \code|for| statement, and of values of type parameters.  The programs
   crashed or could not be linked.
+\item \textbf{Integer literals.} A negative or large integer literal
+  converted to \code|any| directly, as in \code|x: any := 80|, and a large
+  integer as the actual parameter of a parameterized module, as in
+  \code|counter[1000]|, produced C code that did not compile.
 \item \textbf{Line ends.} A carriage return in a comment was an error, so
   files with Windows line ends could not be compiled.
 \item \textbf{Garbage collector.} The collector printed warnings to the
@@ -182,12 +186,13 @@ avoids them.
 \label{app-impl-pcluonly}
 
 \begin{itemize}
-\item A procedure or iterator with a value parameter cannot assign the
-  parameter to a variable or pass it as an argument: the generated C code
-  does not compile (Section~\ref{sec-parameterized-values}).
-\item An integer literal below 0 or above 62 that is converted to
-  \code|any| directly does not compile, and \code|force| to a procedure
-  type stops the program (Section~\ref{sec-any-limits}).
+\item A procedure, iterator or cluster operation with a value parameter
+  cannot assign the parameter to a variable, pass it as an argument or
+  return it, and an instance with a negative integer as actual parameter
+  cannot be built: the generated C code does not compile
+  (Section~\ref{sec-parameterized-values}).
+\item \code|force| to a procedure type stops the program
+  (Section~\ref{sec-any-limits}).
 \item A routine with the name of a function of the C library, such as
   \code|select|, can make the generated C code fail to compile.
 \item \code|down| is accepted outside the cluster of its argument
@@ -265,9 +270,9 @@ A program that follows these rules runs the same on both implementations:
 \item Initialize every variable before using it.
 \item Use \code|flush| before another stream reads a file that a program
   writes.
-\item Do not give a value parameter of a procedure or iterator to a
-  variable or an argument, and do not convert integer literals directly to
-  \code|any|.
+\item Do not give a value parameter to a variable, an argument or a
+  \code|return| statement (write \code|n + 0| instead), and do not use
+  negative integers as actual parameters.
 \item Do not use \code|# extend|, and give routines names that are
   unlikely to be names of C functions.
 \end{itemize}

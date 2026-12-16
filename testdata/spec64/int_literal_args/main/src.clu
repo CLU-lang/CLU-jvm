@@ -1,0 +1,68 @@
+% Integer literals of any value as arguments: converted to any (CLU Reference
+% Manual (MIT/LCS/TR-225, 1979), the type any, Appendix II) and as actual
+% parameters of parameterized modules (Section 11.1).
+ar = array[any]
+rv = record[v: any]
+
+show = proc (po: stream, a: any)
+    stream$puts(po, int$unparse(force[int](a)) || " ")
+end show
+
+give = proc () returns (any)
+    return (1000)
+end give
+
+times = proc [n: int] (x: int) returns (int)
+    return (n * x)
+end times
+
+counter = cluster [limit: int] is create, bump, get
+    rep = record[n: int]
+    create = proc () returns (cvt)
+        return (rep${n: 0})
+    end create
+    bump = proc (c: cvt) signals (full)
+        if c.n >= limit then signal full end
+        c.n := c.n + 1
+    end bump
+    get = proc (c: cvt) returns (int)
+        return (c.n)
+    end get
+end counter
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    % Assignment to a variable of type any.
+    x: any := 80
+    show(po, x)
+    x := -1
+    show(po, x)
+    x := 51
+    show(po, x)
+    x := 62
+    show(po, x)
+    x := 63
+    show(po, x)
+    x := 2147483647
+    show(po, x)
+    stream$putl(po, "")
+    % Arguments, results, array and record constructors.
+    show(po, 100)
+    show(po, -7)
+    show(po, give())
+    a: ar := ar$[100, -5, 7, 50, 51]
+    for e: any in ar$elements(a) do
+        show(po, e)
+    end
+    r: rv := rv${v: 80}
+    show(po, r.v)
+    stream$putl(po, "")
+    % Actual parameters.
+    stream$putl(po, int$unparse(times[100](3)) || " " || int$unparse(times[51](2))
+                    || " " || int$unparse(times[50](2)))
+    c: counter[1000] := counter[1000]$create()
+    while true do
+        counter[1000]$bump(c)
+    end except when full: end
+    stream$putl(po, int$unparse(counter[1000]$get(c)))
+end start_up

@@ -18,9 +18,9 @@ reader (Appendix C collects those).
 | Ch. 9 | names of the one-level array operations | `similar1`, `copy1` | `similar1`, `copy1` | printed `similarl`, `copyl` (letter l or digit 1 is not clear in the typesetting) |
 | Ch. 11 | `down(x)` outside the cluster of `x` | compile error | accepted, returns the representation | allowed only inside the cluster (§10.10) |
 | Ch. 12 | `where` clause listing more signals than the actual operation has | accepted | accepted | §9.1 states type inclusion as equality; §13.4 only says "the operations (and signatures)" |
-| Ch. 12 | value parameter of a procedure or iterator assigned or passed as an argument (`k: int := n`) | works | the generated C code does not compile (`'n' undeclared`), on all three oracles | allowed |
+| Ch. 12 | value parameter of a procedure, iterator or cluster operation assigned, passed as an argument or returned (`k: int := n`, `return (n)`) | works | the generated C code does not compile (`'n' undeclared`), on all three oracles; `n + 0` works | allowed |
+| Ch. 12 | negative integer as an actual parameter (`times[-2](3)`, `box[-3]`) | works | the generated C code does not compile: the C names of the instance contain the value (`times_of_-2_ops`), on all three oracles | allowed |
 | Ch. 12 | routine named like a C library function (`select`) | works | the generated C code does not compile (conflicting types for `select`) | allowed |
-| Ch. 13 | integer literal below 0 or above 62 converted to `any` directly (`x: any := 80`, `array[any]$[100]`, `r${v: 80}`) | works | the generated C code does not compile (`CLU_80 undeclared`) on oracle32 and oracle64-jon; works on oracle64-oclu | allowed |
 | Ch. 13 | `force` to a procedure type (`force[proctype (int) returns (string)](x)`) | works | stops at run time ("force: look out below", "test_pb: force: others") | allowed |
 | Ch. 14 | file output before `flush` or `close`, read by another stream on the same file | not visible (buffered) | visible at once | unspecified; `flush` writes the buffer (App. III.4) |
 | Ch. 3, 16 | top-level equate used by a module that stands before it in the file | works | rejected ("constructor has illegal type_spec", "Undefined ... Referencing Modules"); equates of one group may still refer to each other in any order | top-level equates are not described |
@@ -40,10 +40,7 @@ start_up = proc ()
     end start_up
 ```
 
-The two Ch. 13 rows are faults of PCLU. The literal
-row: `x: any := 62` compiles, `x: any := 63` and `x: any := -1` do not; the
-generated C code refers to a constant `CLU_63` that the run-time library does
-not define. Converting a variable (`n: int := 80`, `x: any := n`) works.
+The Ch. 13 row is a fault of PCLU.
 
 ## Corrected
 
@@ -73,3 +70,4 @@ corrected; the book describes the corrected behavior.
 | App. B | `_local_time(0, 0)` | PCLU: in no library, the program could not be compiled | PCLU patch 0026 (oracle64-jon 0025): in `lowlev.lib`; spec case `local_time` |
 | App. B | `get_jcl()` after `set_argv(...)` | clu-jvm returned the new arguments | clu-jvm: the original command line, as PCLU; spec case `jcl_after_set_argv` |
 | App. B | `stream$get_name` of a file opened as `file_name$parse("w.txt")` | clu-jvm: `w.txt` | clu-jvm: the full path, as PCLU |
+| Ch. 13 | integer literal converted to `any` directly (`x: any := 80`, `x: any := -1`, `array[any]$[100]`, `r${v: 80}`); large actual parameter (`times[100](3)`) | PCLU (oracle32, oracle64-jon): the generated C code did not compile (`CLU_80 undeclared`) | PCLU patch 0029 (oracle64-jon 0028), as OpenCLU's commit 8388319; spec case `int_literal_args` |

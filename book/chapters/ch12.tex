@@ -272,14 +272,18 @@ differ between objects of the same type, an argument of \code|create| is
 the better choice.
 
 \begin{implnote}
-  PCLU has an error in procedures and iterators with value parameters:
-  when the parameter is assigned to a variable or passed as an argument,
-  as in \code|k: int := n| or \code|int$from_to(1, n)|, the generated C
-  code does not compile.  Using the parameter in an expression such as
-  \code|n + n| or a comparison works, and clusters with value parameters
-  work completely.  clu-jvm has no such restriction.  Until PCLU is
-  corrected, a program that must run on both can pass such values as
-  arguments instead.
+  PCLU has two errors with value parameters.  First, when a procedure, an
+  iterator or an operation of a cluster assigns the parameter to a
+  variable, passes it as an argument or returns it, as in
+  \code|k: int := n|, \code|int$from_to(1, n)| or \code|return (n)|, the
+  generated C code does not compile.  Using the parameter in an expression
+  such as \code|n + 0|, \code|n + n| or a comparison works, as in
+  \code|recent| above.  Second, an instance whose actual parameter is a
+  negative integer does not compile either, because PCLU builds the names
+  of the instance in the C code from the value.  clu-jvm has neither
+  restriction.  Until PCLU is corrected, a program that must run on both
+  can write \code|n + 0| where it needs the value of the parameter, and
+  pass negative values as arguments instead.
 \end{implnote}
 
 \section{Instances and own variables}

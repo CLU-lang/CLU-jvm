@@ -1,0 +1,6 @@
+{
+ "test": "int_literal_args",
+ "source": "CLU Reference Manual (MIT/LCS/TR-225, 1979), the type any (Appendix II) and parameterized modules (Section 11.1)",
+ "note": "integer literals of any value converted to any in assignments, arguments, results and array and record constructors, and as actual parameters of a procedure and a cluster",
+ "exit_status": 0
+}
