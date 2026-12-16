@@ -31,16 +31,50 @@ implemented`.
 
 ## How programs are run
 
+Programs run on the bytecode back end by default (`--backend=jvm`), or on the
+interpreter (`--backend=interp`). Both start from the same checked syntax tree
+and share the run-time library in `org.clu.rt`, so every library operation
+has one implementation.
+
+### Bytecode back end
+
+The bytecode back end translates each routine instance to a JVM class when the
+program first invokes it. `docs/bytecode-backend.md` has the details and the
+reasons; the sections named here are its sections.
+
+- `org.clu.ir.Lower` turns the syntax tree of a routine instance, with all
+  type parameters bound, into a typed intermediate form; `org.clu.jvm.Gen`
+  writes class files from it with the ClassFile API of the JDK (sections 2
+  and 3).
+- A routine instance is a class with one static method, invoked with
+  `invokestatic`. The class loader of the program generates each class when
+  the JVM first resolves its name, which is also how the instances of
+  parameterized modules come about while the program runs (sections 4 and 5).
+- An iterator is copied for every `for` statement over it, and it invokes an
+  object of a class made for the body of that loop (section 6).
+- A routine signals by setting a pending exception that the caller tests after
+  the invocation. Inside a method an exception is thrown to a handler in the
+  same method, which the JIT compiler turns into a jump (section 7).
+- Methods larger than the 8000 bytes that HotSpot still compiles are measured
+  and cut into parts (section 9).
+- The library modules written in CLU are compiled by the build. Units
+  compiled ahead of time with `--compile` carry their interfaces and sources,
+  and a program is checked against their interfaces only (section 5).
+
+### Interpreter
+
 The interpreter translates a routine, when it is first invoked, into a tree of
 executable nodes, once per combination of actual parameters of the routine and
 of its cluster. In such an instance every type is known, so operations are
 bound to their implementations and variables of the types `int`, `bool`,
 `char` and `real` are unboxed.
 
+### Library and behavior
+
 The library has two parts, both in `src/main/resources/org/clu/lib`:
 
 - `builtin.spc` specifies the built-in types and the routines implemented in
-  Java (`org.clu.interp.Builtins`).
+  Java (`org.clu.rt`, and `org.clu.interp.Builtins` for the interpreter).
 - `bigint.clu`, `date.clu`, `file_name.clu`, `file_spec.clu` and the files in
   `pclu/` (among them `pstream.clu`) are library modules written in CLU, taken from the Portable CLU distribution
   (`pclu/NOTICE.txt`); they are compiled like user code. `table`, `maybe`
@@ -75,13 +109,15 @@ variables of which none is initialized. An istream file is a sequence of 8-byte
 little-endian words, the same for both widths of `int`
 (`org.clu.rt.CluIstream`).
 
-Speed: the interpreter runs the golden cases about 3.5 to 5 times slower
+### Speed
+
+The interpreter runs the golden cases about 3.5 to 5 times slower
 than the natively compiled reference programs. The bytecode back end needs
 about 0.4 s to start. On 38 benchmark programs (the golden cases that ran
 longest when the golden outputs were made), start included, the geometric mean of its
 time over the reference's is 1.10; over the 23 programs for which the
 reference takes a second or more it is 0.59, and the fastest run in an
-eighth of the reference's time (`docs/bytecode-backend.md`, section 14).
+eighth of the reference's time (`docs/bytecode-backend.md`, section 13).
 
 A program on the command line is not checked for interrupts, which makes
 loops up to five times faster; the tests turn the checks on to stop
@@ -91,7 +127,7 @@ programs that do not end (`-Dclu.jvm.cancellable=true`).
 
 `./mvnw verify` runs
 
-- unit tests of lexer, parser, static analysis and interpreter,
+- unit tests of lexer, parser, static analysis, interpreter and bytecode back end,
 - the corpus tests: every program scans, parses (and prints back to the same
   tree) and passes the static analysis,
 - the golden cases (`GoldenTest`): each program must produce exactly the
@@ -153,8 +189,9 @@ available processors. The time limit of a case, `-Dclu.golden.timeout=SECONDS`
 (default 60), counts the CPU time of the program, so it does not depend on the
 load of the machine; it only has to catch programs that do not end.
 
-`scripts/check_golden.sh` checks the built jar end to end with the oracle
-harness (`check_impl.py`).
+A development script (in `scripts/`, which is not part of the repository)
+also checks the built jar end to end with the oracle harness
+(`check_impl.py`).
 
 Two larger comparisons with the reference run only on request; their data is
 made in the oracle harness (see its README) and read from there:
@@ -165,6 +202,7 @@ made in the oracle harness (see its README) and read from there:
 ./mvnw test -Dtest=MutationCampaignTest -Dsurefire.failIfNoSpecifiedTests=false \
     -Dclu.mutants=/path/to/mutants
 #   with -Dclu.mutants.oracle=oracle64-jon -Dclu.mutants.intBits=64 for a 64-bit int
+#   (oracle64-jon is the directory of the 64-bit PCLU build in the oracle harness)
 
 # random programs: their output must be that of the reference
 ./mvnw test -Dtest=DifferentialTest -Dsurefire.failIfNoSpecifiedTests=false \
@@ -193,8 +231,9 @@ They write `target/mutants-report.tsv` and `target/differential-report.txt`.
 
 ## Test data
 
-`testdata/` is a copy of the oracle harness data, made by
-`scripts/sync_testdata.py`:
+`testdata/` is a copy of the data of the oracle harness, the separate
+repository that builds PCLU, holds the Rosetta Code corpus and makes the golden
+outputs; a development script copies it:
 
 | Path | Contents |
 |---|---|

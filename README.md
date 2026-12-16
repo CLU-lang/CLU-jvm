@@ -20,12 +20,11 @@ those of a PCLU build with a 64-bit `int`.
 
 | Part | State |
 |---|---|
-| Lexer | done |
-| Parser and syntax tree | done; parses the whole corpus |
-| Static analysis | done; accepts every corpus program the reference compiler accepts |
-| Interpreter | runs the golden cases; see below for what is missing |
-| Editor support | a VS Code extension and a language server: highlighting, problems while typing, outline, hover, go to definition, find references, completion, signature help, rename, semantic highlighting; see below |
-| Bytecode back end | the default: runs every golden case and every conformance test without the interpreter; methods too large for the JVM are cut; units can be compiled ahead of time (`--compile`); the library modules written in CLU are compiled by the build; two rounds of performance work done; the Rosetta tasks once too slow for the interpreter are solutions now |
+| Front end | parses and checks the whole corpus; accepts exactly the programs the reference compiler accepts, among the corpus programs and the compile-time test cases |
+| Bytecode back end | the default: translates programs to JVM classes; runs every golden case and every conformance test; units can be compiled ahead of time (`--compile`) |
+| Interpreter | runs every golden case as well (`--backend=interp`) |
+| Editor support | a VS Code extension and a language server; see below |
+| Debugger | not yet |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
 `useful.lib` (string routines, sorting, `heap`, `table`, `maybe`, `time`,
@@ -47,16 +46,12 @@ suffix gets `.equ`.
 
 ## Building
 
-Requires JDK 25. Maven is fetched by the wrapper.
+Requires JDK 25 in `JAVA_HOME`. Maven is fetched by the wrapper.
 
 ```
-. scripts/env.sh          # Git Bash; sets JAVA_HOME (PowerShell: . .\scripts\env.ps1)
 ./mvnw verify
 java -jar target/clu-jvm.jar testdata/golden/100_doors/prog1/src.clu
 ```
-
-`scripts/env.*` point at a JDK path of the development machine; set `CLU_JDK`
-to use another one, or just have a JDK 25 in `JAVA_HOME`.
 
 ## Command line
 
@@ -148,11 +143,11 @@ clu --lib word32 --lib digest.jar prog.jar
   older than its sources falls back to analyzing and generating the library;
   `-Dclu.jvm.bundled=false` does so on purpose.
 
-The first real libraries are CLU-word32 (unsigned 32-bit words) and
-CLU-digest (SHA-256, RIPEMD-160), kept in the oracle repository under
-`libraries/`. Seven Rosetta Code solutions use them; their golden cases
-(`testdata/golden-solutions/<task>/main/lib/`) and the unit cases
-`word32_ops` and `digest_vectors` bring a copy of the libraries along.
+Two libraries are written this way: CLU-word32 (unsigned 32-bit words) and
+CLU-digest (SHA-256, RIPEMD-160). Seven Rosetta Code solutions use them;
+their golden cases (`testdata/golden-solutions/<task>/main/lib/`) and the
+unit cases `word32_ops` and `digest_vectors` bring a copy of the libraries
+along.
 
 ## Editor support
 
@@ -176,7 +171,7 @@ The settings `clu.intBits` and `clu.libraries` (library units, as `--lib`)
 apply to the run command and to the server alike.
 
 ```
-. scripts/env.sh && ./mvnw package     # builds target/clu-jvm.jar
+./mvnw package                         # builds target/clu-jvm.jar
 cd vscode && npm ci && npm test        # client and grammar tests
 npm run package                        # copies the jar, writes clu-0.3.0.vsix
 code --install-extension clu-0.3.0.vsix

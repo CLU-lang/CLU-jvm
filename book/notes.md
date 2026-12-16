@@ -1,9 +1,9 @@
 # Notes: differences found while writing the book
 
 Differences between clu-jvm, PCLU and the CLU Reference Manual that turned
-up while the examples were checked. They are recorded here to be dealt
-with later. The book mentions a difference only where it matters to the
-reader (Appendix C collects those).
+up while the examples were checked. The first table lists those that
+remain; the second those that have been corrected since. The book mentions a
+difference only where it matters to the reader (Appendix C collects those).
 
 | Found in | Program | clu-jvm | PCLU | Reference Manual |
 |---|---|---|---|---|

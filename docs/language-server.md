@@ -1,20 +1,16 @@
 # CLU in VS Code: extension and language server
 
-This document plans editor support for CLU in two steps:
+Editor support for CLU has two parts:
 
 1. A VS Code extension with syntax highlighting, editing rules, snippets and a
-   command that runs the current file.
-2. A language server in Java that the extension starts. Its first version
-   reports problems while the user types, and offers an outline, hover, go to
-   definition, find references and highlighting.
+   command that runs the current file (section 3).
+2. A language server in Java that the extension starts. It reports problems
+   while the user types, and offers an outline, hover, go to definition, find
+   references, highlighting, completion, signature help, rename and semantic
+   tokens (section 4).
 
-Completion and signature help followed as milestone L4 (sections 4.11 and
-4.12), rename and semantic tokens as L5 (sections 4.13 and 4.14). Formatting
-is a later step, and so is the debugger (M10 of `bytecode-backend.md`).
-
-**State:** steps 1 and 2, completion, rename and semantic tokens are done
-(milestones L1 to L5, section 5). The sections below describe what was built; where the plan left a
-decision open, the decision and its numbers are given.
+This document describes both and the reasons for their design. Formatting and
+the debugger are not built yet (section 7).
 
 ## 1. Goals and constraints
 
@@ -50,8 +46,8 @@ vscode/                          the extension
   test/grammar/*.clu             grammar snapshot tests
   test/unit/*.test.js            unit tests of the client (node:test)
   README.md, CHANGELOG.md, .vscodeignore
+  tools/copy-server.js           copies the jar and the license for packaging
   server/                        generated: clu-jvm.jar for the .vsix (not in Git)
-scripts/package_vscode.sh        build the jar, copy it, build the .vsix
 src/main/java/org/clu/lsp/       the server
 src/test/java/org/clu/lsp/       its tests
 ```
@@ -59,15 +55,16 @@ src/test/java/org/clu/lsp/       its tests
 `vscode/node_modules/`, `vscode/server/` and `*.vsix` go into `.gitignore`.
 
 **Client dependencies:** `vscode-languageclient` (runtime). **Development dependencies:** `@vscode/vsce` (packaging)
-and `vscode-tmgrammar-test` (grammar tests). The server has no
+and `vscode-tmgrammar-test` (grammar snapshot tests). The server has no
 dependencies besides JUnit for its tests.
 
-## 3. Step 1: the extension without a server
+## 3. The extension
 
 ### 3.1 Manifest
 
 - Language id `clu`, alias `CLU`, file extensions `.clu`, `.spc` and `.equ`.
-- Extension name `clu`, display name `CLU`, publisher `clu-jvm`. Version `0.3.0` (0.1.0 for L1 to L3, 0.2.0 for L4).
+- Extension name `clu`, display name `CLU`, publisher `clu-jvm`, version
+  `0.3.0`.
 - `engines.vscode` at the version that `vscode-languageclient` 10 needs.
 - **Defaults for CLU files** (`configurationDefaults`):
   - `files.encoding: iso88591`. CLU characters are 8 bits wide, and the
@@ -159,10 +156,8 @@ The snippets use the project layout.
    `vscode/clu-0.3.0.vsix`, about 1 MB.
 
 The extension is installed with `code --install-extension vscode/clu-0.3.0.vsix`.
-The packaging step lives in `vscode/package.json` rather than in `scripts/`,
-which is not part of the repository.
 
-## 4. Step 2: the language server
+## 4. The language server
 
 ### 4.1 Start and transport
 
@@ -187,11 +182,13 @@ which is not part of the repository.
 - **Lifecycle:** `initialize`, `initialized`, `shutdown`, `exit`. The exit
   status is 0 after `shutdown`, else 1. If the client process dies, the stream
   ends and the server exits.
-- **Capabilities of the first version:**
+- **Capabilities:**
   - full text synchronization;
   - `publishDiagnostics`;
   - `documentSymbol` (hierarchical);
   - `hover`, `definition`, `references`, `documentHighlight`;
+  - `completion` and `signatureHelp` (sections 4.11 and 4.12);
+  - `prepareRename`, `rename` and `semanticTokens` (sections 4.13 and 4.14);
   - `workspace/didChangeWatchedFiles`: a library unit or include file that
     changes on disk while it is not open causes a new analysis of its readers;
   - `workspace/didChangeConfiguration` needs nothing, because the client
@@ -209,19 +206,19 @@ which is not part of the repository.
 | `Workspace` | settings, units of a program, analyses, library unit cache |
 | `Diagnostics` (feature) | diagnostics to protocol objects |
 | `Outline`, `Hover`, `Navigation` | the features |
-| `Completion`, `Scopes`, `Signatures` | completion, the names visible at a place, signature help (L4) |
-| `Rename`, `SemanticTokens` | rename with its check, semantic tokens (L5) |
+| `Completion`, `Scopes`, `Signatures` | completion, the names visible at a place, signature help |
+| `Rename`, `SemanticTokens` | rename with its check, semantic tokens |
 | `ClientIo` | URIs to paths and back, library documents |
 
-`org.clu.ast` gets a `Walker` that lists the children of every node of the
+`org.clu.ast` has a `Walker` that lists the children of every node of the
 sealed hierarchies, and a `NodeFinder` that returns the path from the unit to
-the innermost node at an offset. Hover and navigation need them now; completion
-and the debugger will need them later.
+the innermost node at an offset. Hover, navigation and completion use them,
+and the debugger will too.
 
 ### 4.3 Documents and positions
 
-- **Full text sync:** the largest solution has under 500 lines, so incremental sync is not worth
-  it now.
+- **Full text sync:** the largest solution has under 500 lines, so incremental
+  sync is not worth it.
 - **Line breaks:** LSP counts `\n`, `\r\n` and a lone `\r` as line ends,
   `SourceText` only `\n`. `LineMap` therefore keeps its own line table in LSP
   terms and converts through offsets. Positions past the end of a line or of
@@ -242,10 +239,9 @@ For an open file F, the server analyzes:
 The text of an open document takes precedence over the file on disk, also for
 `# include` files (through a `SourceResolver` that asks `Documents` first).
 
-**One expansion for CLI and server.** The expansion of `--lib` and the choice of
-roles moved from `org.clu.cli` into the front end (`org.clu.sema.LibraryFiles`),
-so that the command line and the server cannot treat the same list of files
-differently.
+**One expansion for CLI and server.** The expansion of `--lib` and the choice
+of roles are in the front end (`org.clu.sema.LibraryFiles`), so that the
+command line and the server cannot treat the same list of files differently.
 
 **Compiled units** in `clu.libraries` (a directory of compiled units or a jar)
 have no source text to check against; the server skips them with one error at
@@ -256,11 +252,10 @@ the top of the file. The run command passes them on to `clu`.
 - A change in a library unit analyzes again every open file whose program
   contains that unit.
 - Parse results of library units are cached by path and text.
-- The whole set is checked again each time, which is the simple form. The
-  incremental scheme of `separate-compilation.md` (section 9) comes only if
-  measurements ask for it. Today `clu --check` of the largest solution takes
-  about 270 ms including JVM start and loading the library; a warm analysis
-  should take a few milliseconds. The target is under 50 ms for the largest program.
+- The whole set is checked again each time, which is the simple form. Once
+  the library is loaded, the slowest analysis of a golden source takes 3 ms
+  (section 6), so the incremental scheme of `separate-compilation.md`
+  (section 8) is not needed.
 
 ### 4.5 Diagnostics
 
@@ -347,13 +342,13 @@ routines are built from the same parts as in `InterfaceWriter`.
 Hover, definition and references rely on `Analysis.symbol(Name)` and
 `Analysis.denotation(Expr)`. `NavigationCorpusTest` lists every `Name` of the
 golden sources that has no symbol, grouped by syntactic position. Of 162,654
-names, 21,103 had none at first. 10,628 of them are recorded now, and the other
-10,475 have none by design or are handled through their operation:
+names, 10,475 have none, by design or because they are handled through their
+operation:
 
-- **Recorded now:** `array` and `sequence` in types, which go to the
-  specification clusters `array_` and `sequence_`; `rep` in types, which goes
-  to the `rep` equate of the cluster; and the name after the final `end` of a
-  cluster.
+- **With a symbol, added for the language server:** `array` and `sequence`
+  in types, which go to the specification clusters `array_` and `sequence_`;
+  `rep` in types, which goes to the `rep` equate of the cluster; and the name
+  after the final `end` of a cluster.
 - **No symbol by design:** signal names (in `signal`, `resignal`, `exit`,
   handlers and `signals` lists), `tagcase` tags, field names in constructors
   and in selector types, operation names in `has` clauses, and directive names.
@@ -491,19 +486,22 @@ without rules for semantic tokens still color them.
 **Measured:** on the largest golden solution, the tokens take under 1 ms; the
 request including a new analysis of a changed document 6 to 10 ms.
 
-## 5. Milestones
+## 5. History
 
-L1 to L3 were built in one go and committed together; L4 and L5 followed. The
-checklist for the installed extension (section 6) is worked through by hand in
-VS Code.
+Editor support was built in this order:
 
-| Milestone | Content |
-|---|---|
-| L1 | Step 1: extension, grammar with tests, editing rules, snippets, run command, packaging |
-| L2 | Server core: `Json`, `Transport`, `Server`, `Documents`, `LineMap`, `clu --lsp`, programs with `clu.libraries`, diagnostics; the client starts the server; robustness test |
-| L3 | Navigation: `Walker`/`NodeFinder`, outline, hover, definition with library documents, references and highlighting; gaps in the symbol table closed |
-| L4 | Completion and signature help, with the marker analysis, the visible names and a corpus test of both |
-| L5 | Rename with the check of the meaning, semantic tokens, and corpus tests of both |
+1. The extension: grammar with tests, editing rules, snippets, run command,
+   packaging.
+2. The server core: `Json`, `Transport`, `Server`, `Documents`, `LineMap`,
+   `clu --lsp`, programs with `clu.libraries`, diagnostics; the client starts
+   the server; the robustness test.
+3. Navigation: `Walker` and `NodeFinder`, outline, hover, definition with
+   library documents, references and highlighting; the gaps in the symbol
+   table closed (extension version 0.1.0).
+4. Completion and signature help, with the marker analysis, the visible names
+   and a corpus test of both (0.2.0).
+5. Rename with the check of the meaning, semantic tokens, and corpus tests of
+   both (0.3.0).
 
 ## 6. Tests
 
@@ -572,16 +570,10 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
   library, references, a server restart, and a wrong `clu.java` setting with a
   readable error.
 
-## 7. Documentation
-
-- `vscode/README.md`: features, settings, requirements (JDK 25), installation.
-- The `README.md` of the repository gets a section "Editor support".
-- `separate-compilation.md` section 9 and the M10 row of
-  `bytecode-backend.md` point to this document.
-
-## 8. Later (step 3 and beyond)
+## 7. Not built yet
 
 - Formatting in the project layout.
 - Renaming fields, tags and exception names, which have no symbol.
 - Incremental analysis, if measurements ask for it.
-- The debugger (DAP), which reuses the client, `NodeFinder` and the library documents.
+- The debugger (DAP), which will reuse the client, `NodeFinder` and the
+  library documents (`docs/bytecode-backend.md` section 11).
