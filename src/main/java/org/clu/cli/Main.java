@@ -23,6 +23,7 @@ import org.clu.lsp.Server;
 import org.clu.parse.AstPrinter;
 import org.clu.parse.ParseResult;
 import org.clu.parse.Parser;
+import org.clu.rt.CluSignal;
 import org.clu.rt.World;
 import org.clu.sema.Analysis;
 import org.clu.sema.InterfaceWriter;
@@ -64,8 +65,11 @@ public final class Main {
     private static final int EXIT_ERRORS = 1;
     /** Exit status if the implementation itself fails. */
     private static final int EXIT_INTERNAL = 3;
-    /** The stack of the thread that runs the program; memory is committed only as it is used. */
-    private static final long STACK_SIZE = 1L << 30;
+    /**
+     * The stack of the thread that runs the program; memory is committed only as it is used.
+     * The system property {@code clu.stackSize} (bytes) changes it, for tests only.
+     */
+    private static final long STACK_SIZE = Long.getLong("clu.stackSize", 1L << 30);
 
     private Main() {
     }
@@ -278,6 +282,7 @@ public final class Main {
         // A CLU program may recurse deeply, and every CLU invocation takes several Java frames.
         int[] status = { EXIT_INTERNAL };
         Throwable[] crash = { null };
+        CluSignal.preload();
         Thread thread = new Thread(null, () -> {
             try {
                 JvmProgram.Options jvmOptions = JvmProgram.Options.of(options);

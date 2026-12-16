@@ -361,12 +361,10 @@ of the \emph{oneof} type:
 
 \example{ch10/convert}
 
-\begin{implnote}
-  clu-jvm currently offers \code|v2o| as an operation of the variant type
-  instead, \code|cell$v2o(c)|, and rejects \code|value$v2o(c)|; PCLU and
-  the reference manual have it in the oneof type, as described here.
-  \code|o2v| is the same in both.
-\end{implnote}
+\noindent Both conversions copy the state: the oneof that \code|v2o|
+returns keeps the text \code|"seven"| after the variant changes to 8, and
+the oneof \code|v| is not affected by the change of the variant made from
+it.
 
 \section{Recursive types}
 \label{sec-records-recursive}

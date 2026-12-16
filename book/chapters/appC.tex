@@ -130,6 +130,9 @@ programs that depend on these points behave differently.
   too deep to print produced malformed output.
 \item \textbf{istream.} The format of binary files depended on the width of
   \code|int|, and \code|decode| did not check what it read.
+\item \textbf{Scripts.} \code|getl| did not copy the newline that
+  \code|create_input| adds to the scripts of a stream
+  (Section~\ref{sec-io-strings}).
 \item \textbf{Multiple assignment.} The compiler failed on some multiple
   assignments in which a variable appears on both sides, such as
   \code|a, b, c := c, b, a| (Section~\ref{sec-objects-assign}).
@@ -154,28 +157,12 @@ avoids them.
 \label{app-impl-clujonly}
 
 \begin{itemize}
-\item A record or struct constructor that gives several selectors one
-  value, \code|r${a, b: e}|, evaluates \code|e| only once, so that both
-  components share one object.  The Reference Manual and PCLU evaluate
-  \code|e| once for each selector.  This matters when \code|e| creates a
-  mutable object: write \code|r${a: e, b: e}| instead.
-\item \code|v2o| is an operation of the variant type,
-  \code|V$v2o(v)|, instead of the oneof type (Section~\ref{sec-records-variant}).
-\item \code|stream$reset| has no effect on a stream opened on a file
-  (Section~\ref{sec-io-files}).
-\item \code|stream$create_input| does not add a newline to a string that
-  lacks one (Section~\ref{sec-io-strings}).
-\item \code|set_connected_dir| does not signal \code|not_possible| for a
-  directory that does not exist (Section~\ref{app-lib-fileroutines}).
 \item Output to a file is buffered until \code|flush| or \code|close|;
   PCLU writes at once.  Another stream that reads the same file sees the
   output only after a \code|flush| (Section~\ref{sec-io-files}).
 \item Using an uninitialized variable of a type other than \code|int| and
   \code|bool| ends the program with an internal error instead of a
-  \code|failure|.  \code|copy| of a record with a component of type
-  \code|any|, which does not exist, is reported as an internal error
-  instead of a type error.  A stack that is exhausted before the program
-  has signaled any exception also ends with an internal error.
+  \code|failure|.
 \item \code|get_jcl| after \code|set_argv| returns the new arguments;
   \code|stream$get_name| returns the name of a file as it was given, not
   the full path.
@@ -278,7 +265,7 @@ A program that follows these rules runs the same on both implementations:
   the program which width it needs.
 \item Initialize every variable before using it.
 \item Use \code|flush| before another stream reads a file that a program
-  writes, and end every string given to \code|create_input| with a newline.
+  writes.
 \item Do not give a value parameter of a procedure or iterator to a
   variable or an argument, and do not convert integer literals directly to
   \code|any|.

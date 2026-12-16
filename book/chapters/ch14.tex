@@ -211,17 +211,11 @@ is useful for testing and for building text piece by piece:
 
 \noindent A string stream has no file name, no date, and no line or page
 length.  \code|get_contents| on any other stream signals
-\code|not_possible|.
-
-\begin{implnote}
-  clu-jvm does not add the newline at the end of a string passed to
-  \code|create_input| that lacks one: \code|create_input("ab")| yields the
-  two characters \code|a| and \code|b| and then \code|end_of_file|, where
-  PCLU yields a third character, the newline.  \code|getl| returns the
-  same lines in both cases; programs that read characters see the
-  difference.  The examples of this book pass strings that end with a
-  newline.
-\end{implnote}
+\code|not_possible|.  The newline that \code|create_input| adds is a
+character like any other: \code|create_input("ab")| yields \code|a|,
+\code|b| and a newline before \code|end_of_file|.  \code|getl| returns
+the same line \code|"ab"| whether the newline was there or was added, but a
+program that reads characters sees it.
 
 \section{File names}
 \label{sec-io-filenames}
@@ -312,14 +306,16 @@ unhandled exception:
 
 \code|stream$reset(st)| starts over: the next operation reads or writes
 the first character of the file again, and the line number starts at 1
-again.
+again.  A stream that reads a file reads it again from the start.  A
+stream that writes a file writes from its start again, over what is there;
+the file does not become shorter.  A string output stream becomes empty.
 
-\begin{implnote}
-  In clu-jvm, \code|stream$reset| works for string streams but has no
-  effect on streams opened on files; reading continues where it was.
-  PCLU starts reading again at the beginning of the file, as the manual
-  describes.
-\end{implnote}
+\example{ch14/reset}
+
+\noindent After \code|one| and \code|two| the file holds eight
+characters.  The reset puts the next output at the first of them, so
+\code|1| and its newline replace \code|o| and \code|n|, and the rest,
+\code|e|, a newline and \code|two|, stays.
 
 \begin{pitfall}
   A program that writes a file and reads it again must close the writing

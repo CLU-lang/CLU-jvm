@@ -29,7 +29,7 @@ start_up = proc ()
     stream$putl(po, yn(stream$empty(st)))
     st := stream$create_input("xy")
     stream$putl(po, int$unparse(string$size(stream$gets(st, "q"))))
-    % getl does not copy the added newline to a script, getc does
+    % getl and getc both copy the added newline to a script
     st := stream$create_input("ab")
     so: stream := stream$create_output()
     stream$add_script(st, so)

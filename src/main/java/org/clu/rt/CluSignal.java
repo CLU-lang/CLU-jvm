@@ -33,6 +33,15 @@ public final class CluSignal extends RuntimeException {
     }
 
     /**
+     * Initializes this class. The handlers for a stack overflow create a {@code failure}; if
+     * that were the first use of the class, its initialization would run on the nearly full
+     * stack and fail. Called before a program starts.
+     */
+    public static void preload() {
+        failure("stack overflow");
+    }
+
+    /**
      * The exception results for a handler that declares {@code expected} variables.
      *
      * @throws CluSignal {@code failure} if the exception has a different number of results

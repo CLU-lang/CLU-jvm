@@ -9,6 +9,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -162,5 +163,62 @@ class MainTest {
         assertEquals("", out);
         assertEquals(2, run("--interface", "@lib/twice.clu", "@prog.clu"));
         assertEquals(2, run("--check", "--interface", "@lib/twice.clu"));
+    }
+
+    private static final String DEEP = """
+            deeper = proc (n: int) returns (int)
+                return (deeper(n + 1) + 1)
+            end deeper
+
+            start_up = proc ()
+                po: stream := stream$primary_output()
+                stream$putl(po, int$unparse(deeper(0)))
+            end start_up
+            """;
+
+    private static final String DEEP_CAUGHT = """
+            deeper = proc (n: int) returns (int)
+                return (deeper(n + 1) + 1)
+            end deeper
+
+            start_up = proc ()
+                po: stream := stream$primary_output()
+                stream$putl(po, int$unparse(deeper(0)))
+                    except when failure (s: string): stream$putl(po, "caught " || s) end
+            end start_up
+            """;
+
+    /**
+     * Runs the program in a new JVM with a small program stack: the overflow must happen before
+     * anything else of the run time is used, which is not so in this JVM.
+     */
+    private int runFresh(String backend, String program) throws IOException, InterruptedException {
+        Path source = dir.resolve("deep.clu");
+        Files.writeString(source, program);
+        String java = ProcessHandle.current().info().command().orElse("java");
+        Process p = new ProcessBuilder(List.of(java, "-Dclu.stackSize=" + (16 << 20), "-cp",
+                System.getProperty("java.class.path"), "org.clu.cli.Main", "--backend=" + backend, source.toString()))
+                .directory(dir.toFile()).redirectInput(ProcessBuilder.Redirect.from(new java.io.File(
+                        System.getProperty("os.name").startsWith("Windows") ? "NUL" : "/dev/null")))
+                .start();
+        byte[] o = p.getInputStream().readAllBytes();
+        byte[] e = p.getErrorStream().readAllBytes();
+        int status = p.waitFor();
+        out = new String(o, StandardCharsets.ISO_8859_1).replace("\r\n", "\n");
+        err = new String(e, StandardCharsets.ISO_8859_1).replace("\r\n", "\n");
+        return status;
+    }
+
+    /** A stack overflow before any exception was signaled is a failure, also in a new JVM. */
+    @Test
+    void stackOverflowIsAFailure() throws IOException, InterruptedException {
+        for (String backend : List.of("jvm", "interp")) {
+            assertEquals(255, runFresh(backend, DEEP), backend + ": " + err);
+            assertEquals("", out, backend);
+            assertEquals("failure: stack overflow\n", err, backend);
+            assertEquals(0, runFresh(backend, DEEP_CAUGHT), backend + ": " + err);
+            assertEquals("caught stack overflow\n", out, backend);
+            assertEquals("", err, backend);
+        }
     }
 }

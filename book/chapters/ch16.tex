@@ -453,9 +453,11 @@ recursion in Tiny needs a deep stack in the implementation of CLU.  The
 function \code|down(n) = if n = 0 then 0 else down(n - 1)| shows the
 limits: under PCLU, \code|down(100000)| ends the whole interpreter with a
 segmentation fault, while clu-jvm runs the program on a thread with a
-stack of one gigabyte and manages a million levels.  An interpreter that
-must not depend on the stack of its host keeps its own stack of pending
-work instead; that is more work than this chapter wants to show.
+stack of one gigabyte and manages a million levels.  When that stack is
+exhausted too, clu-jvm ends the program with
+\code|failure("stack overflow")|, which a handler could catch.  An
+interpreter that must not depend on the stack of its host keeps its own
+stack of pending work instead; that is more work than this chapter wants to show.
 
 The binary operators other than \code|and| and \code|or| are applied by
 \code|apply|:

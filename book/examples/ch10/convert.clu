@@ -16,4 +16,10 @@ start_up = proc ()
         tag text (t: string): stream$putl(po, "the variant now holds " || t)
         tag num (n: int): stream$putl(po, int$unparse(n))
     end
+    back: value := value$v2o(c)       % a new oneof with the variant's state
+    cell$change_num(c, 8)
+    tagcase back
+        tag text (t: string): stream$putl(po, "the new oneof holds " || t)
+        tag num (n: int): stream$putl(po, int$unparse(n))
+    end
 end start_up

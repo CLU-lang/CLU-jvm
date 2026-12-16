@@ -942,15 +942,10 @@ v2o = proc (v: V) returns (O)
 \end{lstlisting}
 \begin{opdesc}\index{oneof@\texttt{oneof}!o2v@\texttt{o2v}}\index{oneof@\texttt{oneof}!v2o@\texttt{v2o}}%
 A new variant with the tag and value of a oneof with the same tags, and a
-oneof with the current tag and value of a variant.  Following the
-Reference Manual, \code|o2v| is an operation of the variant type and
-\code|v2o| of the oneof type.
+oneof with the current tag and value of a variant.  Both are operations of
+the oneof type: \code|O$o2v(o)| and \code|O$v2o(v)|
+(Section~\ref{sec-records-variant}).
 \end{opdesc}
-
-\begin{implnote}
-  clu-jvm offers \code|v2o| as an operation of the variant type instead
-  (Section~\ref{sec-records-variant}).
-\end{implnote}
 
 \begin{lstlisting}[style=heading]
 equal = proc (a, b: O) returns (bool)
@@ -1059,9 +1054,8 @@ get_contents = proc (st: stream) returns (string) signals (not_possible(string))
 String streams (Section~\ref{sec-io-strings}): a stream that reads the
 characters of \code|s|, a stream that collects its output, and the
 characters written to such a stream so far.  \code|get_contents| signals
-\code|not_possible| for other streams.  \code|create_input| should add a
-newline to a nonempty string that does not end with one; clu-jvm does not
-(see the note in Section~\ref{sec-io-strings}).
+\code|not_possible| for other streams.  \code|create_input| adds a
+newline to a nonempty string that does not end with one.
 \end{opdesc}
 
 \begin{lstlisting}[style=heading]
@@ -1199,9 +1193,10 @@ terminal.  clu-jvm always reports \code|false| for \code|is_terminal|.
 reset = proc (st: stream) signals (not_possible(string))
 \end{lstlisting}
 \begin{opdesc}\index{stream@\texttt{stream}!reset@\texttt{reset}}%
-Starts the stream over: reading begins again at the first character, and
-the line number at 1.  In clu-jvm, \code|reset| works on string streams
-but not on files (Section~\ref{sec-io-files}).
+Starts the stream over: the next input or output reads or writes the
+first character again, and the line number starts at 1.  Output to a file
+overwrites it from its start without making it shorter; a string output
+stream becomes empty (Section~\ref{sec-io-files}).
 \end{opdesc}
 
 \begin{lstlisting}[style=heading]
@@ -1519,13 +1514,10 @@ name without a directory is looked up; \code|set_working_dir| sets it, and
 afterwards \code|stream$open(file_name$parse("w.txt"), "write")| creates
 the file there.  \code|working_dir| returns the directory if it was set to
 an absolute path, with a slash at the end, and the empty string otherwise,
-in particular before any call of \code|set_working_dir|.
+in particular before any call of \code|set_working_dir|.  The string of
+\code|not_possible| is the message of the operating system, such as
+\code|No such file or directory| or \code|Not a directory|.
 \end{opdesc}
-
-\begin{implnote}
-  clu-jvm does not signal \code|not_possible| from
-  \code|set_connected_dir| for a directory that does not exist.
-\end{implnote}
 
 \begin{lstlisting}[style=heading]
 _file_exists = proc (name: string, ftype: int) returns (bool) signals (not_possible(string))

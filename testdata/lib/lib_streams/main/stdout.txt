@@ -27,14 +27,16 @@ input: script_failed
 scripts 1
 line one
 line two
-three]
+three
+]
 so2: [two levels
 cycle: script_failed
 input: script_failed
 scripts 1
 line one
 line two
-three]
+three
+]
 terminal false prompt [] rescan [] in_buf false out_buf true eof false display false line_length !no_limit page_length !no_limit
   set_rescan: cannot rescan on this stream
   set_input_buffered false: cannot read from this stream

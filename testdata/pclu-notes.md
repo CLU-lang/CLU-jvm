@@ -34,6 +34,7 @@ October 1979), cited below as "the manual".
 | 0019 | Compiler: a multiple assignment computes all values before it assigns them: see "Multiple assignment" below |
 | 0020 | Compiler: conversions to `any` in multiple assignments, `for` statements and of values of type parameters: see "The type any" below |
 | 0021 | Compiler: a carriage return directly before a newline ends a comment: see "Line ends" below |
+| 0022 | `stream$getl` copies the newline that `create_input` adds to the scripts of the stream: see "String streams" below |
 
 Patches 0007 and 0019 to 0021 change the compiler, which is written in CLU
 (`cmpclu/`) and shipped as generated C (`code/cmp/`). The C files were
@@ -47,7 +48,7 @@ then `cd code/cmp && make` and move `pclu` to `exe/`.
 `oracle64-jon` is jon2allen/pclu `64_bit_branch` (8d10308) plus
 `oracle-patches/oracle64-jon/`: patches 0002 to 0007 of oracle32 in a different
 order (0001 is not needed on x86-64, which always uses SSE2), with `code/cmp/*.c`
-regenerated in the same way, and 0008 to 0021 of oracle32 as 0007 to 0020.
+regenerated in the same way, and 0008 to 0022 of oracle32 as 0007 to 0021.
 
 `oracle64-oclu` is OpenCLU/pclu (5211b19) plus `oracle-patches/oracle64-oclu/`:
 the same changes, rewritten for OpenCLU's reformatted sources, and one more
@@ -57,7 +58,7 @@ as the smallest `int`, so `-(-2147483648)`, `abs(-2147483648)` and
 `-2147483648 * 2` signalled `overflow`, and `real$r2i` signalled `overflow`
 above 2147483647. Patch 0005 gives them their 64-bit values. Patches 0008
 and 0009 are those of oracle32; OpenCLU's `oneof$print` had the same fault
-as `variant$print`, so its 0009 corrects both; 0010 to 0021 are those of
+as `variant$print`, so its 0009 corrects both; 0010 to 0022 are those of
 oracle32, adapted where OpenCLU's code differs. In OpenCLU,
 `cd cmpclu && make lib regen` regenerates the compiler's C files (its
 `cmp.xfile` names no `bindir`; the Makefile passes `-bindir ../code/cmp`).
@@ -103,7 +104,8 @@ from an implementation. All three oracles pass the tests for their width.
 
 Known remaining deviation: the parts of the runtime written in CLU
 (`sys/clu`, `lib/clu`, shipped as generated C in `code/sysclu` and
-`code/libclu`, e.g. `bigint`) were not regenerated with the patched compiler.
+`code/libclu`, e.g. `bigint`) were not regenerated with the patched compiler,
+except `bigint`, `istream` and `stream` (patches 0010, 0018 and 0022).
 Their inline `+`, `-` and loops still have the old edge cases at `leastint`
 and `Int_Max`. That affects only arithmetic inside those library routines.
 
@@ -717,6 +719,21 @@ lost if the program ends without closing it. The compiler's interface of
 only argument, and it always signals `not_possible("cannot set date")`.
 `tests/lib/lib_istream` and `tests/lib64/lib_istream` check the format byte
 for byte, round trips across buffer boundaries, and bad data.
+
+## String streams
+
+`stream$create_input(s)` makes a stream that reads the characters of `s`; if
+`s` is nonempty and does not end with a newline, the stream has one more,
+added newline (manual III.5). `getc`, `gets` and `getbuf` return it and copy
+it to the scripts of the stream (`add_script`), like every character they
+read. `getl` consumed it as the end of the last line, but returned before the
+code that copies the line end to the scripts: after `getl` on
+`create_input("ab")` a script held `ab`, after three `getc` it held `ab` and
+the newline. Patch 0022 makes `getl` copy it too; `code/sysclu/Opt/stream.c`
+is regenerated from `sys/clu/stream.clu` with the patched compiler
+(`pclu -merge ~CLU/lib/lowlev -cfiles true -opt -compile stream`).
+`tests/spec/string_input` checks the added newline and the scripts,
+`tests/lib/lib_streams` the scripts of a string stream read with `getl`.
 
 ## Arrays
 

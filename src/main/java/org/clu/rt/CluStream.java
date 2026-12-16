@@ -34,8 +34,6 @@ public final class CluStream {
     private java.nio.file.Path file;
     /** The channel a stream opened for writing writes to, to start over on {@link #reset()}. */
     private java.nio.channels.FileChannel channel;
-    /** Whether a string input stream ends with a newline that {@link #ofString} added. */
-    private boolean addedNewline;
 
     private CluStream(String name, InputStream in, OutputStream out) {
         this.name = name;
@@ -72,12 +70,8 @@ public final class CluStream {
      * newline gets one (Reference Manual III.5).
      */
     public static CluStream ofString(String s) {
-        boolean add = !s.isEmpty() && !s.endsWith("\n");
-        String text = add ? s + "\n" : s;
-        CluStream st = new CluStream("", new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.ISO_8859_1)),
-                null);
-        st.addedNewline = add;
-        return st;
+        String text = s.isEmpty() || s.endsWith("\n") ? s : s + "\n";
+        return new CluStream("", new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.ISO_8859_1)), null);
     }
 
     /** A stream that collects its output, see {@link #contents()}. */
@@ -282,10 +276,7 @@ public final class CluStream {
         int c = read();
         if (c == '\n') {
             line++;
-            // as in PCLU, getl does not copy the newline that create_input added to the scripts
-            if (!(addedNewline && in instanceof java.io.ByteArrayInputStream b && b.available() == 0)) {
-                script(c);
-            }
+            script(c);
         } else {
             peeked = c;
         }
