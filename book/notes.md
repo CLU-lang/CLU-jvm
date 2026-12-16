@@ -11,8 +11,7 @@ reader (Appendix C collects those).
 | Ch. 2 | `real$unparse(7.0)` | `7.000000e+00` | `7.000000e+00` | shortest literal, no exponent for integral values: `7.` |
 | Ch. 2 | `real` arithmetic out of range | infinity or NaN, no signal | the same | signals `overflow` / `underflow` |
 | Ch. 2 | precision of `real` | 32-bit IEEE | 32-bit IEEE | at least 7 digits |
-| Ch. 3 | uninitialized `int` / `bool` variable | reads as 0 / false | the same | `failure("uninitialized variable")` |
-| Ch. 3 | uninitialized `string` variable used | internal error (exit 3): `ClassCastException` (jvm backend), `NullPointerException` (interpreter) | segmentation fault | `failure("uninitialized variable")` |
+| Ch. 3 | uninitialized `int` / `bool` / `char` / `real` variable, or of a cluster represented by one of them | reads as 0 / false / the character with code 0 / 0.0 | the same | `failure("uninitialized variable")` |
 | Ch. 6 | string of the failure for an unhandled exception `bounds` | `"bounds"` | `"bounds"` | `"unhandled exception: bounds"` |
 | Ch. 7 | failure string when `array[T]$elements` runs past a shrunken array | `"array bounds exception"` | `"array bounds exception"` | `"unhandled exception: bounds"` (the iterator is specified as a loop over `fetch`) |
 | Ch. 9 | names of the one-level array operations | `similar1`, `copy1` | `similar1`, `copy1` | printed `similarl`, `copyl` (letter l or digit 1 is not clear in the typesetting) |
@@ -26,19 +25,6 @@ reader (Appendix C collects those).
 | Ch. 3, 16 | top-level equate used by a module that stands before it in the file | works | rejected ("constructor has illegal type_spec", "Undefined ... Referencing Modules"); equates of one group may still refer to each other in any order | top-level equates are not described |
 | Ch. 16 | reserved word as a field name (`record[value: int, up: link_list]`) | "'up' is a reserved word and cannot be a field" | "extra comma at end of fieldspec_list" | a syntax error; PCLU's message does not name the reserved word |
 | App. B | `date$create(31, 2, 2023, 0, 0, 0)`, `date_parse("31 June 2024")` | accepted | accepted | — |
-
-The row on uninitialized `string` variables is a fault of clu-jvm: an internal error is never the right
-answer. It should at least signal `failure("uninitialized variable")`, as the
-Reference Manual specifies; the book does not depend on it (it only says
-that a program may crash). Program:
-
-```
-start_up = proc ()
-    po: stream := stream$primary_output()
-    s: string
-    stream$putl(po, int$unparse(string$size(s)))
-    end start_up
-```
 
 The Ch. 13 row is a fault of PCLU.
 
@@ -56,6 +42,7 @@ corrected; the book describes the corrected behavior.
 | Ch. 14 | `stream$reset` on a stream opened on a file | no effect in clu-jvm | clu-jvm: reads the file again, or writes it from its start again over what is there, as PCLU (spec case `stream_reset`) |
 | Ch. 14 | `stream$create_input(s)` for a nonempty `s` without a final newline | clu-jvm added no newline | clu-jvm: adds it (spec case `string_input`) |
 | Ch. 14 | `getl` on the newline that `create_input` added | PCLU did not copy it to the scripts of the stream | PCLU patch 0022 (oracle64-jon 0021) |
+| Ch. 3 | uninitialized `string` variable read (any type that is not represented by `int`, `bool`, `char` or `real`) | internal error in clu-jvm (exit 3): `ClassCastException` (jvm backend), `NullPointerException` (interpreter); PCLU: segmentation fault where the object is used | clu-jvm: `failure("uninitialized variable")` when the variable is read, as the Reference Manual specifies (`UninitializedVariableTest`); PCLU unchanged |
 | Ch. 16 | the stack of the program runs out before any exception was signaled | `NoClassDefFoundError` in clu-jvm | clu-jvm: `failure("stack overflow")` |
 | App. B | `set_connected_dir("nonexistent")` | no signal in clu-jvm | clu-jvm: `not_possible` with the message of the operating system (spec case `connected_dir`) |
 | Ch. 14 | `stream$gets` at the end of a string stream whose string ends with a newline | PCLU returned an extra newline (`"a\nb\n\n"`) | PCLU patch 0023 (oracle64-jon 0022); spec case `string_gets_end` |

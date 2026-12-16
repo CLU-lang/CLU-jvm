@@ -132,11 +132,15 @@ time if possible and otherwise at run time, where it raises the exception
 \code|failure| with the message \code|"uninitialized variable"|.
 
 \begin{implnote}
-  Neither implementation checks this.  Liskov reports that the check was
-  never implemented in the original compiler either, only in its debugger
-  \cite{liskov-history}.  In both implementations an uninitialized variable
-  of type \code|int| reads as 0 and one of type \code|bool| as
-  \code|false|; with other types the program may crash.
+  Liskov reports that the check was never implemented in the original
+  compiler, only in its debugger \cite{liskov-history}.  Neither
+  implementation checks it at compile time.  In both, an uninitialized
+  variable of type \code|int|, \code|bool|, \code|char| or \code|real|,
+  or of a cluster represented by one of them, reads as 0, \code|false|,
+  the character with code 0 or 0.0.  With any other type, clu-jvm signals
+  \code|failure("uninitialized variable")| when the variable is read, as
+  the Reference Manual specifies; PCLU usually crashes when the object is
+  used.
 \end{implnote}
 
 \begin{pitfall}

@@ -71,8 +71,20 @@ today, both on GitHub:
   \code|int|, with reformatted sources.
 \end{itemize}
 
-\noindent The examples of this book were checked with the 32-bit PCLU of the
-first repository, built with gcc~15 on Linux, and the examples about 64-bit
+\noindent Ready-to-use binaries of PCLU~3.7 for Linux, with the corrections
+of Section~\ref{app-impl-patches}, are available at
+\texttt{github.com/CLU-lang/pclu-bin}: one tarball for x86-64, in which
+\code|int| has 64 bits, and one for i386, in which it has 32 bits.  Each
+contains the compiler \texttt{pclu}, the link script \texttt{plink}, the
+formatter \texttt{cludent}, the run-time library and the libraries
+\code|misc|, \code|useful| and \code|lowlev|.  They only have to be
+unpacked; they need glibc 2.42 or later and gcc, and the i386 build also
+the 32-bit support of gcc, such as the package \texttt{gcc-multilib} on
+Debian and Ubuntu.  The README of the repository describes the
+installation.
+
+The examples of this book were checked with the 32-bit PCLU of the
+first repository above, built with gcc~15 on Linux, and the examples about 64-bit
 integers with its 64-bit branch.  The other version was used to confirm
 results.  All three were corrected as the next section describes.
 
@@ -177,9 +189,6 @@ avoids them.
 \item Output to a file is buffered until \code|flush| or \code|close|;
   PCLU writes at once.  Another stream that reads the same file sees the
   output only after a \code|flush| (Section~\ref{sec-io-files}).
-\item Using an uninitialized variable of a type other than \code|int| and
-  \code|bool| ends the program with an internal error instead of a
-  \code|failure|.
 \end{itemize}
 
 \subsection*{Errors and limits of PCLU}
@@ -207,7 +216,9 @@ avoids them.
 \item The stack is much smaller than clu-jvm's; a deep recursion, about a
   hundred thousand levels of a small interpreter, ends with a segmentation
   fault instead of a \code|failure|.  So does the use of an uninitialized
-  variable of most types.
+  variable of most types, for which clu-jvm signals
+  \code|failure("uninitialized variable")|
+  (Section~\ref{sec-objects-declarations}).
 \item The program must be compiled with additional options to use the
   types and routines of the libraries \code|misc|, \code|useful| and
   \code|lowlev|, such as \code|bigint|, \code|get_argv| and
@@ -236,7 +247,9 @@ do.
   they produce infinities, zeros and NaNs.
 \item Reals have the precision of 32-bit IEEE numbers, about seven decimal
   digits, the least that the Reference Manual allows.
-\item Uninitialized variables are not detected
+\item Uninitialized variables of the types \code|int|, \code|bool|,
+  \code|char| and \code|real|, and of clusters represented by one of them,
+  are not detected: they read as zero
   (Section~\ref{sec-objects-declarations}).
 \item The string of the failure for an unhandled exception is the name of
   the exception alone, \code|"bounds"|, not
