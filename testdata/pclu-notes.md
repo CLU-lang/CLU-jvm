@@ -40,6 +40,7 @@ October 1979), cited below as "the manual".
 | 0025 | `link_file` and `symlink_file` pass the characters of the file names: see "Libraries" below |
 | 0026 | `_local_time` is in `lowlev.lib`: see "Libraries" below |
 | 0027 | `real$r2i`, `trunc`, `power`, `exponent`, `mantissa` and `parse` signal as the manual specifies: see "Reals" below |
+| 0028 | `date_sub` moves a day the month lacks after subtracting years: see "Libraries" below |
 
 Patches 0007 and 0019 to 0021 change the compiler, which is written in CLU
 (`cmpclu/`) and shipped as generated C (`code/cmp/`). The C files were
@@ -53,7 +54,7 @@ then `cd code/cmp && make` and move `pclu` to `exe/`.
 `oracle64-jon` is jon2allen/pclu `64_bit_branch` (8d10308) plus
 `oracle-patches/oracle64-jon/`: patches 0002 to 0007 of oracle32 in a different
 order (0001 is not needed on x86-64, which always uses SSE2), with `code/cmp/*.c`
-regenerated in the same way, and 0008 to 0027 of oracle32 as 0007 to 0026.
+regenerated in the same way, and 0008 to 0028 of oracle32 as 0007 to 0027.
 
 `oracle64-oclu` is OpenCLU/pclu (5211b19) plus `oracle-patches/oracle64-oclu/`:
 the same changes, rewritten for OpenCLU's reformatted sources, and one more
@@ -63,7 +64,7 @@ as the smallest `int`, so `-(-2147483648)`, `abs(-2147483648)` and
 `-2147483648 * 2` signalled `overflow`, and `real$r2i` signalled `overflow`
 above 2147483647. Patch 0005 gives them their 64-bit values. Patches 0008
 and 0009 are those of oracle32; OpenCLU's `oneof$print` had the same fault
-as `variant$print`, so its 0009 corrects both; 0010 to 0027 are those of
+as `variant$print`, so its 0009 corrects both; 0010 to 0028 are those of
 oracle32, adapted where OpenCLU's code differs. In OpenCLU,
 `cd cmpclu && make lib regen` regenerates the compiler's C files (its
 `cmp.xfile` names no `bindir`; the Makefile passes `-bindir ../code/cmp`).
@@ -576,6 +577,11 @@ also have conformance tests (`tests/spec*/int_bits`, `tests/spec*/hash`).
   before 1 March 2023 was 29 February 2023, and 2000 was no leap year. Patch
   0024 uses the Gregorian rule (`code/libclu/Opt/dparse.c` regenerated;
   `tests/spec/date_sub_leap`).
+- `date_sub` checked the day against its month again only when months were
+  subtracted; with years alone it returned at once, so one year before
+  29 February 2024 was 29 February 2023. Patch 0028 runs the check for years
+  too, so such a day moves into the next month (1 March 2023), as it already
+  did for months (same regenerated file and spec case).
 - `link_file` and `symlink_file` (`code/libasm/`) passed the CLU string
   objects of the names to `link(2)` and `symlink(2)` instead of their
   characters, so they always signaled `not_possible("No such file or

@@ -26,7 +26,6 @@ reader (Appendix C collects those).
 | Ch. 3, 16 | top-level equate used by a module that stands before it in the file | works | rejected ("constructor has illegal type_spec", "Undefined ... Referencing Modules"); equates of one group may still refer to each other in any order | top-level equates are not described |
 | Ch. 16 | reserved word as a field name (`record[value: int, up: link_list]`) | "'up' is a reserved word and cannot be a field" | "extra comma at end of fieldspec_list" | a syntax error; PCLU's message does not name the reserved word |
 | App. B | `date$create(31, 2, 2023, 0, 0, 0)`, `date_parse("31 June 2024")` | accepted | accepted | — |
-| App. B | `date_sub(date$create(29, 2, 2024, 0, 0, 0), 0, 0, 1)` | 29 February 2023 (the day is not checked when only years are subtracted) | the same (shared library code) | not in the manual |
 
 The row on uninitialized `string` variables is a fault of clu-jvm: an internal error is never the right
 answer. It should at least signal `failure("uninitialized variable")`, as the
@@ -69,6 +68,7 @@ corrected; the book describes the corrected behavior.
 | App. B | `real$power(-8.0, 0.5)`; `0.0 ** -1.0` | `overflow`; infinity | both: `complex_result`; `zero_divide`; same patch |
 | App. B | `real$exponent(1000.0)`, `real$mantissa(1000.0)` | 2 and 10.0 | both: 3 and 1.0; same patch |
 | App. B | `date_sub(date$create(1, 3, 2023, 0, 0, 0), 1, 0, 0)` | 29 February 2023 (inverted leap-year test in `dparse.clu`) | both: the Gregorian rule; PCLU patch 0024 (oracle64-jon 0023); spec case `date_sub_leap` |
+| App. B | `date_sub(date$create(29, 2, 2024, 0, 0, 0), 0, 0, 1)` | 29 February 2023 (the day was not checked when only years were subtracted) | both: 1 March 2023, as for months; PCLU patch 0028 (oracle64-jon 0027); spec case `date_sub_leap` |
 | App. B | `link_file(old, new)`, `symlink_file(old, new)` | PCLU: always `not_possible("No such file or directory")` | PCLU patch 0025 (oracle64-jon 0024; OpenCLU's `link_file` also tested the result the wrong way round); spec cases `link_file`, `symlink_file` |
 | App. B | `_local_time(0, 0)` | PCLU: in no library, the program could not be compiled | PCLU patch 0026 (oracle64-jon 0025): in `lowlev.lib`; spec case `local_time` |
 | App. B | `get_jcl()` after `set_argv(...)` | clu-jvm returned the new arguments | clu-jvm: the original command line, as PCLU; spec case `jcl_after_set_argv` |

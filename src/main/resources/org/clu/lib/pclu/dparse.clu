@@ -175,7 +175,7 @@ date_sub = proc (d: date, days, months, years: int) returns (date)
     month := month - 1 - months
     year := year - years + month / 12
     month := month // 12 + 1
-    if months = 0 then
+    if months = 0 cand years = 0 then
            return (date$create(day, month, year, hour, min, sec))
        end
     months := 0

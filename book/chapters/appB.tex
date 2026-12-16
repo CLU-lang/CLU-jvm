@@ -1611,14 +1611,10 @@ ago = proc (days, months, years: int) returns (string)
 \code|date_sub| goes back from \code|d| by the given numbers of days,
 months and years; negative numbers go forward.  \code|ago| returns the
 unparsed date that lies that far before \code|now()|.
+If the day does not exist in the month that subtracting months or years
+reaches, it moves into the next month: one month before 31 March 2023 is
+3 March 2023, and one year before 29 February 2024 is 1 March 2023.
 \end{opdesc}
-
-\begin{implnote}
-  Subtracting years can produce a day that the month does not have: in
-  both implementations, one year before 29 February 2024 is
-  ``29 February 2023''.  Subtracting months moves such a day into the
-  next month, so one month before 31 March 2023 is 3 March 2023.
-\end{implnote}
 
 %% type time
 \section{\texorpdfstring{\texttt{time}}{time}}

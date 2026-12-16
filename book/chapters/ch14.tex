@@ -466,10 +466,10 @@ current date and time:
 \example{ch14/dates}
 
 \noindent The type \code|date| has no arithmetic.  PCLU's library adds a
-procedure \code|date_sub|, which moves a date by days, months and years,
-but subtracting years can give a day that the month does not have
-(Section~\ref{app-lib-dateroutines}); to compute with dates reliably, a
-program converts them to day numbers itself.
+procedure \code|date_sub|, which moves a date back by days, months and
+years (Section~\ref{app-lib-dateroutines}).  It is enough for questions
+like ``what was the date a week ago''; to count the days between two
+dates, a program converts them to day numbers itself.
 The library also has a type \code|time| for durations, with addition and
 subtraction (Section~\ref{app-lib-time}).
 

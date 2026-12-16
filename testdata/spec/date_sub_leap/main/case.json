@@ -1,6 +1,6 @@
 {
  "test": "date_sub_leap",
  "source": "PCLU library, date_sub (dparse.clu)",
- "note": "the Gregorian leap-year rule across the end of February",
+ "note": "the Gregorian leap-year rule across the end of February; a day its month lacks after subtracting months or years moves into the next month",
  "exit_status": 0
 }

@@ -140,8 +140,9 @@ programs that depend on these points behave differently.
   \code|create_input| adds to the scripts of a stream, and \code|gets|
   returned an extra newline at the end of a string that ended with one
   (Section~\ref{sec-io-strings}).
-\item \textbf{Library routines.} \code|date_sub| got leap years wrong;
-  \code|link_file| and \code|symlink_file| always failed; and
+\item \textbf{Library routines.} \code|date_sub| got leap years wrong and
+  could produce a day that the month does not have when it subtracted
+  years; \code|link_file| and \code|symlink_file| always failed; and
   \code|_local_time| was missing from the libraries
   (Sections~\ref{app-lib-dateroutines}, \ref{app-lib-fileroutines}
   and~\ref{app-lib-timeroutines}).
@@ -243,8 +244,7 @@ do.
   with the digit 1.  The Reference Manual's typesetting does not
   distinguish the digit from the letter l.
 \item \code|date$create| and \code|date_parse| accept days that the month
-  does not have, and \code|date_sub| can produce one when it subtracts
-  years (Section~\ref{app-lib-dateroutines}).  These routines are not in the
+  does not have (Section~\ref{app-lib-dateroutines}).  These routines are not in the
   Reference Manual; they are the same library code in both
   implementations.
 \item Both accept top-level equates and the directives of

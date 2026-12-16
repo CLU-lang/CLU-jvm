@@ -1,6 +1,7 @@
 % date_sub across the end of February: the Gregorian calendar has 29 days in
 % February of a year divisible by 4, except in one divisible by 100 but not
-% by 400 (PCLU library, dparse.clu).
+% by 400 (PCLU library, dparse.clu). A day that its month lacks after
+% subtracting months or years moves into the next month.
 start_up = proc ()
     po: stream := stream$primary_output()
     for year: int in sequence[int]$elements(sequence[int]$[2023, 2024, 2000, 1900, 2100, 1996]) do
@@ -10,4 +11,12 @@ start_up = proc ()
     % 365 or 366 days back from 1 March
     stream$putl(po, date$unparse(date_sub(date$create(1, 3, 2024, 0, 0, 0), 366, 0, 0)))
     stream$putl(po, date$unparse(date_sub(date$create(1, 3, 2001, 0, 0, 0), 366, 0, 0)))
+    % years and months from 29 February and 31 March
+    leap: date := date$create(29, 2, 2024, 0, 0, 0)
+    stream$putl(po, date$unparse(date_sub(leap, 0, 0, 1)))
+    stream$putl(po, date$unparse(date_sub(leap, 0, 0, 4)))
+    stream$putl(po, date$unparse(date_sub(leap, 0, 0, -1)))
+    stream$putl(po, date$unparse(date_sub(leap, 0, 12, 0)))
+    stream$putl(po, date$unparse(date_sub(date$create(31, 3, 2024, 0, 0, 0), 0, 1, 1)))
+    stream$putl(po, date$unparse(date_sub(date$create(31, 1, 2024, 0, 0, 0), 0, 0, 1)))
 end start_up
