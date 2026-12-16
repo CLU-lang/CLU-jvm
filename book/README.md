@@ -5,6 +5,9 @@ language such as Java or C#. The book covers the whole language and its
 library, so that it is all one needs to program in CLU. It is dedicated to
 the public domain under CC0 1.0.
 
+The latest release of the book, as PDF, is on the
+[releases page of CLU-lang/Hub](https://github.com/CLU-lang/Hub/releases).
+
 ## Building
 
 The book is built on Linux with XeLaTeX (TeX Live, with the KOMA-Script,

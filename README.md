@@ -16,6 +16,10 @@ against golden outputs produced by a PCLU build with a 32-bit `int`
 (`testdata/`, see `testdata/pclu-notes.md`); with `--int-bits=64`, against
 those of a PCLU build with a 64-bit `int`.
 
+The book *Programming in CLU*, an introduction to the language for
+programmers who know Java or C#, is in `book/`; its latest release (as PDF)
+is on the [releases page of CLU-lang/Hub](https://github.com/CLU-lang/Hub/releases).
+
 ## Status
 
 | Part | State |
