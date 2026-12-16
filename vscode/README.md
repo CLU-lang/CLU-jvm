@@ -61,6 +61,19 @@ Signal names, tags and field names have no declaration to go to.
 
 A Java runtime of version 25 or later. The extension comes with `clu-jvm.jar`.
 
+## Installation
+
+The extension is not in the Visual Studio Marketplace. Download the `.vsix` file from a
+release of [CLU-jvm](https://github.com/CLU-lang/CLU-jvm/releases) and install it with
+*Extensions: Install from VSIX...* in the command palette, or on the command line:
+
+```
+code --install-extension clu-0.3.0.vsix
+```
+
+The sources of CLU-jvm and of this extension are at
+[github.com/CLU-lang/CLU-jvm](https://github.com/CLU-lang/CLU-jvm).
+
 Before it starts the language server or runs a file, the extension runs `java -version`. If
 that Java is older than 25, or cannot be run, it says so and offers to open the setting
 `clu.java`.

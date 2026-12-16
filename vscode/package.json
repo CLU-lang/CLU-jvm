@@ -5,6 +5,14 @@
 	"version": "0.3.0",
 	"publisher": "clu-jvm",
 	"license": "Apache-2.0",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/CLU-lang/CLU-jvm.git"
+	},
+	"homepage": "https://github.com/CLU-lang/CLU-jvm",
+	"bugs": {
+		"url": "https://github.com/CLU-lang/CLU-jvm/issues"
+	},
 	"engines": {
 		"vscode": "^1.91.0"
 	},
@@ -24,7 +32,7 @@
 	"scripts": {
 		"test": "node --test test/unit/*.test.js && vscode-tmgrammar-snap test/grammar/*.clu",
 		"test:update": "vscode-tmgrammar-snap --updateSnapshot test/grammar/*.clu",
-		"package": "node tools/copy-server.js && vsce package --allow-missing-repository"
+		"package": "node tools/copy-server.js && vsce package"
 	},
 	"dependencies": {
 		"vscode-languageclient": "^10.1.2"

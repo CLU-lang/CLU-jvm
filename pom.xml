@@ -11,6 +11,7 @@
 
   <name>CLU-jvm</name>
   <description>An implementation of the CLU programming language on the JVM</description>
+  <url>https://github.com/CLU-lang/CLU-jvm</url>
 
   <licenses>
     <license>
@@ -20,6 +21,17 @@
       <comments>The library files taken from PCLU (src/main/resources/org/clu/lib/pclu) keep their own notice.</comments>
     </license>
   </licenses>
+
+  <scm>
+    <url>https://github.com/CLU-lang/CLU-jvm</url>
+    <connection>scm:git:https://github.com/CLU-lang/CLU-jvm.git</connection>
+    <developerConnection>scm:git:https://github.com/CLU-lang/CLU-jvm.git</developerConnection>
+  </scm>
+
+  <issueManagement>
+    <system>GitHub</system>
+    <url>https://github.com/CLU-lang/CLU-jvm/issues</url>
+  </issueManagement>
 
   <properties>
     <maven.compiler.release>25</maven.compiler.release>

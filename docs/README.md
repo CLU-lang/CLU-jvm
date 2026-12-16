@@ -160,7 +160,10 @@ programs that do not end (`-Dclu.jvm.cancellable=true`).
 listed case that fails breaks the build; the list may only grow
 (`-Dclu.golden.update=true` rewrites it). Cases that took the reference
 implementation three seconds or more are skipped unless
-`-Dclu.golden.slow=true` is given; they take several minutes each.
+`-Dclu.golden.slow=true` is given; they take several minutes each. On the
+interpreter, so are the cases in `src/test/resources/golden-interp-slow.txt`,
+which the reference runs quickly but which take the interpreter 30 seconds or
+more.
 `target/golden-report.txt` has the result and the CPU and wall-clock time of
 every case.
 

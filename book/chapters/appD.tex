@@ -7,9 +7,11 @@ editor extension of clu-jvm.
 \section{The command clu}
 \label{app-tools-clu}
 
-clu-jvm is the Java program \texttt{clu-jvm.jar}.  It is built from its
-sources with \texttt{./mvnw package}, which writes it to the directory
-\texttt{target}, and it needs Java~25 or later.  This book writes
+clu-jvm is the Java program \texttt{clu-jvm.jar}, and it needs Java~25 or
+later.  The releases at \texttt{github.com/stefan-zobel/CLU-jvm} offer it
+for download; it can also be built from the sources there with
+\texttt{./mvnw package}, which writes it to the directory
+\texttt{target}.  This book writes
 \texttt{clu} for \texttt{java -jar clu-jvm.jar}.  On Linux and macOS a small
 script in a directory of the \texttt{PATH} provides the name:
 
@@ -234,7 +236,8 @@ the file that includes it (Section~\ref{app-syntax-directives}).
 \label{app-tools-vscode}
 
 clu-jvm comes with an extension for the editor Visual Studio Code, a file
-\texttt{clu-}\textit{version}\texttt{.vsix}.  It is installed with the
+\texttt{clu-}\textit{version}\texttt{.vsix} that the releases of clu-jvm
+offer for download.  It is installed with the
 command \emph{Extensions: Install from VSIX} or on the command line:
 
 \begin{lstlisting}[style=shell]
