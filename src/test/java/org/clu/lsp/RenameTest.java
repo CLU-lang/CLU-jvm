@@ -238,7 +238,6 @@ class RenameTest {
 
     @Test
     void refusedTargets() {
-        assertTrue(refusedPrepare(at("p.@x")).contains("not fields"));
         assertTrue(refusedPrepare(at("po: @stream")).contains("standard library"));
         assertTrue(refusedPrepare(at("stream$@putl")).contains("standard library"));
         assertTrue(refusedPrepare(at("@rep = record")).contains("rep"));
@@ -316,5 +315,211 @@ class RenameTest {
         assertTrue(out.get("lib/math.clu").contains("twice = proc (n: int)") && out.get("lib/math.clu").contains("end twice"),
                 out.toString());
         assertTrue(out.get("other.clu").contains("twice(1) + twice(2)"), out.toString());
+    }
+
+    // ---------------------------------------------------------------- fields, tags and exits
+
+    @Test
+    void aRecordFieldIsRenamedInItsTypeAndEveryUse() {
+        String main = """
+                point = record[x, y: int]
+                other = record[x: int]
+                start_up = proc ()
+                    p: point := point${x: 1, y: 2}
+                    p.x := p.@x + 1
+                    q: other := other${x: 5}
+                    n: int := point$get_x(p) + q.x
+                    point$set_x(p, n)
+                end start_up
+                """;
+        assertEquals("""
+                point = record[col, y: int]
+                other = record[x: int]
+                start_up = proc ()
+                    p: point := point${col: 1, y: 2}
+                    p.col := p.col + 1
+                    q: other := other${x: 5}
+                    n: int := point$get_col(p) + q.x
+                    point$set_col(p, n)
+                end start_up
+                """, rename(main, "col"));
+    }
+
+    @Test
+    void prepareGivesTheRangeOfAField() {
+        String main = "point = record[x: int]\nstart_up = proc ()\n    p: point := point${x: 1}\n    p.x := point$get_@x(p)\nend start_up\n";
+        String uri = uri(main, Map.of(), List.of());
+        Map<?, ?> answer = (Map<?, ?>) features.request("textDocument/prepareRename", params(uri, main));
+        assertEquals("x", answer.get("placeholder"));
+        assertEquals(Json.object("start", Json.object("line", 3, "character", 21),
+                "end", Json.object("line", 3, "character", 22)), answer.get("range"));
+    }
+
+    @Test
+    void theFieldsOfARepAreRenamedInsideTheCluster() {
+        String out = rename(at("c.@n := c.n + 1"), "count");
+        assertTrue(out.contains("rep = record[count: int]"), out);
+        assertTrue(out.contains("return (rep${count: 0})"), out);
+        assertTrue(out.contains("c.count := c.count + 1"), out);
+        assertTrue(out.contains("return (c.count)"), out);
+        assertTrue(out.contains("return (a.count < b.count)"), out);
+    }
+
+    @Test
+    void theTagsOfAOneofAreRenamedInItsOperationsAndInTagcase() {
+        String main = """
+                shape = oneof[circle: int, square: int]
+                area = proc (s: shape) returns (int)
+                    tagcase s
+                        tag circle (r: int): return (3 * r * r)
+                        tag square (a: int): return (a * a)
+                        end
+                end area
+                start_up = proc ()
+                    s: shape := shape$make_@circle(2)
+                    if shape$is_circle(s) then s := shape$make_square(shape$value_circle(s)) end
+                    n: int := area(s)
+                end start_up
+                """;
+        assertEquals(main.replace("@", "").replace("circle", "round"), rename(main, "round"));
+    }
+
+    @Test
+    void theTagsOfAVariantAreRenamedInChange() {
+        String main = """
+                cell = variant[empty: null, full: int]
+                start_up = proc ()
+                    c: cell := cell$make_empty(nil)
+                    cell$change_full(c, 3)
+                    tagcase c
+                        tag @full (n: int): c := cell$make_full(n + 1)
+                        others:
+                        end
+                end start_up
+                """;
+        assertEquals(main.replace("@", "").replace("full", "used"), rename(main, "used"));
+    }
+
+    @Test
+    void aTypeWrittenTwiceIsRefused() {
+        String main = """
+                start_up = proc ()
+                    p: record[x: int] := record[x: int]${x: 1}
+                    p.@x := 2
+                end start_up
+                """;
+        String message = refused(main, "z");
+        assertTrue(message.contains("more than one place (main.clu:2:15 and main.clu:2:33)"), message);
+    }
+
+    @Test
+    void aFieldClashIsRefusedByTheCheck() {
+        String main = "point = record[x, y: int]\nstart_up = proc ()\n    p: point := point${x: 1, y: 2}\n    p.@x := 3\nend start_up\n";
+        assertTrue(refused(main, "y").contains("new problem"));
+    }
+
+    @Test
+    void aWhereClauseThatNeedsTheFieldIsRefusedByTheCheck() {
+        String main = """
+                point = record[x: int]
+                getx = proc [t: type] (v: t) returns (int)
+                        where t has get_x: proctype (t) returns (int)
+                    return (t$get_x(v))
+                end getx
+                start_up = proc ()
+                    p: point := point${x: 1}
+                    n: int := getx[point](p) + p.@x
+                end start_up
+                """;
+        assertTrue(refused(main, "z").contains("new problem"));
+    }
+
+    @Test
+    void aFieldOfATypeInALibraryUnitIsRenamedInTheOtherPrograms() {
+        String lib = """
+                pt = record[a: int]
+                mk = proc () returns (pt)
+                    return (pt${a: 1})
+                end mk
+                """;
+        String main = """
+                start_up = proc ()
+                    n: int := mk().@a
+                end start_up
+                """;
+        String other = """
+                start_up = proc ()
+                    m: int := mk().a + 1
+                end start_up
+                """;
+        Map<String, String> out = rename(main, "b", Map.of("lib/mk.clu", lib, "other.clu", other), List.of("lib/mk.clu"));
+        assertEquals(lib.replace("a:", "b:").replace("a: int", "b: int"), out.get("lib/mk.clu"));
+        assertEquals(main.replace("@a", "b"), out.get("main.clu"));
+        assertEquals(other.replace(".a", ".b"), out.get("other.clu"));
+    }
+
+    static final String EXITS = """
+            start_up = proc ()
+                n: int := 0
+                while true do
+                    n := n + 1
+                    if n > 3 then exit done end
+                    if n > 9 then exit done end
+                    end except when done: end
+                stream$putl(stream$primary_output(), int$unparse(n))
+            end start_up
+            """;
+
+    @Test
+    void anExitIsRenamedWithItsWhenArm() {
+        String expected = EXITS.replace("done", "finished");
+        assertEquals(expected, rename(EXITS.replace("3 then exit done", "3 then exit @done"), "finished"));
+        assertEquals(expected, rename(EXITS.replace("when done", "when @done"), "finished"));
+    }
+
+    @Test
+    void anExitThatAnInnerArmWouldCatchIsRefused() {
+        String main = """
+                start_up = proc ()
+                    begin
+                        begin
+                            exit @outer
+                        end except when inner: end
+                    end except when outer: end
+                end start_up
+                """;
+        assertTrue(refused(main, "inner").contains("would come from somewhere else"));
+    }
+
+    @Test
+    void anArmThatAlsoCatchesAnExceptionIsRefused() {
+        String program = """
+                f = proc () signals (oops)
+                    signal oops
+                end f
+                start_up = proc ()
+                    begin
+                        f()
+                        exit oops
+                    end except when oops: end
+                end start_up
+                """;
+        assertTrue(refusedPrepare(program.replace("when oops", "when @oops")).contains("only an exit"));
+        assertTrue(refusedPrepare(program.replace("exit oops", "exit @oops")).contains("only an exit"));
+        assertTrue(refusedPrepare(program.replace("signals (oops)", "signals (@oops)")).contains("only an exit"));
+        String value = program.replace("        f()", "        g: proctype () signals (oops) := f\n        g()");
+        assertTrue(refusedPrepare(value.replace("when oops", "when @oops")).contains("procedure value"));
+    }
+
+    @Test
+    void failureIsRefused() {
+        assertTrue(refused(EXITS.replace("when done", "when @done"), "failure").contains("special meaning"));
+        String main = """
+                start_up = proc ()
+                    n: int := int$parse("x")
+                        except when @failure (s: string): n := 0 end
+                end start_up
+                """;
+        assertTrue(refusedPrepare(main).contains("failure cannot be renamed"));
     }
 }

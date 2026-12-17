@@ -32,11 +32,12 @@ library units, `.spc` interfaces and `.equ` equate files).
   actual types, such as `array[int]$addh(a: array[int], elt: int)`, its exceptions and
   comment, and the argument the cursor is at.
 - **Rename** (`F2`): variables, parameters, `own` variables, equates, routines, clusters and
-  operations, in all units of the program and in the other programs of the folder that use
+  operations; fields and tags of a type that is written once (such as the `rep` of a cluster);
+  an `exit` together with the when arm that catches it. Renames cover all units of the program and in the other programs of the folder that use
   a renamed library routine or cluster. Before anything changes, the renamed program is
   analyzed again; if a name would then denote another declaration (because the new name
   hides or is hidden by another one), an operator another operation, or the problems would
-  change, nothing is renamed and a message says why. Fields, tags, exception names, `rep`,
+  change, nothing is renamed and a message says why. Exceptions that routines signal, `rep`,
   `start_up`, the bundled library and operations used through operators or selectors
   (`a + b`, `x.f`) cannot be renamed.
 - **Semantic highlighting**: names are colored by what they denote: types, type parameters,

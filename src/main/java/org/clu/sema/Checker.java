@@ -1795,6 +1795,9 @@ final class Checker {
 
     /** Records where an exception or exit that a when arm or resignal statement names comes from. */
     private void source(Name n, Object source) {
+        if (source == null && !n.text().equals("failure")) {
+            source = Analysis.UNKNOWN_SOURCE;
+        }
         if (source != null) {
             List<Object> sources = out.exceptionSources.computeIfAbsent(n, k -> new ArrayList<>());
             if (!sources.contains(source)) {

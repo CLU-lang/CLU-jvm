@@ -27,6 +27,8 @@ import java.util.stream.Stream;
 
 import org.clu.LanguageOptions;
 import org.clu.ast.Name;
+import org.clu.ast.Stmt;
+import org.clu.ast.TypeSpec;
 import org.clu.ast.Walker;
 import org.clu.interp.ProgramRunnerAccess;
 import org.clu.sema.Analysis;
@@ -45,6 +47,10 @@ import org.junit.jupiter.api.io.TempDir;
  * when the interpreter runs it. A smaller sample renames to the name of another symbol of the
  * same unit: then the rename must be refused, or the program must still print the same.
  *
+ * <p>Every n-th field or tag name in a type of the main units is renamed as well, and so is
+ * every when arm that catches only exits. A field rename may be refused when the type is
+ * written more than once, or by the check; the refusals are counted and printed.
+ *
  * <p>The check does not trust the server's own check: it compares what the programs do.
  */
 class RenameCorpusTest {
@@ -60,7 +66,18 @@ class RenameCorpusTest {
     @TempDir
     Path temp;
 
-    private record Rename(String newName, int offset, boolean clash) {
+    /** Every n-th field or tag name in a type is renamed. */
+    private static final int FIELD_STEP = 3;
+
+    /** What is renamed: a declared name, a field or tag, or an exit with its when arm. */
+    private enum Kind {
+        NAME, FIELD, EXIT
+    }
+
+    private record Rename(String newName, int offset, boolean clash, Kind kind) {
+        Rename(String newName, int offset, boolean clash) {
+            this(newName, offset, clash, Kind.NAME);
+        }
     }
 
     private record Job(LspTesting.Source source, String text, List<Rename> renames) {
@@ -69,7 +86,7 @@ class RenameCorpusTest {
     @Test
     void renamedProgramsPrintTheSame() throws Exception {
         List<Job> jobs = new ArrayList<>();
-        int[] counter = { 0, 0 };
+        int[] counter = { 0, 0, 0, 0 };
         for (LspTesting.Source s : LspTesting.goldenSources()) {
             Path dir = s.file().getParent();
             if (Files.isDirectory(dir.resolve("files")) || seconds(dir) > MAX_SECONDS) {
@@ -108,6 +125,7 @@ class RenameCorpusTest {
                     }
                 }
             }
+            labels(a, text, counter, renames);
             if (!renames.isEmpty()) {
                 jobs.add(new Job(s, text, renames));
             }
@@ -132,8 +150,61 @@ class RenameCorpusTest {
         }
         System.out.println("rename corpus: " + jobs.size() + " programs, " + renamed.get() + " renames run; outcomes "
                 + outcomes);
+        checkRefusals.stream().sorted().limit(20).forEach(x -> System.out.println("  refused by the check: " + x));
         assertTrue(renamed.get() > 100, "too few renames were run: " + renamed.get());
         assertEquals(List.of(), failures.subList(0, Math.min(30, failures.size())), failures.size() + " failures");
+    }
+
+    private final List<String> checkRefusals = Collections.synchronizedList(new ArrayList<>());
+
+    /**
+     * The fields and tags (every n-th, to a fresh name, and every third of those also to another
+     * field of the same type) and the when arms that catch only exits, of the main unit.
+     */
+    private static void labels(Analysis a, String text, int[] counter, List<Rename> renames) {
+        List<List<Name>> types = new ArrayList<>();
+        List<Name> arms = new ArrayList<>();
+        Walker.walk(a.parse().unit(), n -> {
+            switch (n) {
+                case TypeSpec.Selector s -> types.add(names(s.fields()));
+                case TypeSpec.NamedSelector s -> types.add(names(s.fields()));
+                case Stmt.Except x -> x.handlers().forEach(h -> h.names().forEach(name -> {
+                    List<Object> sources = a.exceptionSources(name);
+                    if (!sources.isEmpty() && sources.stream().allMatch(o -> o instanceof Stmt.Exit)) {
+                        arms.add(name);
+                    }
+                }));
+                default -> {
+                }
+            }
+        });
+        for (List<Name> fields : types) {
+            for (Name f : fields) {
+                if (counter[2]++ % FIELD_STEP != 0) {
+                    continue;
+                }
+                String fresh = "zf_" + counter[2];
+                if (!text.toLowerCase(Locale.ROOT).contains(fresh)) {
+                    renames.add(new Rename(fresh, f.span().start(), false, Kind.FIELD));
+                }
+                if (counter[3]++ % CLASH_STEP == 0) {
+                    fields.stream().filter(o -> !o.text().equals(f.text())).findFirst()
+                            .ifPresent(o -> renames.add(new Rename(o.text(), f.span().start(), true, Kind.FIELD)));
+                }
+            }
+        }
+        for (Name arm : arms) {
+            String fresh = "zx_" + counter[2]++;
+            if (!text.toLowerCase(Locale.ROOT).contains(fresh)) {
+                renames.add(new Rename(fresh, arm.span().start(), false, Kind.EXIT));
+            }
+        }
+    }
+
+    private static List<Name> names(List<TypeSpec.FieldSpec> fields) {
+        List<Name> names = new ArrayList<>();
+        fields.forEach(f -> names.addAll(f.names()));
+        return names;
     }
 
     private void check(Job job, Map<String, Integer> outcomes, List<String> failures, AtomicInteger renamed,
@@ -167,7 +238,13 @@ class RenameCorpusTest {
                         "position", lines.position(r.offset()), "newName", r.newName()));
             } catch (Server.ResponseError e) {
                 String why = e.getMessage();
-                if (r.clash()) {
+                if (r.kind() == Kind.FIELD && !r.clash()
+                        && (why.contains("more than one place") || why.contains("not written in this program"))) {
+                    outcomes.merge("field refused by design", 1, Integer::sum);
+                } else if (r.kind() == Kind.FIELD && !r.clash() && why.startsWith("after the rename")) {
+                    outcomes.merge("field refused by the check", 1, Integer::sum);
+                    checkRefusals.add(place + ": " + why);
+                } else if (r.clash()) {
                     outcomes.merge("clash refused", 1, Integer::sum);
                 } else if (why.contains("start_up") || why.contains("rep cannot") || why.contains("operator or selector")) {
                     outcomes.merge("refused by design", 1, Integer::sum);
@@ -190,7 +267,9 @@ class RenameCorpusTest {
             renamed.incrementAndGet();
             Output after = run(s, texts, cwd, runner);
             if (before.equals(after)) {
-                outcomes.merge(r.clash() ? "clash renamed, same output" : "renamed, same output", 1, Integer::sum);
+                String kind = r.kind() == Kind.NAME ? "" : r.kind().name().toLowerCase(Locale.ROOT) + " ";
+                outcomes.merge(kind + (r.clash() ? "clash renamed, same output" : "renamed, same output"), 1,
+                        Integer::sum);
             } else {
                 outcomes.merge("different output", 1, Integer::sum);
                 failures.add(place + ": the renamed program prints something else: "

@@ -1,6 +1,7 @@
 package org.clu.lsp;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -43,6 +44,10 @@ final class Labels {
 
     /** A field or tag of a selector type. */
     private record Field(Type.SelectorType type, String name) {
+    }
+
+    /** The key under which {@link #spelling} records where a selector type is written. */
+    private record Spelling(Type.SelectorType type) {
     }
 
     /**
@@ -115,6 +120,77 @@ final class Labels {
             }
         }
         return result;
+    }
+
+    /** The occurrence that starts at an offset of the text with the given name, or {@code null}. */
+    static Occurrence atPlace(Analysis a, String textName, int offset) {
+        for (Occurrence o : occurrences(a)) {
+            if (o.text().name().equals(textName) && o.span().start() == offset) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    /** Whether the occurrence is a field or tag. */
+    static boolean isField(Occurrence o) {
+        return o.keys().stream().anyMatch(k -> k instanceof Field);
+    }
+
+    /** Whether the occurrence is keyed with an exception that a routine signals. */
+    static boolean signaled(Occurrence o) {
+        return o.keys().stream().anyMatch(k -> k instanceof Raise);
+    }
+
+    /**
+     * The when arm name (or resignal name of failure) that an exit or arm occurrence is keyed
+     * with, or {@code null}.
+     */
+    static Name catcher(Occurrence o) {
+        for (Object k : o.keys()) {
+            if (k instanceof Catch c) {
+                return c.name;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * What a field or tag occurrence denotes, by program: the field's name and its type, given
+     * by the place of the type's first spelling among {@code spellings} or else by its text.
+     */
+    static Object fieldRef(Occurrence o, Map<Object, Object> spellings) {
+        for (Object k : o.keys()) {
+            if (k instanceof Field f) {
+                return List.of(typeRef(f.type(), spellings), f.name());
+            }
+        }
+        return null;
+    }
+
+    /** A type, given by the place of its first spelling among {@code spellings} or else by its text. */
+    static Object typeRef(Type t, Map<Object, Object> spellings) {
+        Object at = t instanceof Type.SelectorType st ? spellings.get(new Spelling(st)) : null;
+        return at != null ? at : String.valueOf(t);
+    }
+
+    /**
+     * Records the first spelling of the type of a field declaration under the type's key: the
+     * place given by {@code place}, compared by {@code order}.
+     */
+    static <P> void spelling(Occurrence o, P place, Map<Object, Object> spellings, Comparator<P> order) {
+        if (!o.declaration()) {
+            return;
+        }
+        for (Object k : o.keys()) {
+            if (k instanceof Field f) {
+                @SuppressWarnings("unchecked")
+                P old = (P) spellings.get(new Spelling(f.type()));
+                if (old == null || order.compare(place, old) < 0) {
+                    spellings.put(new Spelling(f.type()), place);
+                }
+            }
+        }
     }
 
     /** The names of the modules whose exceptions the occurrence is keyed with. */

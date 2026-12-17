@@ -372,7 +372,9 @@ two occurrences belong together if their key sets meet:
 - **Highlight kinds:** field names in types, assignments, constructors, the
   `set_`, `replace_`, `make_` and `change_` operations, `signals` entries,
   `signal` and `exit` are `Write`; the rest is `Read`.
-- **Rename** still refuses these names (section 4.13).
+- **Rename** follows the same keys for fields and tags of a type written once,
+  and for exits with their when arm; exceptions that routines signal are not
+  renamed (section 4.13).
 - **Measured** over all golden sources: a request takes about 0.3 ms (median),
   2 ms (99 %), at most 12 ms, the first one included.
 
@@ -468,8 +470,28 @@ an operation of such a cluster, is also renamed in the other programs of the
 workspace folder that have the library unit among their units; files that do
 not contain the name are passed over without analysis.
 
+**Fields and tags** of a selector type are renamed with every occurrence that
+section 4.9 finds: the name in the type, `x.a`, `x.a := v`, `T${a: v}`, the
+part after the prefix of `get_a`, `set_a`, `replace_a`, `make_a`, `is_a`,
+`value_a` and `change_a`, and `tag a`. The type must be written exactly once in
+the program, typically in an equate such as `rep = record[...]`; two spellings
+of the same structure are the same type in CLU, and renaming both would
+surprise, so that is refused with both places named. A type that is written
+only in the bundled library is refused too. If the one spelling is in a library
+unit, the other programs of the folder that use it are renamed as well. A
+duplicate field, a library routine that needs the old field, or a `where`
+clause that asks for `get_a` are left to the check.
+
+**Exits:** `exit e` and the when arm that catches it, from either place, with
+every other `exit` that the arm catches. Refused: an arm that also catches an
+exception of a routine or of a procedure value, and `failure` as the old or the
+new name.
+
 **What is refused, with a message:**
-- names without a symbol: fields, tags, exception names;
+- exceptions that routines signal: the names in a `signals` list, `signal`,
+  `resignal`, and when arms that catch them;
+- names without a symbol that are no field, tag or exit, such as the operations
+  of `has` clauses;
 - the bundled library, `rep`, and `start_up` (a program starts there);
 - operations that are used through an operator or selector anywhere (`a + b`,
   `x.f`, `x.f := v`, `a[i]`): the new name would break the sugar. The message
@@ -483,7 +505,10 @@ lexer does.
 analyzed again with the renamed texts (`Workspace.analyzeVariant` and
 `analyzeFile` take texts in place of files). Before and after, the server
 records which declaration every name denotes, which operation every operator
-or other sugar stands for, and the diagnostics, with the message text renamed.
+or other sugar stands for, which field every field or tag name denotes (its
+type, given by the place it is written, and its name), where the exceptions
+and exits come from that every when arm and resignal statement catches, and
+the diagnostics, with the message text renamed.
 The places of the old analysis are moved by the length difference of the
 renamed occurrences before them. If anything differs, nothing is renamed and
 the error names the first difference, such as "after the rename, the name at
@@ -492,7 +517,8 @@ catches indirect breaks, such as an operation that a `where` clause elsewhere
 needs by its name.
 
 **Measured:** on the largest golden solution, a rename takes 10 to 18 ms once
-the JVM is warm.
+the JVM is warm; renaming a field there takes 5 to 16 ms, an exit in the
+largest program that has one about 2 ms.
 
 ### 4.14 Semantic tokens
 
@@ -619,7 +645,8 @@ Editor support was built in this order:
 5. Rename with the check of the meaning, semantic tokens, and corpus tests of
    both (0.3.0).
 6. Formatting of documents and ranges, and `clu --format`; references and
-   highlighting of fields, tags and exception names (0.4.0).
+   highlighting of fields, tags and exception names; rename of fields and tags
+   of a type written once, and of exits (0.4.0).
 
 ## 6. Tests
 
@@ -658,7 +685,12 @@ several units with their `lib/` directories):
   interpreter runs it, which checks the check of the server independently. A
   third of them are also renamed to the name of another symbol of the unit:
   then the rename must be refused or the program must print the same. All pass;
-  about 330 of the clashes are refused.
+  about 330 of the clashes are refused. In the same way, every third field or
+  tag name in a type is renamed (about 50), a third of them also to another
+  field of the same type, which must be refused, and every when arm that
+  catches only exits (16). One field rename is refused by the check: a tagcase
+  over a `oneof` written with a type parameter, whose tags section 4.9 does not
+  find.
 - semantic tokens (`SemanticTokensCorpusTest`): every name with a symbol has
   exactly one token of the type its symbol asks for, the tokens are in order and
   do not overlap, and the answer of the server encodes the same list. Of the

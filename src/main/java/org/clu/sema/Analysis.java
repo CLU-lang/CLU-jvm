@@ -107,9 +107,21 @@ public final class Analysis {
     }
 
     /**
+     * The source of an exception that has no operation behind it, such as an exception of a
+     * procedure value; see {@link #exceptionSources(Name)}.
+     */
+    public static final Object UNKNOWN_SOURCE = new Object() {
+        @Override
+        public String toString() {
+            return "unknown";
+        }
+    };
+
+    /**
      * Where the exception or exit that a name of a when arm or resignal statement stands for
-     * comes from: the operations ({@link OpRef}) that signal it and the {@code Stmt.Exit}
-     * statements; empty for failure and for exceptions of procedure values.
+     * comes from: the operations ({@link OpRef}) that signal it, the {@code Stmt.Exit}
+     * statements, and {@link #UNKNOWN_SOURCE} for an exception of a procedure value; failure
+     * has no sources.
      */
     public List<Object> exceptionSources(Name name) {
         return Collections.unmodifiableList(exceptionSources.getOrDefault(name, List.of()));

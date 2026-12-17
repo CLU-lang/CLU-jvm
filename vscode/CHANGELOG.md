@@ -10,6 +10,10 @@
 - Find references and highlighting of fields and tags (every use in the same selector type)
   and of exception names (the `signals` list, the `signal` statements, the handlers and
   `resignal` statements that get the exception, and an `exit` with its when arm).
+- Rename of fields and tags of a selector type that is written once, such as the `rep` of a
+  cluster, in the type, `x.f`, constructors, the `get_`, `set_`, `make_` and other operations
+  and `tagcase`; and of an `exit` with the when arm that catches it. The check after a rename
+  now also compares what every field name denotes and where every caught exception comes from.
 
 ## 0.3.0
 

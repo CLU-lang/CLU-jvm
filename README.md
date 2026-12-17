@@ -173,8 +173,9 @@ server it starts (`org.clu.lsp`, design in `docs/language-server.md`):
   also of fields, tags and exception names;
 - completion of operations after `type$`, fields after `value.` and the names
   visible at the cursor, also on unfinished lines, and signature help in calls;
-- rename, refused with a message if the renamed program would mean something
-  else, and semantic highlighting of names by what they denote;
+- rename, also of fields, tags and exits, refused with a message if the renamed
+  program would mean something else, and semantic highlighting of names by what
+  they denote;
 - formatting of the file or a selection, which only re-indents the lines, as
   `clu --format` does.
 

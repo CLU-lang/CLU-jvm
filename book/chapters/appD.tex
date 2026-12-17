@@ -278,8 +278,9 @@ later.  It opens files with the suffixes \texttt{.clu}, \texttt{.spc} and
   of fields after a period, and \textbf{signature help} inside the argument
   list of an invocation.
 \item \textbf{Rename} of variables, parameters, equates, routines, clusters
-  and operations, which refuses to rename when the program would change its
-  meaning.
+  and operations, of the fields and tags of a type written once (such as the
+  \code|rep| of a cluster), and of an \code|exit| with its \code|when| arm,
+  which refuses to rename when the program would change its meaning.
 \item \textbf{Formatting} of the file or of a selection
   (\texttt{Shift+Alt+F}): the lines are indented as by
   \texttt{clu --format}.
