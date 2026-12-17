@@ -7,6 +7,9 @@
   that opens the construct. An `except` indented deeper than its statement, as in the
   Reference Manual, keeps that layout. Line breaks and the spacing inside lines stay as they
   are. A file with syntax errors is left alone, with a message.
+- Find references and highlighting of fields and tags (every use in the same selector type)
+  and of exception names (the `signals` list, the `signal` statements, the handlers and
+  `resignal` statements that get the exception, and an `exit` with its when arm).
 
 ## 0.3.0
 

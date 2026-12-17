@@ -32,6 +32,7 @@ public final class Analysis {
     final Map<Name, Symbol> symbols = new IdentityHashMap<>();
     final Map<TypeSpec, Type> types = new IdentityHashMap<>();
     final Map<Expr.BracketRef, Expr.Ident> objects = new IdentityHashMap<>();
+    final Map<Name, List<Object>> exceptionSources = new IdentityHashMap<>();
     final List<Symbol.Routine> routines = new ArrayList<>();
     final List<Symbol.Cluster> clusters = new ArrayList<>();
     final List<ParseResult> includes = new ArrayList<>();
@@ -103,6 +104,15 @@ public final class Analysis {
     /** Every recorded occurrence of a name, declarations included, with its symbol. */
     public Map<Name, Symbol> names() {
         return Collections.unmodifiableMap(symbols);
+    }
+
+    /**
+     * Where the exception or exit that a name of a when arm or resignal statement stands for
+     * comes from: the operations ({@link OpRef}) that signal it and the {@code Stmt.Exit}
+     * statements; empty for failure and for exceptions of procedure values.
+     */
+    public List<Object> exceptionSources(Name name) {
+        return Collections.unmodifiableList(exceptionSources.getOrDefault(name, List.of()));
     }
 
     /** Every node that stands for an operation, with the operation; see {@link #operation(Node)}. */

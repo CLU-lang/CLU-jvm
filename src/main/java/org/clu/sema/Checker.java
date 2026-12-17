@@ -112,8 +112,11 @@ final class Checker {
      */
     private Deque<Frame> handlers = new ArrayDeque<>();
 
-    /** An exception or exit that reaches a handler; {@code at} is {@code null} for failure. */
-    private record Raised(String name, List<Type> types, boolean exit, Span at) {
+    /**
+     * An exception or exit that reaches a handler; {@code at} is {@code null} for failure. The
+     * {@code source} is the operation that signals it, the exit statement, or {@code null}.
+     */
+    private record Raised(String name, List<Type> types, boolean exit, Span at, Object source) {
     }
 
     /** An except or resignal statement, with what its when arms catch. */
@@ -1680,7 +1683,7 @@ final class Checker {
                 for (Expr a : x.arguments()) {
                     types.add(check(a));
                 }
-                raise(x.name().text(), types, true, x.span());
+                raise(x.name().text(), types, true, x.span(), x);
             }
             case Stmt.Break b -> {
                 if (loopDepth == 0) {
@@ -1705,7 +1708,7 @@ final class Checker {
                 Frame frame = new Frame(x);
                 handlers.addFirst(frame);
                 statement(x.statement());
-                raise("failure", List.of(stringType()), false, null);
+                raise("failure", List.of(stringType()), false, null, null);
                 handlers.removeFirst();
                 for (Stmt.Handler h : x.handlers()) {
                     Scope saved = scope;
@@ -1757,13 +1760,14 @@ final class Checker {
      * innermost when arm that names it, else to an others arm or a resignal statement. An exit
      * must be caught by a when arm.
      */
-    private void raise(String name, List<Type> types, boolean exit, Span at) {
+    private void raise(String name, List<Type> types, boolean exit, Span at, Object source) {
         for (Frame f : handlers) {
             if (f.node instanceof Stmt.Except x) {
                 for (Stmt.Handler h : x.handlers()) {
                     for (Name n : h.names()) {
                         if (n.text().equals(name)) {
-                            f.caught.computeIfAbsent(h, k -> new ArrayList<>()).add(new Raised(name, types, exit, at));
+                            f.caught.computeIfAbsent(h, k -> new ArrayList<>()).add(new Raised(name, types, exit, at, source));
+                            source(n, source);
                             return;
                         }
                     }
@@ -1777,6 +1781,7 @@ final class Checker {
             } else if (f.node instanceof Stmt.Resignal r) {
                 for (Name n : r.names()) {
                     if (n.text().equals(name)) {
+                        source(n, source);
                         resignaled(name, types, exit, at);
                         return;
                     }
@@ -1785,6 +1790,16 @@ final class Checker {
         }
         if (exit) {
             error(at, "exit " + name + " is not caught by a when arm of an enclosing except statement");
+        }
+    }
+
+    /** Records where an exception or exit that a when arm or resignal statement names comes from. */
+    private void source(Name n, Object source) {
+        if (source != null) {
+            List<Object> sources = out.exceptionSources.computeIfAbsent(n, k -> new ArrayList<>());
+            if (!sources.contains(source)) {
+                sources.add(source);
+            }
         }
     }
 
@@ -1963,7 +1978,7 @@ final class Checker {
     /** Checks the types of already analyzed arguments against an operation. */
     private boolean arguments(OpRef op, List<Type> actual, List<? extends Node> nodes, Span at) {
         for (Type.Signal sig : op.type().signals()) {
-            raise(sig.name(), sig.types(), false, at);
+            raise(sig.name(), sig.types(), false, at, op);
         }
         List<Type> formal = op.type().args();
         if (formal.size() != actual.size()) {
@@ -2490,7 +2505,7 @@ final class Checker {
             }
         }
         for (Type.Signal sig : type.signals()) {
-            raise(sig.name(), sig.types(), false, i.span());
+            raise(sig.name(), sig.types(), false, i.span(), target instanceof Den.Routine r ? r.ref() : null);
         }
         return type.results();
     }

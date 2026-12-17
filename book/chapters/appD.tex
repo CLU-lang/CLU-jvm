@@ -270,7 +270,10 @@ later.  It opens files with the suffixes \texttt{.clu}, \texttt{.spc} and
   mouse, with the comment above it, and the type of an expression or the
   operation behind an operator.
 \item \textbf{Go to definition} and \textbf{find references}, also across
-  the units of the program and into the library.
+  the units of the program and into the library. Find references also
+  works on fields, tags and exception names: from a \code|signals| list
+  it leads to the \code|signal| statements and to the handlers of the
+  callers.
 \item \textbf{Completion} of names and of operations after \code|type$|,
   of fields after a period, and \textbf{signature help} inside the argument
   list of an invocation.

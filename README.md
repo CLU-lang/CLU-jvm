@@ -169,7 +169,8 @@ server it starts (`org.clu.lsp`, design in `docs/language-server.md`):
   `clu --check`;
 - an outline, hover with types, headings, the operation behind an operator and
   the comments above a definition, go to definition (also into the bundled
-  library, shown as read-only documents), find references and highlighting;
+  library, shown as read-only documents), find references and highlighting,
+  also of fields, tags and exception names;
 - completion of operations after `type$`, fields after `value.` and the names
   visible at the cursor, also on unfinished lines, and signature help in calls;
 - rename, refused with a message if the renamed program would mean something

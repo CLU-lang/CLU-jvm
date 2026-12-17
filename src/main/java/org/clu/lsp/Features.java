@@ -643,6 +643,10 @@ final class Features {
     }
 
     private Object references(Context c, int offset, boolean declaration) {
+        Labels.Occurrence label = Labels.at(c.analysis(), offset);
+        if (label != null) {
+            return labelReferences(c, label, declaration);
+        }
         Target t = target(c.analysis(), offset);
         Symbol s = t == null ? null : t.routineOrSymbol();
         if (s == null) {
@@ -666,6 +670,10 @@ final class Features {
     }
 
     private Object highlight(Context c, int offset) {
+        Labels.Occurrence label = Labels.at(c.analysis(), offset);
+        if (label != null) {
+            return labelHighlights(c, label);
+        }
         Target t = target(c.analysis(), offset);
         Symbol s = t == null ? null : t.routineOrSymbol();
         if (s == null) {
@@ -680,6 +688,52 @@ final class Features {
             }
             highlights.add(Json.object("range", c.lines().range(u.span().start(), u.span().end()),
                     "kind", u.write() ? WRITE : READ));
+        }
+        return highlights;
+    }
+
+    // ---------------------------------------------------------------- fields, tags and exceptions
+
+    /**
+     * The references of a field, tag or exception name: the occurrences in every unit of the
+     * program that belong together with it, and the headings in the bundled library of the
+     * routines whose exception it is.
+     */
+    private Object labelReferences(Context c, Labels.Occurrence label, boolean declaration) {
+        List<Labels.Occurrence> found = new ArrayList<>();
+        for (Analysis a : c.units()) {
+            found.addAll(Labels.matching(a, label));
+        }
+        Set<String> modules = Labels.modules(label);
+        if (!modules.isEmpty()) {
+            for (Analysis a : libraryAnalyses()) {
+                if (a.routines().stream().anyMatch(r -> modules.contains(r.name()))
+                        || a.clusters().stream().anyMatch(k -> modules.contains(k.name()))) {
+                    found.addAll(Labels.matching(a, label));
+                }
+            }
+        }
+        Map<String, Object> seen = new LinkedHashMap<>();
+        for (Labels.Occurrence o : found) {
+            if (o.declaration() && !declaration) {
+                continue;
+            }
+            Map<String, Object> loc = location(c, o.text(), o.span());
+            seen.putIfAbsent(Json.write(loc), loc);
+        }
+        return new ArrayList<>(seen.values());
+    }
+
+    private Object labelHighlights(Context c, Labels.Occurrence label) {
+        SourceText text = c.analysis().parse().source();
+        Set<String> seen = new LinkedHashSet<>();
+        List<Object> highlights = new ArrayList<>();
+        for (Labels.Occurrence o : Labels.matching(c.analysis(), label)) {
+            if (o.text() != text || !seen.add(o.span().start() + ":" + o.span().end())) {
+                continue;
+            }
+            highlights.add(Json.object("range", c.lines().range(o.span().start(), o.span().end()),
+                    "kind", o.write() ? WRITE : READ));
         }
         return highlights;
     }

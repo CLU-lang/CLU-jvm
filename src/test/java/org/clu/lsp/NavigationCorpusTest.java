@@ -1,6 +1,7 @@
 package org.clu.lsp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -13,6 +14,8 @@ import org.clu.ast.Definition;
 import org.clu.ast.Name;
 import org.clu.ast.Node;
 import org.clu.ast.NodeFinder;
+import org.clu.ast.Stmt;
+import org.clu.ast.TypeSpec;
 import org.clu.ast.Walker;
 import org.clu.sema.Analysis;
 import org.clu.sema.Library;
@@ -83,6 +86,77 @@ class NavigationCorpusTest {
         }
         System.out.println("navigation: " + names + " names; without a symbol, by parent node: " + withoutSymbol);
         assertEquals(List.of(), failures.subList(0, Math.min(40, failures.size())), failures.size() + " failures");
+    }
+
+    /**
+     * Find references at every field, tag and exception name of every golden source: the answer
+     * contains the name itself; a field or tag finds a field name in a type; a when arm name
+     * other than failure finds more than itself. The test also measures the requests.
+     */
+    @Test
+    void everyFieldTagAndExceptionFindsItsKin() {
+        List<String> failures = new ArrayList<>();
+        List<String> misses = new ArrayList<>();
+        int fields = 0;
+        int handlers = 0;
+        int others = 0;
+        List<Long> nanos = new ArrayList<>();
+        for (LspTesting.Source s : LspTesting.goldenSources()) {
+            String text = LspTesting.read(s.file());
+            Workspace w = LspTesting.open(s, text);
+            String uri = Uris.uri(s.file());
+            Analysis a = w.result(uri).main();
+            Features f = new Features(w);
+            LineMap lines = w.documents().get(uri).lines();
+            Map<String, Object> doc = Json.object("uri", uri);
+            for (Labels.Occurrence o : Labels.occurrences(a)) {
+                if (o.text() != a.parse().source()) {
+                    continue;
+                }
+                Map<String, Object> position = lines.position(o.span().start());
+                long t0 = System.nanoTime();
+                List<?> all = (List<?>) f.request("textDocument/references", Json.object("textDocument", doc,
+                        "position", position, "context", Json.object("includeDeclaration", true)));
+                nanos.add(System.nanoTime() - t0);
+                Map<String, Object> own = Json.object("uri", uri, "range",
+                        lines.range(o.span().start(), o.span().end()));
+                String where = s.name() + ":" + position.get("line") + ":" + position.get("character") + " "
+                        + text.substring(o.span().start(), o.span().end());
+                if (!all.contains(own)) {
+                    failures.add(where + ": the answer lacks the name itself: " + all);
+                    continue;
+                }
+                List<Node> path = NodeFinder.path(a.parse().unit(), o.span().start());
+                Node parent = path.size() > 1 ? path.get(path.size() - 2) : null;
+                if (parent instanceof Stmt.Handler) {
+                    if (text.startsWith("failure", o.span().start())) {
+                        continue;
+                    }
+                    handlers++;
+                    if (all.size() < 2) {
+                        misses.add(where + ": a when arm with nothing else");
+                    }
+                } else if (parent instanceof Stmt.Signal || parent instanceof Stmt.Exit || parent instanceof Stmt.Resignal
+                        || parent instanceof TypeSpec.ExceptionSpec) {
+                    others++;
+                } else {
+                    fields++;
+                    List<?> uses = (List<?>) f.request("textDocument/references", Json.object("textDocument", doc,
+                            "position", position, "context", Json.object("includeDeclaration", false)));
+                    if (uses.size() == all.size()) {
+                        misses.add(where + ": a field or tag without a field name in a type");
+                    }
+                }
+            }
+        }
+        nanos.sort(null);
+        System.out.println("labels: " + fields + " fields and tags, " + handlers + " when arm names, " + others
+                + " other exception names; " + misses.size() + " misses; references take " + nanos.get(nanos.size() / 2)
+                / 1000 + " us (median), " + nanos.get(nanos.size() * 99 / 100) / 1000 + " us (99 %), "
+                + nanos.get(nanos.size() - 1) / 1000 + " us (max)");
+        misses.stream().limit(40).forEach(m -> System.out.println("  miss: " + m));
+        assertEquals(List.of(), failures.subList(0, Math.min(40, failures.size())), failures.size() + " failures");
+        assertTrue(misses.size() * 100 <= fields + handlers, misses.size() + " misses");
     }
 
     /** The text at a location. */

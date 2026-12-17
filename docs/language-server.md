@@ -208,6 +208,7 @@ The extension is installed with `code --install-extension vscode/clu-0.4.0.vsix`
 | `Outline`, `Hover`, `Navigation` | the features |
 | `Completion`, `Scopes`, `Signatures` | completion, the names visible at a place, signature help |
 | `Rename`, `SemanticTokens` | rename with its check, semantic tokens |
+| `Labels` | fields, tags and exception names for references and highlighting |
 | `Formatting` | formatting of documents and ranges, with `org.clu.format.Formatter` |
 | `ClientIo` | URIs to paths and back, library documents |
 
@@ -337,6 +338,43 @@ routines are built from the same parts as in `InterfaceWriter`.
   assignment targets are marked `Write`, everything else `Read`.
 - **Uses in the library:** for library routines, only uses in the units of the
   program are listed, not uses inside the library.
+
+**Fields, tags and exception names** have no declaration and no symbol
+(section 4.10). For them, `Labels` gives every occurrence a set of keys, and
+two occurrences belong together if their key sets meet:
+
+| occurrence | keys |
+|---|---|
+| a field name in a selector type, `x.a`, `x.a := v`, `T${a: v}`, the part after the prefix in `T$get_a`, `set_a`, `replace_a`, `make_a`, `is_a`, `value_a`, `change_a`, a tag in a `tagcase` arm | the selector type and the name |
+| `signals (e)` in the heading of routine `r`, `signal e` in `r` | `e` of `r` |
+| a when arm name `e` | the arm itself, and `e` of every routine whose `e` it catches |
+| `resignal e` in `r` | `e` of `r`, and `e` of every routine whose `e` it passes on |
+| `exit e` | the when arm that catches it |
+
+- **Fields and tags** follow the language: selector types are equal by
+  structure, so `record[a: int]` written in two units is one type, and the
+  same field name in another type is not found. A type parameter belongs to
+  its module, so `record[a: t]` in two modules are different types. Record
+  and struct, or oneof and variant, with the same fields are different types.
+- **Exceptions:** from a heading, the answer lists the routine's `signal`
+  statements and every handler and `resignal` of the program that gets the
+  exception from it; from a handler, the routines its exception comes from.
+  The routine is named, not referenced, because the interface of a module
+  and its implementation have different symbols. For a routine of the
+  bundled library, the answer includes its heading in the library document.
+  The checker records, for every when arm name and resignal name, the
+  operations and exits whose exceptions reach it
+  (`Analysis.exceptionSources`).
+- **Not covered:** `failure`, which any invocation can signal, so a
+  `when failure` arm stands only for itself; exceptions of procedure
+  variables; `signals` in `proctype` types and the operations of `has`
+  clauses, which belong to no single routine or type.
+- **Highlight kinds:** field names in types, assignments, constructors, the
+  `set_`, `replace_`, `make_` and `change_` operations, `signals` entries,
+  `signal` and `exit` are `Write`; the rest is `Read`.
+- **Rename** still refuses these names (section 4.13).
+- **Measured** over all golden sources: a request takes about 0.3 ms (median),
+  2 ms (99 %), at most 12 ms, the first one included.
 
 ### 4.10 Gaps in the symbol table
 
@@ -580,7 +618,8 @@ Editor support was built in this order:
    and a corpus test of both (0.2.0).
 5. Rename with the check of the meaning, semantic tokens, and corpus tests of
    both (0.3.0).
-6. Formatting of documents and ranges, and `clu --format` (0.4.0).
+6. Formatting of documents and ranges, and `clu --format`; references and
+   highlighting of fields, tags and exception names (0.4.0).
 
 ## 6. Tests
 
@@ -600,6 +639,12 @@ several units with their `lib/` directories):
 - hover at every name and every operator answers, and is not empty where there is a symbol;
 - definition of every name lands on a name with the same spelling (ignoring case);
 - references of every declaration contain all uses that the symbol table knows;
+- references at every field, tag and exception name (about 10,000) contain the
+  name itself; a field or tag finds a field name in a type, and a when arm name
+  other than `failure` finds more than itself. The 12 misses are by design: an
+  exception of a `has` operation or of an operation of a selector type, which
+  has no heading, and the tags of a oneof that is written only with a type
+  parameter. The test requires 99 %;
 - completion and signature help (`CompletionCorpusTest`) on a sample of about
   5,000 places: from the start of a name, or of an argument of a call, the rest
   of the line is deleted, as if it were about to be typed. Completion must

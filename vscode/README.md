@@ -53,7 +53,10 @@ library units, `.spc` interfaces and `.equ` equate files).
   errors is left alone, with a message. `clu --format` does the same on the command line.
 - **Find references** (`Shift+F12`) and **highlight**: every use of the name under the
   cursor in the units of the program, operators that stand for an operation included;
-  declarations and assignments are marked as writes.
+  declarations and assignments are marked as writes. This also works on fields and tags
+  (every use in the same selector type) and on exception names: from a `signals` list to
+  the `signal` statements and the handlers of the callers, and from a handler to the
+  routines whose exception it catches.
 - **Editing:** `%` line comments (`Ctrl+/`), bracket matching and auto-closing, indentation
   after `do`, `then`, `else`, `begin`, `tagcase`, definition headings and arms that end with
   `:`; `end`, `else` and `elseif` move back to the line that opens the construct.
