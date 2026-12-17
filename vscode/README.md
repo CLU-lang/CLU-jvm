@@ -83,9 +83,10 @@ library units, `.spc` interfaces and `.equ` equate files).
   `tagcase`, `except`.
 - **Run File** (the run button in the editor title, `Ctrl+F5`, or *CLU: Run File*): saves
   the file and runs it with CLU-jvm in a terminal, where the program can also read input.
-- **Debugging** (`F5`, or *CLU: Debug File* next to the run button): breakpoints, Step Over,
-  Step Into and Step Out, Pause, the call stack, the variables of each frame in the form of
-  CLU, and stops where a failure arises; see below.
+- **Debugging** (`F5`, or *CLU: Debug File* next to the run button): breakpoints with
+  conditions, hit counts and log messages, Step Over, Step Into and Step Out, Pause, the call
+  stack, the variables of each frame in the form of CLU, CLU expressions in watches and the
+  Debug Console, changing variables, and stops where a failure arises; see below.
 - **CLU: Restart Language Server**; the server also restarts when a CLU setting changes.
 
 Signal names, tags and field names have no declaration to go to.
@@ -118,8 +119,15 @@ Without a `launch.json`, `F5` in a CLU file debugs that file. A launch configura
 The debugger runs the program on the interpreter of CLU-jvm, which is several times slower than
 *Run File*. It stops only in the program's own code, not in the library written in CLU, whose
 frames show up on the call stack. The exception filters in the Breakpoints view stop where a
-failure arises (on by default) and at every `signal` statement. Hover and watches show
-variables; other expressions cannot be evaluated yet.
+failure arises (on by default) and at every `signal` statement.
+
+Watches, the Debug Console, the conditions of breakpoints and *Set Value* take CLU expressions,
+checked as if they stood at the statement where the program is paused: they see the variables
+visible there, the routine's arguments, own variables and equates, and the program's routines.
+Invocations in them run without stopping; an evaluation that runs longer than 10 seconds ends
+with an error. Hovering shows names and selections such as `p.x` and `a[i]`. A log message
+writes the values of the expressions in braces, as in `i is {i}`. In a generic routine, an
+expression can use only the operations that the `where` clause requires.
 
 ## Requirements
 

@@ -90,6 +90,24 @@ final class Lowerer {
         return new UserRoutine.Code(ownInit, body, primCount, refCount, variables);
     }
 
+    /**
+     * Translates an expression of a debugger for a routine instance whose code exists: the
+     * expression reads the variables of the instance's frames and own variables.
+     *
+     * @param formal the type of the place the value goes to, or {@code null}
+     * @throws IllegalStateException if the expression reads a variable that has no storage,
+     *                               because the routine never uses it
+     */
+    E snippet(UserRoutine r, Expr e, Type formal) {
+        current = r.symbol;
+        variables.putAll(r.loaded().variables());
+        snippet = true;
+        return formal == null ? expr(e) : coerce(e, formal);
+    }
+
+    /** Whether an expression of a debugger is translated: no variable gets new storage. */
+    private boolean snippet;
+
     /** Allocates the own variables of a cluster instance and returns their initialization. */
     S clusterOwns(Definition.Cluster node) {
         return owns(node.owns());
@@ -146,6 +164,9 @@ final class Lowerer {
             t = cluster.variables.get(v);
         }
         if (t == null) {
+            if (snippet) {
+                throw new IllegalStateException(v.name() + " has no value: the routine never uses it");
+            }
             boolean prim = prim(v.type());
             t = new Nodes.Target(prim, prim ? primCount++ : refCount++, null);
             variables.put(v, t);

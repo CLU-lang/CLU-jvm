@@ -104,6 +104,29 @@ public final class Activation {
         return t.prim() ? (Object) frame.p[t.slot()] : frame.o[t.slot()];
     }
 
+    /**
+     * Changes the value of a variable that {@link #has storage}.
+     *
+     * @param value as {@link #value} returns it: a {@code Long} for int, bool, char and real
+     */
+    public void set(Symbol.Variable v, Object value) {
+        Nodes.Target t = target(v);
+        if (t == null) {
+            throw new IllegalStateException(v.name() + " has no storage: the routine never uses it");
+        }
+        if (t.owns() != null) {
+            if (t.prim()) {
+                t.owns().p[t.slot()] = (Long) value;
+            } else {
+                t.owns().o[t.slot()] = value;
+            }
+        } else if (t.prim()) {
+            frame.p[t.slot()] = (Long) value;
+        } else {
+            frame.o[t.slot()] = value;
+        }
+    }
+
     private Nodes.Target target(Symbol.Variable v) {
         UserRoutine.Code code = routine.loaded();
         Nodes.Target t = code == null ? null : code.variables().get(v);

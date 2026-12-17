@@ -1,11 +1,12 @@
 package org.clu.dap;
 
 import java.util.List;
-import java.util.TreeSet;
+import java.util.TreeMap;
 
 import org.clu.ast.Definition;
 import org.clu.ast.Stmt;
 import org.clu.sema.Analysis;
+import org.clu.sema.Symbol;
 import org.clu.source.SourceText;
 
 /**
@@ -16,10 +17,13 @@ import org.clu.source.SourceText;
  */
 final class Lines {
 
+    private final Analysis analysis;
     private final SourceText source;
-    private final TreeSet<Integer> lines = new TreeSet<>();
+    /** The lines with statements, with the start of the first statement on each. */
+    private final TreeMap<Integer, Integer> lines = new TreeMap<>();
 
     Lines(Analysis analysis) {
+        this.analysis = analysis;
         this.source = analysis.parse().source();
         for (Definition d : analysis.parse().unit().definitions()) {
             switch (d) {
@@ -35,14 +39,33 @@ final class Lines {
         return source;
     }
 
+    Analysis analysis() {
+        return analysis;
+    }
+
     /** The first line at or after {@code line} with a statement, or -1. */
     int resolve(int line) {
-        Integer l = lines.ceiling(line);
+        Integer l = lines.ceilingKey(line);
         return l == null ? -1 : l;
     }
 
+    /** The start of the first statement on a line with statements. */
+    int offset(int line) {
+        return lines.get(line);
+    }
+
+    /** The routine whose body contains {@code offset}, or {@code null}. */
+    Symbol.Routine routineAt(int offset) {
+        for (Symbol.Routine r : analysis.routines()) {
+            if (r.node().span().contains(offset)) {
+                return r;
+            }
+        }
+        return null;
+    }
+
     private void add(int offset) {
-        lines.add(source.position(offset).line());
+        lines.merge(source.position(offset).line(), offset, Math::min);
     }
 
     private void statements(List<Stmt> statements) {

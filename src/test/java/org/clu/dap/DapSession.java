@@ -36,6 +36,7 @@ final class DapSession implements AutoCloseable {
     /** The text of all output events so far, by category. */
     private final StringBuilder stdout = new StringBuilder();
     private final StringBuilder stderr = new StringBuilder();
+    private final StringBuilder console = new StringBuilder();
 
     DapSession() throws IOException {
         InputStream serverIn = toServer.in;
@@ -60,7 +61,8 @@ final class DapSession implements AutoCloseable {
                     if ("output".equals(m.get("event"))) {
                         Map<?, ?> b = (Map<?, ?>) m.get("body");
                         synchronized (stdout) {
-                            ("stdout".equals(b.get("category")) ? stdout : stderr).append(b.get("output"));
+                            ("stdout".equals(b.get("category")) ? stdout
+                                    : "console".equals(b.get("category")) ? console : stderr).append(b.get("output"));
                         }
                     }
                     messages.add(m);
@@ -154,6 +156,13 @@ final class DapSession implements AutoCloseable {
     String stderr() {
         synchronized (stdout) {
             return stderr.toString();
+        }
+    }
+
+    /** The text of the output events of the debugger itself, such as those of logpoints. */
+    String console() {
+        synchronized (stdout) {
+            return console.toString();
         }
     }
 

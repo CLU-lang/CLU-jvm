@@ -9,30 +9,35 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.clu.LanguageOptions;
 import org.clu.ast.Definition;
+import org.clu.ast.Expr;
 import org.clu.cli.Main;
 import org.clu.interp.Activation;
 import org.clu.interp.Debugging;
 import org.clu.interp.Interpreter;
+import org.clu.interp.Probe;
 import org.clu.lsp.Json;
 import org.clu.lsp.Transport;
 import org.clu.rt.CluSignal;
 import org.clu.rt.World;
 import org.clu.sema.Analysis;
+import org.clu.sema.Snippet;
 import org.clu.sema.Symbol;
+import org.clu.sema.Type;
 import org.clu.source.SourceText;
 
 /**
@@ -40,8 +45,11 @@ import org.clu.source.SourceText;
  * debug mode, in this process, and pauses it at breakpoints, after steps, on request and where
  * a failure arises. {@code docs/debugger.md} describes the design.
  *
- * <p>A reader thread answers the requests; the program runs on a thread of its own and waits
- * on {@link #lock} while it is paused. Only then does the reader look at its activations.
+ * <p>A reader thread reads the requests; the program runs on a thread of its own and waits
+ * on {@link #lock} while it is paused. The requests that look at the paused program, such as
+ * {@code variables} and {@code evaluate}, are handed to the program thread, which answers them
+ * in order while it waits: only it touches the activations and the objects of the program, and
+ * an evaluation runs the program's code there, as if the paused routine had invoked it.
  */
 public final class DebugServer implements Debugging {
 
@@ -53,6 +61,37 @@ public final class DebugServer implements Debugging {
             super(null, null, false, false);
         }
     }
+
+    /**
+     * Ends an evaluation that takes too long, that the client cancels, or that runs code of
+     * the program where it may not (when the mouse hovers over a name).
+     */
+    private static final class Aborted extends Error {
+        private static final long serialVersionUID = 1L;
+
+        Aborted(String message) {
+            super(message, null, false, false);
+        }
+    }
+
+    /** An evaluation that did not give a value; the message is for the user. */
+    private static final class Failed extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        Failed(String message) {
+            super(message, null, false, false);
+        }
+    }
+
+    /**
+     * How long the expressions of watches, of the console and of changed variables may run: 10
+     * seconds. The system property {@code clu.evaluationMillis} changes it, for tests only.
+     */
+    private static long evaluationNanos() {
+        return TimeUnit.MILLISECONDS.toNanos(Long.getLong("clu.evaluationMillis", 10_000));
+    }
+    /** How long an expression under the mouse may run. */
+    private static final long HOVER_NANOS = TimeUnit.SECONDS.toNanos(1);
 
     private enum Mode {
         RUN, INTO, OVER, OUT
@@ -79,6 +118,8 @@ public final class DebugServer implements Debugging {
     // ---------------------------------------------------------------- the program
     private Thread program;
     private World world;
+    /** The options the program is checked with; expressions are parsed with them. */
+    private volatile LanguageOptions options = LanguageOptions.DEFAULT;
     private boolean noDebug;
     private boolean stopOnEntry;
     /** Completed with true when the program is checked, with false if it has errors. */
@@ -91,8 +132,10 @@ public final class DebugServer implements Debugging {
     // ---------------------------------------------------------------- breakpoints
     /** The statement lines of the program's units, by the key of their path. */
     private final Map<String, Lines> lines = new HashMap<>();
-    /** The lines with breakpoints, by source text; replaced as a whole. */
-    private volatile Map<SourceText, Set<Integer>> breakpoints = Map.of();
+    /** The breakpoints by source text and line; replaced as a whole. */
+    private volatile Map<SourceText, Map<Integer, List<Breakpoint>>> breakpoints = Map.of();
+    /** The translations of the expressions of breakpoints, per routine instance (program thread). */
+    private final Map<Snippet, List<Probe>> probes = new IdentityHashMap<>();
     private volatile boolean failureFilter = true;
     private volatile boolean signalFilter;
 
@@ -108,14 +151,29 @@ public final class DebugServer implements Debugging {
     private int lastLine;
     private int lastOffset;
 
-    // ---------------------------------------------------------------- while paused (under lock)
+    // ---------------------------------------------------------------- evaluations (program thread)
+    /** Whether the program thread evaluates an expression; its steps do not stop then. */
+    private boolean evaluating;
+    /** When the evaluation must end ({@link System#nanoTime}), or 0. */
+    private long deadline;
+    /** Whether the evaluation may not run code of the program. */
+    private boolean noCode;
+    /** The request whose evaluation the client cancelled, or 0. */
+    private volatile int cancelled;
+    /** The request being answered by the program thread, or 0. */
+    private volatile int answering;
+
+    // ---------------------------------------------------------------- while paused
+    /** The paused activation, and the requests for the program thread (under lock). */
     private Activation stopped;
     private Mode resume;
+    private final ArrayDeque<Runnable> tasks = new ArrayDeque<>();
+    /** The stack and the values of the paused program (program thread). */
     private final List<Activation> frames = new ArrayList<>();
     private final Values values = new Values();
     private String exceptionId;
     private String exceptionText;
-    private final Map<Integer, SourceText> sourcesByReference = new HashMap<>();
+    private final Map<Integer, SourceText> sourcesByReference = new ConcurrentHashMap<>();
     private final Map<SourceText, Integer> references = new IdentityHashMap<>();
 
     private DebugServer(InputStream in, OutputStream out, PrintStream log, boolean terminal, Runnable halt) {
@@ -227,10 +285,17 @@ public final class DebugServer implements Debugging {
                 }
                 case "threads" -> respond(r, Json.object("threads",
                         List.of(Json.object("id", THREAD, "name", "main"))));
-                case "stackTrace" -> stackTrace(r, args);
-                case "scopes" -> scopes(r, args);
-                case "variables" -> variables(r, args);
-                case "evaluate" -> evaluate(r, args);
+                case "stackTrace" -> whilePaused(r, () -> stackTrace(r, args));
+                case "scopes" -> whilePaused(r, () -> scopes(r, args));
+                case "variables" -> whilePaused(r, () -> variables(r, args));
+                case "evaluate" -> whilePaused(r, () -> evaluate(r, args));
+                case "setVariable" -> whilePaused(r, () -> setVariable(r, args));
+                case "cancel" -> {
+                    if (args.get("requestId") instanceof Number n && n.intValue() != 0) {
+                        cancelled = n.intValue();
+                    }
+                    respond(r, null);
+                }
                 case "source" -> source(r, args);
                 case "exceptionInfo" -> exceptionInfo(r);
                 case "continue" -> resume(r, Mode.RUN, Json.object("allThreadsContinued", true));
@@ -267,6 +332,11 @@ public final class DebugServer implements Debugging {
                 "supportsTerminateRequest", true,
                 "supportsEvaluateForHovers", true,
                 "supportsExceptionInfoRequest", true,
+                "supportsConditionalBreakpoints", true,
+                "supportsHitConditionalBreakpoints", true,
+                "supportsLogPoints", true,
+                "supportsSetVariable", true,
+                "supportsCancelRequest", true,
                 "exceptionBreakpointFilters", List.of(
                         Json.object("filter", "failure", "label", "Failures", "default", true,
                                 "description", "Stop where a failure arises, even if a caller handles it"),
@@ -338,6 +408,7 @@ public final class DebugServer implements Debugging {
                 for (Analysis a : p.program().units()) {
                     lines.put(key(a.parse().source().name()), new Lines(a));
                 }
+                options = p.options();
                 prepared.complete(true);
                 try {
                     configured.await();
@@ -470,17 +541,17 @@ public final class DebugServer implements Debugging {
 
     private Map<String, Object> setBreakpoints(Map<?, ?> args) {
         String path = args.get("source") instanceof Map<?, ?> s && s.get("path") instanceof String p ? p : null;
-        List<Integer> requested = new ArrayList<>();
+        List<Map<?, ?>> requested = new ArrayList<>();
         if (args.get("breakpoints") instanceof List<?> list) {
             for (Object o : list) {
-                if (o instanceof Map<?, ?> b && b.get("line") instanceof Number n) {
-                    requested.add(n.intValue());
+                if (o instanceof Map<?, ?> b && b.get("line") instanceof Number) {
+                    requested.add(b);
                 }
             }
         } else if (args.get("lines") instanceof List<?> list) {
             for (Object o : list) {
                 if (o instanceof Number n) {
-                    requested.add(n.intValue());
+                    requested.add(Map.of("line", n));
                 }
             }
         }
@@ -493,27 +564,83 @@ public final class DebugServer implements Debugging {
             }
         }
         List<Object> result = new ArrayList<>();
-        Set<Integer> resolved = new TreeSet<>();
-        for (int line : requested) {
+        Map<Integer, List<Breakpoint>> set = new HashMap<>();
+        for (Map<?, ?> b : requested) {
+            int line = ((Number) b.get("line")).intValue();
             int at = known == null ? -1 : known.resolve(line);
             if (at < 0) {
                 result.add(Json.object("verified", false, "line", line, "message",
                         known == null ? "not a file of the program" : "no statement at or after this line"));
-            } else {
-                resolved.add(at);
-                result.add(Json.object("verified", true, "line", at));
+                continue;
             }
+            Breakpoint bp;
+            try {
+                bp = breakpoint(known, at, text(b.get("condition")), text(b.get("hitCondition")),
+                        text(b.get("logMessage")));
+            } catch (IllegalArgumentException e) {
+                result.add(Json.object("verified", false, "line", at, "message", e.getMessage()));
+                continue;
+            }
+            set.computeIfAbsent(at, k -> new ArrayList<>()).add(bp);
+            result.add(Json.object("verified", true, "line", at));
         }
         if (known != null) {
-            Map<SourceText, Set<Integer>> copy = new IdentityHashMap<>(breakpoints);
-            if (resolved.isEmpty()) {
+            Map<SourceText, Map<Integer, List<Breakpoint>>> copy = new IdentityHashMap<>(breakpoints);
+            if (set.isEmpty()) {
                 copy.remove(known.source());
             } else {
-                copy.put(known.source(), Set.copyOf(resolved));
+                copy.put(known.source(), Map.copyOf(set));
             }
             breakpoints = copy;
         }
         return Json.object("breakpoints", result);
+    }
+
+    /** A text of the client, {@code null} if it is missing or blank. */
+    private static String text(Object o) {
+        return o instanceof String s && !s.isBlank() ? s : null;
+    }
+
+    /**
+     * A breakpoint on a line with statements; its expressions are checked where the first
+     * statement on the line starts.
+     *
+     * @throws IllegalArgumentException with a message for the user if something is wrong
+     */
+    private Breakpoint breakpoint(Lines known, int line, String condition, String hitCondition, String logMessage) {
+        Snippet test = null;
+        Breakpoint.Hits hits = null;
+        List<Object> message = null;
+        if (condition != null || logMessage != null) {
+            int offset = known.offset(line);
+            Symbol.Routine routine = known.routineAt(offset);
+            if (routine == null) {
+                throw new IllegalArgumentException("no routine at this line");
+            }
+            Analysis analysis = known.analysis();
+            List<Symbol> visible = Visible.symbols(analysis, routine.node(), offset);
+            if (condition != null) {
+                test = Snippet.check(condition, options, analysis, routine, visible);
+                if (test.error() != null) {
+                    throw new IllegalArgumentException("condition: " + test.error());
+                }
+                if (!test.isBool()) {
+                    throw new IllegalArgumentException("the condition must be of type bool, found " + test.type());
+                }
+            }
+            if (logMessage != null) {
+                message = Breakpoint.message(logMessage, text -> Snippet.check(text, options, analysis, routine,
+                        visible));
+            }
+        }
+        if (hitCondition != null) {
+            hits = Breakpoint.Hits.parse(hitCondition);
+            if (hits == null) {
+                throw new IllegalArgumentException(
+                        "the hit count must be a number, after one of ==, >, >=, <, <= or % if wanted");
+            }
+        }
+        return new Breakpoint(test, hits, message);
     }
 
     // ---------------------------------------------------------------- the hooks (program thread)
@@ -523,7 +650,11 @@ public final class DebugServer implements Debugging {
         if (terminating) {
             throw new Terminated();
         }
-        Map<SourceText, Set<Integer>> bps = breakpoints;
+        if (evaluating) {
+            checkEvaluation();
+            return;
+        }
+        Map<SourceText, Map<Integer, List<Breakpoint>>> bps = breakpoints;
         boolean pause = pauseRequested;
         if (mode == Mode.RUN && !pause && bps.isEmpty() && (signal == null || !signalFilter)) {
             lastTop = null;
@@ -540,7 +671,8 @@ public final class DebugServer implements Debugging {
             pause(top, "pause", null, null);
         } else if (signal != null && signalFilter) {
             pause(top, "exception", "signal", "signal " + signal);
-        } else if (fresh && bps.containsKey(source) && bps.get(source).contains(line)) {
+        } else if (fresh && bps.containsKey(source) && bps.get(source).containsKey(line)
+                && hit(top, line, bps.get(source).get(line))) {
             pause(top, "breakpoint", null, null);
         } else if (fresh && stepDone(top)) {
             pause(top, base == null && stopOnEntry ? "entry" : "step", null, null);
@@ -552,8 +684,133 @@ public final class DebugServer implements Debugging {
         if (terminating) {
             throw new Terminated();
         }
-        if (failureFilter) {
+        if (failureFilter && !evaluating) {
             pause(top, "exception", "failure", "failure: " + failure.failureText());
+        }
+    }
+
+    /**
+     * Whether a breakpoint on the line stops the program, after the conditions are evaluated
+     * and the hits are counted. Writes the messages of logpoints. A condition that cannot be
+     * evaluated stops the program, with a message.
+     */
+    private boolean hit(Activation top, int line, List<Breakpoint> list) {
+        boolean stop = false;
+        for (Breakpoint bp : list) {
+            if (bp.condition != null) {
+                try {
+                    Object value = evaluate(probe(top, bp.condition), top, 0, false);
+                    if (value instanceof Long l && l == 0) {
+                        continue;
+                    }
+                } catch (Failed e) {
+                    output("console", "The condition of the breakpoint at line " + line + " cannot be evaluated: "
+                            + e.getMessage() + "\n");
+                    stop = true;
+                    continue;
+                }
+            }
+            bp.count++;
+            if (bp.hits != null && !bp.hits.test(bp.count)) {
+                continue;
+            }
+            if (bp.message == null) {
+                stop = true;
+            } else {
+                output("console", logMessage(top, bp.message) + "\n");
+            }
+        }
+        return stop;
+    }
+
+    /** The text of a log message, with the values of its expressions. */
+    private String logMessage(Activation top, List<Object> parts) {
+        StringBuilder b = new StringBuilder();
+        for (Object part : parts) {
+            if (part instanceof Snippet s) {
+                try {
+                    Probe probe = probe(top, s);
+                    Object value = evaluate(probe, top, 0, false);
+                    b.append(value instanceof String text && isString(probe.type()) ? text
+                            : values.summary(probe.type(), value));
+                } catch (Failed e) {
+                    b.append('<').append(e.getMessage()).append('>');
+                }
+            } else {
+                b.append(part);
+            }
+        }
+        return b.toString();
+    }
+
+    private static boolean isString(Type t) {
+        return t instanceof Type.ClusterType ct && ct.cluster().isLibrary() && ct.cluster().name().equals("string_");
+    }
+
+    /** The translation of an expression of a breakpoint for the routine instance of {@code a}. */
+    private Probe probe(Activation a, Snippet s) throws Failed {
+        List<Probe> list = probes.computeIfAbsent(s, k -> new ArrayList<>());
+        for (Probe p : list) {
+            if (p.fits(a)) {
+                return p;
+            }
+        }
+        try {
+            Probe p = Probe.of(a, s, null);
+            list.add(p);
+            return p;
+        } catch (IllegalStateException e) {
+            throw new Failed(e.getMessage());
+        }
+    }
+
+    /**
+     * Evaluates an expression on the program thread. Its steps do not stop; it ends early when
+     * the client terminates the program or cancels the request, when it runs past its time,
+     * when the client asks to pause (while a condition is evaluated), and when it runs code of
+     * the program though {@code noCode} forbids it.
+     *
+     * @param nanos how long it may run, 0 for no limit
+     * @return the value, as the interpreter keeps it
+     */
+    private Object evaluate(Probe probe, Activation a, long nanos, boolean noCode) throws Failed {
+        evaluating = true;
+        deadline = nanos == 0 ? 0 : System.nanoTime() + nanos;
+        this.noCode = noCode;
+        try {
+            return probe.evaluate(a);
+        } catch (CluSignal e) {
+            throw new Failed(e.isFailure() ? "failure: " + e.failureText() : "signals " + e.name);
+        } catch (Aborted e) {
+            throw new Failed(e.getMessage());
+        } catch (StackOverflowError e) {
+            throw new Failed("stack overflow");
+        } catch (NullPointerException e) {
+            throw new Failed("a variable has no value yet");
+        } catch (RuntimeException e) {
+            throw new Failed(e.getMessage() != null ? e.getMessage() : e.toString());
+        } finally {
+            evaluating = false;
+            deadline = 0;
+            this.noCode = false;
+            flushProgramOutput();
+        }
+    }
+
+    /** At a step of an evaluation: ends it if it must end. */
+    private void checkEvaluation() {
+        if (noCode) {
+            throw new Aborted("the expression runs code of the program");
+        }
+        if (answering != 0 && cancelled == answering) {
+            throw new Aborted("cancelled");
+        }
+        if (deadline != 0 && System.nanoTime() - deadline > 0) {
+            throw new Aborted("the evaluation takes too long");
+        }
+        if (pauseRequested) {
+            pauseRequested = false;
+            throw new Aborted("interrupted");
         }
     }
 
@@ -574,6 +831,7 @@ public final class DebugServer implements Debugging {
     private void pause(Activation top, String reason, String id, String text) {
         flushProgramOutput();
         synchronized (lock) {
+            tasks.clear();
             pauseRequested = false;
             stopOnEntry = false;
             stopped = top;
@@ -588,17 +846,31 @@ public final class DebugServer implements Debugging {
                 body.put("description", "Paused on " + text);
             }
             event("stopped", body);
-            while (resume == null && !terminating) {
-                try {
-                    lock.wait();
-                } catch (InterruptedException e) {
-                    terminating = true;
+        }
+        // answer the requests that look at the paused program, until it goes on
+        while (true) {
+            Runnable task;
+            synchronized (lock) {
+                while (resume == null && !terminating && tasks.isEmpty()) {
+                    try {
+                        lock.wait();
+                    } catch (InterruptedException e) {
+                        terminating = true;
+                    }
+                }
+                task = terminating ? null : tasks.poll();
+                if (task == null) {
+                    break;
                 }
             }
+            task.run();
+        }
+        synchronized (lock) {
             stopped = null;
             frames.clear();
             values.clear();
             if (terminating) {
+                tasks.clear();
                 throw new Terminated();
             }
             mode = resume;
@@ -634,25 +906,48 @@ public final class DebugServer implements Debugging {
         respond(r, body);
     }
 
-    private void stackTrace(Map<?, ?> r, Map<?, ?> args) {
+    /**
+     * Hands a request to the program thread, which answers it while the program is paused. A
+     * request that comes while the program runs fails.
+     */
+    private void whilePaused(Map<?, ?> r, Runnable answer) {
+        int id = r.get("seq") instanceof Number n ? n.intValue() : 0;
         synchronized (lock) {
             if (stopped == null) {
                 fail(r, "the program is not paused");
                 return;
             }
-            if (frames.isEmpty()) {
-                for (Activation a = stopped; a != null; a = a.caller()) {
-                    frames.add(a);
+            tasks.add(() -> {
+                answering = id;
+                try {
+                    answer.run();
+                } catch (Terminated t) {
+                    fail(r, "the program is terminated");
+                    throw t;
+                } catch (RuntimeException e) {
+                    log.println("clu-dap: " + r.get("command") + ": " + e);
+                    fail(r, "internal error: " + e);
+                } finally {
+                    answering = 0;
                 }
-            }
-            int start = args.get("startFrame") instanceof Number n ? Math.max(0, n.intValue()) : 0;
-            int levels = args.get("levels") instanceof Number n && n.intValue() > 0 ? n.intValue() : frames.size();
-            List<Object> list = new ArrayList<>();
-            for (int i = start; i < frames.size() && i < start + levels; i++) {
-                list.add(frame(i + 1, frames.get(i)));
-            }
-            respond(r, Json.object("stackFrames", list, "totalFrames", frames.size()));
+            });
+            lock.notifyAll();
         }
+    }
+
+    private void stackTrace(Map<?, ?> r, Map<?, ?> args) {
+        if (frames.isEmpty()) {
+            for (Activation a = stopped; a != null; a = a.caller()) {
+                frames.add(a);
+            }
+        }
+        int start = args.get("startFrame") instanceof Number n ? Math.max(0, n.intValue()) : 0;
+        int levels = args.get("levels") instanceof Number n && n.intValue() > 0 ? n.intValue() : frames.size();
+        List<Object> list = new ArrayList<>();
+        for (int i = start; i < frames.size() && i < start + levels; i++) {
+            list.add(frame(i + 1, frames.get(i)));
+        }
+        respond(r, Json.object("stackFrames", list, "totalFrames", frames.size()));
     }
 
     private Map<String, Object> frame(int id, Activation a) {
@@ -660,11 +955,14 @@ public final class DebugServer implements Debugging {
         int offset = a.offset() >= 0 ? a.offset() : a.routine().node().span().start();
         Map<String, Object> source;
         if (a.isLibrary()) {
-            Integer ref = references.get(text);
-            if (ref == null) {
-                ref = references.size() + 1;
-                references.put(text, ref);
-                sourcesByReference.put(ref, text);
+            Integer ref;
+            synchronized (references) {
+                ref = references.get(text);
+                if (ref == null) {
+                    ref = references.size() + 1;
+                    references.put(text, ref);
+                    sourcesByReference.put(ref, text);
+                }
             }
             source = Json.object("name", Path.of(text.name()).getFileName().toString(), "sourceReference", ref,
                     "presentationHint", "deemphasize");
@@ -691,23 +989,42 @@ public final class DebugServer implements Debugging {
     }
 
     private void scopes(Map<?, ?> r, Map<?, ?> args) {
-        synchronized (lock) {
-            Activation a = stopped == null ? null : frameOf(args);
-            if (a == null) {
-                fail(r, "no such frame");
-                return;
-            }
-            List<Object> scopes = new ArrayList<>();
-            List<Visible.Variable> locals = Visible.locals(a.analysis(), a.routine().node(), a.offset());
-            scopes.add(Json.object("name", "Locals", "presentationHint", "locals",
-                    "variablesReference", values.add((s, c) -> show(a, locals)), "expensive", false));
-            List<Visible.Variable> owns = Visible.owns(a.analysis(), a.routine().node(), clusterOf(a));
-            if (!owns.isEmpty()) {
-                scopes.add(Json.object("name", "Own", "variablesReference", values.add((s, c) -> show(a, owns)),
-                        "expensive", false));
-            }
-            respond(r, Json.object("scopes", scopes));
+        Activation a = frameOf(args);
+        if (a == null) {
+            fail(r, "no such frame");
+            return;
         }
+        values.within(a);
+        List<Object> scopes = new ArrayList<>();
+        List<Visible.Variable> locals = Visible.locals(a.analysis(), a.routine().node(), a.offset());
+        scopes.add(Json.object("name", "Locals", "presentationHint", "locals",
+                "variablesReference", values.add(scope(a, locals)), "expensive", false));
+        List<Visible.Variable> owns = Visible.owns(a.analysis(), a.routine().node(), clusterOf(a));
+        if (!owns.isEmpty()) {
+            scopes.add(Json.object("name", "Own", "variablesReference", values.add(scope(a, owns)),
+                    "expensive", false));
+        }
+        respond(r, Json.object("scopes", scopes));
+    }
+
+    /** The variables of a scope; those with storage may change. */
+    private Values.Container scope(Activation a, List<Visible.Variable> variables) {
+        return new Values.Container() {
+            @Override
+            public List<Map<String, Object>> children(Integer start, Integer count) {
+                return show(a, variables);
+            }
+
+            @Override
+            public Values.Slot slot(String name) {
+                for (Visible.Variable v : variables) {
+                    if (v.name().equals(name) && a.has(v.symbol())) {
+                        return new Values.Slot(a.concrete(v.symbol().type()), value -> a.set(v.symbol(), value));
+                    }
+                }
+                return null;
+            }
+        };
     }
 
     private static Definition.Cluster clusterOf(Activation a) {
@@ -724,47 +1041,130 @@ public final class DebugServer implements Debugging {
     }
 
     private void variables(Map<?, ?> r, Map<?, ?> args) {
-        synchronized (lock) {
-            int ref = args.get("variablesReference") instanceof Number n ? n.intValue() : 0;
-            Values.Container c = stopped == null ? null : values.get(ref);
-            if (c == null) {
-                respond(r, Json.object("variables", List.of()));
-                return;
-            }
-            Integer start = args.get("start") instanceof Number n ? n.intValue() : null;
-            Integer count = args.get("count") instanceof Number n ? n.intValue() : null;
-            respond(r, Json.object("variables", c.children(start, count)));
+        int ref = args.get("variablesReference") instanceof Number n ? n.intValue() : 0;
+        Values.Container c = values.get(ref);
+        if (c == null) {
+            respond(r, Json.object("variables", List.of()));
+            return;
         }
+        values.within(values.owner(ref));
+        Integer start = args.get("start") instanceof Number n ? n.intValue() : null;
+        Integer count = args.get("count") instanceof Number n ? n.intValue() : null;
+        respond(r, Json.object("variables", c.children(start, count)));
     }
 
+    /**
+     * Evaluates an expression in the scope of a frame. Under the mouse, only names and the
+     * selection of components and elements are evaluated, and no code of the program runs.
+     */
     private void evaluate(Map<?, ?> r, Map<?, ?> args) {
-        synchronized (lock) {
-            String expression = args.get("expression") instanceof String s ? s.trim() : "";
-            Activation a = stopped == null ? null : frameOf(args);
-            if (a == null) {
-                fail(r, "the program is not paused");
-                return;
-            }
-            List<Visible.Variable> all = new ArrayList<>(
-                    Visible.locals(a.analysis(), a.routine().node(), a.offset()));
-            all.addAll(Visible.owns(a.analysis(), a.routine().node(), clusterOf(a)));
-            for (Visible.Variable v : all) {
-                if (v.name().equals(expression)) {
-                    Map<String, Object> var = values.variable(v.name(), a.concrete(v.symbol().type()),
-                            a.value(v.symbol()));
-                    Map<String, Object> body = Json.object("result", var.get("value"), "type", var.get("type"),
-                            "variablesReference", var.get("variablesReference"));
-                    if (var.get("indexedVariables") != null) {
-                        body.put("indexedVariables", var.get("indexedVariables"));
-                    }
-                    respond(r, body);
-                    return;
-                }
-            }
-            fail(r, expression.matches("[A-Za-z][A-Za-z0-9_]*")
-                    ? "no variable " + expression + " is visible here"
-                    : "only names of variables can be evaluated");
+        String expression = args.get("expression") instanceof String s ? s.strip() : "";
+        boolean hover = "hover".equals(args.get("context"));
+        Activation a = frameOf(args);
+        if (a == null) {
+            fail(r, "no such frame");
+            return;
         }
+        if (expression.isEmpty()) {
+            fail(r, "no expression");
+            return;
+        }
+        Snippet snippet = check(a, expression);
+        if (snippet.error() != null) {
+            fail(r, snippet.error());
+            return;
+        }
+        if (hover && !selection(snippet.expression())) {
+            fail(r, "only names and selections are shown under the mouse");
+            return;
+        }
+        Object value;
+        Probe probe;
+        try {
+            probe = Probe.of(a, snippet, null);
+            value = evaluate(probe, a, hover ? HOVER_NANOS : evaluationNanos(), hover);
+        } catch (IllegalStateException e) {
+            fail(r, e.getMessage());
+            return;
+        } catch (Failed e) {
+            fail(r, e.getMessage());
+            return;
+        }
+        values.within(a);
+        respond(r, result(values.variable(expression, probe.type(), value), "result"));
+    }
+
+    /** The body of a response from a variable of the protocol; the value goes into {@code key}. */
+    private static Map<String, Object> result(Map<String, Object> var, String key) {
+        Map<String, Object> body = Json.object(key, var.get("value"), "type", var.get("type"),
+                "variablesReference", var.get("variablesReference"));
+        if (var.get("indexedVariables") != null) {
+            body.put("indexedVariables", var.get("indexedVariables"));
+        }
+        return body;
+    }
+
+    /** An expression checked in the scope of the statement where {@code a} stands. */
+    private Snippet check(Activation a, String expression) {
+        return Snippet.check(expression, options, a.analysis(), a.routine(),
+                Visible.symbols(a.analysis(), a.routine().node(), a.offset()));
+    }
+
+    /** Whether an expression only names something and selects components or elements of it. */
+    private static boolean selection(Expr e) {
+        return switch (e) {
+            case Expr.Ident id -> true;
+            case Expr.Get g -> selection(g.object());
+            case Expr.Fetch f -> selection(f.object()) && selection(f.index());
+            case Expr.BracketRef b -> b.arguments().stream().allMatch(DebugServer::selection);
+            case Expr.IntLit i -> true;
+            case Expr.CharLit c -> true;
+            case Expr.StringLit s -> true;
+            case Expr.BoolLit b -> true;
+            case Expr.Minus m -> m.operand() instanceof Expr.IntLit;
+            default -> false;
+        };
+    }
+
+    /** Changes a variable, an element of an array or a component of a record to the value of an expression. */
+    private void setVariable(Map<?, ?> r, Map<?, ?> args) {
+        int ref = args.get("variablesReference") instanceof Number n ? n.intValue() : 0;
+        String name = args.get("name") instanceof String s ? s : "";
+        String text = args.get("value") instanceof String s ? s.strip() : "";
+        Values.Container c = values.get(ref);
+        Activation a = values.owner(ref);
+        Values.Slot slot = c == null || a == null ? null : c.slot(name);
+        if (slot == null) {
+            fail(r, name + " cannot be changed");
+            return;
+        }
+        Snippet snippet = check(a, text);
+        if (snippet.error() != null) {
+            fail(r, snippet.error());
+            return;
+        }
+        Type from = a.concrete(snippet.type());
+        if (slot.type() != Type.ANY && !from.equals(slot.type())) {
+            fail(r, "the value must be of type " + slot.type() + ", found " + from);
+            return;
+        }
+        Object value;
+        try {
+            Probe probe = Probe.of(a, snippet, slot.type());
+            value = evaluate(probe, a, evaluationNanos(), false);
+            slot.store().accept(value);
+        } catch (IllegalStateException e) {
+            fail(r, e.getMessage());
+            return;
+        } catch (Failed e) {
+            fail(r, e.getMessage());
+            return;
+        } catch (CluSignal e) {
+            fail(r, "signals " + e.name);
+            return;
+        }
+        values.within(a);
+        respond(r, result(values.variable(name, slot.type(), value), "value"));
     }
 
     private void source(Map<?, ?> r, Map<?, ?> args) {

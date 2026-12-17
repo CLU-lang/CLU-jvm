@@ -15,6 +15,7 @@ import org.clu.rt.World;
 import org.clu.sema.Analysis;
 import org.clu.sema.Library;
 import org.clu.sema.Program;
+import org.clu.sema.Snippet;
 import org.clu.sema.Symbol;
 import org.clu.sema.Type;
 import org.clu.sema.TypeArg;
@@ -291,6 +292,12 @@ public final class Interpreter {
             throw new IllegalStateException("no analysis for " + symbol);
         }
         return a;
+    }
+
+    /** Translates an expression of a debugger for a routine instance whose code exists. */
+    E snippet(UserRoutine r, Snippet snippet, Type formal) {
+        return new Lowerer(this, snippet.analysis(), r.bindings, r.rep, r.cluster, r.owns)
+                .snippet(r, snippet.expression(), formal);
     }
 
     /** Translates a routine instance. */

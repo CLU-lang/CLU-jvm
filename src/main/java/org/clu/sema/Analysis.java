@@ -37,8 +37,23 @@ public final class Analysis {
     final List<Symbol.Cluster> clusters = new ArrayList<>();
     final List<ParseResult> includes = new ArrayList<>();
 
+    /**
+     * The analysis of a text checked in the context of another one, such as an expression that
+     * a debugger evaluates; what it does not record itself is looked up there. {@code null} for
+     * the analysis of a compilation unit.
+     */
+    private final Analysis parent;
+
     Analysis(ParseResult parse) {
+        this(parse, null);
+    }
+
+    Analysis(ParseResult parse, Analysis parent) {
         this.parse = parse;
+        this.parent = parent;
+        if (parent != null) {
+            this.library = parent.library;
+        }
     }
 
     public ParseResult parse() {
@@ -74,7 +89,8 @@ public final class Analysis {
 
     /** What an expression denotes, or {@code null} if the expression was not analyzed. */
     public Den denotation(Expr e) {
-        return denotations.get(e);
+        Den d = denotations.get(e);
+        return d == null && parent != null ? parent.denotation(e) : d;
     }
 
     /**
@@ -84,7 +100,8 @@ public final class Analysis {
      * {@code store} of a sugared assignment.
      */
     public OpRef operation(Node node) {
-        return operations.get(node);
+        OpRef r = operations.get(node);
+        return r == null && parent != null ? parent.operation(node) : r;
     }
 
     /**
@@ -93,12 +110,14 @@ public final class Analysis {
      * expression is an instantiation and not an element selection.
      */
     public Expr.Ident object(Expr.BracketRef selection) {
-        return objects.get(selection);
+        Expr.Ident id = objects.get(selection);
+        return id == null && parent != null ? parent.object(selection) : id;
     }
 
     /** The symbol that an occurrence of a name declares or refers to, or {@code null}. */
     public Symbol symbol(Name name) {
-        return symbols.get(name);
+        Symbol s = symbols.get(name);
+        return s == null && parent != null ? parent.symbol(name) : s;
     }
 
     /** Every recorded occurrence of a name, declarations included, with its symbol. */
@@ -134,7 +153,8 @@ public final class Analysis {
 
     /** The type a type specification denotes, or {@code null}. */
     public Type type(TypeSpec spec) {
-        return types.get(spec);
+        Type t = types.get(spec);
+        return t == null && parent != null ? parent.type(spec) : t;
     }
 
     /** All routines defined in the text, operations of clusters included. */

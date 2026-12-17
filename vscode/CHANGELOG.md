@@ -7,7 +7,10 @@
   variables shown in the form of CLU (arrays, records, oneofs and the `rep` of cluster objects
   can be expanded), and stops where a failure arises or at `signal` statements. The program
   runs on the interpreter of CLU-jvm; its output goes to the Debug Console, or with
-  `"console": "integratedTerminal"` to a terminal where it can also read input.
+  `"console": "integratedTerminal"` to a terminal where it can also read input. Breakpoints
+  can have a condition, a hit count or a log message; watches and the Debug Console evaluate
+  CLU expressions, which may invoke routines of the program; *Set Value* changes variables,
+  array elements and record components.
 - The version of the extension now follows the version of clu-jvm; there is no 0.4.0 or 0.5.0.
 - Formatting (*Format Document*, `Shift+Alt+F`, and *Format Selection*): the lines are
   indented in the layout of the CLU programs on Rosetta Code, with `end` aligned with the line

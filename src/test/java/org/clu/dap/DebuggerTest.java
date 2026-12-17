@@ -426,15 +426,17 @@ class DebuggerTest {
     }
 
     @Test
-    void evaluateNamesOfVariables() throws IOException {
+    void evaluateNamesUnderTheMouse() throws IOException {
         Launch l = launch(BASIC, line(BASIC, "stream$putl"));
         try (DapSession s = l.session()) {
             stopped(s);
             frames(s);
             Map<?, ?> r = s.request("evaluate", Json.object("expression", "y", "frameId", 1, "context", "hover"));
             assertEquals("3", r.get("result"));
-            Map<?, ?> bad = s.call("evaluate", Json.object("expression", "y + 1", "frameId", 1));
+            Map<?, ?> bad = s.call("evaluate", Json.object("expression", "y + 1", "frameId", 1, "context", "hover"));
             assertEquals(false, bad.get("success"));
+            Map<?, ?> sum = s.request("evaluate", Json.object("expression", "y + 1", "frameId", 1, "context", "watch"));
+            assertEquals("4", sum.get("result"));
         }
     }
 

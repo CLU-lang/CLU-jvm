@@ -7,7 +7,8 @@ mode, in the same process.
 
 This document describes what the debugger does, how it is built, and why.
 Its code is in `org.clu.dap`. The hooks it needs are in `org.clu.interp`:
-`Debugging`, `Activation` and `Debug`.
+`Debugging`, `Activation`, `Debug` and `Probe`. Expressions are checked by
+`org.clu.sema.Snippet`.
 
 ## 1. Why the interpreter
 
@@ -84,16 +85,22 @@ messages as `stderr` output, and its `launch` fails. *Run Without Debugging*
     `source`, `exceptionInfo`;
   - `continue`, `next`, `stepIn`, `stepOut`, `pause`, `terminate`,
     `disconnect`;
-  - `evaluate`, for names of variables only, which is enough for hovers and
-    watches.
-- Not supported: everything else, among it `attach`, `restart`,
-  `setVariable`, conditional breakpoints, logpoints and function breakpoints.
+  - `evaluate` and `setVariable` (section 7), `cancel`;
+  - breakpoints with a condition, a hit count or a log message.
+- Not supported: everything else, among it `attach`, `restart`, function
+  breakpoints and data breakpoints.
 
 **Threads:**
-- A reader thread answers the requests.
+- A reader thread reads the requests.
 - The program runs on a thread with a 1 GiB stack, as on the command line.
-- While the program is paused, it waits on a monitor, and the reader looks at
-  its activations.
+- While the program is paused, it waits on a monitor. The requests that look
+  at the paused program (`stackTrace`, `scopes`, `variables`, `evaluate`,
+  `setVariable`) go to the program thread, which answers them in order while
+  it waits. Only that thread touches the activations and the objects of the
+  program, and an evaluation runs the program's code there, as if the paused
+  routine had invoked it.
+- The reader answers all other requests itself, so `terminate` works also
+  while an evaluation runs.
 
 ## 3. Debug mode of the interpreter
 
@@ -154,6 +161,23 @@ On the golden cases, which mostly run for less than a second, the suites take
 - A breakpoint after the last statement, or in a file that is not a unit of
   the program, stays unverified.
 - The units of `--lib` count as the program's own.
+
+**Conditions, hit counts and log messages.** They are checked when the
+breakpoint is set, in the scope of the first statement on its line
+(section 7). A breakpoint whose expression has an error stays unverified, with
+the message of the error.
+- The **condition** must be of type `bool`. When the program arrives at the
+  line, the condition is evaluated; if it is false, the program goes on. If it
+  cannot be evaluated (it signals, or the user pauses while it runs), the
+  program stops there and the Debug Console tells why.
+- The **hit count** counts the arrivals with a true condition. It is a number
+  after one of `==`, `>`, `>=`, `<`, `<=` and `%`. A bare number means `>=`:
+  stop at that arrival and every later one. `%3` stops at every third arrival.
+  Setting the breakpoints of a file again starts the counts from 0.
+- A **log message** makes a logpoint: it writes the message to the Debug
+  Console and goes on. Expressions in braces are replaced by their values; a
+  string appears without quotes, other values as in the Variables view. Two
+  braces in a row (`{{`, `}}`) stand for one brace.
 
 **Once per arrival.** A breakpoint stops when the program arrives at its line:
 - when the line differs from that of the statement before;
@@ -222,7 +246,64 @@ the actual type parameters of the instance:
   are no problem.
 - References are valid until the program goes on.
 
-## 7. Exceptions
+## 7. Expressions
+
+Watches, the Debug Console, hovers, the conditions and log messages of
+breakpoints and `setVariable` take CLU expressions.
+
+**Checked as code of the paused routine.** `Snippet` parses the expression
+and checks it with the front end, as if it stood before the statement where
+the routine is paused:
+- it sees the arguments, the own variables and equates of the routine and of
+  its cluster, the program's modules and top-level equates;
+- of the local variables and block equates, only those visible at the
+  statement (section 6);
+- in a cluster operation, `up` and `down` and the representation work as in
+  the operation's code;
+- in a generic routine, the expression is checked once for all instances, like
+  the routine's own code: an operation of a type parameter must be required
+  by the `where` clause. `x + 1` in `show[t]` is an error even while the
+  instance `show[int]` is paused.
+
+The result of the check is an analysis of the expression that falls back on
+the analysis of the unit for the names it refers to.
+
+**Translated for the instance.** `Probe` translates the expression with the
+interpreter's `Lowerer` for the routine instance of the frame, with the
+instance's actual parameters. The translation reads the variables from the
+slots of the instance's frame. A variable that the routine never uses has no
+slot and cannot be evaluated. The probes of breakpoints are kept, one per
+routine instance.
+
+**Evaluated on the program thread.** Invocations in an expression run as
+usual:
+- their statements do not stop, not even at breakpoints, and a failure in them
+  is the result of the evaluation, not a stop;
+- their output goes where the program's output goes.
+
+**An evaluation ends early** with an error:
+- when it runs longer than 10 seconds; under the mouse, 1 second;
+- when the client cancels the request;
+- when it runs code of the program under the mouse;
+- when the client asks to pause while a condition is evaluated;
+- when the program is terminated.
+
+The time is checked at the statements of the program's own code, so a loop in
+the library is not interrupted, but every loop of the program is.
+
+**Under the mouse** only names and the selection of components and elements
+are evaluated (`p.x`, `a[i]`), and no code of the program runs: `p.x` of a
+cluster written in the program fails, because `get_x` is the program's code.
+
+**Changing variables** (`setVariable`):
+- what can change: the variables of the *Locals* and *Own* scopes, the
+  elements of arrays, and the components of records;
+- what cannot: sequences and structs (immutable), oneofs, variants, and the
+  representation of a cluster object;
+- the new value is an expression, evaluated in the frame that the variable
+  belongs to; it must have the type of the variable (any type for `any`).
+
+## 8. Exceptions
 
 Two exception filters are offered:
 
@@ -231,7 +312,7 @@ Two exception filters are offered:
 | Failures | on | where a failure arises, even if a caller handles it later; the reason is `exception` with the failure text, and `exceptionInfo` gives it |
 | Signal statements | off | at every `signal` statement of the program's own code, before the exception is raised |
 
-## 8. Pause and terminate
+## 9. Pause and terminate
 
 - **Pause** stops at the next statement of the program's own code.
 - **Terminate:**
@@ -243,7 +324,7 @@ Two exception filters are offered:
 At the end, the debugger sends `exited` with the exit status, and then
 `terminated`.
 
-## 9. Tests
+## 10. Tests
 
 - **`DebuggerTest` (23 cases):**
   - breakpoints: verified, moved and unverified;
@@ -252,7 +333,15 @@ At the end, the debugger sends `exited` with the exit status, and then
   - scopes and every kind of value, also with `int` of 64 bits;
   - library frames, the failure and signal filters, a stack overflow;
   - pause, terminate, input from a file, the order of the output, a program
-    with errors, `stopOnEntry`, `evaluate` and `noDebug`.
+    with errors, `stopOnEntry`, `evaluate` under the mouse and `noDebug`.
+- **`ExpressionTest` (14 cases):**
+  - evaluation in the scope of a statement, in cluster operations, in callers
+    and in two instances of a generic routine, with errors of every kind;
+  - results with children, hovers without code, evaluations that call
+    breakpoints, fail or print, and an endless one;
+  - conditions, every form of hit count, logpoints, wrong breakpoints, a
+    condition that fails;
+  - changed variables, elements and components.
 - **`GoldenTest` in debug mode:** the golden cases of 32 and 64 bits and the
   programs of several units run in debug mode with a hook that checks the
   stack at statements but never pauses. They must give exactly the golden
@@ -265,12 +354,10 @@ At the end, the debugger sends `exited` with the exit status, and then
 - **By hand in VS Code:** the checklist in `docs/language-server.md`
   section 6.
 
-## 10. Not built yet
+## 11. Not built
 
-Stage 2:
-- conditional breakpoints and logpoints;
-- evaluating CLU expressions in watches and the Debug Console;
-- changing variables (`setVariable`).
-
-Expressions would be checked by the front end in the scope of the paused
-routine, and translated by the interpreter's `Lowerer`.
+- function breakpoints and data breakpoints;
+- completion in the Debug Console;
+- `setExpression`, `restart` and `attach`;
+- checking expressions with the actual parameters of an instance, so that
+  `x + 1` works while `show[int]` is paused.

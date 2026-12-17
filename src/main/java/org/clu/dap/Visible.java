@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.clu.ast.Definition;
+import org.clu.ast.Equate;
 import org.clu.ast.Name;
 import org.clu.ast.Stmt;
 import org.clu.sema.Analysis;
@@ -18,6 +19,8 @@ final class Visible {
 
     private final Analysis analysis;
     private final List<Variable> found = new ArrayList<>();
+    /** The equates of the enclosing blocks. */
+    private final List<Symbol.Constant> equates = new ArrayList<>();
 
     private Visible(Analysis analysis) {
         this.analysis = analysis;
@@ -36,6 +39,23 @@ final class Visible {
             v.statements(routine.body(), offset);
         }
         return v.found;
+    }
+
+    /**
+     * What an expression sees at the statement that starts at {@code offset}, besides what the
+     * routine sees everywhere: the local variables of {@link #locals} and the equates of the
+     * enclosing blocks.
+     */
+    static List<Symbol> symbols(Analysis analysis, Definition.Routine routine, int offset) {
+        Visible v = new Visible(analysis);
+        if (offset >= 0) {
+            v.statements(routine.body(), offset);
+        }
+        List<Symbol> list = new ArrayList<>(v.equates);
+        for (Variable x : v.found) {
+            list.add(x.symbol());
+        }
+        return list;
     }
 
     /** The own variables of the routine and then those of its cluster. */
@@ -86,6 +106,11 @@ final class Visible {
 
     private void body(Stmt.Body body, int offset) {
         if (body != null && body.span().contains(offset)) {
+            for (Equate e : body.equates()) {
+                if (analysis.symbol(e.name()) instanceof Symbol.Constant k) {
+                    equates.add(k);
+                }
+            }
             statements(body.statements(), offset);
         }
     }

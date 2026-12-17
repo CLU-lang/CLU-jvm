@@ -65,7 +65,7 @@ final class Constants {
     void evaluate(Symbol.Constant equate) {
         Expr value = equate.node().value();
         Object v;
-        if (value instanceof Expr.Ident id && out.symbols.get(id.name()) instanceof Symbol.Param) {
+        if (value instanceof Expr.Ident id && out.symbol(id.name()) instanceof Symbol.Param) {
             v = UNKNOWN; // an equate may stand for a parameter
         } else {
             v = eval(value);
@@ -138,7 +138,7 @@ final class Constants {
                 return NIL;
             }
             case Expr.Ident id -> {
-                return out.symbols.get(id.name()) instanceof Symbol.Constant k ? values.getOrDefault(k, UNKNOWN)
+                return out.symbol(id.name()) instanceof Symbol.Constant k ? values.getOrDefault(k, UNKNOWN)
                         : UNKNOWN;
             }
             default -> {
@@ -183,11 +183,11 @@ final class Constants {
                 return routine(e);
             }
             case Expr.BracketRef b -> {
-                if (out.denotations.get(e) instanceof Den.Routine) {
+                if (out.denotation(e) instanceof Den.Routine) {
                     return routine(e);
                 }
-                OpRef op = out.operations.get(e);
-                Expr.Ident object = out.objects.get(b);
+                OpRef op = out.operation(e);
+                Expr.Ident object = out.object(b);
                 if (op == null || object == null || b.arguments().size() != 1) {
                     return UNKNOWN;
                 }
@@ -212,7 +212,7 @@ final class Constants {
                 return sugar(e, List.of(b.left(), b.right()));
             }
             case Expr.Invoke i -> {
-                Den target = out.denotations.get(i.target());
+                Den target = out.denotation(i.target());
                 if (target instanceof Den.Routine r) {
                     return apply(r.ref(), i.arguments(), e.span());
                 }
@@ -267,15 +267,15 @@ final class Constants {
     }
 
     private Type type(Expr e) {
-        return out.denotations.get(e) instanceof Den.Value v ? v.type() : null;
+        return out.denotation(e) instanceof Den.Value v ? v.type() : null;
     }
 
     private Object routine(Expr e) {
-        return out.denotations.get(e) instanceof Den.Routine r ? new Routine(r.ref().toString()) : UNKNOWN;
+        return out.denotation(e) instanceof Den.Routine r ? new Routine(r.ref().toString()) : UNKNOWN;
     }
 
     private Object name(Name name) {
-        Symbol s = out.symbols.get(name);
+        Symbol s = out.symbol(name);
         switch (s) {
             case Symbol.Constant k -> {
                 if (!values.containsKey(k)) {
@@ -314,7 +314,7 @@ final class Constants {
     }
 
     private Object sugar(Expr e, List<Expr> operands) {
-        OpRef op = out.operations.get(e);
+        OpRef op = out.operation(e);
         if (op == null) {
             operands.forEach(this::eval);
             return UNKNOWN;

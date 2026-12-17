@@ -747,6 +747,16 @@ final class Checker {
         });
     }
 
+    /**
+     * Checks an expression in the scope {@code s} inside the routine {@code r}, as if it stood
+     * in the routine's body: an expression of a debugger.
+     */
+    Type snippet(Symbol.Routine r, Scope s, Expr e) {
+        Type[] type = { Type.ERROR };
+        inContext(r.owner(), r, s, () -> type[0] = check(e));
+        return type[0];
+    }
+
     // ---------------------------------------------------------------- headings
 
     /** The type of a routine as written in its heading; {@code cvt} is kept. */
@@ -1421,7 +1431,7 @@ final class Checker {
             case Expr.RealLit r -> new TypeArg.Const(r.value());
             case Expr.Minus m when m.operand() instanceof Expr.IntLit i -> new TypeArg.Const(-i.value());
             case Expr.Ident id -> {
-                Symbol s = out.symbols.get(id.name());
+                Symbol s = out.symbol(id.name());
                 if (s instanceof Symbol.Param p && !p.isType()) {
                     yield new TypeArg.ParamConst(p);
                 }
@@ -2118,7 +2128,7 @@ final class Checker {
 
     /** What an expression denotes; the result is recorded. */
     Den denote(Expr e) {
-        Den known = out.denotations.get(e);
+        Den known = out.denotation(e);
         if (known != null) {
             return known;
         }
@@ -2331,7 +2341,7 @@ final class Checker {
     /** Computes an operator expression of constants when compiling, as PCLU does (see {@link Constants}). */
     private void fold(Expr e, List<Expr> operands, boolean negate) {
         if (!library) {
-            constants().fold(e, out.operations.get(e), operands, negate);
+            constants().fold(e, out.operation(e), operands, negate);
         }
     }
 

@@ -166,7 +166,8 @@ programs that do not end (`-Dclu.jvm.cancellable=true`).
   (`TypeDefinitionTest`, and at every declared variable in
   `NavigationCorpusTest`); and a thousand broken variants of golden
   sources, on which no request may fail (`RobustnessTest`).
-- the debugger (`org.clu.dap`): the protocol in this JVM (`DebuggerTest`);
+- the debugger (`org.clu.dap`): the protocol in this JVM (`DebuggerTest`),
+  expressions, conditions, logpoints and changed variables (`ExpressionTest`);
   the golden cases in debug mode, which must give the same output
   (`GoldenTest`); and Step Into through 30 golden programs, reading the stack
   and the variables at every stop (`StepCorpusTest`).

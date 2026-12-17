@@ -301,10 +301,12 @@ later.  It opens files with the suffixes \texttt{.clu}, \texttt{.spc} and
   clu-jvm in a terminal, where the program can also read input.
 \item \textbf{Debugging} (\texttt{F5}): breakpoints, steps into, over and
   out of routines, the call stack and the variables of each routine, shown
-  as CLU values.  The debugger also stops where a failure arises.  It runs
-  the program on the interpreter, which is slower than \emph{Run File}; the
-  output of the program goes to the Debug Console, or to a terminal if the
-  launch configuration says \texttt{"console": "integratedTerminal"}.
+  as CLU values; conditional breakpoints, logpoints, watches with CLU
+  expressions and changing variables.  The debugger also stops where a
+  failure arises.  It runs the program on the interpreter, which is slower
+  than \emph{Run File}; the output of the program goes to the Debug Console,
+  or to a terminal if the launch configuration says
+  \texttt{"console": "integratedTerminal"}.
 \end{itemize}
 
 \noindent Its settings are these:

@@ -55,4 +55,13 @@ final class Scope {
     void put(Symbol symbol) {
         symbols.put(symbol.name(), symbol);
     }
+
+    /** Enters the symbols of {@code other} itself, without its enclosing scopes, that pass {@code filter}. */
+    void putAll(Scope other, java.util.function.Predicate<Symbol> filter) {
+        for (Symbol symbol : other.symbols.values()) {
+            if (filter.test(symbol)) {
+                put(symbol);
+            }
+        }
+    }
 }

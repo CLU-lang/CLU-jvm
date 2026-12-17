@@ -76,6 +76,28 @@ public final class Parser {
         return new ParseResult(source, tokens, unit, List.copyOf(diagnostics.all()));
     }
 
+    /**
+     * An expression parsed on its own.
+     *
+     * @param parse      the tokens and problems of the text; its unit has no definitions
+     * @param expression the expression, a {@link Expr.Bad} if the text does not start with one
+     */
+    public record Expression(ParseResult parse, Expr expression) {
+    }
+
+    /** Parses a text that should be a single expression, such as one that a debugger evaluates. */
+    public static Expression parseExpression(SourceText source, LanguageOptions options) {
+        Diagnostics diagnostics = new Diagnostics();
+        List<Token> tokens = Lexer.lex(source, options, diagnostics);
+        Parser parser = new Parser(source, tokens, diagnostics);
+        Expr e = parser.expression("here");
+        if (!parser.at(TokenKind.EOF)) {
+            parser.error("unexpected " + parser.kind().describe() + " after the expression");
+        }
+        CompilationUnit unit = new CompilationUnit(List.of(), new Span(0, source.length()));
+        return new Expression(new ParseResult(source, tokens, unit, List.copyOf(diagnostics.all())), e);
+    }
+
     // ---------------------------------------------------------------- token access
 
     private Token peek() {

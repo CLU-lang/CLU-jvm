@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
+import org.clu.ast.TypeSpec;
+import org.clu.interp.Activation;
 import org.clu.lsp.Json;
 import org.clu.rt.CluAny;
 import org.clu.rt.CluArray;
@@ -34,6 +37,20 @@ final class Values {
          * @param count the number of children wanted, or {@code null} for all
          */
         List<Map<String, Object>> children(Integer start, Integer count);
+
+        /** The child that the client may change, or {@code null} if it may not. */
+        default Slot slot(String name) {
+            return null;
+        }
+    }
+
+    /**
+     * A place whose value the client may change.
+     *
+     * @param type  the type of the place, with actual parameters
+     * @param store changes the value; it takes a value as the interpreter keeps it
+     */
+    record Slot(Type type, Consumer<Object> store) {
     }
 
     /** Roughly the longest short text; longer ones end with {@code ...}. */
@@ -44,16 +61,33 @@ final class Values {
     static final String UNASSIGNED = "<unassigned>";
 
     private final List<Container> containers = new ArrayList<>();
+    /** The activation whose variables the containers belong to, by reference. */
+    private final List<Activation> owners = new ArrayList<>();
+    /** The activation that new containers belong to. */
+    private Activation owner;
 
     /** Forgets all references: the program goes on. */
     void clear() {
         containers.clear();
+        owners.clear();
+        owner = null;
+    }
+
+    /** Makes the containers made from now on belong to the variables of {@code a}. */
+    void within(Activation a) {
+        owner = a;
     }
 
     /** A new reference to {@code c}, always greater than 0. */
     int add(Container c) {
         containers.add(c);
+        owners.add(owner);
         return containers.size();
+    }
+
+    /** The activation that the container of a reference belongs to, or {@code null}. */
+    Activation owner(int reference) {
+        return reference >= 1 && reference <= owners.size() ? owners.get(reference - 1) : null;
     }
 
     /** The container of a reference, or {@code null}. */
@@ -84,7 +118,23 @@ final class Values {
                     CluArray a = (CluArray) value;
                     Type element = argument(type);
                     if (a.size() > 0) {
-                        reference = add((start, count) -> elements(element, a.low(), a.size(), a::at, start, count));
+                        reference = add(new Container() {
+                            @Override
+                            public List<Map<String, Object>> children(Integer start, Integer count) {
+                                return elements(element, a.low(), a.size(), a::at, start, count);
+                            }
+
+                            @Override
+                            public Slot slot(String name) {
+                                long index;
+                                try {
+                                    index = Long.parseLong(name.substring(1, name.length() - 1));
+                                } catch (RuntimeException e) {
+                                    return null;
+                                }
+                                return new Slot(element, v -> a.store(index, v));
+                            }
+                        });
                         indexed = a.size();
                     }
                 }
@@ -99,13 +149,31 @@ final class Values {
                 case RECORD -> {
                     Type.SelectorType st = (Type.SelectorType) type;
                     CluRecord r = (CluRecord) value;
-                    reference = add((start, count) -> {
-                        List<Map<String, Object>> list = new ArrayList<>();
-                        for (int i = 0; i < st.fields().size() && i < r.fields.length; i++) {
-                            Type.Field f = st.fields().get(i);
-                            list.add(variable(f.name(), f.type(), r.fields[i]));
+                    reference = add(new Container() {
+                        @Override
+                        public List<Map<String, Object>> children(Integer start, Integer count) {
+                            List<Map<String, Object>> list = new ArrayList<>();
+                            for (int i = 0; i < st.fields().size() && i < r.fields.length; i++) {
+                                Type.Field f = st.fields().get(i);
+                                list.add(variable(f.name(), f.type(), r.fields[i]));
+                            }
+                            return list;
                         }
-                        return list;
+
+                        @Override
+                        public Slot slot(String name) {
+                            // the fields of a struct cannot change
+                            if (st.kind() != TypeSpec.SelectorKind.RECORD) {
+                                return null;
+                            }
+                            for (int i = 0; i < st.fields().size() && i < r.fields.length; i++) {
+                                if (st.fields().get(i).name().equals(name)) {
+                                    int field = i;
+                                    return new Slot(st.fields().get(i).type(), v -> r.fields[field] = v);
+                                }
+                            }
+                            return null;
+                        }
                     });
                 }
                 case ONEOF -> {

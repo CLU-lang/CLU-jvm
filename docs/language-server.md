@@ -950,6 +950,14 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
   iterator at its `yield` and the routine at its `for`.
 - The Variables view shows a record, an array (expandable by index), a oneof
   and a cluster object with its `rep`; hovering a variable shows its value.
+- A watch `a[i] + 1` and an invocation of a routine of the program in the Debug
+  Console show their values; an error shows its message.
+- A breakpoint with the condition `i = 3` in a loop stops once; one with the
+  hit count `%2` stops at every second pass; a logpoint `i is {i}` writes to
+  the Debug Console and does not stop; a condition with an error is shown as
+  unverified, with the message.
+- *Set Value* on an integer variable and on an array element changes the
+  value, and the program goes on with it.
 - A program that fails stops where the failure arises, with the failure text;
   with the filter off it runs to its end.
 - Pause stops an endless loop; the stop button ends it.
