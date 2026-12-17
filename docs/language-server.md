@@ -7,7 +7,7 @@ Editor support for CLU has two parts:
 2. A language server in Java that the extension starts. It reports problems
    while the user types, and offers an outline, hover, go to definition, find
    references, highlighting, completion, signature help, rename, semantic
-   tokens and formatting (section 4).
+   tokens, formatting and a call hierarchy (section 4).
 
 This document describes both and the reasons for their design. The debugger is
 not built yet (section 7).
@@ -210,6 +210,7 @@ The extension is installed with `code --install-extension vscode/clu-0.4.0.vsix`
 | `Rename`, `SemanticTokens` | rename with its check, semantic tokens |
 | `Labels` | fields, tags and exception names for references and highlighting |
 | `Formatting` | formatting of documents and ranges, with `org.clu.format.Formatter` |
+| `CallHierarchy` | callers and callees of a routine |
 | `ClientIo` | URIs to paths and back, library documents |
 
 `org.clu.ast` has a `Walker` that lists the children of every node of the
@@ -628,6 +629,46 @@ re-indents 14 lines of the 252 Rosetta Code programs and 17 lines of the 166
 book examples, most of them handler bodies that were not exactly one level
 right of their `when`.
 
+### 4.16 Call hierarchy
+
+`textDocument/prepareCallHierarchy`, `callHierarchy/incomingCalls` and
+`callHierarchy/outgoingCalls` (VS Code: Show Call Hierarchy, Shift+Alt+H).
+
+**Prepare** gives the routine at the cursor: its name in the heading, a call,
+`t$op`, or an operator or selector that stands for an operation of a cluster.
+Elsewhere inside a routine, it gives that routine. Outside routines it gives
+nothing.
+
+**What counts as a call:** every use of the routine that the checker resolved,
+the same uses that find references lists (section 4.9), without the name after
+`end` and without the name in the operation list of a cluster. A routine
+passed as a value (`sort(a, less)`) counts too: it is the place where the
+routine enters, and one would miss it otherwise. Calls through procedure
+variables and parameters, and through the operations of type parameters
+(`t$lt` with `where t has lt`), have no known routine and are not shown.
+
+**Incoming calls** come from every unit of the program, grouped by the routine
+they are in. A use in an equate or `own` declaration of a cluster is a call from
+the cluster; one in an equate outside clusters is a call from the equate, such
+as a table of routines. If the routine is declared in a library unit of the
+workspace folder, the other programs of the folder that use the unit are
+searched as well, as for rename (section 4.13).
+
+**Outgoing calls** are the calls in the routine's body, in the order of their
+first call. Operations and procedures of the built-in types (`builtin.spc`:
+`int`, `string`, `array`, `stream` and so on) are left out; otherwise every
+`+` and every `stream$putl` would bury the calls that matter. Routines of the
+bundled library modules written in CLU, such as `trim_both`, are shown.
+
+**Items** carry the place of their declaration and the document the hierarchy
+was asked for. The follow-up requests find the routine there again, so they
+also work for items in files that are not open, and answer nothing if the
+routine is gone.
+
+**Measured** over the 4,442 routines of the golden sources: a request takes
+0.16 ms in the median and 0.7 ms at the 99th percentile. Searching the other
+programs of a folder costs an analysis of each, as for rename.
+
 ## 5. History
 
 Editor support was built in this order:
@@ -646,7 +687,7 @@ Editor support was built in this order:
    both (0.3.0).
 6. Formatting of documents and ranges, and `clu --format`; references and
    highlighting of fields, tags and exception names; rename of fields and tags
-   of a type written once, and of exits (0.4.0).
+   of a type written once, and of exits; the call hierarchy (0.4.0).
 
 ## 6. Tests
 
@@ -695,6 +736,11 @@ several units with their `lib/` directories):
   exactly one token of the type its symbol asks for, the tokens are in order and
   do not overlap, and the answer of the server encodes the same list. Of the
   162,654 names, only the two directive names have no token.
+- call hierarchy (`CallHierarchyCorpusTest`): for each of the 4,442 routines of
+  the main units, prepare at its name gives it; its incoming calls are exactly
+  its references without the declaration, the name after `end` and the name in
+  the operation list; and each of its outgoing calls (about 6,200) appears as an
+  incoming call of the callee from it, with the same ranges.
 
 - formatting (`FormatCorpusTest`, in `org.clu.format`) over every CLU source
   of the test data and the book examples, 1,640 files: the tokens are the
@@ -714,7 +760,8 @@ several units with their `lib/` directories):
 - random characters are deleted or inserted.
 
 After each edit the server analyzes the text and answers outline, hover and
-definition at several positions, semantic tokens and formatting once, and completion,
+definition at several positions, prepare call hierarchy with incoming and outgoing calls
+there, semantic tokens and formatting once, and completion,
 signature help, prepare rename and rename at some of them; rename may refuse,
 but only with a message. Formatting may answer no edits; if it answers some,
 the formatted text must have the same tokens. Nothing may throw, every range
@@ -741,7 +788,9 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
 
 ## 7. Not built yet
 
-- Renaming fields, tags and exception names, which have no symbol.
+- Renaming exception names that routines signal, and fields of a type that is
+  written in more than one place.
+- Folding ranges, selection ranges, document links and workspace symbols.
 - Incremental analysis, if measurements ask for it.
 - The debugger (DAP), which will reuse the client, `NodeFinder` and the
   library documents (`docs/bytecode-backend.md` section 11).

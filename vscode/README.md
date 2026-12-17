@@ -58,6 +58,11 @@ library units, `.spc` interfaces and `.equ` equate files).
   (every use in the same selector type) and on exception names: from a `signals` list to
   the `signal` statements and the handlers of the callers, and from a handler to the
   routines whose exception it catches.
+- **Call hierarchy** (*Show Call Hierarchy*, `Shift+Alt+H`): the callers of a routine and the
+  routines it calls, also through operators of clusters (`p + q`). A routine passed as a
+  value counts as a call. Calls of the built-in types (`int`, `string`, `array`, `stream`
+  and so on) are left out of the outgoing calls; calls through procedure variables and type
+  parameters have no known target and are not shown.
 - **Editing:** `%` line comments (`Ctrl+/`), bracket matching and auto-closing, indentation
   after `do`, `then`, `else`, `begin`, `tagcase`, definition headings and arms that end with
   `:`; `end`, `else` and `elseif` move back to the line that opens the construct.

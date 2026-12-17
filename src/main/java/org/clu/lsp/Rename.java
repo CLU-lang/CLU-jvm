@@ -416,7 +416,7 @@ final class Rename {
      * The programs of other files in the workspace folder that use the library unit that declares
      * a top-level routine or cluster (or an operation of such a cluster).
      */
-    private List<Workspace.Result> otherPrograms(Features.Context c, Symbol s, Features.Declaration d) {
+    List<Workspace.Result> otherPrograms(Features.Context c, Symbol s, Features.Declaration d) {
         Symbol top = s instanceof Symbol.Routine r && r.owner() != null ? r.owner() : s;
         if (!(top instanceof Symbol.Cluster || top instanceof Symbol.Routine) || top.unit() == null) {
             return List.of();
@@ -680,7 +680,7 @@ final class Rename {
     }
 
     /** The source text of every name of a unit: the unit's own text or an include file. */
-    private static Map<Name, SourceText> texts(Analysis a) {
+    static Map<Name, SourceText> texts(Analysis a) {
         Map<Name, SourceText> texts = new IdentityHashMap<>();
         Walker.walk(a.parse().unit(), n -> {
             if (n instanceof Name name) {

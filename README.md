@@ -177,7 +177,8 @@ server it starts (`org.clu.lsp`, design in `docs/language-server.md`):
   program would mean something else, and semantic highlighting of names by what
   they denote;
 - formatting of the file or a selection, which only re-indents the lines, as
-  `clu --format` does.
+  `clu --format` does;
+- a call hierarchy with the callers of a routine and the routines it calls.
 
 The settings `clu.intBits` and `clu.libraries` (library units, as `--lib`)
 apply to the run command and to the server alike.

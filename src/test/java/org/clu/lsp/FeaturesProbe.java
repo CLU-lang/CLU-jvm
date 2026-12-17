@@ -57,6 +57,19 @@ final class FeaturesProbe {
                     check(answer, lines, name);
                 }
             }
+            Object prepared = f.request("textDocument/prepareCallHierarchy", params);
+            assertTrue(prepared == null || prepared instanceof List<?> l && l.size() == 1, name + ": " + prepared);
+            if (prepared != null) {
+                Map<?, ?> item = (Map<?, ?>) Json.parse(Json.write(((List<?>) prepared).get(0)));
+                for (String method : List.of("callHierarchy/incomingCalls", "callHierarchy/outgoingCalls")) {
+                    Object calls = f.request(method, Json.object("item", item));
+                    assertTrue(calls instanceof List<?>, name + ": " + method + ": " + calls);
+                    for (Object call : (List<?>) calls) {
+                        assertTrue(call instanceof Map<?, ?> m && m.get("fromRanges") instanceof List<?> r
+                                && !r.isEmpty(), name + ": " + method + ": " + call);
+                    }
+                }
+            }
             if (position % EDITING_STEP == 1) {
                 Object items = f.request("textDocument/completion", params);
                 assertTrue(items instanceof List<?>, name + ": " + items);

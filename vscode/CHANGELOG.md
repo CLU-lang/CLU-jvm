@@ -14,6 +14,9 @@
   cluster, in the type, `x.f`, constructors, the `get_`, `set_`, `make_` and other operations
   and `tagcase`; and of an `exit` with the when arm that catches it. The check after a rename
   now also compares what every field name denotes and where every caught exception comes from.
+- Call hierarchy (*Show Call Hierarchy*, `Shift+Alt+H`): the callers of a routine, also in the
+  other programs of the folder for a library unit, and the routines it calls, without the
+  operations of the built-in types.
 
 ## 0.3.0
 

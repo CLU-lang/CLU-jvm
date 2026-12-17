@@ -32,8 +32,8 @@ import org.clu.source.Span;
 /**
  * The requests of the language server about documents: outline, hover, go to definition, find
  * references and highlighting, completion ({@link Completion}), signature help
- * ({@link Signatures}), renaming ({@link Rename}) and semantic tokens ({@link SemanticTokens}),
- * and the text of the modules of the bundled library.
+ * ({@link Signatures}), renaming ({@link Rename}), the call hierarchy ({@link CallHierarchy}) and
+ * semantic tokens ({@link SemanticTokens}), and the text of the modules of the bundled library.
  *
  * <p>The modules of the bundled library have no file. Their locations have URIs of the scheme
  * {@code clu-library}, such as {@code clu-library:/builtin.spc}, and the client asks for their
@@ -61,6 +61,7 @@ final class Features {
     private final Completion completion;
     private final Signatures signatures;
     private final Rename rename;
+    private final CallHierarchy calls;
 
     /** Receives warnings for the user, such as why a document was not formatted. */
     private final Consumer<String> warnings;
@@ -76,6 +77,7 @@ final class Features {
         this.completion = new Completion(workspace, this);
         this.signatures = new Signatures(workspace, this);
         this.rename = new Rename(workspace, this);
+        this.calls = new CallHierarchy(workspace, this, rename);
     }
 
     /** The capabilities for the answer to {@code initialize}. */
@@ -87,7 +89,8 @@ final class Features {
                         "retriggerCharacters", List.of(")")),
                 "renameProvider", Json.object("prepareProvider", true),
                 "semanticTokensProvider", Json.object("legend", SemanticTokens.legend(), "full", true, "range", true),
-                "documentFormattingProvider", true, "documentRangeFormattingProvider", true);
+                "documentFormattingProvider", true, "documentRangeFormattingProvider", true,
+                "callHierarchyProvider", true);
     }
 
     static boolean isLibraryUri(String uri) {
@@ -164,6 +167,12 @@ final class Features {
                 yield d == null ? List.of()
                         : Formatting.edits(d, params, method.equals("textDocument/rangeFormatting"), warnings);
             }
+            case "textDocument/prepareCallHierarchy" -> {
+                Context c = context(params);
+                yield c == null ? null : calls.prepare(c, offset(c, params));
+            }
+            case "callHierarchy/incomingCalls" -> calls.incoming(Server.map(params.get("item")));
+            case "callHierarchy/outgoingCalls" -> calls.outgoing(Server.map(params.get("item")));
             case "clu/libraryText" -> libraryText(Server.string(params.get("uri")));
             default -> UNKNOWN;
         };
@@ -179,7 +188,11 @@ final class Features {
     }
 
     private Context context(Map<?, ?> params) {
-        String uri = Server.string(Server.map(params.get("textDocument")).get("uri"));
+        return context(Server.string(Server.map(params.get("textDocument")).get("uri")));
+    }
+
+    /** The context of an open document or a module of the bundled library; {@code null} for others. */
+    Context context(String uri) {
         if (isLibraryUri(uri)) {
             Analysis a = libraryAnalysis(uri);
             return a == null ? null : new Context(uri, a, libraryAnalyses(), linesOf(a.parse().source()), null);
@@ -195,7 +208,7 @@ final class Features {
         return c.lines().offset(Server.map(params.get("position")));
     }
 
-    private static List<Analysis> libraryAnalyses() {
+    static List<Analysis> libraryAnalyses() {
         List<Analysis> all = new ArrayList<>(Library.get().specifications());
         all.addAll(Library.get().sources());
         return all;
@@ -240,10 +253,10 @@ final class Features {
     }
 
     /** The URI and line map of a source text that a request came across. */
-    private record Place(String uri, LineMap lines) {
+    record Place(String uri, LineMap lines) {
     }
 
-    private Place place(Context c, SourceText text) {
+    Place place(Context c, SourceText text) {
         if (text == c.analysis().parse().source()) {
             return new Place(c.uri(), c.lines());
         }
@@ -256,7 +269,7 @@ final class Features {
         return new Place(text.name(), linesOf(text));
     }
 
-    private Map<String, Object> location(Context c, SourceText text, Span span) {
+    Map<String, Object> location(Context c, SourceText text, Span span) {
         Place p = place(c, text);
         return Json.object("uri", p.uri(), "range", p.lines().range(span.start(), span.end()));
     }
@@ -630,7 +643,7 @@ final class Features {
     }
 
     /** The range of an operator or other sugar that stands for an operation. */
-    private static Span operatorSpan(Node n) {
+    static Span operatorSpan(Node n) {
         return switch (n) {
             case Expr.Binary b -> b.opSpan();
             case Expr.Not x -> new Span(x.span().start(), x.span().start() + 1);
