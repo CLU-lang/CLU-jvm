@@ -127,7 +127,29 @@ class FormatterTest {
     }
 
     @Test
-    void exceptOnItsOwnLineIsAtTheIndentOfTheStatement() {
+    void exceptOnItsOwnLineStaysAtTheIndentOfTheStatement() {
+        String in = """
+                f = proc (s: string) returns (int)
+                  n: int := int$parse(s)
+                  except when bad_format: return(0)
+                         when overflow: return(-1)
+                  end
+                    return(n)
+                end f
+                """;
+        assertEquals("""
+                f = proc (s: string) returns (int)
+                    n: int := int$parse(s)
+                    except when bad_format: return(0)
+                           when overflow: return(-1)
+                    end
+                    return(n)
+                end f
+                """, format(in));
+    }
+
+    @Test
+    void aDeeperExceptKeepsItsDistanceToTheStatement() {
         String in = """
                 f = proc (s: string) returns (int)
                     n: int := int$parse(s)
@@ -140,9 +162,9 @@ class FormatterTest {
         assertEquals("""
                 f = proc (s: string) returns (int)
                     n: int := int$parse(s)
-                    except when bad_format: return(0)
-                           when overflow: return(-1)
-                    end
+                            except when bad_format: return(0)
+                                   when overflow: return(-1)
+                            end
                     return(n)
                 end f
                 """, format(in));
@@ -207,11 +229,11 @@ class FormatterTest {
         assertEquals("""
                 t = proc (po: stream, s: string)
                     n: int := int$parse(s)
-                    except when bad_format: stream$putl(po, "no")
-                                            return
-                           when overflow:   stream$putl(po, "big")
-                                            return
-                    end
+                        except when bad_format: stream$putl(po, "no")
+                                                return
+                               when overflow:   stream$putl(po, "big")
+                                                return
+                        end
                 end t
                 """, format(in));
     }
@@ -231,25 +253,57 @@ class FormatterTest {
         assertEquals("""
                 d = proc (s: string)
                     n: int := int$parse(s)
-                    except when bad_format:
-                               n := 0
-                           when overflow:
-                               n := 1
-                    end
+                        except when bad_format:
+                                   n := 0
+                               when overflow:
+                                   n := 1
+                        end
                 end d
                 """, format(in));
     }
 
     @Test
-    void resignalOnItsOwnLineIsAtTheIndentOfTheStatement() {
+    void theLayoutOfTheReferenceManualIsKept() {
+        String in = """
+                gen = iter () yields (int)
+                      yield (1)
+                          except when bounds:
+                                     yield (2)
+                                 end
+                      for i: int in gen() do
+                      end except when bounds:
+                                     yield (3)
+                                 end
+                end gen
+                """;
+        assertEquals("""
+                gen = iter () yields (int)
+                    yield (1)
+                        except when bounds:
+                                   yield (2)
+                               end
+                    for i: int in gen() do
+                    end except when bounds:
+                                   yield (3)
+                               end
+                end gen
+                """, format(in));
+    }
+
+    @Test
+    void resignalOnItsOwnLineKeepsItsLevel() {
         String in = """
                 k = proc (s: string) returns (int) signals (bad_format)
-                    return(int$parse(s))
-                        resignal bad_format
+                    n: int := int$parse(s)
+                             resignal bad_format
+                  return(int$parse(s))
+                  resignal bad_format
                 end k
                 """;
         assertEquals("""
                 k = proc (s: string) returns (int) signals (bad_format)
+                    n: int := int$parse(s)
+                             resignal bad_format
                     return(int$parse(s))
                     resignal bad_format
                 end k
@@ -320,6 +374,22 @@ class FormatterTest {
                 b = proc ()
                 end b
                 % last
+                """, format(in));
+    }
+
+    @Test
+    void aCommentLineInTheFirstColumnStaysThere() {
+        String in = """
+                a = proc ()
+                  x: int := 1
+                % x := 2
+                  end a
+                """;
+        assertEquals("""
+                a = proc ()
+                    x: int := 1
+                % x := 2
+                end a
                 """, format(in));
     }
 

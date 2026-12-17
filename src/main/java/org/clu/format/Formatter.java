@@ -26,8 +26,8 @@ import org.clu.source.Span;
  * from the syntax tree: the statements of a body are one level deeper than the line that opens the
  * construct, and the {@code end} of a construct is aligned with that line. A line that continues a
  * statement or a heading keeps its distance to the line where the statement starts, and is one
- * level deeper if it was not indented at least as far as that line. Comment lines
- * take the indent of the next line of code.
+ * level deeper if it was not indented at least as far as that line. Comment lines take the indent
+ * of the next line of code, unless they start in the first column.
  *
  * <p>White space between tokens has no meaning in CLU, and no token spans a line, so the program
  * cannot change. A text with a lexical or syntax error is not formatted: the tree may not reflect
@@ -77,6 +77,10 @@ public final class Formatter {
 
     /** {@code levels} indent widths deeper than the line of the token at {@code anchor}. */
     private record Relative(int anchor, int levels) implements Rule {
+    }
+
+    /** {@code columns} columns deeper than the line of the token at {@code anchor}. */
+    private record Shifted(int anchor, int columns) implements Rule {
     }
 
     /** {@code levels} indent widths right of the token at {@code anchor}, after that line is formatted. */
@@ -292,7 +296,7 @@ public final class Formatter {
             case Stmt.Except x -> {
                 statement(x.statement());
                 Token except = forward(TokenKind.EXCEPT, x.statement().span().end());
-                rule(except.start(), new Relative(start, 0));
+                rule(except.start(), clause(except.start(), start));
                 int exceptLine = lineOf(except.start());
                 Integer firstWhen = null;
                 List<Span> arms = new ArrayList<>();
@@ -305,8 +309,6 @@ public final class Formatter {
                 if (!arms.isEmpty() && lineOf(arms.get(0).start()) == exceptLine) {
                     firstWhen = arms.get(0).start();
                 }
-                // When later arms are aligned with a first 'when' on the except line, the bodies of
-                // all arms are one level right of the 'when', so that they line up.
                 boolean aligned = false;
                 for (Span arm : arms) {
                     regions.add(arm);
@@ -314,22 +316,51 @@ public final class Formatter {
                     aligned |= firstWhen != null && startsLine(arm.start());
                 }
                 for (Stmt.Handler h : x.handlers()) {
-                    body(h.body(), aligned ? new Column(h.span().start(), 1) : new Relative(h.span().start(), 1));
+                    body(h.body(), handlerBody(h.span().start(), h.body(), aligned));
                 }
                 if (x.others() != null) {
-                    int o = x.others().span().start();
-                    body(x.others().body(), aligned ? new Column(o, 1) : new Relative(o, 1));
+                    body(x.others().body(), handlerBody(x.others().span().start(), x.others().body(), aligned));
                 }
-                closer(s.span(), except.start());
+                // The 'end' is aligned with the 'except' line, or with the first 'when' if the
+                // author put it there, as the Reference Manual does.
+                Token end = backward(TokenKind.END, s.span().end(), s.span().start());
+                if (firstWhen != null && startsLine(end.start()) && oldColumn(end.start()) == oldColumn(firstWhen)) {
+                    rule(end.start(), new Column(firstWhen, 0));
+                } else {
+                    closer(s.span(), except.start());
+                }
             }
             case Stmt.Resignal r -> {
                 statement(r.statement());
                 Token resignal = forward(TokenKind.RESIGNAL, r.statement().span().end());
-                rule(resignal.start(), new Relative(start, 0));
+                rule(resignal.start(), clause(resignal.start(), start));
             }
             default -> {
             }
         }
+    }
+
+    /**
+     * The rule for an {@code except} or {@code resignal} at the start of a line: at the indent of
+     * the protected statement, or, if the author indented it deeper than the statement, as the
+     * Reference Manual does, at the same distance from it.
+     */
+    private Rule clause(int keyword, int statement) {
+        int distance = startsLine(keyword) ? oldIndent(lineOf(keyword)) - oldIndent(lineOf(statement)) : 0;
+        return distance > 0 ? new Shifted(statement, distance) : new Relative(statement, 0);
+    }
+
+    /**
+     * The rule for the body of an except arm. Its elements are one level right of the arm's
+     * {@code when} or {@code others} if the arms are aligned under a first {@code when} on the
+     * {@code except} line, or if the author indented the body right of the {@code when}; else
+     * they are one level deeper than the line of the {@code when}.
+     */
+    private Rule handlerBody(int arm, Stmt.Body body, boolean aligned) {
+        int first = !body.equates().isEmpty() ? body.equates().get(0).span().start()
+                : !body.statements().isEmpty() ? body.statements().get(0).span().start() : -1;
+        boolean right = first >= 0 && startsLine(first) && oldColumn(first) > oldColumn(arm);
+        return aligned || right ? new Column(arm, 1) : new Relative(arm, 1);
     }
 
     // ---------------------------------------------------------------- token search
@@ -428,6 +459,12 @@ public final class Formatter {
         return c < contentEnd[line] && (text.charAt(c) == '\f' || text.charAt(c) == '\u000B');
     }
 
+    /** The column of an offset in the original text. */
+    private int oldColumn(int offset) {
+        int line = lineOf(offset);
+        return oldIndent(line) + offset - firstChar[line];
+    }
+
     private int oldIndent(int line) {
         int col = 0;
         for (int c = lineStart[line]; c < firstChar[line]; c++) {
@@ -456,7 +493,8 @@ public final class Formatter {
             }
             indent[line] = codeIndent(line, first);
         }
-        // Then comment lines: the indent of the next line of code.
+        // Then comment lines: the indent of the next line of code, unless they start in the first
+        // column, as commented-out code and markers often do.
         int next = 0;
         boolean nextIsEnd = false;
         for (int line = lines - 1; line >= 0; line--) {
@@ -467,6 +505,8 @@ public final class Formatter {
             if (first != null && first.kind() != TokenKind.COMMENT) {
                 next = indent[line];
                 nextIsEnd = first.kind() == TokenKind.END;
+            } else if (firstChar[line] == lineStart[line]) {
+                indent[line] = 0; // a comment in the first column stays there
             } else {
                 indent[line] = nextIsEnd ? next + width : next;
             }
@@ -479,6 +519,7 @@ public final class Formatter {
             return switch (r) {
                 case Fixed f -> f.column();
                 case Relative rel -> indent[lineOf(rel.anchor())] + rel.levels() * width;
+                case Shifted sh -> indent[lineOf(sh.anchor())] + sh.columns();
                 case Column col -> newColumn(col.anchor()) + col.levels() * width;
             };
         }

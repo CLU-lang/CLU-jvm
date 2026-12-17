@@ -29,7 +29,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Formats every CLU source of the test data and the book examples, and checks that the program
  * stays the same token for token, that formatting again changes nothing, and that every
- * {@code end} at the start of a line is aligned with the line that opens its construct.
+ * {@code end} at the start of a line is aligned with the line that opens its construct, or, for an
+ * except statement, with a first {@code when} on the {@code except} line.
  */
 class FormatCorpusTest {
 
@@ -130,6 +131,7 @@ class FormatCorpusTest {
             }
             Span span;
             int opener;
+            int alternative = -1; // a column the end may have instead
             switch (n) {
                 case Definition.Routine r -> {
                     span = r.span();
@@ -163,6 +165,13 @@ class FormatCorpusTest {
                     span = s.span();
                     opener = code.stream().filter(t -> t.kind() == TokenKind.EXCEPT
                             && t.start() >= s.statement().span().end()).findFirst().orElseThrow().start();
+                    // In the layout of the Reference Manual, the end is under a first 'when' on
+                    // the except line.
+                    int arm = !s.handlers().isEmpty() ? s.handlers().get(0).span().start()
+                            : s.others() != null ? s.others().span().start() : -1;
+                    if (arm >= 0 && lineStart(text, arm) == lineStart(text, opener)) {
+                        alternative = arm - lineStart(text, arm);
+                    }
                 }
                 default -> {
                     return;
@@ -175,7 +184,7 @@ class FormatCorpusTest {
                 }
             }
             if (end != null && lineStart(text, end.start()) + indent(text, end.start()) == end.start()
-                    && indent(text, end.start()) != indent(text, opener)) {
+                    && indent(text, end.start()) != indent(text, opener) && indent(text, end.start()) != alternative) {
                 found.add("end at offset " + end.start() + " is not aligned with its opener at " + opener);
             }
         });

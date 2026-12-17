@@ -46,8 +46,10 @@ library units, `.spc` interfaces and `.equ` equate files).
 - **Formatting** (*Format Document*, `Shift+Alt+F`, and *Format Selection*): indents the
   lines in the layout of the CLU programs on Rosetta Code: four spaces per level, `end`
   aligned with the line that opens the construct, an `except` on its own line at the indent
-  of its statement. Line breaks and the spacing inside lines stay as they are; a line that
-  continues a statement keeps its distance to the statement's first line. A file with syntax
+  of its statement. An `except` that is indented deeper, as in the Reference Manual, keeps
+  that layout. Line breaks and the spacing inside lines stay as they are; a line that
+  continues a statement keeps its distance to the statement's first line, and a comment in
+  the first column stays there. A file with syntax
   errors is left alone, with a message. `clu --format` does the same on the command line.
 - **Find references** (`Shift+F12`) and **highlight**: every use of the name under the
   cursor in the units of the program, operators that stand for an operation included;

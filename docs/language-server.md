@@ -515,8 +515,9 @@ known. `w` is the indent width:
 | `end` | the line of the opener |
 | `elseif`, `else` | the line of the `if`; the column of `then` if `then` starts a line |
 | `tag`, `others` of a `tagcase` | the `tagcase` line + `w` |
-| `except`, `resignal` | the line where the protected statement starts |
+| `except`, `resignal` | the line where the protected statement starts; if it was deeper than that line, at its old distance from it |
 | `when`, `others` of an `except` | the column of the first `when` if it is on the `except` line, else the `except` line + `w` |
+| `end` of an `except` | the `except` line; the column of the first `when` on the `except` line if it was there |
 | any other token: a continuation line | its old distance to the line where its statement or heading starts; one level deeper than that line if it was not indented at least as far |
 
 The opener is the first token of the construct: the name of a routine or
@@ -526,19 +527,24 @@ An opener in the middle of a line counts too: after
 `n: int := f(s) except when bad:` the handler body is one level deeper than
 that line, and its `end` is aligned with it. If the first element of a body
 follows its opener on the same line (`when bad: stmt`), the other elements
-of the body are aligned with it; if the arms of an except are aligned under
-a first `when` on the `except` line, their bodies are one level right of
-their `when`.
+of the body are aligned with it. The body of an except arm is one level
+right of its `when` if the arms are aligned under a first `when` on the
+`except` line, or if the author indented the body right of the `when`.
 
 A comment line takes the indent of the next line of code, or the indent of a
-body if that line is an `end`. A line whose leading white space holds a form
-feed or vertical tab is left alone.
+body if that line is an `end`; a comment line that starts in the first
+column stays there, since commented-out code and markers often do. A line
+whose leading white space holds a form feed or vertical tab is left alone.
 
-**Why `except` is not deeper.** The Reference Manual and the PCLU library
-indent an `except` on its own line one level deeper than its statement and
-put `end` at body depth. In the Rosetta Code programs, 29 of 31 such
-`except` lines are at the indent of the statement, and `end` is aligned with
-the line that opens the construct; the formatter follows them.
+**Two layouts of `except`.** In the Rosetta Code programs, 29 of 31
+`except` lines of their own are at the indent of the protected statement,
+and the `end` is aligned with the `except` line. The Reference Manual, the
+PCLU library, the book and the solutions in the test data indent `except`
+deeper than the statement, the bodies right of the `when`, and put the `end`
+under the first `when`. The formatter keeps the layout it finds: a deeper
+`except` keeps its distance to the statement, and an `end` under the first
+`when` stays there. Only an `except` that is not deeper is put at the
+indent of the statement.
 
 **Text with syntax errors is not formatted.** The tree of a broken text may
 not reflect what the author meant, and while a line is half typed the
@@ -553,7 +559,10 @@ Every changed line is one edit, which leaves the line end alone. Documents
 of the bundled library are read-only and get no edits.
 
 **Measured:** formatting the 1,640 CLU sources of the test data and the book
-takes under 10 s in all, including the checks of the corpus test.
+takes under 10 s in all, including the checks of the corpus test. It
+re-indents 14 lines of the 252 Rosetta Code programs and 17 lines of the 166
+book examples, most of them handler bodies that were not exactly one level
+right of their `when`.
 
 ## 5. History
 
@@ -614,7 +623,8 @@ several units with their `lib/` directories):
   of the test data and the book examples, 1,640 files: the tokens are the
   same before and after (comments without trailing white space), formatting
   again changes nothing, the result has no syntax errors, and every `end` at
-  the start of a line is aligned with the line of its opener, checked on the
+  the start of a line is aligned with the line of its opener (or, for an
+  except statement, with a first `when` on the `except` line), checked on the
   syntax tree independently of the formatter. 17 sources are not formatted
   because they have syntax errors on purpose: tests of rejected programs,
   corpus programs that the reference compiler rejects, and book examples of
