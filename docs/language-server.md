@@ -861,15 +861,16 @@ several units with their `lib/` directories):
 - every tenth line is deleted;
 - random characters are deleted or inserted.
 
-After each edit the server analyzes the text and answers outline, hover and
-definition, type definition and linked editing at several positions, prepare call hierarchy with incoming and outgoing calls
-and selection ranges there, semantic tokens, formatting, folding ranges and
-document links once, and completion,
-signature help, prepare rename and rename at some of them; rename may refuse,
-but only with a message. Formatting may answer no edits; if it answers some,
-the formatted text must have the same tokens. Nothing may throw, every range
-must lie in the text, and each analysis must take under one second. The test also counts
-diagnostics per syntax error (section 4.5). All this takes well under a minute.
+After each edit the server analyzes the text and answers outline, hover,
+definition, type definition and linked editing at several positions, prepare
+call hierarchy with incoming and outgoing calls and selection ranges there,
+semantic tokens, formatting, folding ranges and document links once, and
+completion, signature help, prepare rename and rename at some of them; rename
+may refuse, but only with a message. Formatting may answer no edits; if it
+answers some, the formatted text must have the same tokens. Nothing may throw,
+every range must lie in the text, and each analysis must take under one
+second. The test also counts diagnostics per syntax error (section 4.5). All
+this takes well under a minute.
 
 **Front end independence:** a test reads the imports of `org.clu.lsp` and
 rejects `org.clu.interp`, `ir`, `jvm` and `rt`.
@@ -883,11 +884,64 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
 - `npm test` runs the unit tests of the client (the parsing of `java -version`;
   with `CLU_TEST_JAVA` set to a java executable also a real run) and the
   grammar tests.
-- A written checklist for the installed extension: highlighting of a few
-  solutions, indentation while typing, the run command with and without
-  `clu.libraries`, diagnostics while typing, outline, hover, `F12` into the
-  library, references, a server restart, and a wrong `clu.java` setting with a
-  readable error.
+- A checklist for the installed extension, worked through by hand in VS Code
+  after a change to the extension or the server. The key bindings are those
+  of VS Code on Windows.
+
+**Checklist for the installed extension:**
+
+*Basics*
+- Highlighting: open a few solutions and a book example; keywords, strings,
+  comments and type names are colored, also with semantic highlighting off.
+- Indentation: typing Enter after `proc ... =`, `do`, `then` or `tag ... :`
+  indents one level; typing `end`, `else` or `elseif` moves the line back.
+- Run command: run a program of one file, then a program with library units
+  in `clu.libraries`; the output appears in the terminal.
+- Diagnostics while typing: a syntax error and a type error are marked within
+  a moment and disappear when fixed.
+- A wrong `clu.java` setting gives a readable error; setting it back and
+  running CLU: Restart Language Server makes everything work again.
+
+*Navigation*
+- Outline (Ctrl+Shift+O) lists the routines, clusters with their operations,
+  and equates.
+- Hover over a variable, a call, `t$op` and an operator shows type and
+  signature.
+- `F12` on a name of the program goes to its declaration; on `int$add` or
+  `array[int]` it opens the bundled library (`clu-library:`).
+- Go to Type Definition (context menu) on a variable `p: point` goes to the
+  cluster `point`; on a variable of type `rep` or an argument `cvt` it goes
+  to the `rep` equate; on a routine it gives nothing.
+- Find all references (Shift+F12) on a variable, a routine, a field name in
+  `r.f` and an exception name in `when`; the occurrences are highlighted when
+  the cursor stands on a name.
+- Ctrl+T finds routines and clusters of other files of the folder by part of
+  the name (`sqre` finds `square`).
+- Ctrl+click on the file name of `# include "file"` opens the file.
+- Show Call Hierarchy (Shift+Alt+H) on a routine: incoming calls, and
+  outgoing calls without the operations of the built-in types.
+
+*Editing*
+- Completion (Ctrl+Space) after `$`, after `.` and in an expression; signature
+  help (Ctrl+Shift+Space) inside the arguments of a call, with the current
+  argument marked.
+- Rename (`F2`) of a variable, a routine of a library unit (also changed in
+  the programs that use it), a field of a `rep = record[...]` (with the
+  `get_` and `set_` forms) and an exit with its when arm. Renaming a variable
+  to the name of another variable of the same routine is refused with a
+  message, and so is renaming an exception that a routine signals.
+- Linked editing: typing in the name of a routine heading changes the name
+  after `end` at the same time; for an operation also its entry in the `is`
+  list. A blank or a bracket ends it.
+- Format Document (Shift+Alt+F) and Format Selection (Ctrl+K Ctrl+F) on a
+  badly indented program fix the indentation and leave everything else; a
+  deeper `except` stays where it is.
+
+*Display*
+- Folding: routines, loops, `if` arms, `tagcase` arms and comment blocks fold;
+  the closing `end` stays visible (Ctrl+Shift+[ and Ctrl+Shift+]).
+- Expand selection (Shift+Alt+Right) grows step by step from a name to its
+  expression, statement, routine and the whole file; Shift+Alt+Left shrinks it.
 
 ## 7. Not built yet
 
