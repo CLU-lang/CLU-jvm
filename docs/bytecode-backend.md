@@ -527,7 +527,10 @@ to that file), and a `LocalVariableTable` with the CLU names.
   constructs of the sections above.
 
 **Performance** is measured interleaved: round by round every variant once,
-one JVM at a time, the median of the rounds. The benchmark set is every golden
+one JVM at a time, the median of the rounds. All variants run with the same command
+line: on Windows a process scanner slowed down `java` processes whose command
+line held certain property names by 0.15 s to 2 s, so switches between
+variants go in `JDK_JAVA_OPTIONS`. The benchmark set is every golden
 case for which the reference took a second or more when its golden output was
 made and that needs no input file. After the performance work, with the start of the JVM
 included and the reference compiled with `-opt` (median and range of 5 rounds,
@@ -617,13 +620,37 @@ The debugger is still open; the language server came first
 
 ## 15. Open questions
 
-- Repeated `s := s || x` builds strings in quadratic time. A rope or a builder
-  behind `string` would help, but `string` must stay an immutable value.
-- With 64-bit `int`, how often loop counters could stay `int`.
 - Startup: the custom loader against an `invokedynamic` design that lets the
   AOT cache hold program classes (section 12).
 - Whether iterators are worth inlining in shapes other than those measured
   (section 6).
+
+Not planned:
+
+- **Strings built piece by piece.** Repeated `s := s || x` builds a string in
+  quadratic time, but a rope or a builder behind `string` would touch every
+  string operation of the runtime and the library, and a pattern in the
+  compiler that keeps such a string in a builder inside a loop would have to
+  show the current value to every handler that reads it. Of the Rosetta
+  programs in the corpus, 11 build strings this way, all of them short, and
+  none spends measurable time in it. Long strings can be built with an
+  `array[char]` and `string$ac2s`.
+- **32-bit counters with 64-bit `int`.** A prototype gave counted loops
+  (`int$from_to` without a step) a Java `int` counter when `int` has 64 bits
+  (A), and in addition used that counter directly as the index of `a[i]` when
+  the body does not assign the variable (B). Measured on the 31 golden
+  programs with 64-bit `int` that use such loops and run for a second or more
+  (interleaved, rotating order, 6 rounds for the shorter and 3 for the longer
+  programs), the geometric mean of the time against the unchanged back end
+  was 0.99 for A and 0.98 for B; a program that the prototype does not change
+  varied by ±6 %. One program gained clearly: `Circular_primes`, whose inner
+  loops do multi-precision arithmetic on `array[int]`, went from 27.5 s to
+  19.9 s with B (ratio 0.72); `Peaceful_chess_queen_armies` gained 4 %, every
+  other program stayed within the noise. A correct implementation would need
+  a second copy of each such loop, chosen at run time when the bounds fit in
+  32 bits, because in programs like `Circular_primes` the bounds come from
+  parameters and cannot be proved small when compiling. For one program in
+  the non-default mode that is not worth the larger methods and the risk.
 
 ## Appendix A. Prototype measurements
 
