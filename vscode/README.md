@@ -69,6 +69,11 @@ library units, `.spc` interfaces and `.equ` equate files).
 - **Expand Selection** (`Shift+Alt+Right`) and **Shrink Selection** (`Shift+Alt+Left`): the
   selection grows by the syntax, from a name to its expression, statement, routine and file.
 - **Links** on the file names of `# include` directives.
+- **Go to Type Definition**: from a variable, parameter or expression to the cluster, type
+  parameter or `rep` equate of its type; for `array[point]` to `point`.
+- **Linked editing**: typing the name of a routine or cluster in its heading or after `end`
+  changes the other places too, for an operation also its entry in the cluster's `is` list.
+  The extension turns `editor.linkedEditing` on for CLU files.
 - **Go to Symbol in Workspace** (`Ctrl+T`): the routines, clusters, operations and equates of
   all CLU files of the workspace and its library units, by name.
 - **Editing:** `%` line comments (`Ctrl+/`), bracket matching and auto-closing, indentation

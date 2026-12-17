@@ -55,9 +55,6 @@ final class CallHierarchy {
     /** The longest detail of an equate; a longer one is cut. */
     private static final int DETAIL = 60;
 
-    /** The specification of the built-in types. */
-    private static final String BUILTIN = "builtin.spc";
-
     private final Workspace workspace;
     private final Features features;
     private final Rename rename;
@@ -411,7 +408,7 @@ final class CallHierarchy {
 
     private boolean isBuiltin(Features.Context c, Symbol s) {
         Features.Declaration d = features.declaration(c, s);
-        return d != null && d.text().name().equals(BUILTIN) && Features.isLibraryText(d.text());
+        return d != null && Features.isBuiltin(d);
     }
 
     // ---------------------------------------------------------------- answers

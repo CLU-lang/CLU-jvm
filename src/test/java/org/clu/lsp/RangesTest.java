@@ -185,6 +185,62 @@ class RangesTest {
         assertEquals("a + 1 * a", steps.get(1));
     }
 
+    // ---------------------------------------------------------------- linked editing
+
+    /** The texts and lines of the linked ranges at the cursor, or {@code null}. */
+    private static List<String> linked(String marked) {
+        int cursor = marked.indexOf('@');
+        String text = marked.substring(0, cursor) + marked.substring(cursor + 1);
+        LineMap lines = new LineMap(text);
+        Map<String, Object> answer = Ranges.linked(parse(text), lines, cursor);
+        if (answer == null) {
+            return null;
+        }
+        Map<?, ?> m = (Map<?, ?>) Json.parse(Json.write(answer));
+        assertEquals(Ranges.WORD, m.get("wordPattern"));
+        List<String> result = new ArrayList<>();
+        for (Object o : (List<?>) m.get("ranges")) {
+            Map<?, ?> r = (Map<?, ?>) o;
+            result.add(text.substring(lines.offset((Map<?, ?>) r.get("start")), lines.offset((Map<?, ?>) r.get("end")))
+                    + "@" + ((Map<?, ?>) r.get("start")).get("line"));
+        }
+        return result;
+    }
+
+    private static final String CLUSTER = lines(
+            "Point = cluster is create, get_x",
+            "    rep = record[x, y: int]",
+            "    create = proc (x, y: int) returns (cvt)",
+            "        return(rep${x: x, y: y})",
+            "        end create",
+            "    get_x = proc (p: cvt) returns (int)",
+            "        return(p.x)",
+            "        end get_x",
+            "    end Point",
+            "sum = proc (a: int) returns (int)",
+            "    return(a)",
+            "    end sum");
+
+    @Test
+    void linkedEditingOfHeadingAndEnd() {
+        assertEquals(List.of("sum@9", "sum@11"), linked(CLUSTER.replace("sum = proc", "s@um = proc")));
+        assertEquals(List.of("sum@9", "sum@11"), linked(CLUSTER.replace("end sum", "end sum@")));
+        assertEquals(List.of("Point@0", "Point@8"), linked(CLUSTER.replace("end Point", "end @Point")));
+    }
+
+    @Test
+    void linkedEditingOfAnOperationIncludesTheIsList() {
+        assertEquals(List.of("get_x@5", "get_x@7", "get_x@0"), linked(CLUSTER.replace("    get_x = proc", "    get@_x = proc")));
+        assertEquals(List.of("create@2", "create@4", "create@0"), linked(CLUSTER.replace("is create", "is cr@eate")));
+    }
+
+    @Test
+    void noLinkedEditingWithoutASecondPlace() {
+        assertEquals(null, linked(CLUSTER.replace("end sum", "end Sum").replace("sum = proc", "su@m = proc")));
+        assertEquals(null, linked(lines("f = proc ()", "    end").replace("f = proc", "@f = proc")));
+        assertEquals(null, linked(CLUSTER.replace("return(a)", "return(@a)")));
+    }
+
     @Test
     void theRequestsAnswerForEveryPosition() {
         Workspace w = new Workspace();

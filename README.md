@@ -181,7 +181,9 @@ server it starts (`org.clu.lsp`, design in `docs/language-server.md`):
 - a call hierarchy with the callers of a routine and the routines it calls;
 - folding by constructs and arms, a selection that grows by syntax, links on
   the file names of includes, and a search for definitions across the
-  workspace.
+  workspace;
+- go to type definition, and linked editing of the name of a routine in its
+  heading and after `end`.
 
 The settings `clu.intBits` and `clu.libraries` (library units, as `--lib`)
 apply to the run command and to the server alike.

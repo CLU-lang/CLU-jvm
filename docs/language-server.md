@@ -8,7 +8,8 @@ Editor support for CLU has two parts:
    while the user types, and offers an outline, hover, go to definition, find
    references, highlighting, completion, signature help, rename, semantic
    tokens, formatting, a call hierarchy, folding and selection ranges, links
-   on include files and a workspace symbol search (section 4).
+   on include files, a workspace symbol search, go to type definition and
+   linked editing of `end` names (section 4).
 
 This document describes both and the reasons for their design. The debugger is
 not built yet (section 7).
@@ -72,6 +73,8 @@ dependencies besides JUnit for its tests.
     front end reads files as ISO-8859-1. In UTF-8, a byte above 127 would
     otherwise turn into a different character in the editor.
   - `editor.insertSpaces: true`, `editor.tabSize: 4`.
+  - `editor.linkedEditing: true`, which VS Code needs for linked editing
+    (section 4.18); it is off by default.
 
 ### 3.2 Settings
 
@@ -334,6 +337,19 @@ routines are built from the same parts as in `InterfaceWriter`.
   declaration, so go to definition does nothing on them. Hover on `x.f` shows
   the `get_f` operation with its type, and on a field of a user cluster it goes
   to the cluster's `get_f`.
+
+**Go to type definition** (`textDocument/typeDefinition`) goes from a
+variable, parameter, equate or expression to the declaration of its type:
+- the clusters and type parameters of the program in the type, the outer type
+  first, then the types inside it (type arguments, field types, argument and
+  result types of routine types). `array[point]` leads to `point`,
+  `table[string, point]` to `table` and `point`. Several answers open a list;
+- the built-in types of `builtin.spc` count only if nothing else is found, so
+  `array[int]` leads to `array` in the library;
+- a selector type (`record[...]`) has no declaration; the equates of the
+  program that name an equal type stand for it, such as the `rep` of a
+  cluster. `cvt` leads to the `rep` of the cluster;
+- a routine, `any` or an expression without a type give no answer.
 
 ### 4.9 References and highlighting
 
@@ -726,6 +742,19 @@ the test data and the book examples. A workspace symbol search over this
 repository (about 1,900 CLU files) takes 1.6 s the first time and about 0.1 s
 after that, mostly for walking the folder.
 
+### 4.18 Linked editing
+
+`textDocument/linkedEditingRange`: while the name of a routine or cluster is
+typed in its heading or after `end`, the other places change with it. For an
+operation of a cluster, its entry in the cluster's `is` list changes too. Only
+places spelled exactly as the heading count, and there must be at least two.
+The word pattern is a CLU name, so typing a blank or a bracket ends linked
+editing. The answer comes from the syntax tree alone.
+
+VS Code asks for linked editing only with `editor.linkedEditing` on; the
+extension turns it on for CLU files (section 3.1). Rename (`F2`) does the same
+in one step and also changes the uses.
+
 ## 5. History
 
 Editor support was built in this order:
@@ -745,7 +774,8 @@ Editor support was built in this order:
 6. Formatting of documents and ranges, and `clu --format`; references and
    highlighting of fields, tags and exception names; rename of fields and tags
    of a type written once, and of exits; the call hierarchy; folding and
-   selection ranges, document links and workspace symbols (0.6.0).
+   selection ranges, document links and workspace symbols; go to type
+   definition and linked editing (0.6.0).
 
 ## 6. Tests
 
@@ -806,7 +836,13 @@ several units with their `lib/` directories):
   about 7,000 routines of three lines or more folds from its first line. At
   40 places in each file (about 69,000), the selection chain starts at the
   place, each step holds the one before and is larger, and the last is the
-  whole document.
+  whole document. At the heading name of each of the about 7,300 routines
+  and clusters with an `end` name, linked editing covers both names, all
+  spelled the same.
+- type definition (`NavigationCorpusTest`) at each of the about 20,000
+  declared variables of the golden sources whose type is a cluster, a selector
+  type, a type parameter or `cvt`: there is an answer, every location is a
+  name, and for a cluster type without parameters the first is the cluster.
 
 - formatting (`FormatCorpusTest`, in `org.clu.format`) over every CLU source
   of the test data and the book examples, 1,640 files: the tokens are the
@@ -826,7 +862,7 @@ several units with their `lib/` directories):
 - random characters are deleted or inserted.
 
 After each edit the server analyzes the text and answers outline, hover and
-definition at several positions, prepare call hierarchy with incoming and outgoing calls
+definition, type definition and linked editing at several positions, prepare call hierarchy with incoming and outgoing calls
 and selection ranges there, semantic tokens, formatting, folding ranges and
 document links once, and completion,
 signature help, prepare rename and rename at some of them; rename may refuse,

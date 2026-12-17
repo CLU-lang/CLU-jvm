@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.clu.ast.Definition;
 import org.clu.ast.Equate;
+import org.clu.ast.Name;
 import org.clu.ast.Node;
 import org.clu.ast.NodeFinder;
 import org.clu.ast.Stmt;
@@ -206,6 +207,63 @@ final class Ranges {
                 byStart.put(start, new Fold(end, comment));
             }
         }
+    }
+
+    // ---------------------------------------------------------------- linked editing
+
+    /** A CLU name, which ends linked editing when something else is typed. */
+    static final String WORD = "[A-Za-z][A-Za-z0-9_]*";
+
+    /**
+     * The places that are edited together with the name of a routine or cluster at an offset:
+     * the name in the heading, the name after {@code end}, and for an operation its entry in
+     * the cluster's {@code is} list, those spelled exactly as in the heading. {@code null} if
+     * the offset is on none of them or there are fewer than two.
+     */
+    static Map<String, Object> linked(ParseResult parse, LineMap lines, int offset) {
+        for (Definition d : parse.unit().definitions()) {
+            Map<String, Object> found = switch (d) {
+                case Definition.Routine r -> linked(parse, lines, offset, r.name(), r.endName(), List.of());
+                case Definition.Cluster k -> {
+                    Map<String, Object> m = linked(parse, lines, offset, k.name(), k.endName(), List.of());
+                    for (Definition.Routine r : k.routines()) {
+                        if (m == null) {
+                            m = linked(parse, lines, offset, r.name(), r.endName(), k.operations());
+                        }
+                    }
+                    yield m;
+                }
+                default -> null;
+            };
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private static Map<String, Object> linked(ParseResult parse, LineMap lines, int offset, Name heading,
+            Name end, List<Name> operations) {
+        String spelled = parse.source().slice(heading.span());
+        if (spelled.isEmpty()) {
+            return null;
+        }
+        List<Name> names = new ArrayList<>();
+        names.add(heading);
+        if (end != null) {
+            names.add(end);
+        }
+        names.addAll(operations);
+        List<Object> ranges = new ArrayList<>();
+        boolean atOne = false;
+        for (Name n : names) {
+            if (!parse.source().slice(n.span()).equals(spelled)) {
+                continue;
+            }
+            ranges.add(lines.range(n.span().start(), n.span().end()));
+            atOne |= n.span().start() <= offset && offset <= n.span().end();
+        }
+        return atOne && ranges.size() >= 2 ? Json.object("ranges", ranges, "wordPattern", WORD) : null;
     }
 
     // ---------------------------------------------------------------- selection

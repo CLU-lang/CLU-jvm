@@ -23,6 +23,9 @@
 - Expand and shrink selection by the syntax.
 - Links on the file names of `# include` directives.
 - Go to Symbol in Workspace (`Ctrl+T`) over all CLU files of the workspace.
+- Go to Type Definition: from a variable or expression to the declaration of its type.
+- Linked editing of the name of a routine or cluster in its heading and after `end`;
+  `editor.linkedEditing` is on by default for CLU files.
 
 ## 0.3.0
 

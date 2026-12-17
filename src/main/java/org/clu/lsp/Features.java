@@ -95,7 +95,8 @@ final class Features {
                 "semanticTokensProvider", Json.object("legend", SemanticTokens.legend(), "full", true, "range", true),
                 "documentFormattingProvider", true, "documentRangeFormattingProvider", true,
                 "callHierarchyProvider", true, "foldingRangeProvider", true, "selectionRangeProvider", true,
-                "documentLinkProvider", Json.object("resolveProvider", false), "workspaceSymbolProvider", true);
+                "documentLinkProvider", Json.object("resolveProvider", false), "workspaceSymbolProvider", true,
+                "typeDefinitionProvider", true, "linkedEditingRangeProvider", true);
     }
 
     static boolean isLibraryUri(String uri) {
@@ -116,6 +117,14 @@ final class Features {
             case "textDocument/definition" -> {
                 Context c = context(params);
                 yield c == null ? null : definition(c, offset(c, params));
+            }
+            case "textDocument/typeDefinition" -> {
+                Context c = context(params);
+                yield c == null ? null : typeDefinition(c, offset(c, params));
+            }
+            case "textDocument/linkedEditingRange" -> {
+                Context c = context(params);
+                yield c == null ? null : Ranges.linked(c.analysis().parse(), c.lines(), offset(c, params));
             }
             case "textDocument/references" -> {
                 Context c = context(params);
@@ -625,6 +634,143 @@ final class Features {
         }
         Declaration d = declaration(c, s);
         return d == null ? null : location(c, d.text(), d.name().span());
+    }
+
+    // ---------------------------------------------------------------- type definition
+
+    /**
+     * The declarations of the type at an offset: of the program's own clusters and type
+     * parameters in it (the outer type first, then the types inside it), and of the equates
+     * that name a selector type in it; failing those, the outer type, which may be a built-in
+     * one. {@code null} where there is no type, or for a routine.
+     */
+    private Object typeDefinition(Context c, int offset) {
+        Analysis a = c.analysis();
+        Target t = target(a, offset);
+        if (t == null || t.symbol() instanceof Symbol.Routine) {
+            return null;
+        }
+        Type type = t.type();
+        if (type == null && t.symbol() != null) {
+            type = switch (t.symbol()) {
+                case Symbol.Variable v -> v.type();
+                case Symbol.Param p -> p.isType() ? new Type.ParamType(p) : p.type();
+                case Symbol.Constant k -> constantType(c, k);
+                case Symbol.Cluster k -> new Type.ClusterType(k, List.of());
+                default -> null;
+            };
+        }
+        if (type == Type.CVT) {
+            return repOf(c, a, offset);
+        }
+        if (type == null || type instanceof Type.Special) {
+            return null;
+        }
+        Map<String, Map<String, Object>> found = new LinkedHashMap<>();
+        typeLocations(c, type, found, 0);
+        if (found.isEmpty() && type instanceof Type.ClusterType ct) {
+            Declaration d = declaration(c, ct.cluster());
+            if (d != null) {
+                Map<String, Object> l = location(c, d.text(), d.name().span());
+                found.put(Json.write(l), l);
+            }
+        }
+        return found.isEmpty() ? null : new ArrayList<>(found.values());
+    }
+
+    /** The type an equate names, or the type of its value. */
+    private static Type constantType(Context c, Symbol.Constant k) {
+        if (k.node().value() == null) {
+            return null;
+        }
+        for (Analysis u : c.units()) {
+            switch (u.denotation(k.node().value())) {
+                case Den.TypeDen d -> {
+                    return d.type();
+                }
+                case Den.Value v -> {
+                    return v.type();
+                }
+                case null, default -> {
+                }
+            }
+        }
+        return null;
+    }
+
+    /** For {@code cvt}: the {@code rep} equate of the cluster around the offset. */
+    private Object repOf(Context c, Analysis a, int offset) {
+        for (Node n : NodeFinder.path(a.parse().unit(), offset)) {
+            if (n instanceof Definition.Cluster k) {
+                for (Equate e : k.equates()) {
+                    if (e.name().text().equals("rep")) {
+                        return List.of(location(c, textOfName(a, e.name()), e.name().span()));
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private void typeLocations(Context c, Type type, Map<String, Map<String, Object>> found, int depth) {
+        if (depth > 16) {
+            return;
+        }
+        switch (type) {
+            case Type.ClusterType ct -> {
+                Declaration d = declaration(c, ct.cluster());
+                if (d != null && !isBuiltin(d)) {
+                    add(found, location(c, d.text(), d.name().span()));
+                }
+                for (Object arg : ct.args()) {
+                    if (arg instanceof Type inner) {
+                        typeLocations(c, inner, found, depth + 1);
+                    }
+                }
+            }
+            case Type.ParamType p -> {
+                Declaration d = declaration(c, p.param());
+                if (d != null) {
+                    add(found, location(c, d.text(), d.name().span()));
+                }
+            }
+            case Type.SelectorType st -> {
+                for (Analysis u : c.units()) {
+                    List<ParseResult> parses = new ArrayList<>(List.of(u.parse()));
+                    parses.addAll(u.includes());
+                    for (ParseResult p : parses) {
+                        Walker.walk(p.unit(), n -> {
+                            if (n instanceof Equate e && e.value() != null
+                                    && u.denotation(e.value()) instanceof Den.TypeDen d && st.equals(d.type())) {
+                                add(found, location(c, p.source(), e.name().span()));
+                            }
+                        });
+                    }
+                }
+                for (Type.Field f : st.fields()) {
+                    typeLocations(c, f.type(), found, depth + 1);
+                }
+            }
+            case Type.ApplyType at -> {
+                for (Type inner : at.args()) {
+                    typeLocations(c, inner, found, depth + 1);
+                }
+                for (Type inner : at.results()) {
+                    typeLocations(c, inner, found, depth + 1);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void add(Map<String, Map<String, Object>> found, Map<String, Object> location) {
+        found.putIfAbsent(Json.write(location), location);
+    }
+
+    /** Whether a declaration is one of the built-in types or procedures ({@code builtin.spc}). */
+    static boolean isBuiltin(Declaration d) {
+        return d.text().name().equals("builtin.spc") && isLibraryText(d.text());
     }
 
     // ---------------------------------------------------------------- references

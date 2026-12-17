@@ -92,7 +92,8 @@
 			"[clu]": {
 				"files.encoding": "iso88591",
 				"editor.insertSpaces": true,
-				"editor.tabSize": 4
+				"editor.tabSize": 4,
+				"editor.linkedEditing": true
 			}
 		},
 		"configuration": {

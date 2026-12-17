@@ -61,9 +61,21 @@ final class FeaturesProbe {
             Map<String, Object> params = Json.object("textDocument", doc, "position", lines.position(offset),
                     "context", Json.object("includeDeclaration", true));
             for (String method : List.of("textDocument/hover", "textDocument/definition", "textDocument/references",
-                    "textDocument/documentHighlight")) {
+                    "textDocument/documentHighlight", "textDocument/typeDefinition",
+                    "textDocument/linkedEditingRange")) {
                 Object answer = f.request(method, params);
-                if (!method.equals("textDocument/definition")) {
+                if (method.equals("textDocument/linkedEditingRange")) {
+                    assertTrue(answer == null || answer instanceof Map<?, ?> m && m.get("ranges") instanceof List<?> r
+                            && r.size() >= 2, name + ": linked editing " + answer);
+                    if (answer instanceof Map<?, ?> m) {
+                        for (Object r : (List<?>) m.get("ranges")) {
+                            check(Json.object("range", r), lines, name);
+                        }
+                    }
+                } else if (method.equals("textDocument/typeDefinition")) {
+                    assertTrue(answer == null || answer instanceof List<?> l && !l.isEmpty(),
+                            name + ": type definition " + answer);
+                } else if (!method.equals("textDocument/definition")) {
                     check(answer, lines, name);
                 }
             }

@@ -19,6 +19,8 @@ import org.clu.ast.TypeSpec;
 import org.clu.ast.Walker;
 import org.clu.sema.Analysis;
 import org.clu.sema.Library;
+import org.clu.sema.Symbol;
+import org.clu.sema.Type;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -85,6 +87,66 @@ class NavigationCorpusTest {
             }
         }
         System.out.println("navigation: " + names + " names; without a symbol, by parent node: " + withoutSymbol);
+        assertEquals(List.of(), failures.subList(0, Math.min(40, failures.size())), failures.size() + " failures");
+    }
+
+    /**
+     * Type definition at every declared variable of every golden source whose type is a
+     * cluster, a selector type, a type parameter or {@code cvt}: the answer leads to names, and
+     * for a cluster type without parameters to the cluster.
+     */
+    @Test
+    void everyDeclaredVariableHasATypeDefinition() {
+        List<String> failures = new ArrayList<>();
+        int variables = 0;
+        int locations = 0;
+        for (LspTesting.Source s : LspTesting.goldenSources()) {
+            String text = LspTesting.read(s.file());
+            Workspace w = LspTesting.open(s, text);
+            String uri = Uris.uri(s.file());
+            Analysis a = w.result(uri).main();
+            Features f = new Features(w);
+            LineMap lines = w.documents().get(uri).lines();
+            List<Name> declared = new ArrayList<>();
+            Walker.walk(a.parse().unit(), n -> {
+                if (n instanceof Stmt.Decl d) {
+                    declared.addAll(d.names());
+                }
+            });
+            for (Name name : declared) {
+                if (!(a.symbol(name) instanceof Symbol.Variable v)) {
+                    continue;
+                }
+                Type type = v.type();
+                if (!(type instanceof Type.ClusterType || type instanceof Type.SelectorType
+                        || type instanceof Type.ParamType || type == Type.CVT)) {
+                    continue;
+                }
+                variables++;
+                Object answer = f.request("textDocument/typeDefinition", Json.object("textDocument",
+                        Json.object("uri", uri), "position", lines.position(name.span().start())));
+                if (!(answer instanceof List<?> list) || list.isEmpty()) {
+                    failures.add(s.name() + ": no type definition for " + name + ": " + type);
+                    continue;
+                }
+                for (Object o : list) {
+                    locations++;
+                    String target = textAt(w, uri, (Map<?, ?>) o);
+                    if (!target.matches("[A-Za-z][A-Za-z0-9_]*")) {
+                        failures.add(s.name() + ": type definition of " + name + " lands on '" + target + "'");
+                    }
+                }
+                if (type instanceof Type.ClusterType ct && ct.args().isEmpty()) {
+                    String first = textAt(w, uri, (Map<?, ?>) list.get(0)).toLowerCase(Locale.ROOT);
+                    if (!first.equals(ct.cluster().name())) {
+                        failures.add(s.name() + ": type definition of " + name + " lands on '" + first + "', not "
+                                + ct.cluster().name());
+                    }
+                }
+            }
+        }
+        System.out.println("type definition: " + variables + " variables, " + locations + " locations");
+        assertTrue(variables > 1000, "too few variables: " + variables);
         assertEquals(List.of(), failures.subList(0, Math.min(40, failures.size())), failures.size() + " failures");
     }
 

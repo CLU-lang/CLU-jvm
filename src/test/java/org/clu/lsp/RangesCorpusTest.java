@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.clu.LanguageOptions;
 import org.clu.ast.Definition;
+import org.clu.ast.Name;
 import org.clu.ast.Node;
 import org.clu.ast.Walker;
 import org.clu.parse.ParseResult;
@@ -55,6 +56,7 @@ class RangesCorpusTest {
         int folds = 0;
         int routines = 0;
         int selections = 0;
+        int linked = 0;
         long[] times = new long[files.size()];
         int n = 0;
         for (Path f : files) {
@@ -106,6 +108,39 @@ class RangesCorpusTest {
                 }
             }
 
+            // Linked editing at the heading name of every routine and cluster with an end name.
+            if (!parse.hasErrors()) {
+                List<Node> nodes = new ArrayList<>();
+                Walker.walk(parse.unit(), nodes::add);
+                for (Node node : nodes) {
+                    Name heading = node instanceof Definition.Routine r ? r.name()
+                            : node instanceof Definition.Cluster k ? k.name() : null;
+                    Name end = node instanceof Definition.Routine r ? r.endName()
+                            : node instanceof Definition.Cluster k ? k.endName() : null;
+                    if (heading == null || end == null) {
+                        continue;
+                    }
+                    String spelled = parse.source().slice(heading.span());
+                    Map<String, Object> answer = Ranges.linked(parse, lines, heading.span().start());
+                    if (!parse.source().slice(end.span()).equals(spelled)) {
+                        continue;
+                    }
+                    linked++;
+                    if (answer == null || ((List<?>) answer.get("ranges")).size() < 2) {
+                        problems.add(f + ": no linked editing at " + spelled);
+                        continue;
+                    }
+                    for (Object o : (List<?>) answer.get("ranges")) {
+                        Map<?, ?> r = (Map<?, ?>) o;
+                        String at = text.substring(lines.offset((Map<?, ?>) r.get("start")),
+                                lines.offset((Map<?, ?>) r.get("end")));
+                        if (!at.equals(spelled)) {
+                            problems.add(f + ": linked editing of " + spelled + " covers '" + at + "'");
+                        }
+                    }
+                }
+            }
+
             // Selection chains: the innermost step holds the offset, each step holds the one
             // before and is larger, the outermost is the document.
             int step = Math.max(1, text.length() / POSITIONS);
@@ -135,8 +170,8 @@ class RangesCorpusTest {
             }
         }
         Arrays.sort(times);
-        System.out.printf("ranges: %d files, %d folding ranges, %d routines, %d selections; folding median %.2f ms,"
-                + " max %.2f ms%n", files.size(), folds, routines, selections, times[times.length / 2] / 1e6,
+        System.out.printf("ranges: %d files, %d folding ranges, %d routines, %d selections, %d linked names;"
+                + " folding median %.2f ms, max %.2f ms%n", files.size(), folds, routines, selections, linked, times[times.length / 2] / 1e6,
                 times[times.length - 1] / 1e6);
         assertTrue(problems.isEmpty(), () -> problems.size() + " problems, e.g.\n"
                 + String.join("\n", problems.subList(0, Math.min(20, problems.size()))));
