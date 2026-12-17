@@ -402,6 +402,34 @@ class GoldenTest {
         run(suite, temp);
     }
 
+    // ---------------------------------------------------------------- the interpreter in debug mode
+
+    @Test
+    void goldenCasesInDebugMode(@TempDir Path temp) throws IOException {
+        run(new Suite("golden", LanguageOptions.DEFAULT, ProgramRunner.Backend.INTERP_DEBUG), temp);
+    }
+
+    @Test
+    void golden64CasesInDebugMode(@TempDir Path temp) throws IOException {
+        Suite suite = new Suite("golden64", new LanguageOptions(64), ProgramRunner.Backend.INTERP_DEBUG);
+        assumeTrue(Files.isDirectory(suite.dir()), "no " + suite.dir());
+        run(suite, temp);
+    }
+
+    @Test
+    void goldenUnitCasesInDebugMode(@TempDir Path temp) throws IOException {
+        Suite suite = new Suite("golden-units", LanguageOptions.DEFAULT, ProgramRunner.Backend.INTERP_DEBUG);
+        assumeTrue(Files.isDirectory(suite.dir()), "no " + suite.dir());
+        run(suite, temp);
+    }
+
+    @Test
+    void golden64UnitCasesInDebugMode(@TempDir Path temp) throws IOException {
+        Suite suite = new Suite("golden64-units", new LanguageOptions(64), ProgramRunner.Backend.INTERP_DEBUG);
+        assumeTrue(Files.isDirectory(suite.dir()), "no " + suite.dir());
+        run(suite, temp);
+    }
+
     // ---------------------------------------------------------------- the bytecode back end
 
     private static void runJvm(String name, int intBits, Path temp) throws IOException {
@@ -534,7 +562,7 @@ class GoldenTest {
         Map<String, String> timing = new ConcurrentHashMap<>();
         try {
             TreeMap<String, Future<String>> pending = new TreeMap<>();
-            Set<String> interpSlow = suite.backend() == ProgramRunner.Backend.INTERP ? listed(INTERP_SLOW) : Set.of();
+            Set<String> interpSlow = !suite.backend().isJvm() ? listed(INTERP_SLOW) : Set.of();
             for (Case found : cases(suite.dir())) {
                 Case c = interpSlow.contains(found.name()) ? new Case(found.name(), found.dir(), true) : found;
                 if (c.slow() && !runSlow) {

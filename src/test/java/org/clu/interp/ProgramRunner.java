@@ -57,17 +57,23 @@ final class ProgramRunner {
          * As {@link #JVM}, with every statement in a method of its own, to test cutting large
          * methods; the classes of the library are made from its sources, so they are cut too.
          */
-        JVM_CUT;
+        JVM_CUT,
+        /**
+         * The interpreter in debug mode, as under the debugger, with a hook that looks at every
+         * statement and at the stack but never pauses; it uses the pass lists of the interpreter.
+         */
+        INTERP_DEBUG;
 
         /** The suffix of the names of the pass lists of this back end. */
         String suffix() {
-            return this == INTERP ? "" : "-jvm";
+            return isJvm() ? "-jvm" : "";
         }
 
         /** The suffix of the names of the reports of this back end. */
         String reportSuffix() {
             return switch (this) {
                 case INTERP -> "";
+                case INTERP_DEBUG -> "-debug";
                 case JVM -> "-jvm";
                 case JVM_KEYS -> "-jvm-keys";
                 case JVM_LIBRARIES -> "-jvm-libraries";
@@ -77,12 +83,42 @@ final class ProgramRunner {
         }
 
         boolean isJvm() {
-            return this != INTERP;
+            return this != INTERP && this != INTERP_DEBUG;
         }
 
         /** The interpreter and the bytecode back end, which the differential tests compare. */
         static List<Backend> basic() {
             return List.of(INTERP, JVM);
+        }
+    }
+
+    /**
+     * A debugger that never pauses: it checks at every statement that the stack is consistent,
+     * as a debugger would read it.
+     */
+    private static final class Watcher implements Debugging {
+        private long steps;
+
+        @Override
+        public void step(Activation top, String signal) {
+            if (top.offset() < 0 || top.isLibrary() || top.source().position(top.offset()).line() < 1) {
+                throw new IllegalStateException("a bad statement in " + top.name());
+            }
+            if ((++steps & 1023) == 0) {
+                for (Activation a = top; a != null; a = a.caller()) {
+                    if (a.caller() != null && a.caller().depth() != a.depth() - 1) {
+                        throw new IllegalStateException("a bad stack at " + a.name());
+                    }
+                    a.name();
+                }
+            }
+        }
+
+        @Override
+        public void failure(Activation top, org.clu.rt.CluSignal failure) {
+            if (top == null || !failure.isFailure()) {
+                throw new IllegalStateException("a bad failure report");
+            }
         }
     }
 
@@ -191,7 +227,8 @@ final class ProgramRunner {
                         e.getMessage().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
             }
         } else {
-            status = new Interpreter(analysis, world, options).run();
+            status = new Interpreter(analysis, world, options,
+                    backend == Backend.INTERP_DEBUG ? new Watcher() : null).run();
         }
         return new Result(status, out.toByteArray(), err.toByteArray());
     }

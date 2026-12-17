@@ -16,6 +16,7 @@ implemented, the tests, the test data and the design of the front end of
 | Bytecode back end | `org.clu.ir`, `org.clu.jvm` |
 | Formatter (`clu --format`, also used by the language server) | `org.clu.format` |
 | Language server | `org.clu.lsp`; the VS Code extension is in `vscode/` |
+| Debugger (DAP) | `org.clu.dap`; its hooks in the interpreter are in `org.clu.interp` |
 | Command line | `org.clu.cli` |
 
 ## Library
@@ -69,6 +70,10 @@ executable nodes, once per combination of actual parameters of the routine and
 of its cluster. In such an instance every type is known, so operations are
 bound to their implementations and variables of the types `int`, `bool`,
 `char` and `real` are unboxed.
+
+The debugger runs programs on the interpreter in a debug mode, in which every
+statement of the program's own code reports itself and every activation is
+kept on a stack (`docs/debugger.md`).
 
 ### Library and behavior
 
@@ -161,6 +166,10 @@ programs that do not end (`-Dclu.jvm.cancellable=true`).
   (`TypeDefinitionTest`, and at every declared variable in
   `NavigationCorpusTest`); and a thousand broken variants of golden
   sources, on which no request may fail (`RobustnessTest`).
+- the debugger (`org.clu.dap`): the protocol in this JVM (`DebuggerTest`);
+  the golden cases in debug mode, which must give the same output
+  (`GoldenTest`); and Step Into through 30 golden programs, reading the stack
+  and the variables at every stop (`StepCorpusTest`).
 - the formatter (`org.clu.format`): a small text for each rule
   (`FormatterTest`), and every CLU source of the test data and the book
   examples, whose tokens must not change and whose `end` lines must be

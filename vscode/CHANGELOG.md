@@ -2,6 +2,12 @@
 
 ## 0.6.0
 
+- A debugger (F5, or *CLU: Debug File* next to the run button): breakpoints, Step Over, Step
+  Into and Step Out, Pause, the call stack with the bodies of `for` loops over iterators,
+  variables shown in the form of CLU (arrays, records, oneofs and the `rep` of cluster objects
+  can be expanded), and stops where a failure arises or at `signal` statements. The program
+  runs on the interpreter of CLU-jvm; its output goes to the Debug Console, or with
+  `"console": "integratedTerminal"` to a terminal where it can also read input.
 - The version of the extension now follows the version of clu-jvm; there is no 0.4.0 or 0.5.0.
 - Formatting (*Format Document*, `Shift+Alt+F`, and *Format Selection*): the lines are
   indented in the layout of the CLU programs on Rosetta Code, with `end` aligned with the line

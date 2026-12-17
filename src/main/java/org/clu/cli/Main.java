@@ -6,13 +6,18 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.net.InetAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.clu.LanguageOptions;
+import org.clu.dap.DebugServer;
 import org.clu.diag.Diagnostic;
 import org.clu.format.Formatter;
 import org.clu.interp.Interpreter;
@@ -45,6 +50,7 @@ public final class Main {
                    clu [options] --interface <unit.clu>
                    clu --format [--check] <source.clu>
                    clu --lsp
+                   clu --dap | --dap-connect=PORT:TOKEN
               --check           check the program and report problems, do not run it
               --print           print the parsed program as CLU source text
               --int-bits=N      width of int: 32 (default, the reference language) or 64
@@ -62,6 +68,12 @@ public final class Main {
                                 indentation changes; with --check, print nothing and
                                 exit with 1 if the file is not in that layout
               --lsp             run the language server on stdin and stdout
+              --dap             run the debugger on stdin and stdout; the program's
+                                output goes to the client
+              --dap-connect=PORT:TOKEN
+                                run the debugger over a connection to the port PORT of
+                                this computer, which first gets the line TOKEN; the
+                                program uses the standard streams
             """;
 
     /** Exit status for a wrong command line or a file that cannot be read. */
@@ -86,6 +98,14 @@ public final class Main {
             System.setOut(System.err);
             System.exit(Server.run(System.in, protocol, System.err));
         }
+        if (args.length == 1 && args[0].equals("--dap")) {
+            OutputStream protocol = new FileOutputStream(FileDescriptor.out);
+            System.setOut(System.err);
+            System.exit(DebugServer.run(System.in, protocol, System.err, false, () -> Runtime.getRuntime().halt(0)));
+        }
+        if (args.length == 1 && args[0].startsWith("--dap-connect=")) {
+            System.exit(connect(args[0].substring("--dap-connect=".length())));
+        }
         PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), false);
         PrintStream err = new PrintStream(new FileOutputStream(FileDescriptor.err), true);
         int status = run(args, out, err);
@@ -93,8 +113,61 @@ public final class Main {
         System.exit(status);
     }
 
+    /** {@code --dap-connect=PORT:TOKEN}: the debugger over a connection that the client listens on. */
+    private static int connect(String portAndToken) {
+        int colon = portAndToken.indexOf(':');
+        int port;
+        try {
+            port = Integer.parseInt(colon < 0 ? portAndToken : portAndToken.substring(0, colon));
+        } catch (NumberFormatException e) {
+            System.err.print(USAGE);
+            return EXIT_USAGE;
+        }
+        String token = colon < 0 ? "" : portAndToken.substring(colon + 1);
+        try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
+            OutputStream out = socket.getOutputStream();
+            out.write((token + "\n").getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+            PrintStream log = new PrintStream(OutputStream.nullOutputStream());
+            return DebugServer.run(socket.getInputStream(), out, log, true, () -> Runtime.getRuntime().halt(0));
+        } catch (IOException e) {
+            System.err.println("clu: cannot connect to the debugger client: " + e.getMessage());
+            return EXIT_USAGE;
+        }
+    }
+
     /** Runs the command line and returns the exit status. */
     public static int run(String[] args, PrintStream out, PrintStream err) {
+        return run(args, out, err, null);
+    }
+
+    /** A checked program, ready for the interpreter. */
+    public record Prepared(Program program, LanguageOptions options, List<String> programArgs) {
+    }
+
+    /**
+     * Checks the program of a command line of the form {@code [--int-bits=N] [--lib X]...
+     * file.clu [arguments]} and hands it to {@code debugger}, which runs it on the interpreter.
+     * Diagnostics go to {@code err}.
+     *
+     * @return the exit status of a program with errors or of a wrong command line, else what
+     *         {@code debugger} returns
+     */
+    public static int prepare(String[] args, PrintStream err, Function<Prepared, Integer> debugger) {
+        for (String arg : args) {
+            if (arg.equals("--check") || arg.equals("--print") || arg.equals("--format")
+                    || arg.startsWith("--compile") || arg.startsWith("--interface")) {
+                err.print(USAGE);
+                return EXIT_USAGE;
+            }
+            if (!arg.startsWith("-")) {
+                break;
+            }
+        }
+        return run(args, err, err, debugger);
+    }
+
+    private static int run(String[] args, PrintStream out, PrintStream err, Function<Prepared, Integer> debugger) {
         if (List.of(args).contains("--format")) {
             return format(args, out, err);
         }
@@ -155,8 +228,8 @@ public final class Main {
         LanguageOptions options = new LanguageOptions(intBits);
         List<CompiledSet> sets = new ArrayList<>();
         try {
-            return run(new Request(check, print, jvm, file, interfaceOf, compileTo, libraries, compileFiles,
-                    programArgs, options), sets, out, err);
+            return run(new Request(check, print, jvm && debugger == null, file, interfaceOf, compileTo, libraries,
+                    compileFiles, programArgs, options, debugger), sets, out, err);
         } catch (UsageException e) {
             err.println("clu: " + e.getMessage());
             return EXIT_USAGE;
@@ -174,7 +247,7 @@ public final class Main {
     /** What the command line asks for. */
     private record Request(boolean check, boolean print, boolean jvm, String file, String interfaceOf,
             String compileTo, List<String> libraries, List<String> compileFiles, List<String> programArgs,
-            LanguageOptions options) {
+            LanguageOptions options, Function<Prepared, Integer> debugger) {
     }
 
     private static int run(Request rq, List<CompiledSet> sets, PrintStream out, PrintStream err) throws UsageException {
@@ -282,6 +355,9 @@ public final class Main {
         if (!missing.isEmpty()) {
             err.println("clu: no implementation for: " + String.join(", ", missing));
             return EXIT_ERRORS;
+        }
+        if (rq.debugger() != null) {
+            return rq.debugger().apply(new Prepared(full.get(), options, rq.programArgs()));
         }
         OutputStream stdout = new BufferedOutputStream(out, 1 << 16);
         World world = new World(System.in, stdout, err, Path.of("").toAbsolutePath(), rq.programArgs());

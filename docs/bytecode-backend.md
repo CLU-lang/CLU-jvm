@@ -9,8 +9,8 @@ interpreter stays as a second implementation for comparison
 This document describes the back end as it is, and why it is built that way.
 The reasons rest on prototype measurements made before the implementation
 (appendix A) and on measurements of the generated code (section 13). Still open
-are the debugger (section 11) and an AOT cache for the start
-(section 12).
+is an AOT cache for the start (section 12). The debugger runs programs on the
+interpreter instead (section 11, `docs/debugger.md`).
 
 The goals, in order:
 
@@ -468,20 +468,18 @@ compilers found estimates from tree sizes off by more than a factor of 10.
 every statement (in an instance of a module from another file, the lines refer
 to that file), and a `LocalVariableTable` with the CLU names.
 
-**Planned.** The debugger was postponed; the language server came first
-(`docs/language-server.md`). The plan:
-- A `SourceDebugExtension` text `CLU 1` describes what the standard tables
-  cannot: the CLU routine and instance of each method and its kind (routine,
-  part, body, iterator copy), where a variable lives if not in a local slot
-  (field of a body, holder slot of a part), the signals of each routine and the
-  regions of `except` statements, and the CLU types needed to show values.
-- A debug mode `-g` with no cutting below 64 KiB, so that a routine's variables
-  stay in one frame.
-- `org.clu.dap`: a DAP adapter over JDI. Parts and iterator copies merge into
-  one CLU frame; stepping from a `yield` goes into the loop body. With the
-  status ABI there is no Java exception to stop on, so the debugger breaks on a
-  runtime method that records a signal in debug mode and decides from the
-  `CLU 1` regions whether it is handled.
+**The debugger runs on the interpreter** (`docs/debugger.md`), not on this
+back end. The plan for this back end was:
+- a `SourceDebugExtension` with the CLU routine and the kind of each method
+  (routine, part, body, iterator copy), where each variable lives, and the
+  regions of `except` statements;
+- a debug mode without cutting;
+- a DAP adapter over JDI that merges parts, bodies and iterator copies into
+  CLU frames, and breaks on a runtime method for signals, because the status
+  ABI throws no Java exception to stop on.
+
+It was dropped because the interpreter gives the same behavior with one frame
+per routine, no second process and far less code, at the cost of speed.
 
 ## 12. Start and command line
 
@@ -615,8 +613,8 @@ passing:
     without checks. The 26 Rosetta tasks once too slow for the interpreter
     became solutions.
 
-The debugger is still open; the language server came first
-(`docs/language-server.md`).
+The language server came next (`docs/language-server.md`), then the debugger,
+on the interpreter (`docs/debugger.md`).
 
 ## 15. Open questions
 

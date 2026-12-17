@@ -83,6 +83,8 @@ go to the standard error.
 \item[\texttt{--lsp}] Run the language server for an editor on the standard
   input and output.  The editor extension starts it; it is not meant to be
   used by hand.
+\item[\texttt{--dap}] Run the debugger for an editor on the standard input
+  and output, also started by the editor extension.
 \end{description}
 
 \noindent An option can also be written with an equals sign:
@@ -297,6 +299,12 @@ later.  It opens files with the suffixes \texttt{.clu}, \texttt{.spc} and
   \texttt{clu --format}.
 \item \textbf{Run File} (\texttt{Ctrl+F5}): saves the file and runs it with
   clu-jvm in a terminal, where the program can also read input.
+\item \textbf{Debugging} (\texttt{F5}): breakpoints, steps into, over and
+  out of routines, the call stack and the variables of each routine, shown
+  as CLU values.  The debugger also stops where a failure arises.  It runs
+  the program on the interpreter, which is slower than \emph{Run File}; the
+  output of the program goes to the Debug Console, or to a terminal if the
+  launch configuration says \texttt{"console": "integratedTerminal"}.
 \end{itemize}
 
 \noindent Its settings are these:

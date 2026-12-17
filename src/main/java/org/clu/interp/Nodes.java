@@ -509,6 +509,47 @@ final class Nodes {
 
     // ---------------------------------------------------------------- control flow
 
+    /** A statement of the program's own code in debug mode: reports it, then runs it. */
+    static final class Step extends S {
+        private final Debug debug;
+        private final int offset;
+        /** The exception of a signal statement, else {@code null}. */
+        private final String signal;
+        private final S statement;
+
+        Step(Debug debug, int offset, String signal, S statement) {
+            this.debug = debug;
+            this.offset = offset;
+            this.signal = signal;
+            this.statement = statement;
+        }
+
+        @Override
+        int exec(Frame f) {
+            debug.step(offset, signal);
+            return statement.exec(f);
+        }
+    }
+
+    /** The test of a while statement or an elseif arm in debug mode: reported each time. */
+    static final class StepTest extends E.Prim {
+        private final Debug debug;
+        private final int offset;
+        private final E test;
+
+        StepTest(Debug debug, int offset, E test) {
+            this.debug = debug;
+            this.offset = offset;
+            this.test = test;
+        }
+
+        @Override
+        long execL(Frame f) {
+            debug.step(offset, null);
+            return test.execL(f);
+        }
+    }
+
     static final class Block extends S {
         private final S[] statements;
 
@@ -761,13 +802,19 @@ final class Nodes {
         private final E[] args;
         private final Target[] variables;
         private final S body;
+        /** In debug mode: the stack, and the routine that contains the statement; else null. */
+        private final Debug debug;
+        private final UserRoutine owner;
 
-        ForIter(CluRoutine iterator, E target, E[] args, Target[] variables, S body) {
+        ForIter(CluRoutine iterator, E target, E[] args, Target[] variables, S body, Debug debug,
+                UserRoutine owner) {
             this.iterator = iterator;
             this.target = target;
             this.args = args;
             this.variables = variables;
             this.body = body;
+            this.debug = debug;
+            this.owner = owner;
         }
 
         @Override
@@ -808,10 +855,18 @@ final class Nodes {
                     }
                 }
                 int st;
+                Activation a = debug == null ? null : debug.push(owner, f, true);
                 try {
                     st = body.exec(f);
                 } catch (CluSignal s) {
+                    if (a != null) {
+                        debug.escape(a);
+                    }
                     throw new BodyEscape(this, s);
+                } finally {
+                    if (a != null) {
+                        debug.pop(a);
+                    }
                 }
                 if (st == BREAK || st == RETURN) {
                     status = st;

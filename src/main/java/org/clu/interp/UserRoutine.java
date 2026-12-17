@@ -5,6 +5,7 @@ import java.util.Map;
 import org.clu.rt.Cancelled;
 import org.clu.rt.CluRoutine;
 import org.clu.rt.CluSignal;
+import org.clu.sema.Analysis;
 import org.clu.sema.Symbol;
 import org.clu.sema.Type;
 import org.clu.sema.TypeArg;
@@ -16,7 +17,7 @@ import org.clu.sema.TypeArg;
 final class UserRoutine extends CluRoutine {
 
     /** The executable form of a routine. */
-    record Code(S ownInit, S body, int primCount, int refCount) {
+    record Code(S ownInit, S body, int primCount, int refCount, Map<Symbol.Variable, Nodes.Target> variables) {
     }
 
     final Interpreter interpreter;
@@ -59,6 +60,23 @@ final class UserRoutine extends CluRoutine {
         return c;
     }
 
+    private Analysis analysis;
+
+    /** The analysis of the unit that defines the routine. */
+    Analysis analysis() {
+        Analysis a = analysis;
+        if (a == null) {
+            a = interpreter.analysisOf(symbol);
+            analysis = a;
+        }
+        return a;
+    }
+
+    /** The code if the routine has been translated, else {@code null}. */
+    Code loaded() {
+        return code;
+    }
+
     Frame newFrame() {
         Code c = code();
         return new Frame(c.primCount(), c.refCount());
@@ -71,6 +89,11 @@ final class UserRoutine extends CluRoutine {
             initialize(c);
         }
         Cancelled.check();
+        Debug debug = interpreter.debug;
+        if (debug != null) {
+            runDebug(c, f, debug);
+            return;
+        }
         try {
             int status = c.body().exec(f);
             if (needsResult && status != S.RETURN) {
@@ -84,6 +107,29 @@ final class UserRoutine extends CluRoutine {
             throw s;
         } catch (StackOverflowError e) {
             throw CluSignal.failure("stack overflow");
+        }
+    }
+
+    /** {@link #run} in debug mode: the activation is on the stack, failures are reported. */
+    private void runDebug(Code c, Frame f, Debug debug) {
+        Activation a = debug.push(this, f, false);
+        try {
+            int status = c.body().exec(f);
+            if (needsResult && status != S.RETURN) {
+                throw CluSignal.failure("no return values");
+            }
+        } catch (CluSignal s) {
+            CluSignal out = s.owner != f && !s.isFailure() ? CluSignal.failure(s.name) : s;
+            if (out.isFailure()) {
+                debug.failure(out);
+            }
+            throw out;
+        } catch (StackOverflowError e) {
+            CluSignal out = CluSignal.failure("stack overflow");
+            debug.overflow(out, a);
+            throw out;
+        } finally {
+            debug.pop(a);
         }
     }
 

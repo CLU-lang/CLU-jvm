@@ -11,8 +11,8 @@ Editor support for CLU has two parts:
    on include files, a workspace symbol search, go to type definition and
    linked editing of `end` names (section 4).
 
-This document describes both and the reasons for their design. The debugger is
-not built yet (section 7).
+This document describes both and the reasons for their design. The debugger
+has a document of its own (`docs/debugger.md`).
 
 ## 1. Goals and constraints
 
@@ -223,8 +223,7 @@ The extension is installed with `code --install-extension vscode/clu-0.6.0.vsix`
 
 `org.clu.ast` has a `Walker` that lists the children of every node of the
 sealed hierarchies, and a `NodeFinder` that returns the path from the unit to
-the innermost node at an offset. Hover, navigation and completion use them,
-and the debugger will too.
+the innermost node at an offset. Hover, navigation and completion use them.
 
 ### 4.3 Documents and positions
 
@@ -943,10 +942,23 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
 - Expand selection (Shift+Alt+Right) grows step by step from a name to its
   expression, statement, routine and the whole file; Shift+Alt+Left shrinks it.
 
+*Debugger* (`docs/debugger.md`)
+- F5 in a CLU file without a `launch.json` debugs it; a breakpoint on an empty
+  line moves to the next statement; the program stops there.
+- Step Over, Step Into and Step Out in a program with a user iterator: over the
+  end of a loop body goes to its next pass; the call stack shows the body, the
+  iterator at its `yield` and the routine at its `for`.
+- The Variables view shows a record, an array (expandable by index), a oneof
+  and a cluster object with its `rep`; hovering a variable shows its value.
+- A program that fails stops where the failure arises, with the failure text;
+  with the filter off it runs to its end.
+- Pause stops an endless loop; the stop button ends it.
+- With `"console": "integratedTerminal"` the program reads a line typed in the
+  terminal; stop during the read ends the program.
+- CLU: Debug File in the editor title debugs the active file.
+
 ## 7. Not built yet
 
 - Renaming exception names that routines signal, and fields of a type that is
   written in more than one place.
 - Incremental analysis, if measurements ask for it.
-- The debugger (DAP), which will reuse the client, `NodeFinder` and the
-  library documents (`docs/bytecode-backend.md` section 11).

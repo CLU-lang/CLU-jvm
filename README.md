@@ -28,7 +28,7 @@ is on the [releases page of CLU-lang/Hub](https://github.com/CLU-lang/Hub/releas
 | Bytecode back end | the default: translates programs to JVM classes; runs every golden case and every conformance test; units can be compiled ahead of time (`--compile`) |
 | Interpreter | runs every golden case as well (`--backend=interp`) |
 | Editor support | a VS Code extension and a language server; see below |
-| Debugger | not yet |
+| Debugger | in VS Code (F5): breakpoints, steps, the stack, variables and stops on failures; it runs the program on the interpreter (`docs/debugger.md`) |
 
 The library covers the built-in types, the PCLU libraries `misc.lib` and
 `useful.lib` (string routines, sorting, `heap`, `table`, `maybe`, `time`,

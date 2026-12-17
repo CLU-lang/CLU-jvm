@@ -1,7 +1,7 @@
 {
 	"name": "clu",
 	"displayName": "CLU",
-	"description": "Syntax highlighting, live checking, an outline, hover, go to definition, find references, completion, renaming, snippets and a run command for the CLU programming language (.clu, .spc and .equ files), with CLU-jvm.",
+	"description": "Syntax highlighting, live checking, an outline, hover, go to definition, find references, completion, renaming, snippets, a run command and a debugger for the CLU programming language (.clu, .spc and .equ files), with CLU-jvm.",
 	"version": "0.6.0",
 	"publisher": "clu-jvm",
 	"license": "Apache-2.0",
@@ -18,7 +18,8 @@
 	},
 	"categories": [
 		"Programming Languages",
-		"Snippets"
+		"Snippets",
+		"Debuggers"
 	],
 	"keywords": [
 		"clu",
@@ -27,7 +28,8 @@
 	],
 	"main": "./extension.js",
 	"activationEvents": [
-		"onLanguage:clu"
+		"onLanguage:clu",
+		"onDebugResolve:clu"
 	],
 	"scripts": {
 		"test": "node --test test/unit/*.test.js && vscode-tmgrammar-snap test/grammar/*.clu",
@@ -165,6 +167,12 @@
 				"icon": "$(play)"
 			},
 			{
+				"command": "clu.debugFile",
+				"title": "Debug File",
+				"category": "CLU",
+				"icon": "$(debug-alt)"
+			},
+			{
 				"command": "clu.restartServer",
 				"title": "Restart Language Server",
 				"category": "CLU"
@@ -175,11 +183,19 @@
 				{
 					"command": "clu.runFile",
 					"when": "editorLangId == clu"
+				},
+				{
+					"command": "clu.debugFile",
+					"when": "editorLangId == clu"
 				}
 			],
 			"commandPalette": [
 				{
 					"command": "clu.runFile",
+					"when": "editorLangId == clu"
+				},
+				{
+					"command": "clu.debugFile",
 					"when": "editorLangId == clu"
 				}
 			]
@@ -189,6 +205,106 @@
 				"command": "clu.runFile",
 				"key": "ctrl+f5",
 				"when": "editorLangId == clu"
+			}
+		],
+		"breakpoints": [
+			{
+				"language": "clu"
+			}
+		],
+		"debuggers": [
+			{
+				"type": "clu",
+				"label": "CLU",
+				"languages": [
+					"clu"
+				],
+				"configurationAttributes": {
+					"launch": {
+						"required": [
+							"program"
+						],
+						"properties": {
+							"program": {
+								"type": "string",
+								"description": "The CLU file with the procedure start_up.",
+								"default": "${file}"
+							},
+							"args": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								},
+								"description": "The command line arguments of the program.",
+								"default": []
+							},
+							"cwd": {
+								"type": "string",
+								"description": "The directory that relative file names of the program refer to. Empty means the directory of the program."
+							},
+							"stopOnEntry": {
+								"type": "boolean",
+								"description": "Stop at the first statement of start_up.",
+								"default": false
+							},
+							"console": {
+								"type": "string",
+								"enum": [
+									"debugConsole",
+									"integratedTerminal"
+								],
+								"enumDescriptions": [
+									"The program's output goes to the Debug Console; its input comes from the file given by stdin, or is empty.",
+									"The program runs in a terminal and can read its input there."
+								],
+								"description": "Where the program reads and writes.",
+								"default": "debugConsole"
+							},
+							"stdin": {
+								"type": "string",
+								"description": "With the Debug Console: a file that is the program's input, relative to cwd."
+							},
+							"cluOptions": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								},
+								"description": "Options of clu such as --int-bits=64 and --lib PATH. Without it, they come from the settings clu.intBits and clu.libraries."
+							}
+						}
+					}
+				},
+				"initialConfigurations": [
+					{
+						"type": "clu",
+						"request": "launch",
+						"name": "Debug CLU file",
+						"program": "${file}"
+					}
+				],
+				"configurationSnippets": [
+					{
+						"label": "CLU: Debug a file",
+						"description": "Debug a CLU program, with its output in the Debug Console.",
+						"body": {
+							"type": "clu",
+							"request": "launch",
+							"name": "Debug CLU file",
+							"program": "^\"\\${file}\""
+						}
+					},
+					{
+						"label": "CLU: Debug a file in a terminal",
+						"description": "Debug a CLU program that reads its input from the terminal.",
+						"body": {
+							"type": "clu",
+							"request": "launch",
+							"name": "Debug CLU file in a terminal",
+							"program": "^\"\\${file}\"",
+							"console": "integratedTerminal"
+						}
+					}
+				]
 			}
 		]
 	}

@@ -83,9 +83,43 @@ library units, `.spc` interfaces and `.equ` equate files).
   `tagcase`, `except`.
 - **Run File** (the run button in the editor title, `Ctrl+F5`, or *CLU: Run File*): saves
   the file and runs it with CLU-jvm in a terminal, where the program can also read input.
+- **Debugging** (`F5`, or *CLU: Debug File* next to the run button): breakpoints, Step Over,
+  Step Into and Step Out, Pause, the call stack, the variables of each frame in the form of
+  CLU, and stops where a failure arises; see below.
 - **CLU: Restart Language Server**; the server also restarts when a CLU setting changes.
 
 Signal names, tags and field names have no declaration to go to.
+
+## Debugging
+
+Without a `launch.json`, `F5` in a CLU file debugs that file. A launch configuration of the type
+`clu` can say more:
+
+```json
+{
+    "type": "clu",
+    "request": "launch",
+    "name": "Debug CLU file",
+    "program": "${file}",
+    "args": [],
+    "console": "debugConsole",
+    "stdin": "input.txt",
+    "stopOnEntry": false
+}
+```
+
+- `console`: `debugConsole` (the default) sends the program's output to the Debug Console and
+  takes its input from the file `stdin`, or none; `integratedTerminal` runs the program in a
+  terminal, where it can also read input.
+- `cwd`: the directory that relative file names refer to; by default that of the program.
+- The width of `int` and the library units come from the settings, as for *Run File*;
+  `cluOptions`, such as `["--int-bits=64"]`, replaces them.
+
+The debugger runs the program on the interpreter of CLU-jvm, which is several times slower than
+*Run File*. It stops only in the program's own code, not in the library written in CLU, whose
+frames show up on the call stack. The exception filters in the Breakpoints view stop where a
+failure arises (on by default) and at every `signal` statement. Hover and watches show
+variables; other expressions cannot be evaluated yet.
 
 ## Requirements
 

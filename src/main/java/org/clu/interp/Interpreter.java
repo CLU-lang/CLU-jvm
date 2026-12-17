@@ -1,10 +1,12 @@
 package org.clu.interp;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.clu.LanguageOptions;
 import org.clu.rt.CluRoutine;
@@ -37,6 +39,10 @@ public final class Interpreter {
     private final Map<List<Object>, UserRoutine> routines = new HashMap<>();
     /** The objects of routine instances that another back end runs, if it runs them. */
     private final Map<List<Object>, ClusterInstance> clusters = new HashMap<>();
+    /** The analyses of the library written in CLU. */
+    private final Set<Analysis> librarySources = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** The stack in debug mode, else {@code null}. */
+    final Debug debug;
 
     /**
      * @param program a program of one unit, without errors
@@ -50,6 +56,18 @@ public final class Interpreter {
      *                implementation for every module
      */
     public Interpreter(Program program, World world, LanguageOptions options) {
+        this(program, world, options, null);
+    }
+
+    /**
+     * An interpreter in debug mode if {@code debugging} is not {@code null}: the program's own
+     * code reports its statements, and every activation is kept on a stack.
+     *
+     * @param program a program unit with its library units, without errors and with an
+     *                implementation for every module
+     */
+    public Interpreter(Program program, World world, LanguageOptions options, Debugging debugging) {
+        this.debug = debugging == null ? null : new Debug(debugging);
         if (program.hasErrors()) {
             throw new IllegalArgumentException("the program has errors");
         }
@@ -72,6 +90,7 @@ public final class Interpreter {
         this.library = program.library();
         for (Analysis a : library.sources()) {
             register(a);
+            librarySources.add(a);
         }
     }
 
@@ -250,6 +269,20 @@ public final class Interpreter {
         ci.primCount = lowerer.primCount();
         ci.refCount = lowerer.refCount();
         return ci;
+    }
+
+    /** Whether the analysis is one of the library written in CLU. */
+    boolean isLibrary(Analysis a) {
+        return librarySources.contains(a);
+    }
+
+    /** The stack that the code of {@code a} reports to: none outside debug mode and in the library. */
+    Debug debugFor(Analysis a) {
+        return debug == null || isLibrary(a) ? null : debug;
+    }
+
+    Analysis analysisOf(Symbol symbol) {
+        return analysis(symbol);
     }
 
     private Analysis analysis(Symbol symbol) {

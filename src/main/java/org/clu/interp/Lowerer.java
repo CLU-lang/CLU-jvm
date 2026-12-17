@@ -59,13 +59,20 @@ final class Lowerer {
         this.rep = rep;
         this.cluster = cluster;
         this.owns = owns;
+        this.debug = in.debugFor(analysis);
     }
+
+    /** In debug mode for the program's own code: the stack that statements report to. */
+    private final Debug debug;
+    /** The routine instance being translated; {@code null} for a cluster's own variables. */
+    private UserRoutine currentRoutine;
 
     // ---------------------------------------------------------------- routines and clusters
 
     /** The code of a routine instance. */
     UserRoutine.Code routine(UserRoutine r) {
         current = r.symbol;
+        currentRoutine = r;
         Definition.Routine node = r.symbol.node();
         Nodes.Layout layout = r.layout;
         int i = 0;
@@ -80,7 +87,7 @@ final class Lowerer {
         refCount = layout.refCount();
         S ownInit = owns(node.owns());
         S body = block(node.body());
-        return new UserRoutine.Code(ownInit, body, primCount, refCount);
+        return new UserRoutine.Code(ownInit, body, primCount, refCount, variables);
     }
 
     /** Allocates the own variables of a cluster instance and returns their initialization. */
@@ -271,6 +278,29 @@ final class Lowerer {
     }
 
     private S statement(Stmt s) {
+        S code = translate(s);
+        if (debug == null || currentRoutine == null) {
+            return code;
+        }
+        return switch (s) {
+            // no code, or the statements inside report themselves
+            case Stmt.DeclStmt d -> code;
+            case Stmt.Begin b -> code;
+            case Stmt.Except x -> code;
+            case Stmt.Resignal r -> code;
+            // the test reports itself on every pass
+            case Stmt.While w -> code;
+            case Stmt.Signal g -> new Nodes.Step(debug, s.span().start(), g.name().text(), code);
+            default -> new Nodes.Step(debug, s.span().start(), null, code);
+        };
+    }
+
+    /** In debug mode, a test that reports the statement or arm at {@code offset} each time. */
+    private E test(E test, int offset) {
+        return debug == null || currentRoutine == null ? test : new Nodes.StepTest(debug, offset, test);
+    }
+
+    private S translate(Stmt s) {
         switch (s) {
             case Stmt.DeclStmt d -> {
                 return Nodes.NOTHING;
@@ -315,12 +345,15 @@ final class Lowerer {
                 S[] bodies = new S[tests.length];
                 for (int k = 0; k < tests.length; k++) {
                     tests[k] = expr(i.arms().get(k).test());
+                    if (k > 0) {
+                        tests[k] = test(tests[k], i.arms().get(k).span().start());
+                    }
                     bodies[k] = body(i.arms().get(k).body());
                 }
                 return new Nodes.If(tests, bodies, body(i.otherwise()));
             }
             case Stmt.While w -> {
-                return new Nodes.While(expr(w.test()), body(w.body()));
+                return new Nodes.While(test(expr(w.test()), w.span().start()), body(w.body()));
             }
             case Stmt.For f -> {
                 return forStatement(f);
@@ -464,7 +497,7 @@ final class Lowerer {
             // an iterator held in a variable
             Type.ApplyType type = (Type.ApplyType) typeOf(invoke.target());
             return new Nodes.ForIter(null, expr(invoke.target()), arguments(invoke.arguments(), type.args()), targets,
-                    body(f.body()));
+                    body(f.body()), loopDebug(), currentRoutine);
         }
         OpRef ref = routine.ref();
         Type owner = ref.owner() == null ? null : conc(ref.owner());
@@ -515,7 +548,13 @@ final class Lowerer {
             }
         }
         CluRoutine iterator = resolve(ref);
-        return new Nodes.ForIter(iterator, null, arguments(a, ref.type().args()), targets, body(f.body()));
+        return new Nodes.ForIter(iterator, null, arguments(a, ref.type().args()), targets, body(f.body()),
+                loopDebug(), currentRoutine);
+    }
+
+    /** The stack for the activations of loop bodies over iterators, in debug mode. */
+    private Debug loopDebug() {
+        return currentRoutine == null ? null : in.debug;
     }
 
     // ---------------------------------------------------------------- expressions
