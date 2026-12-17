@@ -63,6 +63,14 @@ library units, `.spc` interfaces and `.equ` equate files).
   value counts as a call. Calls of the built-in types (`int`, `string`, `array`, `stream`
   and so on) are left out of the outgoing calls; calls through procedure variables and type
   parameters have no known target and are not shown.
+- **Folding**: routines, clusters, loops and `begin` blocks fold up to their `end`, which stays
+  visible; `if`, `tagcase` and `except` fold arm by arm; also equates of several lines and
+  blocks of comment lines.
+- **Expand Selection** (`Shift+Alt+Right`) and **Shrink Selection** (`Shift+Alt+Left`): the
+  selection grows by the syntax, from a name to its expression, statement, routine and file.
+- **Links** on the file names of `# include` directives.
+- **Go to Symbol in Workspace** (`Ctrl+T`): the routines, clusters, operations and equates of
+  all CLU files of the workspace and its library units, by name.
 - **Editing:** `%` line comments (`Ctrl+/`), bracket matching and auto-closing, indentation
   after `do`, `then`, `else`, `begin`, `tagcase`, definition headings and arms that end with
   `:`; `end`, `else` and `elseif` move back to the line that opens the construct.
@@ -85,7 +93,7 @@ release of [CLU-jvm](https://github.com/CLU-lang/CLU-jvm/releases) and install i
 *Extensions: Install from VSIX...* in the command palette, or on the command line:
 
 ```
-code --install-extension clu-0.4.0.vsix
+code --install-extension clu-0.6.0.vsix
 ```
 
 The sources of CLU-jvm and of this extension are at

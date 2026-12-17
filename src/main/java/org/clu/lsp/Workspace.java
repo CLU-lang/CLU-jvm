@@ -75,6 +75,16 @@ final class Workspace {
         results.clear();
     }
 
+    /** The workspace folders with their settings. */
+    List<Folder> folders() {
+        return folders;
+    }
+
+    /** The width of {@code int} for a file outside every workspace folder. */
+    int defaultIntBits() {
+        return defaultIntBits;
+    }
+
     /** The folder a file belongs to: the innermost workspace folder that contains it, or {@code null}. */
     Folder folderOf(Path file) {
         Folder best = null;

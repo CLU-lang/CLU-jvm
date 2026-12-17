@@ -45,6 +45,16 @@ final class FeaturesProbe {
         if (!((List<?>) edits).isEmpty()) {
             assertEquals(tokens(text), tokens(apply(text, lines, (List<?>) edits)), name + ": formatting");
         }
+        Object folds = f.request("textDocument/foldingRange", Json.object("textDocument", doc));
+        int previous = -1;
+        for (Object o : (List<?>) folds) {
+            Map<?, ?> m = (Map<?, ?>) o;
+            int start = ((Number) m.get("startLine")).intValue();
+            int end = ((Number) m.get("endLine")).intValue();
+            assertTrue(previous < start && start < end && end < lines.lineCount(), name + ": folding " + m);
+            previous = start;
+        }
+        check(f.request("textDocument/documentLink", Json.object("textDocument", doc)), lines, name);
         int step = Math.max(1, text.length() / POSITIONS);
         int position = 0;
         for (int offset = 0; offset <= text.length(); offset += step, position++) {
@@ -57,6 +67,10 @@ final class FeaturesProbe {
                     check(answer, lines, name);
                 }
             }
+            Object selection = f.request("textDocument/selectionRange",
+                    Json.object("textDocument", doc, "positions", List.of(lines.position(offset))));
+            assertTrue(selection instanceof List<?> l && l.size() == 1, name + ": selection " + selection);
+            check(selection, lines, name);
             Object prepared = f.request("textDocument/prepareCallHierarchy", params);
             assertTrue(prepared == null || prepared instanceof List<?> l && l.size() == 1, name + ": " + prepared);
             if (prepared != null) {
@@ -133,6 +147,9 @@ final class FeaturesProbe {
             }
             if (m.get("children") instanceof List<?> children) {
                 check(children, lines, name);
+            }
+            if (m.get("parent") instanceof Map<?, ?> parent) {
+                check(parent, lines, name);
             }
         }
     }

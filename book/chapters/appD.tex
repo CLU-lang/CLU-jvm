@@ -251,7 +251,7 @@ offer for download.  It is installed with the
 command \emph{Extensions: Install from VSIX} or on the command line:
 
 \begin{lstlisting}[style=shell]
-$ code --install-extension clu-0.4.0.vsix
+$ code --install-extension clu-0.6.0.vsix
 \end{lstlisting}
 
 \noindent The extension contains \texttt{clu-jvm.jar} and needs Java~25 or
@@ -284,6 +284,11 @@ later.  It opens files with the suffixes \texttt{.clu}, \texttt{.spc} and
 \item \textbf{Call hierarchy} (\texttt{Shift+Alt+H}): the callers of a
   routine and the routines it calls, operators of clusters included; the
   operations of the built-in types are left out.
+\item \textbf{Folding} of routines, clusters, loops and the arms of
+  \code|if|, \code|tagcase| and \code|except|; a \textbf{selection} that
+  grows by the syntax (\texttt{Shift+Alt+Right}); links on the file names
+  of \code|# include|; and \textbf{Go to Symbol in Workspace}
+  (\texttt{Ctrl+T}) over all CLU files of the workspace.
 \item \textbf{Formatting} of the file or of a selection
   (\texttt{Shift+Alt+F}): the lines are indented as by
   \texttt{clu --format}.

@@ -7,7 +7,8 @@ Editor support for CLU has two parts:
 2. A language server in Java that the extension starts. It reports problems
    while the user types, and offers an outline, hover, go to definition, find
    references, highlighting, completion, signature help, rename, semantic
-   tokens, formatting and a call hierarchy (section 4).
+   tokens, formatting, a call hierarchy, folding and selection ranges, links
+   on include files and a workspace symbol search (section 4).
 
 This document describes both and the reasons for their design. The debugger is
 not built yet (section 7).
@@ -64,7 +65,7 @@ dependencies besides JUnit for its tests.
 
 - Language id `clu`, alias `CLU`, file extensions `.clu`, `.spc` and `.equ`.
 - Extension name `clu`, display name `CLU`, publisher `clu-jvm`, version
-  `0.4.0`.
+  `0.6.0`.
 - `engines.vscode` at the version that `vscode-languageclient` 10 needs.
 - **Defaults for CLU files** (`configurationDefaults`):
   - `files.encoding: iso88591`. CLU characters are 8 bits wide, and the
@@ -131,7 +132,8 @@ The grammar follows the lexer (`org.clu.lex`):
   - Outdent a line that starts with `end`, `else`, `elseif`, `when`,
     `others` or `except`.
   - The rules are checked by typing out a few solutions in the editor.
-- Folding uses the indentation, which this layout makes reliable.
+- Folding comes from the server (section 4.17). Without the server, VS Code
+  folds by indentation, which this layout makes reliable.
 
 ### 3.5 Snippets
 
@@ -153,9 +155,9 @@ The snippets use the project layout.
 2. `npm ci` and then `npm run package` in `vscode/`: `tools/copy-server.js`
    copies the jar to `vscode/server/` and the license of the repository
    (Apache 2.0) next to the manifest, and `vsce package` writes
-   `vscode/clu-0.4.0.vsix`, about 1 MB.
+   `vscode/clu-0.6.0.vsix`, about 2 MB.
 
-The extension is installed with `code --install-extension vscode/clu-0.4.0.vsix`.
+The extension is installed with `code --install-extension vscode/clu-0.6.0.vsix`.
 
 ## 4. The language server
 
@@ -211,6 +213,9 @@ The extension is installed with `code --install-extension vscode/clu-0.4.0.vsix`
 | `Labels` | fields, tags and exception names for references and highlighting |
 | `Formatting` | formatting of documents and ranges, with `org.clu.format.Formatter` |
 | `CallHierarchy` | callers and callees of a routine |
+| `Ranges` | folding ranges and selection ranges |
+| `Links` | document links on the file names of includes |
+| `WorkspaceSymbols` | the workspace symbol search |
 | `ClientIo` | URIs to paths and back, library documents |
 
 `org.clu.ast` has a `Walker` that lists the children of every node of the
@@ -669,6 +674,58 @@ routine is gone.
 0.16 ms in the median and 0.7 ms at the 99th percentile. Searching the other
 programs of a folder costs an analysis of each, as for rename.
 
+### 4.17 Folding, selection ranges, document links, workspace symbols
+
+Four small features that only read. The first three use only the syntax tree
+and the tokens of the document, so they work while the program has errors.
+
+**Folding** (`textDocument/foldingRange`) keeps the closing `end` visible:
+- a routine, cluster, `for`, `while` or `begin` folds from its first line to
+  the line before its `end`;
+- an `if`, `tagcase` or `except` folds arm by arm, so the lines with
+  `elseif`, `else`, `tag`, `others` and `when` stay visible; each arm folds up
+  to the line before the next arm or the `end`;
+- equates and `own` declarations of more than one line fold as a whole, such
+  as a table of routines;
+- two or more consecutive lines that hold only a comment fold as a comment
+  block.
+
+A range that would hide no line is left out. Of two ranges on the same first
+line, the longer stays, since the client keeps only one.
+
+**Selection ranges** (`textDocument/selectionRange`, Shift+Alt+Right) grow
+from the innermost node at the cursor (`NodeFinder`) out through the enclosing
+nodes to the whole document. Inside a comment, the comment is the first step.
+Nodes with the same range count once, so each step selects more.
+
+**Document links** (`textDocument/documentLink`): the file name of each
+`# include "file"` links to the file, found as the compiler finds it
+(`SourceResolver.includePath`: the directory of the including file, `.equ`
+added to a name without a suffix). A file that does not exist gets no link;
+the include already has a diagnostic. The library units of the program are
+named in the settings, not in the CLU text, so they have no links.
+
+**Workspace symbols** (`workspace/symbol`, Ctrl+T) search by name:
+- the files: the `.clu`, `.spc` and `.equ` files under the workspace folders
+  (hidden directories, `target` and `node_modules` are skipped), the library
+  units of `clu.libraries`, also outside the folders, and the open documents
+  with the text in the editor; not the bundled library, which go to definition
+  reaches;
+- the symbols: top-level routines, clusters and equates, and the operations of
+  clusters with the cluster as container;
+- the order: names that start with the query, then names that contain it, then
+  names that contain its characters in order (`sqre` finds `square`); at most
+  500.
+
+Each file is only parsed, not analyzed, and only its symbols are kept, by the
+file's modification time and size or the document's version. Keeping the
+syntax trees of a large folder would cost too much memory.
+
+**Measured:** folding takes 0.06 ms in the median over the 1,640 sources of
+the test data and the book examples. A workspace symbol search over this
+repository (about 1,900 CLU files) takes 1.6 s the first time and about 0.1 s
+after that, mostly for walking the folder.
+
 ## 5. History
 
 Editor support was built in this order:
@@ -687,7 +744,8 @@ Editor support was built in this order:
    both (0.3.0).
 6. Formatting of documents and ranges, and `clu --format`; references and
    highlighting of fields, tags and exception names; rename of fields and tags
-   of a type written once, and of exits; the call hierarchy (0.4.0).
+   of a type written once, and of exits; the call hierarchy; folding and
+   selection ranges, document links and workspace symbols (0.6.0).
 
 ## 6. Tests
 
@@ -741,6 +799,14 @@ several units with their `lib/` directories):
   its references without the declaration, the name after `end` and the name in
   the operation list; and each of its outgoing calls (about 6,200) appears as an
   incoming call of the callee from it, with the same ranges.
+- folding and selection ranges (`RangesCorpusTest`) over every CLU source of
+  the test data and the book examples, broken ones included, 1,640 files with
+  about 18,000 folding ranges: the ranges lie in the text, are sorted, have
+  distinct first lines and nest without partial overlap, and each of the
+  about 7,000 routines of three lines or more folds from its first line. At
+  40 places in each file (about 69,000), the selection chain starts at the
+  place, each step holds the one before and is larger, and the last is the
+  whole document.
 
 - formatting (`FormatCorpusTest`, in `org.clu.format`) over every CLU source
   of the test data and the book examples, 1,640 files: the tokens are the
@@ -761,7 +827,8 @@ several units with their `lib/` directories):
 
 After each edit the server analyzes the text and answers outline, hover and
 definition at several positions, prepare call hierarchy with incoming and outgoing calls
-there, semantic tokens and formatting once, and completion,
+and selection ranges there, semantic tokens, formatting, folding ranges and
+document links once, and completion,
 signature help, prepare rename and rename at some of them; rename may refuse,
 but only with a message. Formatting may answer no edits; if it answers some,
 the formatted text must have the same tokens. Nothing may throw, every range
@@ -790,7 +857,6 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
 
 - Renaming exception names that routines signal, and fields of a type that is
   written in more than one place.
-- Folding ranges, selection ranges, document links and workspace symbols.
 - Incremental analysis, if measurements ask for it.
 - The debugger (DAP), which will reuse the client, `NodeFinder` and the
   library documents (`docs/bytecode-backend.md` section 11).

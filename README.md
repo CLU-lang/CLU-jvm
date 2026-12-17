@@ -178,7 +178,10 @@ server it starts (`org.clu.lsp`, design in `docs/language-server.md`):
   they denote;
 - formatting of the file or a selection, which only re-indents the lines, as
   `clu --format` does;
-- a call hierarchy with the callers of a routine and the routines it calls.
+- a call hierarchy with the callers of a routine and the routines it calls;
+- folding by constructs and arms, a selection that grows by syntax, links on
+  the file names of includes, and a search for definitions across the
+  workspace.
 
 The settings `clu.intBits` and `clu.libraries` (library units, as `--lib`)
 apply to the run command and to the server alike.
@@ -186,8 +189,8 @@ apply to the run command and to the server alike.
 ```
 ./mvnw package                         # builds target/clu-jvm.jar
 cd vscode && npm ci && npm test        # client and grammar tests
-npm run package                        # copies the jar, writes clu-0.4.0.vsix
-code --install-extension clu-0.4.0.vsix
+npm run package                        # copies the jar, writes clu-0.6.0.vsix
+code --install-extension clu-0.6.0.vsix
 ```
 
 ## Technical details

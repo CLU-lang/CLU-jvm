@@ -32,8 +32,10 @@ import org.clu.source.Span;
 /**
  * The requests of the language server about documents: outline, hover, go to definition, find
  * references and highlighting, completion ({@link Completion}), signature help
- * ({@link Signatures}), renaming ({@link Rename}), the call hierarchy ({@link CallHierarchy}) and
- * semantic tokens ({@link SemanticTokens}), and the text of the modules of the bundled library.
+ * ({@link Signatures}), renaming ({@link Rename}), the call hierarchy ({@link CallHierarchy}),
+ * semantic tokens ({@link SemanticTokens}), folding and selection ranges ({@link Ranges}),
+ * document links ({@link Links}), workspace symbols ({@link WorkspaceSymbols}), and the text of
+ * the modules of the bundled library.
  *
  * <p>The modules of the bundled library have no file. Their locations have URIs of the scheme
  * {@code clu-library}, such as {@code clu-library:/builtin.spc}, and the client asks for their
@@ -62,6 +64,7 @@ final class Features {
     private final Signatures signatures;
     private final Rename rename;
     private final CallHierarchy calls;
+    private final WorkspaceSymbols symbols;
 
     /** Receives warnings for the user, such as why a document was not formatted. */
     private final Consumer<String> warnings;
@@ -78,6 +81,7 @@ final class Features {
         this.signatures = new Signatures(workspace, this);
         this.rename = new Rename(workspace, this);
         this.calls = new CallHierarchy(workspace, this, rename);
+        this.symbols = new WorkspaceSymbols(workspace);
     }
 
     /** The capabilities for the answer to {@code initialize}. */
@@ -90,7 +94,8 @@ final class Features {
                 "renameProvider", Json.object("prepareProvider", true),
                 "semanticTokensProvider", Json.object("legend", SemanticTokens.legend(), "full", true, "range", true),
                 "documentFormattingProvider", true, "documentRangeFormattingProvider", true,
-                "callHierarchyProvider", true);
+                "callHierarchyProvider", true, "foldingRangeProvider", true, "selectionRangeProvider", true,
+                "documentLinkProvider", Json.object("resolveProvider", false), "workspaceSymbolProvider", true);
     }
 
     static boolean isLibraryUri(String uri) {
@@ -173,6 +178,26 @@ final class Features {
             }
             case "callHierarchy/incomingCalls" -> calls.incoming(Server.map(params.get("item")));
             case "callHierarchy/outgoingCalls" -> calls.outgoing(Server.map(params.get("item")));
+            case "textDocument/foldingRange" -> {
+                Context c = context(params);
+                yield c == null ? List.of() : Ranges.folding(c.analysis().parse(), c.lines());
+            }
+            case "textDocument/selectionRange" -> {
+                Context c = context(params);
+                List<Object> ranges = new ArrayList<>();
+                if (c != null && params.get("positions") instanceof List<?> positions) {
+                    for (Object p : positions) {
+                        ranges.add(Ranges.selection(c.analysis().parse(), c.lines(), c.lines().offset(Server.map(p))));
+                    }
+                }
+                yield ranges;
+            }
+            case "textDocument/documentLink" -> {
+                Context c = context(params);
+                yield c == null || c.result() == null ? List.of()
+                        : Links.links(c.analysis().parse(), c.lines(), workspace.documents());
+            }
+            case "workspace/symbol" -> symbols.find(params.get("query") instanceof String q ? q : "");
             case "clu/libraryText" -> libraryText(Server.string(params.get("uri")));
             default -> UNKNOWN;
         };

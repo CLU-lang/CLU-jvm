@@ -154,7 +154,10 @@ programs that do not end (`-Dclu.jvm.cancellable=true`).
   (`SemanticTokensCorpusTest`, `SemanticTokensTest`); formatting through the
   protocol (`FormattingTest`); the call hierarchy of every routine of the
   golden sources, checked against find references
-  (`CallHierarchyCorpusTest`, `CallHierarchyTest`); and a thousand broken variants of golden
+  (`CallHierarchyCorpusTest`, `CallHierarchyTest`); folding and selection
+  ranges of every CLU source of the test data and the book examples
+  (`RangesCorpusTest`, `RangesTest`); document links (`LinksTest`) and
+  workspace symbols (`WorkspaceSymbolsTest`); and a thousand broken variants of golden
   sources, on which no request may fail (`RobustnessTest`).
 - the formatter (`org.clu.format`): a small text for each rule
   (`FormatterTest`), and every CLU source of the test data and the book

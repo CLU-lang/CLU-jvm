@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.4.0
+## 0.6.0
 
+- The version of the extension now follows the version of clu-jvm; there is no 0.4.0 or 0.5.0.
 - Formatting (*Format Document*, `Shift+Alt+F`, and *Format Selection*): the lines are
   indented in the layout of the CLU programs on Rosetta Code, with `end` aligned with the line
   that opens the construct. An `except` indented deeper than its statement, as in the
@@ -17,6 +18,11 @@
 - Call hierarchy (*Show Call Hierarchy*, `Shift+Alt+H`): the callers of a routine, also in the
   other programs of the folder for a library unit, and the routines it calls, without the
   operations of the built-in types.
+- Folding by the syntax: routines, clusters, loops and `begin` blocks up to their `end`,
+  `if`, `tagcase` and `except` arm by arm, equates of several lines and comment blocks.
+- Expand and shrink selection by the syntax.
+- Links on the file names of `# include` directives.
+- Go to Symbol in Workspace (`Ctrl+T`) over all CLU files of the workspace.
 
 ## 0.3.0
 
