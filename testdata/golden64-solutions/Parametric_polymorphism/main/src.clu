@@ -1,0 +1,107 @@
+% A binary tree that is parametric over its element type t.
+% The representation is hidden; clients see only the operations.
+
+tree = cluster [t: type] is leaf, branch, parts, insert, elements
+    node = struct[left: tree[t], value: t, right: tree[t]]
+    rep = oneof[leaf: null, branch: node]
+
+    % leaf = proc [t: type] () returns (tree[t])
+    leaf = proc () returns (cvt)
+        return (rep$make_leaf(nil))
+    end leaf
+
+    % branch = proc [t: type] (tree[t], t, tree[t]) returns (tree[t])
+    branch = proc (left: tree[t], value: t, right: tree[t]) returns (cvt)
+        return (rep$make_branch(node${left: left, value: value, right: right}))
+    end branch
+
+    % parts = proc [t: type] (tree[t]) returns (tree[t], t, tree[t]) signals (empty)
+    parts = proc (x: cvt) returns (tree[t], t, tree[t]) signals (empty)
+        tagcase x
+            tag leaf: signal empty
+            tag branch (n: node): return (n.left, n.value, n.right)
+        end
+    end parts
+
+    % Only element types with an ordering can be inserted, so this
+    % operation exists only for instances whose t has lt.
+    insert = proc (x: tree[t], v: t) returns (tree[t])
+               where t has lt: proctype (t, t) returns (bool)
+        l: tree[t], w: t, r: tree[t] := parts(x)
+           except when empty: return (branch(x, v, x)) end
+        if v < w
+           then return (branch(insert(l, v), w, r))
+           else return (branch(l, w, insert(r, v)))
+        end
+    end insert
+
+    % Yields the elements in order (left subtree, value, right subtree).
+    elements = iter (x: tree[t]) yields (t)
+        l: tree[t], v: t, r: tree[t] := parts(x)
+           except when empty: return end
+        for w: t in elements(l) do yield (w) end
+        yield (v)
+        for w: t in elements(r) do yield (w) end
+    end elements
+end tree
+
+% map = proc [a, b: type] (tree[a], proctype (a) returns (b)) returns (tree[b])
+% Applies f to every element and keeps the shape of the tree.
+map = proc [a, b: type] (x: tree[a], f: proctype (a) returns (b)) returns (tree[b])
+    l: tree[a], v: a, r: tree[a] := tree[a]$parts(x)
+       except when empty: return (tree[b]$leaf()) end
+    return (tree[b]$branch(map[a, b](l, f), f(v), map[a, b](r, f)))
+end map
+
+% show = proc [t: type] (tree[t], proctype (t) returns (string)) returns (string)
+show = proc [t: type] (x: tree[t], f: proctype (t) returns (string)) returns (string)
+    s: string := ""
+    for v: t in tree[t]$elements(x) do
+        if ~string$empty(s) then s := s || " " end
+        s := s || f(v)
+    end
+    return ("[" || s || "]")
+end show
+
+square = proc (n: int) returns (int)
+    return (n * n)
+end square
+
+spell = proc (n: int) returns (string)
+    names: sequence[string] := sequence[string]$["one", "two", "three", "four", "five",
+                                                 "six", "seven", "eight", "nine"]
+    return (names[n])
+end spell
+
+quote = proc (s: string) returns (string)
+    return ("\"" || s || "\"")
+end quote
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+
+    numbers: tree[int] := tree[int]$leaf()
+    for n: int in sequence[int]$elements(sequence[int]$[5, 2, 8, 1, 9, 3, 7]) do
+        numbers := tree[int]$insert(numbers, n)
+    end
+    stream$putl(po, "numbers: " || show[int](numbers, int$unparse))
+
+    % int -> int
+    squares: tree[int] := map[int, int](numbers, square)
+    stream$putl(po, "squares: " || show[int](squares, int$unparse))
+
+    % int -> string: the shape is kept, so the words stay in numeric order
+    words: tree[string] := map[int, string](numbers, spell)
+    stream$putl(po, "words:   " || show[string](words, quote))
+
+    % string -> int, with an operation of string as the function
+    lengths: tree[int] := map[string, int](words, string$size)
+    stream$putl(po, "lengths: " || show[int](lengths, int$unparse))
+
+    % the same cluster with another element type that has lt
+    sorted: tree[string] := tree[string]$leaf()
+    for w: string in tree[string]$elements(words) do
+        sorted := tree[string]$insert(sorted, w)
+    end
+    stream$putl(po, "sorted:  " || show[string](sorted, quote))
+end start_up

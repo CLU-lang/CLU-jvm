@@ -1,0 +1,5 @@
+numbers: [1 2 3 5 7 8 9]
+squares: [1 4 9 25 49 64 81]
+words:   ["one" "two" "three" "five" "seven" "eight" "nine"]
+lengths: [3 3 5 4 5 5 4]
+sorted:  ["eight" "five" "nine" "one" "seven" "three" "two"]

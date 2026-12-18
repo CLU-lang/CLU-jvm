@@ -146,6 +146,7 @@ P-Adic_square_roots/main
 Palindromic_gapful_numbers/main
 Pancake_numbers/main
 Paraffins/main
+Parametric_polymorphism/main
 Parse_an_IP_Address/main
 Parsing_Shunting-yard_algorithm/main
 Peaceful_chess_queen_armies/main
