@@ -10,8 +10,10 @@
   `"console": "integratedTerminal"` to a terminal where it can also read input. Breakpoints
   can have a condition, a hit count or a log message; watches and the Debug Console evaluate
   CLU expressions, which may invoke routines of the program, checked in a generic routine for
-  the instance where the program is paused; *Set Value* changes variables, array elements and
-  record components.
+  the instance where the program is paused, and the Debug Console proposes the names,
+  operations and fields that fit; *Set Value* changes variables, array elements and record
+  components. Function breakpoints stop where a routine begins, in every instance (`sort`,
+  `box$get`) or in one (`sort[int]`).
 - The version of the extension now follows the version of clu-jvm; there is no 0.4.0 or 0.5.0.
 - Formatting (*Format Document*, `Shift+Alt+F`, and *Format Selection*): the lines are
   indented in the layout of the CLU programs on Rosetta Code, with `end` aligned with the line

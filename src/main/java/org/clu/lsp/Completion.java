@@ -34,21 +34,21 @@ final class Completion {
     static final String MARKER = "clu_completion_marker_";
 
     // Completion item kinds of the protocol.
-    private static final int METHOD = 2;
-    private static final int FUNCTION = 3;
-    private static final int FIELD = 5;
-    private static final int VARIABLE = 6;
-    private static final int CLASS = 7;
-    private static final int KEYWORD = 14;
-    private static final int CONSTANT = 21;
-    private static final int TYPE_PARAMETER = 25;
+    static final int METHOD = 2;
+    static final int FUNCTION = 3;
+    static final int FIELD = 5;
+    static final int VARIABLE = 6;
+    static final int CLASS = 7;
+    static final int KEYWORD = 14;
+    static final int CONSTANT = 21;
+    static final int TYPE_PARAMETER = 25;
 
     /** Reserved words that can start a statement or continue one. */
     private static final List<String> STATEMENT_WORDS = List.of("if", "then", "elseif", "else", "for", "in", "do",
             "while", "tagcase", "tag", "others", "begin", "end", "return", "yield", "signal", "exit", "break",
             "continue", "except", "when", "resignal", "own");
     /** Reserved words that can stand in an expression or a type. */
-    private static final List<String> EXPRESSION_WORDS = List.of("true", "false", "nil", "up", "down", "force",
+    static final List<String> EXPRESSION_WORDS = List.of("true", "false", "nil", "up", "down", "force",
             "cand", "cor", "cvt", "int", "bool", "char", "real", "string", "null", "any", "type", "array",
             "sequence", "record", "struct", "oneof", "variant", "proctype", "itertype", "returns", "yields",
             "signals");
@@ -95,11 +95,11 @@ final class Completion {
         Node parent = path.size() > 1 ? path.get(path.size() - 2) : null;
         Node grand = path.size() > 2 ? path.get(path.size() - 3) : null;
         switch (parent) {
-            case Expr.Op op when op.name() == name -> operations(items, a.type(op.type()), path);
-            case Expr.Get g when g.selector() == name -> fields(items, Features.valueType(a, g.object()), path);
-            case Expr.Field f when grand instanceof Expr.RecordCons rc -> recordFields(items, a.type(rc.type()));
+            case Expr.Op op when op.name() == name -> items.add(operations(a.type(op.type()), path));
+            case Expr.Get g when g.selector() == name -> items.add(fields(Features.valueType(a, g.object()), path));
+            case Expr.Field f when grand instanceof Expr.RecordCons rc -> items.add(recordFields(a.type(rc.type())));
             case Stmt.TagArm arm when arm.tags().contains(name) && grand instanceof Stmt.TagCase tc ->
-                    recordFields(items, Features.valueType(a, tc.subject()));
+                    items.add(recordFields(Features.valueType(a, tc.subject())));
             case Stmt.Decl x -> {
                 // a new name
             }
@@ -172,7 +172,7 @@ final class Completion {
         return find(a.parse().unit(), path) ? path : null;
     }
 
-    private static boolean find(Node n, List<Node> path) {
+    static boolean find(Node n, List<Node> path) {
         path.add(n);
         if (n instanceof Name name && name.text().contains(MARKER)) {
             return true;
@@ -220,43 +220,58 @@ final class Completion {
         }
     }
 
-    /** The operations of a type, after {@code type$}. */
-    private void operations(Items items, Type t, List<Node> path) {
+    /**
+     * A proposal for an operation or a field: its symbol if it has one, else the text of its
+     * type ({@code null} if unknown).
+     */
+    record Member(String name, int kind, Symbol symbol, String detail) {
+    }
+
+    /**
+     * The operations of a type, after {@code type$}.
+     *
+     * @param path the nodes around the place, from the unit down: inside a cluster, its
+     *             operations that are not exported are proposed too
+     */
+    static List<Member> operations(Type t, List<Node> path) {
+        List<Member> list = new ArrayList<>();
         switch (t) {
             case Type.ClusterType ct -> {
                 boolean inside = path.contains(ct.cluster().node());
                 for (Symbol.Routine r : ct.cluster().routines().values()) {
                     if (inside || ct.cluster().exports(r.name()) || ct.cluster().isLibrary()) {
-                        items.add(r.name(), METHOD, r, 0);
+                        list.add(new Member(r.name(), METHOD, r, null));
                     }
                 }
             }
             case Type.SelectorType st -> {
                 for (String[] op : selectorOperations(st)) {
-                    items.addText(op[0], METHOD, op[1], 0);
+                    list.add(new Member(op[0], METHOD, null, op[1]));
                 }
             }
             case Type.ApplyType at -> {
                 for (String op : List.of("equal", "similar", "copy")) {
-                    items.addText(op, METHOD, null, 0);
+                    list.add(new Member(op, METHOD, null, null));
                 }
             }
             case Type.ParamType pt -> {
                 for (Map.Entry<String, String> e : required(pt.param(), path).entrySet()) {
-                    items.addText(e.getKey(), METHOD, e.getValue(), 0);
+                    list.add(new Member(e.getKey(), METHOD, null, e.getValue()));
                 }
             }
             case null, default -> {
             }
         }
+        return list;
     }
 
     /** The fields of a value, after {@code value.}: the names {@code f} of its operations {@code get_f}. */
-    private void fields(Items items, Type t, List<Node> path) {
+    static List<Member> fields(Type t, List<Node> path) {
+        List<Member> list = new ArrayList<>();
         switch (t) {
             case Type.SelectorType st when !st.isTagged() -> {
                 for (Type.Field f : st.fields()) {
-                    items.addText(f.name(), FIELD, f.name() + ": " + f.type(), 0);
+                    list.add(new Member(f.name(), FIELD, null, f.name() + ": " + f.type()));
                 }
             }
             case Type.ClusterType ct -> {
@@ -264,29 +279,32 @@ final class Completion {
                 for (Symbol.Routine r : ct.cluster().routines().values()) {
                     if (r.name().startsWith("get_") && r.name().length() > 4
                             && (inside || ct.cluster().exports(r.name()) || ct.cluster().isLibrary())) {
-                        items.add(r.name().substring(4), FIELD, r, 0);
+                        list.add(new Member(r.name().substring(4), FIELD, r, null));
                     }
                 }
             }
             case Type.ParamType pt -> {
                 for (Map.Entry<String, String> e : required(pt.param(), path).entrySet()) {
                     if (e.getKey().startsWith("get_") && e.getKey().length() > 4) {
-                        items.addText(e.getKey().substring(4), FIELD, e.getValue(), 0);
+                        list.add(new Member(e.getKey().substring(4), FIELD, null, e.getValue()));
                     }
                 }
             }
             case null, default -> {
             }
         }
+        return list;
     }
 
     /** The field names of a selector type: in a constructor, or the tags of a {@code tagcase} arm. */
-    private void recordFields(Items items, Type t) {
+    static List<Member> recordFields(Type t) {
+        List<Member> list = new ArrayList<>();
         if (t instanceof Type.SelectorType st) {
             for (Type.Field f : st.fields()) {
-                items.addText(f.name(), FIELD, f.name() + ": " + f.type(), 0);
+                list.add(new Member(f.name(), FIELD, null, f.name() + ": " + f.type()));
             }
         }
+        return list;
     }
 
     /** The operations of a selector type, with their types: name and detail. */
@@ -373,7 +391,7 @@ final class Completion {
         return ops;
     }
 
-    private static int kind(Symbol s) {
+    static int kind(Symbol s) {
         return switch (s) {
             case Symbol.Variable v -> VARIABLE;
             case Symbol.Param p -> p.isType() ? TYPE_PARAMETER : VARIABLE;
@@ -408,6 +426,16 @@ final class Completion {
                 }
             }
             byLabel.put(label, item);
+        }
+
+        void add(List<Member> members) {
+            for (Member m : members) {
+                if (m.symbol() != null) {
+                    add(m.name(), m.kind(), m.symbol(), 0);
+                } else {
+                    addText(m.name(), m.kind(), m.detail(), 0);
+                }
+            }
         }
 
         void addText(String label, int kind, String detail, int rank) {

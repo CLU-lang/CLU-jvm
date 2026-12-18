@@ -27,6 +27,7 @@ final class Debug {
     /** Reports the statement at {@code offset} of the innermost activation. */
     void step(int offset, String signal) {
         Activation a = top;
+        a.entry = a.offset < 0;
         a.offset = offset;
         hook.step(a, signal);
     }

@@ -84,7 +84,7 @@ library units, `.spc` interfaces and `.equ` equate files).
 - **Run File** (the run button in the editor title, `Ctrl+F5`, or *CLU: Run File*): saves
   the file and runs it with CLU-jvm in a terminal, where the program can also read input.
 - **Debugging** (`F5`, or *CLU: Debug File* next to the run button): breakpoints with
-  conditions, hit counts and log messages, Step Over, Step Into and Step Out, Pause, the call
+  conditions, hit counts and log messages, function breakpoints, Step Over, Step Into and Step Out, Pause, the call
   stack, the variables of each frame in the form of CLU, CLU expressions in watches and the
   Debug Console, changing variables, and stops where a failure arises; see below.
 - **CLU: Restart Language Server**; the server also restarts when a CLU setting changes.
@@ -121,6 +121,10 @@ The debugger runs the program on the interpreter of CLU-jvm, which is several ti
 frames show up on the call stack. The exception filters in the Breakpoints view stop where a
 failure arises (on by default) and at every `signal` statement.
 
+A function breakpoint (*+* in the Breakpoints view) stops at the first statement of a routine
+of the program: `sort` or `box$get` in every instance, `sort[int]` or `box[int]$get` only in
+that one, written as the call stack shows it.
+
 Watches, the Debug Console, the conditions of breakpoints and *Set Value* take CLU expressions,
 checked as if they stood at the statement where the program is paused: they see the variables
 visible there, the routine's arguments, own variables and equates, and the program's routines.
@@ -128,7 +132,9 @@ Invocations in them run without stopping; an evaluation that runs longer than 10
 with an error. Hovering shows names and selections such as `p.x` and `a[i]`. A log message
 writes the values of the expressions in braces, as in `i is {i}`. In a generic routine, an
 expression is checked for the instance where the program is paused, so it can use every
-operation of the actual types: `x + 1` works in `show[int]`.
+operation of the actual types: `x + 1` works in `show[int]`. While typing in the Debug
+Console, the names visible at the statement, the operations after `type$` and the fields after
+`value.` are proposed.
 
 ## Requirements
 

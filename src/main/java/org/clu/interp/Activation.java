@@ -26,6 +26,8 @@ public final class Activation {
     private final int depth;
     /** The start of the statement that runs, or -1 before the first one. */
     int offset = -1;
+    /** Whether the statement at {@link #offset} is the first one of the activation. */
+    boolean entry;
 
     Activation(Activation caller, UserRoutine routine, Frame frame, boolean loopBody) {
         this.caller = caller;
@@ -76,6 +78,14 @@ public final class Activation {
     /** The start of the statement that runs, or -1 if none has run yet. */
     public int offset() {
         return offset;
+    }
+
+    /**
+     * Whether the statement that runs is the first one that the activation reports: the
+     * routine has just been entered, or the loop body has just begun.
+     */
+    public boolean atEntry() {
+        return entry;
     }
 
     /** Whether both activations work on the same variables: a routine and its loop bodies. */

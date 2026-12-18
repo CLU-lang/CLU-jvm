@@ -79,23 +79,23 @@ messages as `stderr` output, and its `launch` fails. *Run Without Debugging*
 
 **Requests:**
 - Supported:
-  - `initialize`, `launch`, `setBreakpoints`, `setExceptionBreakpoints`,
-    `configurationDone`;
+  - `initialize`, `launch`, `setBreakpoints`, `setFunctionBreakpoints`,
+    `setExceptionBreakpoints`, `configurationDone`;
   - `threads` (one thread, `main`), `stackTrace`, `scopes`, `variables`,
     `source`, `exceptionInfo`;
   - `continue`, `next`, `stepIn`, `stepOut`, `pause`, `terminate`,
     `disconnect`;
-  - `evaluate` and `setVariable` (section 7), `cancel`;
+  - `evaluate`, `setVariable` and `completions` (section 7), `cancel`;
   - breakpoints with a condition, a hit count or a log message.
-- Not supported: everything else, among it `attach`, `restart`, function
-  breakpoints and data breakpoints.
+- Not supported: everything else, among it `attach`, `restart`,
+  `setExpression` and data breakpoints.
 
 **Threads:**
 - A reader thread reads the requests.
 - The program runs on a thread with a 1 GiB stack, as on the command line.
 - While the program is paused, it waits on a monitor. The requests that look
   at the paused program (`stackTrace`, `scopes`, `variables`, `evaluate`,
-  `setVariable`) go to the program thread, which answers them in order while
+  `setVariable`, `completions`) go to the program thread, which answers them in order while
   it waits. Only that thread touches the activations and the objects of the
   program, and an evaluation runs the program's code there, as if the paused
   routine had invoked it.
@@ -186,6 +186,20 @@ the message of the error.
 
 So a line with two statements stops once, and a loop written on one line
 stops on every pass.
+
+**Function breakpoints** name a routine of the program instead of a line:
+- `p` names a procedure or iterator, `c$op` an operation of a cluster;
+- without actual parameters, the breakpoint stops in every instance; with
+  them, as in `sort[int]` or `box[int]$get`, only in that instance. The
+  instance is written as the call stack shows it; white space does not count;
+- the breakpoint stops at the first statement that the routine reports when it
+  is entered, not when an iterator resumes after a `yield`;
+- a name that is no routine of the program, a cluster without an operation,
+  actual parameters for a routine without parameters, and a routine without
+  statements leave the breakpoint unverified, with a message. Routines of the
+  library cannot be named: their statements report nothing;
+- a condition and a hit count work as for a line, checked in the scope of the
+  routine's first statement; the reason of the stop is `function breakpoint`.
 
 ## 5. Stepping
 
@@ -328,6 +342,22 @@ cluster written in the program fails, because `get_x` is the program's code.
 - the new value is an expression, evaluated in the frame that the variable
   belongs to; it must have the type of the variable (any type for `any`).
 
+**Completion in the Debug Console** (`completions`) uses the code of the
+editor's completion (`lsp/Completion`), through `lsp/ExpressionCompletion`:
+- the text up to the cursor is checked as an expression of the paused frame,
+  with a marker at the cursor and the brackets still open closed after it;
+- after `type$` come the operations of the type, after `value.` its fields
+  (the operations `get_f`), in a record constructor the field names;
+- elsewhere come the names visible at the statement, nearer ones first, and the
+  reserved words of expressions;
+- in a generic routine, types are those of the paused instance: `t$` in
+  `same[int]` proposes the operations of `int`;
+- inside a cluster, its operations that are not exported and the
+  representation count, as in its code;
+- in a string or character literal, and while the program runs, nothing is
+  proposed. The client replaces the word before the cursor and filters the
+  proposals by it.
+
 ## 8. Exceptions
 
 Two exception filters are offered:
@@ -369,6 +399,12 @@ At the end, the debugger sends `exited` with the exit status, and then
     condition that fails, a condition and a log message in a generic routine
     that fit one instance and not another;
   - changed variables, elements and components.
+- **`FunctionBreakpointTest` (2 cases):** every instance and one instance,
+  the stop at the first statement, the names that stay unverified, a
+  condition that fits one instance and not another, and a hit count.
+- **`ConsoleCompletionTest` (2 cases):** names, operations and fields at a
+  statement, after open brackets, in a literal, in an instance of a generic
+  routine and inside a cluster; nothing while the program runs.
 - **`GoldenTest` in debug mode:** the golden cases of 32 and 64 bits and the
   programs of several units run in debug mode with a hook that checks the
   stack at statements but never pauses. They must give exactly the golden
@@ -383,6 +419,5 @@ At the end, the debugger sends `exited` with the exit status, and then
 
 ## 11. Not built
 
-- function breakpoints and data breakpoints;
-- completion in the Debug Console;
+- data breakpoints;
 - `setExpression`, `restart` and `attach`.

@@ -958,6 +958,12 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
   unverified, with the message.
 - In a generic routine paused in the instance for `int`, a watch `x + 1`
   shows its value even if the `where` clause does not require `add`.
+- A function breakpoint `sort` (*+* in the Breakpoints view) stops at the
+  first statement of `sort` in every instance, `sort[int]` only in that one;
+  `nothing` stays unverified, with a message.
+- Typing `p.` or `int$` in the Debug Console while the program is paused
+  proposes the fields of `p` or the operations of `int`; an empty line
+  proposes the variables visible at the statement.
 - *Set Value* on an integer variable and on an array element changes the
   value, and the program goes on with it.
 - A program that fails stops where the failure arises, with the failure text;

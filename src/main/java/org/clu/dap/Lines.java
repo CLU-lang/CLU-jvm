@@ -54,6 +54,23 @@ final class Lines {
         return lines.get(line);
     }
 
+    /**
+     * The start of the first statement that a routine of this unit reports when it is entered,
+     * or -1 if it reports none.
+     */
+    int first(Symbol.Routine r) {
+        int start = r.node().span().start();
+        int end = r.node().span().end();
+        int first = -1;
+        for (int offset : lines.subMap(source.position(start).line(), true, source.position(end).line(), true)
+                .values()) {
+            if (offset >= start && offset < end && (first < 0 || offset < first)) {
+                first = offset;
+            }
+        }
+        return first;
+    }
+
     /** The routine whose body contains {@code offset}, or {@code null}. */
     Symbol.Routine routineAt(int offset) {
         for (Symbol.Routine r : analysis.routines()) {

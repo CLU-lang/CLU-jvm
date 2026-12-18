@@ -30,6 +30,7 @@ import org.clu.interp.Activation;
 import org.clu.interp.Debugging;
 import org.clu.interp.Interpreter;
 import org.clu.interp.Probe;
+import org.clu.lsp.ExpressionCompletion;
 import org.clu.lsp.Json;
 import org.clu.lsp.Transport;
 import org.clu.rt.CluSignal;
@@ -120,6 +121,10 @@ public final class DebugServer implements Debugging {
     private World world;
     /** The options the program is checked with; expressions are parsed with them. */
     private volatile LanguageOptions options = LanguageOptions.DEFAULT;
+    /** The units of the program, the main unit first. */
+    private volatile List<Analysis> units = List.of();
+    /** Whether the client counts the columns of a line from 1. */
+    private volatile boolean columnsStartAt1 = true;
     private boolean noDebug;
     private boolean stopOnEntry;
     /** Completed with true when the program is checked, with false if it has errors. */
@@ -136,6 +141,8 @@ public final class DebugServer implements Debugging {
     private volatile Map<SourceText, Map<Integer, List<Breakpoint>>> breakpoints = Map.of();
     /** The translations of the expressions of breakpoints, per routine instance (program thread). */
     private final Map<Snippet, List<Probe>> probes = new IdentityHashMap<>();
+    /** The function breakpoints by routine; replaced as a whole. */
+    private volatile Map<Symbol.Routine, List<FunctionBreakpoint>> functionBreakpoints = Map.of();
     private volatile boolean failureFilter = true;
     private volatile boolean signalFilter;
 
@@ -270,9 +277,13 @@ public final class DebugServer implements Debugging {
         String command = String.valueOf(r.get("command"));
         try {
             switch (command) {
-                case "initialize" -> respond(r, capabilities());
+                case "initialize" -> {
+                    columnsStartAt1 = !Boolean.FALSE.equals(args.get("columnsStartAt1"));
+                    respond(r, capabilities());
+                }
                 case "launch" -> launch(r, args);
                 case "setBreakpoints" -> respond(r, setBreakpoints(args));
+                case "setFunctionBreakpoints" -> respond(r, setFunctionBreakpoints(args));
                 case "setExceptionBreakpoints" -> {
                     List<?> filters = args.get("filters") instanceof List<?> l ? l : List.of();
                     failureFilter = filters.contains("failure");
@@ -290,6 +301,7 @@ public final class DebugServer implements Debugging {
                 case "variables" -> whilePaused(r, () -> variables(r, args));
                 case "evaluate" -> whilePaused(r, () -> evaluate(r, args));
                 case "setVariable" -> whilePaused(r, () -> setVariable(r, args));
+                case "completions" -> completions(r, args);
                 case "cancel" -> {
                     if (args.get("requestId") instanceof Number n && n.intValue() != 0) {
                         cancelled = n.intValue();
@@ -335,6 +347,9 @@ public final class DebugServer implements Debugging {
                 "supportsConditionalBreakpoints", true,
                 "supportsHitConditionalBreakpoints", true,
                 "supportsLogPoints", true,
+                "supportsFunctionBreakpoints", true,
+                "supportsCompletionsRequest", true,
+                "completionTriggerCharacters", List.of(".", "$"),
                 "supportsSetVariable", true,
                 "supportsCancelRequest", true,
                 "exceptionBreakpointFilters", List.of(
@@ -409,6 +424,7 @@ public final class DebugServer implements Debugging {
                     lines.put(key(a.parse().source().name()), new Lines(a));
                 }
                 options = p.options();
+                units = List.copyOf(p.program().units());
                 prepared.complete(true);
                 try {
                     configured.await();
@@ -596,6 +612,122 @@ public final class DebugServer implements Debugging {
         return Json.object("breakpoints", result);
     }
 
+    /**
+     * A breakpoint on a routine of the program: it stops at the first statement of every
+     * instance, or only of the instance named, such as {@code sort[int]} or {@code box[int]$get}.
+     *
+     * @param instance the name of the instance without white space, or {@code null} for all
+     */
+    private record FunctionBreakpoint(String name, String instance, Breakpoint breakpoint) {
+    }
+
+    private Map<String, Object> setFunctionBreakpoints(Map<?, ?> args) {
+        List<Object> result = new ArrayList<>();
+        Map<Symbol.Routine, List<FunctionBreakpoint>> set = new IdentityHashMap<>();
+        List<?> requested = args.get("breakpoints") instanceof List<?> l ? l : List.of();
+        for (Object o : requested) {
+            String name = o instanceof Map<?, ?> b ? text(b.get("name")) : null;
+            if (name == null) {
+                result.add(Json.object("verified", false, "message", "no routine named"));
+                continue;
+            }
+            Map<?, ?> b = (Map<?, ?>) o;
+            try {
+                Lines[] in = new Lines[1];
+                String instance = name.replaceAll("\\s+", "");
+                Symbol.Routine routine = routineNamed(instance, in);
+                int first = in[0].first(routine);
+                if (first < 0) {
+                    throw new IllegalArgumentException(routine.name() + " has no statements");
+                }
+                Breakpoint bp = breakpoint(in[0], routine, first, text(b.get("condition")),
+                        text(b.get("hitCondition")), null);
+                set.computeIfAbsent(routine, k -> new ArrayList<>())
+                        .add(new FunctionBreakpoint(name.strip(), instance.contains("[") ? instance : null, bp));
+                SourceText text = in[0].source();
+                Path path = Path.of(text.name()).toAbsolutePath().normalize();
+                result.add(Json.object("verified", true,
+                        "source", Json.object("name", path.getFileName().toString(), "path", path.toString()),
+                        "line", text.position(routine.node().span().start()).line()));
+            } catch (IllegalArgumentException e) {
+                result.add(Json.object("verified", false, "message", e.getMessage()));
+            }
+        }
+        Map<Symbol.Routine, List<FunctionBreakpoint>> copy = new IdentityHashMap<>();
+        set.forEach((k, v) -> copy.put(k, List.copyOf(v)));
+        functionBreakpoints = copy;
+        return Json.object("breakpoints", result);
+    }
+
+    /**
+     * The routine of the program that a function breakpoint names: {@code p}, {@code c$op},
+     * each with actual parameters if wanted.
+     *
+     * @param name the name without white space
+     * @param in   receives the statement lines of the unit that defines it
+     * @throws IllegalArgumentException with a message for the user if there is none
+     */
+    private Symbol.Routine routineNamed(String name, Lines[] in) {
+        int depth = 0;
+        int dollar = -1;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '[') {
+                depth++;
+            } else if (c == ']') {
+                depth--;
+            } else if (c == '$' && depth == 0 && dollar < 0) {
+                dollar = i;
+            }
+            if (depth < 0) {
+                break;
+            }
+        }
+        if (depth != 0) {
+            throw new IllegalArgumentException("the brackets in " + name + " do not match");
+        }
+        String clusterPart = dollar < 0 ? null : name.substring(0, dollar);
+        String routinePart = dollar < 0 ? name : name.substring(dollar + 1);
+        String cluster = clusterPart == null ? null : base(clusterPart);
+        String routine = base(routinePart);
+        if (routine.isEmpty() || cluster != null && cluster.isEmpty()) {
+            throw new IllegalArgumentException(name + " is not the name of a routine; write p or cluster$op");
+        }
+        for (Lines known : lines.values()) {
+            for (Symbol.Routine r : known.analysis().routines()) {
+                boolean match = cluster == null ? r.owner() == null && r.name().equals(routine)
+                        : r.owner() != null && r.owner().typeName().equals(cluster) && r.name().equals(routine);
+                if (!match) {
+                    continue;
+                }
+                if (routinePart.contains("[") && r.params().isEmpty()) {
+                    throw new IllegalArgumentException(r.name() + " has no parameters");
+                }
+                if (clusterPart != null && clusterPart.contains("[") && r.owner().params().isEmpty()) {
+                    throw new IllegalArgumentException(cluster + " has no parameters");
+                }
+                in[0] = known;
+                return r;
+            }
+            if (cluster == null) {
+                for (Symbol.Cluster k : known.analysis().clusters()) {
+                    if (k.typeName().equals(routine)) {
+                        throw new IllegalArgumentException(routine + " is a cluster; name one of its operations, such as "
+                                + routine + "$" + k.routines().keySet().iterator().next());
+                    }
+                }
+            }
+        }
+        throw new IllegalArgumentException("the program has no routine " + (cluster == null ? routine
+                : cluster + "$" + routine));
+    }
+
+    /** A name without its actual parameters. */
+    private static String base(String name) {
+        int bracket = name.indexOf('[');
+        return bracket < 0 ? name : name.substring(0, bracket);
+    }
+
     /** A text of the client, {@code null} if it is missing or blank. */
     private static String text(Object o) {
         return o instanceof String s && !s.isBlank() ? s : null;
@@ -608,15 +740,26 @@ public final class DebugServer implements Debugging {
      * @throws IllegalArgumentException with a message for the user if something is wrong
      */
     private Breakpoint breakpoint(Lines known, int line, String condition, String hitCondition, String logMessage) {
+        int offset = known.offset(line);
+        Symbol.Routine routine = known.routineAt(offset);
+        if (routine == null && (condition != null || logMessage != null)) {
+            throw new IllegalArgumentException("no routine at this line");
+        }
+        return breakpoint(known, routine, offset, condition, hitCondition, logMessage);
+    }
+
+    /**
+     * A breakpoint whose expressions are checked in {@code routine} where the statement at
+     * {@code offset} starts.
+     *
+     * @throws IllegalArgumentException with a message for the user if something is wrong
+     */
+    private Breakpoint breakpoint(Lines known, Symbol.Routine routine, int offset, String condition,
+            String hitCondition, String logMessage) {
         Expression test = null;
         Breakpoint.Hits hits = null;
         List<Object> message = null;
         if (condition != null || logMessage != null) {
-            int offset = known.offset(line);
-            Symbol.Routine routine = known.routineAt(offset);
-            if (routine == null) {
-                throw new IllegalArgumentException("no routine at this line");
-            }
             Analysis analysis = known.analysis();
             List<Symbol> visible = Visible.symbols(analysis, routine.node(), offset);
             boolean parameterized = !routine.params().isEmpty()
@@ -659,8 +802,10 @@ public final class DebugServer implements Debugging {
             return;
         }
         Map<SourceText, Map<Integer, List<Breakpoint>>> bps = breakpoints;
+        Map<Symbol.Routine, List<FunctionBreakpoint>> fbs = functionBreakpoints;
         boolean pause = pauseRequested;
-        if (mode == Mode.RUN && !pause && bps.isEmpty() && (signal == null || !signalFilter)) {
+        if (mode == Mode.RUN && !pause && bps.isEmpty() && (signal == null || !signalFilter)
+                && (fbs.isEmpty() || !top.atEntry())) {
             lastTop = null;
             return;
         }
@@ -673,11 +818,18 @@ public final class DebugServer implements Debugging {
         lastOffset = top.offset();
         if (pause) {
             pause(top, "pause", null, null);
-        } else if (signal != null && signalFilter) {
+            return;
+        }
+        if (signal != null && signalFilter) {
             pause(top, "exception", "signal", "signal " + signal);
-        } else if (fresh && bps.containsKey(source) && bps.get(source).containsKey(line)
-                && hit(top, line, bps.get(source).get(line))) {
-            pause(top, "breakpoint", null, null);
+            return;
+        }
+        boolean entered = top.atEntry() && !top.isLoopBody() && fbs.containsKey(top.routine())
+                && hitFunction(top, fbs.get(top.routine()));
+        boolean atLine = fresh && bps.containsKey(source) && bps.get(source).containsKey(line)
+                && hit(top, "the breakpoint at line " + line, bps.get(source).get(line));
+        if (entered || atLine) {
+            pause(top, entered ? "function breakpoint" : "breakpoint", null, null);
         } else if (fresh && stepDone(top)) {
             pause(top, base == null && stopOnEntry ? "entry" : "step", null, null);
         }
@@ -698,7 +850,7 @@ public final class DebugServer implements Debugging {
      * and the hits are counted. Writes the messages of logpoints. A condition that cannot be
      * evaluated stops the program, with a message.
      */
-    private boolean hit(Activation top, int line, List<Breakpoint> list) {
+    private boolean hit(Activation top, String which, List<Breakpoint> list) {
         boolean stop = false;
         for (Breakpoint bp : list) {
             if (bp.condition != null) {
@@ -708,7 +860,7 @@ public final class DebugServer implements Debugging {
                         continue;
                     }
                 } catch (Failed e) {
-                    output("console", "The condition of the breakpoint at line " + line + " cannot be evaluated: "
+                    output("console", "The condition of " + which + " cannot be evaluated: "
                             + e.getMessage() + "\n");
                     stop = true;
                     continue;
@@ -723,6 +875,24 @@ public final class DebugServer implements Debugging {
             } else {
                 output("console", logMessage(top, bp.message) + "\n");
             }
+        }
+        return stop;
+    }
+
+    /** Whether a function breakpoint on the routine just entered stops the program. */
+    private boolean hitFunction(Activation top, List<FunctionBreakpoint> list) {
+        boolean stop = false;
+        String instance = null;
+        for (FunctionBreakpoint fb : list) {
+            if (fb.instance() != null) {
+                if (instance == null) {
+                    instance = top.name().replaceAll("\\s+", "");
+                }
+                if (!fb.instance().equals(instance)) {
+                    continue;
+                }
+            }
+            stop |= hit(top, "the function breakpoint on " + fb.name(), List.of(fb.breakpoint()));
         }
         return stop;
     }
@@ -1102,6 +1272,55 @@ public final class DebugServer implements Debugging {
         }
         values.within(a);
         respond(r, result(values.variable(expression, probe.type(), value), "result"));
+    }
+
+    /**
+     * The proposals for an expression typed in the console, in the scope of a frame of the
+     * paused program. While the program runs there are none.
+     */
+    private void completions(Map<?, ?> r, Map<?, ?> args) {
+        synchronized (lock) {
+            if (stopped == null) {
+                respond(r, Json.object("targets", List.of()));
+                return;
+            }
+        }
+        whilePaused(r, () -> {
+            Activation a = frameOf(args);
+            String text = args.get("text") instanceof String t ? t : "";
+            int column = args.get("column") instanceof Number n ? n.intValue() : text.length() + 1;
+            int line = args.get("line") instanceof Number n ? n.intValue() : 1;
+            if (a == null) {
+                respond(r, Json.object("targets", List.of()));
+                return;
+            }
+            int cursor = lineStart(text, line) + column - (columnsStartAt1 ? 1 : 0);
+            ExpressionCompletion.Place place = new ExpressionCompletion.Place(a.analysis(), a.routine(), a.offset(),
+                    Visible.symbols(a.analysis(), a.routine().node(), a.offset()), a.bindings(), a::concrete, units);
+            List<Object> targets = new ArrayList<>();
+            // Without start and length, the client replaces the word before the cursor.
+            for (ExpressionCompletion.Proposal p : ExpressionCompletion.complete(text, cursor, options, place)) {
+                Map<String, Object> t = Json.object("label", p.label(), "type", p.type(), "sortText", p.sort());
+                if (p.detail() != null) {
+                    t.put("detail", p.detail());
+                }
+                targets.add(t);
+            }
+            respond(r, Json.object("targets", targets));
+        });
+    }
+
+    /** Where line {@code line} (counted from 1) of a text starts. */
+    private static int lineStart(String text, int line) {
+        int start = 0;
+        for (int i = 1; i < line; i++) {
+            int nl = text.indexOf('\n', start);
+            if (nl < 0) {
+                return text.length();
+            }
+            start = nl + 1;
+        }
+        return start;
     }
 
     /** The body of a response from a variable of the protocol; the value goes into {@code key}. */
