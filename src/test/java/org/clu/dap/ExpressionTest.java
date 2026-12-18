@@ -419,17 +419,87 @@ class ExpressionTest {
             assertEquals("breakpoint", stopped(s));
             assertEquals("show[int]", frame(s, 0).get("name"));
             assertEquals("\"42\"", value(s, "t$unparse(x)"));
-            // checked as code of the routine: only what the where clause requires
-            assertTrue(error(s, "x + 1", "watch").contains("where clause"));
+            // checked for the instance: t is int here, whatever the where clause requires
+            assertEquals("43", value(s, "x + 1"));
+            assertEquals("int", ((Map<?, ?>) eval(s, "x", 1, "watch").get("body")).get("type"));
             assertFalse(error(s, "twice", "watch").isEmpty());
             go(s);
             assertEquals("breakpoint", stopped(s));
             assertEquals("show[real]", frame(s, 0).get("name"));
             assertEquals("\"2.500000e+00\"", value(s, "t$unparse(x)"));
+            assertTrue(error(s, "x + 1", "watch").contains("real$add"));
+            assertEquals(value(s, "5.0"), value(s, "x * 2.0"));
             go(s);
             assertEquals(0, exitCode(s));
             assertTrue(s.console().contains("42 2\n"), s.console());
             assertTrue(s.console().contains("2.500000e+00 2\n"), s.console());
+        }
+    }
+
+    private static final String INSTANCES = """
+            start_up = proc ()
+                po: stream := stream$primary_output()
+                for i: int in int$from_to(1, 5) do
+                    stream$putl(po, int$unparse(same[int](i)))
+                    end
+                if same[bool](true) then stream$putl(po, "yes") end
+                b: box[int] := box[int]$make(20)
+                stream$putl(po, int$unparse(box[int]$get(b)))
+            end start_up
+
+            same = proc [t: type] (x: t) returns (t)
+                y: t := x
+                return (y)
+            end same
+
+            box = cluster [t: type] is make, get
+                rep = record[item: t]
+                make = proc (x: t) returns (cvt)
+                    return (rep${item: x})
+                end make
+                get = proc (b: cvt) returns (t)
+                    return (b.item)
+                end get
+            end box
+            """;
+
+    @Test
+    void breakpointsInGenericRoutinesAreCheckedPerInstance() throws IOException {
+        Launch l = launch(INSTANCES, at(line(INSTANCES, "return (y)"), "condition", "y > 3"),
+                at(line(INSTANCES, "y: t := x"), "logMessage", "x={x + 10}"),
+                at(line(INSTANCES, "return (b.item)")),
+                at(line(INSTANCES, "return (rep${item: x})"), "condition", "x >"));
+        try (DapSession s = l.session()) {
+            // wrong for every instance, right for int
+            assertTrue(verified(l, 0), () -> message(l, 0));
+            assertTrue(verified(l, 1), () -> message(l, 1));
+            // no instance mends a syntax error
+            assertFalse(verified(l, 3));
+            assertTrue(message(l, 3).startsWith("condition:"), message(l, 3));
+            assertEquals("breakpoint", stopped(s));
+            assertEquals("same[int]", frame(s, 0).get("name"));
+            assertEquals("4", local(s, "y"));
+            assertEquals("5", value(s, "y + 1"));
+            go(s);
+            assertEquals("breakpoint", stopped(s));
+            assertEquals("5", local(s, "y"));
+            go(s);
+            // y > 3 has no meaning for bool: the program stops and says why
+            assertEquals("breakpoint", stopped(s));
+            assertEquals("same[bool]", frame(s, 0).get("name"));
+            assertTrue(s.console().contains("cannot be evaluated: type bool has no operation gt"), s.console());
+            go(s);
+            assertEquals("breakpoint", stopped(s));
+            assertEquals("box[int]$get", frame(s, 0).get("name"));
+            // the representation and the operations of the cluster instance
+            assertEquals("21", value(s, "b.item + 1"));
+            assertEquals("40", value(s, "rep$get_item(rep${item: b.item * 2})"));
+            assertEquals("10", value(s, "get(make(9)) + 1"));
+            go(s);
+            assertEquals(0, exitCode(s));
+            assertTrue(s.console().contains("x=11\n"), s.console());
+            assertTrue(s.console().contains("x=15\n"), s.console());
+            assertTrue(s.console().contains("x=<type bool has no operation add>\n"), s.console());
         }
     }
 

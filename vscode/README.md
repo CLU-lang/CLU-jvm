@@ -127,7 +127,8 @@ visible there, the routine's arguments, own variables and equates, and the progr
 Invocations in them run without stopping; an evaluation that runs longer than 10 seconds ends
 with an error. Hovering shows names and selections such as `p.x` and `a[i]`. A log message
 writes the values of the expressions in braces, as in `i is {i}`. In a generic routine, an
-expression can use only the operations that the `where` clause requires.
+expression is checked for the instance where the program is paused, so it can use every
+operation of the actual types: `x + 1` works in `show[int]`.
 
 ## Requirements
 

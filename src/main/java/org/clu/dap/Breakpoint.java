@@ -6,8 +6,6 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.clu.sema.Snippet;
-
 /**
  * A verified breakpoint on a line of the program: where it stops, and its condition, hit
  * condition and log message, already checked in the scope of the first statement on the line.
@@ -15,18 +13,18 @@ import org.clu.sema.Snippet;
 final class Breakpoint {
 
     /** The condition, an expression of type bool, or {@code null}. */
-    final Snippet condition;
+    final Expression condition;
     /** The hit condition, or {@code null}. */
     final Hits hits;
     /**
-     * The parts of the log message, strings and expressions ({@link Snippet}), or {@code null}
-     * for a breakpoint that stops.
+     * The parts of the log message, strings and expressions ({@link Expression}), or
+     * {@code null} for a breakpoint that stops.
      */
     final List<Object> message;
     /** How often the program came here with the condition true; changed by the program thread only. */
     long count;
 
-    Breakpoint(Snippet condition, Hits hits, List<Object> message) {
+    Breakpoint(Expression condition, Hits hits, List<Object> message) {
         this.condition = condition;
         this.hits = hits;
         this.message = message;
@@ -70,9 +68,9 @@ final class Breakpoint {
      *
      * @param check checks the text of an expression
      * @throws IllegalArgumentException with a message for the user if the message is malformed
-     *                                  or an expression has an error
+     *                                  or an expression has an error in every instance
      */
-    static List<Object> message(String text, Function<String, Snippet> check) {
+    static List<Object> message(String text, Function<String, Expression> check) {
         List<Object> parts = new ArrayList<>();
         StringBuilder plain = new StringBuilder();
         int i = 0;
@@ -111,15 +109,15 @@ final class Breakpoint {
                 throw new IllegalArgumentException("a { without } in the log message; write {{ for a brace");
             }
             String expression = text.substring(i + 1, end - 1);
-            Snippet s = check.apply(expression);
-            if (s.error() != null) {
-                throw new IllegalArgumentException("{" + expression.strip() + "}: " + s.error());
+            Expression e = check.apply(expression);
+            if (!e.perInstance() && e.generic().error() != null) {
+                throw new IllegalArgumentException("{" + expression.strip() + "}: " + e.generic().error());
             }
             if (!plain.isEmpty()) {
                 parts.add(plain.toString());
                 plain.setLength(0);
             }
-            parts.add(s);
+            parts.add(e);
             i = end;
         }
         if (!plain.isEmpty()) {

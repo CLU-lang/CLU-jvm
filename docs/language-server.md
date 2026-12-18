@@ -956,6 +956,8 @@ its 1000 analyses. Once the library is loaded, the slowest analysis takes
   hit count `%2` stops at every second pass; a logpoint `i is {i}` writes to
   the Debug Console and does not stop; a condition with an error is shown as
   unverified, with the message.
+- In a generic routine paused in the instance for `int`, a watch `x + 1`
+  shows its value even if the `where` clause does not require `add`.
 - *Set Value* on an integer variable and on an array element changes the
   value, and the program goes on with it.
 - A program that fails stops where the failure arises, with the failure text;

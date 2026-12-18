@@ -90,6 +90,11 @@ final class Checker {
     private Symbol.Routine routine;
     private Scope scope;
     private Map<Symbol.Param, Map<String, ApplyType>> constraints = new HashMap<>();
+    /**
+     * The actual parameters of the instance an expression of a debugger is checked for, or
+     * {@code null}: the parameters of the module stand for these types and constants.
+     */
+    private Map<Symbol.Param, TypeArg> instance;
     private int loopDepth;
     private int restrictionDepth;
     /** Whether the module being checked follows a {@code # extend} directive. */
@@ -672,7 +677,9 @@ final class Checker {
         int savedLoops = loopDepth;
         boolean savedExtended = extended;
         Deque<Frame> savedHandlers = handlers;
+        Map<Symbol.Param, TypeArg> savedInstance = instance;
         handlers = new ArrayDeque<>();
+        instance = null;
         extended = r != null ? r.extended : c != null && c.extended;
         cluster = c;
         routine = r;
@@ -695,6 +702,7 @@ final class Checker {
             loopDepth = savedLoops;
             extended = savedExtended;
             handlers = savedHandlers;
+            instance = savedInstance;
         }
     }
 
@@ -755,6 +763,57 @@ final class Checker {
         Type[] type = { Type.ERROR };
         inContext(r.owner(), r, s, () -> type[0] = check(e));
         return type[0];
+    }
+
+    /**
+     * Checks an expression of a debugger as {@link #snippet(Symbol.Routine, Scope, Expr)} does,
+     * for one instance of the routine: the parameters of the routine and of its cluster stand
+     * for {@code actuals}, so the expression may use what the actual types have, whatever the
+     * {@code where} clauses require.
+     */
+    Type snippet(Symbol.Routine r, Scope s, Expr e, Map<Symbol.Param, TypeArg> actuals) {
+        Type[] type = { Type.ERROR };
+        inContext(r.owner(), r, s, () -> {
+            instance = actuals.isEmpty() ? null : actuals;
+            type[0] = check(e);
+        });
+        return type[0];
+    }
+
+    /** A type as the instance being checked sees it; unchanged outside an instance. */
+    private Type concrete(Type t) {
+        return instance == null || t == null ? t : Type.substitute(t, instance, null);
+    }
+
+    /** The type of a variable, as the instance being checked sees it. */
+    private Type typeOf(Symbol.Variable v) {
+        return concrete(v.type());
+    }
+
+    /** What a name denotes, as the instance being checked sees it. */
+    private Den concrete(Den d) {
+        if (instance == null) {
+            return d;
+        }
+        return switch (d) {
+            case Den.Value v -> new Den.Value(concrete(v.type()));
+            case Den.TypeDen t -> new Den.TypeDen(concrete(t.type()));
+            case Den.Routine r -> new Den.Routine(concrete(r.ref()));
+            case Den.Multi m -> new Den.Multi(Type.substitute(m.types(), instance, null));
+            default -> d;
+        };
+    }
+
+    private OpRef concrete(OpRef ref) {
+        if (instance == null || ref == null) {
+            return ref;
+        }
+        List<TypeArg> args = new ArrayList<>();
+        for (TypeArg a : ref.typeArgs()) {
+            args.add(Type.substituteArg(a, instance, null));
+        }
+        return new OpRef(concrete(ref.owner()), ref.name(), ref.routine(), args,
+                (ApplyType) concrete(ref.type()));
     }
 
     // ---------------------------------------------------------------- headings
@@ -837,7 +896,7 @@ final class Checker {
         for (Symbol.Param p : c.params) {
             args.add(p.isType() ? new ParamType(p) : new TypeArg.ParamConst(p));
         }
-        return new ClusterType(c, args);
+        return (ClusterType) concrete(new ClusterType(c, args));
     }
 
     // ---------------------------------------------------------------- restrictions
@@ -1328,7 +1387,7 @@ final class Checker {
             if (cluster.scope.local("rep") instanceof Symbol.Constant k) {
                 record(name, k);
             }
-            return repType(cluster, at);
+            return concrete(repType(cluster, at));
         }
         Symbol s = scope.lookup(text);
         if (s == null) {
@@ -1343,12 +1402,12 @@ final class Checker {
                     error(name.span(), text + " is a constant parameter, not a type");
                     return Type.ERROR;
                 }
-                return noParameters(new ParamType(p), text, parameters, at);
+                return noParameters(concrete(new ParamType(p)), text, parameters, at);
             }
             case Symbol.Constant k -> {
                 Den den = denotation(k);
                 if (den instanceof Den.TypeDen t) {
-                    return noParameters(t.type(), text, parameters, at);
+                    return noParameters(concrete(t.type()), text, parameters, at);
                 }
                 if (!(den instanceof Den.Error)) {
                     error(name.span(), text + " is not a type");
@@ -1495,6 +1554,9 @@ final class Checker {
         scope = k.scope;
         Deque<Frame> savedHandlers = handlers;
         handlers = new ArrayDeque<>();
+        // an equate means the same in every instance
+        Map<Symbol.Param, TypeArg> savedInstance = instance;
+        instance = null;
         try {
             Equate node = k.node();
             if (node.typeSet() != null) {
@@ -1515,6 +1577,7 @@ final class Checker {
             scope = saved;
             source = savedSource;
             handlers = savedHandlers;
+            instance = savedInstance;
             k.resolving = false;
         }
         return k.denotation;
@@ -2106,8 +2169,8 @@ final class Checker {
         Den den = denote(e);
         return switch (den) {
             case Den.Value v -> v.type();
-            case Den.Var v -> v.variable().type();
-            case Den.ParamValue p -> p.param().type();
+            case Den.Var v -> typeOf(v.variable());
+            case Den.ParamValue p -> concrete(p.param().type());
             case Den.Routine r -> r.ref().type();
             case Den.TypeDen t -> {
                 error(e.span(), "a type cannot be used as a value");
@@ -2256,11 +2319,12 @@ final class Checker {
         Den den;
         switch (s) {
             case Symbol.Variable v -> den = new Den.Var(v);
-            case Symbol.Param p -> den = p.isType() ? new Den.TypeDen(new ParamType(p)) : new Den.ParamValue(p);
-            case Symbol.Constant k -> den = denotation(k);
+            case Symbol.Param p -> den = p.isType() ? new Den.TypeDen(concrete(new ParamType(p)))
+                    : new Den.ParamValue(p);
+            case Symbol.Constant k -> den = concrete(denotation(k));
             case Symbol.Routine r -> {
                 OpRef ref = routineRef(r, arguments, at);
-                return ref == null ? Den.ERROR : new Den.Routine(ref);
+                return ref == null ? Den.ERROR : new Den.Routine(concrete(ref));
             }
             case Symbol.Cluster c -> {
                 Type t = named(name, arguments, at);
@@ -2287,7 +2351,7 @@ final class Checker {
             default -> {
             }
         }
-        Type object = den instanceof Den.Var v ? v.variable().type()
+        Type object = den instanceof Den.Var v ? typeOf(v.variable())
                 : den instanceof Den.ParamValue p ? p.param().type()
                         : den instanceof Den.Value v ? v.type() : ((Den.Routine) den).ref().type();
         if (arguments.size() != 1) {
@@ -2485,14 +2549,14 @@ final class Checker {
                 type = r.ref().type();
                 what = r.ref().toString();
             }
-            case Den.Var v -> type = v.variable().type() instanceof ApplyType a ? a : null;
+            case Den.Var v -> type = typeOf(v.variable()) instanceof ApplyType a ? a : null;
             case Den.Value v -> type = v.type() instanceof ApplyType a ? a : null;
-            case Den.ParamValue p -> type = p.param().type() instanceof ApplyType a ? a : null;
+            case Den.ParamValue p -> type = concrete(p.param().type()) instanceof ApplyType a ? a : null;
             default -> {
             }
         }
         if (type == null) {
-            if (!(target instanceof Den.Error) && !(target instanceof Den.Var v && v.variable().type() == Type.ERROR)) {
+            if (!(target instanceof Den.Error) && !(target instanceof Den.Var v && typeOf(v.variable()) == Type.ERROR)) {
                 error(i.target().span(), "this is not a procedure or iterator and cannot be invoked");
             }
             i.arguments().forEach(this::check);

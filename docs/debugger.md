@@ -260,13 +260,38 @@ the routine is paused:
   statement (section 6);
 - in a cluster operation, `up` and `down` and the representation work as in
   the operation's code;
-- in a generic routine, the expression is checked once for all instances, like
-  the routine's own code: an operation of a type parameter must be required
-  by the `where` clause. `x + 1` in `show[t]` is an error even while the
-  instance `show[int]` is paused.
+- in a routine with parameters or an operation of a cluster with parameters,
+  the expression is checked for the instance that is paused: the parameters
+  stand for the instance's actual types and constants, so the expression may
+  use every operation of the actual types, whatever the `where` clause
+  requires. `x + 1` in `show[t]` works while `show[int]` is paused and is an
+  error in `show[real]`.
 
 The result of the check is an analysis of the expression that falls back on
 the analysis of the unit for the names it refers to.
+
+**Checking for an instance.** The checker replaces the parameters by the
+actual ones wherever a type comes into the expression from the routine:
+- type parameters and the types of variables;
+- equates, the representation and `cvt`;
+- the operations of the routine's own cluster, as in `get(make(9))`.
+
+Equates are still resolved once for all instances, and the analysis of the
+unit does not change.
+
+**Breakpoints in generic routines.** The condition and the log message of a
+breakpoint are checked when the breakpoint is set, before any instance
+exists, so they are checked for all instances first. If an expression is
+wrong for all instances but the routine or its cluster has parameters,
+`Expression` keeps the breakpoint verified. It then checks the expression
+again for each instance the program comes to:
+- where the condition is wrong or not of type bool, the program stops, with
+  a message in the Debug Console, as for a condition that fails;
+- where an expression of a log message is wrong, the message shows the error
+  in angle brackets, as in `<type bool has no operation add>`.
+
+A syntax error makes the breakpoint unverified, as does an error in a routine
+without parameters.
 
 **Translated for the instance.** `Probe` translates the expression with the
 interpreter's `Lowerer` for the routine instance of the frame, with the
@@ -334,13 +359,15 @@ At the end, the debugger sends `exited` with the exit status, and then
   - library frames, the failure and signal filters, a stack overflow;
   - pause, terminate, input from a file, the order of the output, a program
     with errors, `stopOnEntry`, `evaluate` under the mouse and `noDebug`.
-- **`ExpressionTest` (14 cases):**
-  - evaluation in the scope of a statement, in cluster operations, in callers
-    and in two instances of a generic routine, with errors of every kind;
+- **`ExpressionTest` (15 cases):**
+  - evaluation in the scope of a statement, in cluster operations, in callers,
+    in two instances of a generic routine and in an operation of a generic
+    cluster, with errors of every kind;
   - results with children, hovers without code, evaluations that call
     breakpoints, fail or print, and an endless one;
   - conditions, every form of hit count, logpoints, wrong breakpoints, a
-    condition that fails;
+    condition that fails, a condition and a log message in a generic routine
+    that fit one instance and not another;
   - changed variables, elements and components.
 - **`GoldenTest` in debug mode:** the golden cases of 32 and 64 bits and the
   programs of several units run in debug mode with a hook that checks the
@@ -358,6 +385,4 @@ At the end, the debugger sends `exited` with the exit status, and then
 
 - function breakpoints and data breakpoints;
 - completion in the Debug Console;
-- `setExpression`, `restart` and `attach`;
-- checking expressions with the actual parameters of an instance, so that
-  `x + 1` works while `show[int]` is paused.
+- `setExpression`, `restart` and `attach`.

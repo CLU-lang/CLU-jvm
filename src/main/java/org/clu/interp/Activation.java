@@ -1,8 +1,12 @@
 package org.clu.interp;
 
+import java.util.Collections;
+import java.util.Map;
+
 import org.clu.sema.Analysis;
 import org.clu.sema.Symbol;
 import org.clu.sema.Type;
+import org.clu.sema.TypeArg;
 import org.clu.source.SourceText;
 
 /**
@@ -77,6 +81,11 @@ public final class Activation {
     /** Whether both activations work on the same variables: a routine and its loop bodies. */
     public boolean sameFrame(Activation other) {
         return other != null && frame == other.frame;
+    }
+
+    /** The actual parameters of the routine instance and of its cluster instance; empty if there are none. */
+    public Map<Symbol.Param, TypeArg> bindings() {
+        return Collections.unmodifiableMap(routine.bindings);
     }
 
     /** A type with the actual parameters of this instance; {@code cvt} becomes the representation. */

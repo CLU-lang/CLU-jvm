@@ -608,7 +608,7 @@ public final class DebugServer implements Debugging {
      * @throws IllegalArgumentException with a message for the user if something is wrong
      */
     private Breakpoint breakpoint(Lines known, int line, String condition, String hitCondition, String logMessage) {
-        Snippet test = null;
+        Expression test = null;
         Breakpoint.Hits hits = null;
         List<Object> message = null;
         if (condition != null || logMessage != null) {
@@ -619,18 +619,22 @@ public final class DebugServer implements Debugging {
             }
             Analysis analysis = known.analysis();
             List<Symbol> visible = Visible.symbols(analysis, routine.node(), offset);
+            boolean parameterized = !routine.params().isEmpty()
+                    || routine.owner() != null && !routine.owner().params().isEmpty();
             if (condition != null) {
-                test = Snippet.check(condition, options, analysis, routine, visible);
-                if (test.error() != null) {
-                    throw new IllegalArgumentException("condition: " + test.error());
+                test = new Expression(true, parameterized,
+                        instance -> Snippet.check(condition, options, analysis, routine, visible, instance));
+                Snippet generic = test.generic();
+                if (!test.perInstance() && generic.error() != null) {
+                    throw new IllegalArgumentException("condition: " + generic.error());
                 }
-                if (!test.isBool()) {
-                    throw new IllegalArgumentException("the condition must be of type bool, found " + test.type());
+                if (!test.perInstance() && !generic.isBool()) {
+                    throw new IllegalArgumentException(Expression.notBool(generic));
                 }
             }
             if (logMessage != null) {
-                message = Breakpoint.message(logMessage, text -> Snippet.check(text, options, analysis, routine,
-                        visible));
+                message = Breakpoint.message(logMessage, text -> new Expression(false, parameterized,
+                        instance -> Snippet.check(text, options, analysis, routine, visible, instance)));
             }
         }
         if (hitCondition != null) {
@@ -727,9 +731,9 @@ public final class DebugServer implements Debugging {
     private String logMessage(Activation top, List<Object> parts) {
         StringBuilder b = new StringBuilder();
         for (Object part : parts) {
-            if (part instanceof Snippet s) {
+            if (part instanceof Expression x) {
                 try {
-                    Probe probe = probe(top, s);
+                    Probe probe = probe(top, x);
                     Object value = evaluate(probe, top, 0, false);
                     b.append(value instanceof String text && isString(probe.type()) ? text
                             : values.summary(probe.type(), value));
@@ -748,7 +752,13 @@ public final class DebugServer implements Debugging {
     }
 
     /** The translation of an expression of a breakpoint for the routine instance of {@code a}. */
-    private Probe probe(Activation a, Snippet s) throws Failed {
+    private Probe probe(Activation a, Expression expression) throws Failed {
+        Snippet s;
+        try {
+            s = expression.in(a);
+        } catch (IllegalStateException e) {
+            throw new Failed(e.getMessage());
+        }
         List<Probe> list = probes.computeIfAbsent(s, k -> new ArrayList<>());
         for (Probe p : list) {
             if (p.fits(a)) {
@@ -1104,10 +1114,13 @@ public final class DebugServer implements Debugging {
         return body;
     }
 
-    /** An expression checked in the scope of the statement where {@code a} stands. */
+    /**
+     * An expression checked in the scope of the statement where {@code a} stands, for the
+     * routine instance of {@code a}.
+     */
     private Snippet check(Activation a, String expression) {
         return Snippet.check(expression, options, a.analysis(), a.routine(),
-                Visible.symbols(a.analysis(), a.routine().node(), a.offset()));
+                Visible.symbols(a.analysis(), a.routine().node(), a.offset()), a.bindings());
     }
 
     /** Whether an expression only names something and selects components or elements of it. */
