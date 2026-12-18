@@ -1,0 +1,76 @@
+% Rosetta Code: Align columns
+% https://rosettacode.org/wiki/Align_columns
+% The lines are split at the dollar signs (trailing empty fields are
+% dropped), each column gets the width of its widest word, and the text is
+% printed three times: left justified, centered and right justified, with
+% one space between the columns. A centered word gets the smaller half of
+% the free space on its left. Spaces at the end of a line are left out, so
+% the output is that of the Go solution as the task page shows it.
+
+as = array[string]
+lines = array[as]
+
+text = proc () returns (as)
+    return (as$["Given$a$text$file$of$many$lines,$where$fields$within$a$line$",
+                "are$delineated$by$a$single$'dollar'$character,$write$a$program",
+                "that$aligns$each$column$of$fields$by$ensuring$that$words$in$each$",
+                "column$are$separated$by$at$least$one$space.",
+                "Further,$allow$for$each$word$in$a$column$to$be$either$left$",
+                "justified,$right$justified,$or$center$justified$within$its$column."])
+end text
+
+split = proc (line: string) returns (as)
+    words: as := as$new()
+    start: int := 1
+    for i: int in int$from_to(1, string$size(line) + 1) do
+        if i > string$size(line) cor line[i] = '$' then
+            as$addh(words, string$substr(line, start, i - start))
+            start := i + 1
+        end
+    end
+    while ~as$empty(words) cand as$top(words) = "" do as$remh(words) end
+    return (words)
+end split
+
+spaces = proc (n: int) returns (string)
+    s: string := ""
+    for i: int in int$from_to(1, n) do s := s || " " end
+    return (s)
+end spaces
+
+% j = 0: left, 1: center, 2: right
+print_aligned = proc (po: stream, t: lines, width: array[int], j: int)
+    for words: as in lines$elements(t) do
+        line: string := ""
+        for i: int in as$indexes(words) do
+            w: string := words[i]
+            free: int := width[i] - string$size(w)
+            before: int := free * j / 2
+            line := line || spaces(before) || w || spaces(free - before) || " "
+        end
+        n: int := string$size(line)
+        while n > 0 cand line[n] = ' ' do n := n - 1 end
+        stream$putl(po, string$substr(line, 1, n))
+    end
+end print_aligned
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    t: lines := lines$new()
+    width: array[int] := array[int]$new()
+    for line: string in as$elements(text()) do
+        words: as := split(line)
+        lines$addh(t, words)
+        for i: int in as$indexes(words) do
+            if i > array[int]$size(width) then
+                array[int]$addh(width, string$size(words[i]))
+            elseif string$size(words[i]) > width[i] then
+                width[i] := string$size(words[i])
+            end
+        end
+    end
+    for j: int in int$from_to(0, 2) do
+        if j > 0 then stream$putl(po, "") end
+        print_aligned(po, t, width, j)
+    end
+end start_up

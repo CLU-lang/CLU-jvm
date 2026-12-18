@@ -1,0 +1,2 @@
+The largest decimal Lynch-Bell number is 9867312
+The largest hexadecimal Lynch-Bell number is fedcb59726a1348

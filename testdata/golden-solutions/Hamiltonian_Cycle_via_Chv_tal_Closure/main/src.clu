@@ -1,0 +1,148 @@
+% Rosetta Code: Hamiltonian Cycle via Chvatal Closure
+% https://rosettacode.org/wiki/Hamiltonian_Cycle_via_Chv%C3%A1tal_Closure
+% The closure adds an edge between two non-adjacent vertices whose
+% degrees sum to at least n, as long as there is such a pair (the first
+% pair in the order of the vertex numbers each time, as in the Python
+% solution). If the closure is complete, the graph is Hamiltonian by the
+% Bondy-Chvatal theorem, and a backtracking search then finds a cycle in
+% the original graph. Otherwise the test decides nothing, and the search
+% tells whether there is a cycle. The first graph is the one of the task
+% solutions (K5 without the edge 0-1, output in their format, in ASCII);
+% then a 6-cycle (Hamiltonian, but its closure adds nothing), the wheel
+% with seven vertices, and the Petersen graph (not Hamiltonian).
+
+graph = array[array[bool]]
+
+make_graph = proc (n: int, edges: sequence[int]) returns (graph)
+    g: graph := graph$new()
+    for i: int in int$from_to(0, n - 1) do graph$addh(g, array[bool]$fill(0, n, false)) end
+    graph$set_low(g, 0)
+    for i: int in int$from_to_by(1, sequence[int]$size(edges), 2) do
+        g[edges[i]][edges[i + 1]] := true
+        g[edges[i + 1]][edges[i]] := true
+    end
+    return (g)
+end make_graph
+
+degree = proc (g: graph, u: int) returns (int)
+    d: int := 0
+    for x: bool in array[bool]$elements(g[u]) do
+        if x then d := d + 1 end
+    end
+    return (d)
+end degree
+
+closure = proc (g: graph) returns (graph)
+    n: int := graph$size(g)
+    h: graph := graph$new()
+    graph$set_low(h, 0)
+    for row: array[bool] in graph$elements(g) do graph$addh(h, array[bool]$copy(row)) end
+    added: bool := true
+    while added do
+        added := false
+        for u: int in int$from_to(0, n - 1) do
+            for v: int in int$from_to(u + 1, n - 1) do
+                if ~h[u][v] cand degree(h, u) + degree(h, v) >= n then
+                    h[u][v] := true
+                    h[v][u] := true
+                    added := true
+                    break
+                end
+            end
+            if added then break end
+        end
+    end
+    return (h)
+end closure
+
+is_complete = proc (g: graph) returns (bool)
+    for u: int in graph$indexes(g) do
+        for v: int in graph$indexes(g) do
+            if u ~= v cand ~g[u][v] then return (false) end
+        end
+    end
+    return (true)
+end is_complete
+
+% extends the path from its last vertex; true if it becomes a cycle
+extend = proc (g: graph, path: array[int], visited: array[bool]) returns (bool)
+    n: int := graph$size(g)
+    u: int := array[int]$top(path)
+    if array[int]$size(path) = n then return (g[u][path[1]]) end
+    for v: int in int$from_to(0, n - 1) do
+        if ~visited[v] cand g[u][v] then
+            visited[v] := true
+            array[int]$addh(path, v)
+            if extend(g, path, visited) then return (true) end
+            array[int]$remh(path)
+            visited[v] := false
+        end
+    end
+    return (false)
+end extend
+
+cycle_text = proc (path: array[int]) returns (string)
+    s: string := ""
+    for v: int in array[int]$elements(path) do s := s || int$unparse(v) || " -> " end
+    return (s || int$unparse(path[1]))
+end cycle_text
+
+analyze = proc (po: stream, title: string, g: graph)
+    n: int := graph$size(g)
+    if title ~= "" then
+        stream$putl(po, "")
+        stream$putl(po, "=== " || title)
+    end
+    stream$putl(po, "Original graph degrees:")
+    for u: int in int$from_to(0, n - 1) do
+        stream$putl(po, " deg(" || int$unparse(u) || ") = " || int$unparse(degree(g, u)))
+    end
+    stream$putl(po, "")
+    h: graph := closure(g)
+    stream$putl(po, "After Chvatal closure:")
+    for u: int in int$from_to(0, n - 1) do
+        line: string := "  " || int$unparse(u) || ":"
+        for v: int in int$from_to(0, n - 1) do
+            if h[u][v] then line := line || " " || int$unparse(v) end
+        end
+        stream$putl(po, line)
+    end
+    stream$putl(po, "")
+    path: array[int] := array[int]$[0]
+    visited: array[bool] := array[bool]$fill(0, n, false)
+    visited[0] := true
+    found: bool := extend(g, path, visited)
+    if is_complete(h) then
+        stream$putl(po, "Closure is complete => graph is Hamiltonian (by Bondy-Chvatal).")
+    else
+        stream$putl(po, "Closure is not complete => the test decides nothing.")
+    end
+    if found then
+        stream$putl(po, "Found Hamiltonian cycle in original graph:")
+        stream$putl(po, cycle_text(path))
+    else
+        stream$putl(po, "The original graph has no Hamiltonian cycle.")
+    end
+end analyze
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    k5: array[int] := array[int]$new()
+    for u: int in int$from_to(0, 4) do
+        for v: int in int$from_to(u + 1, 4) do
+            if u ~= 0 cor v ~= 1 then
+                array[int]$addh(k5, u)
+                array[int]$addh(k5, v)
+            end
+        end
+    end
+    analyze(po, "", make_graph(5, sequence[int]$a2s(k5)))
+    analyze(po, "a 6-cycle", make_graph(6, sequence[int]$[0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 0]))
+    analyze(po, "the wheel with 7 vertices (hub 0)",
+            make_graph(7, sequence[int]$[0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6,
+                                         1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 1]))
+    analyze(po, "the Petersen graph",
+            make_graph(10, sequence[int]$[0, 1, 1, 2, 2, 3, 3, 4, 4, 0,
+                                          0, 5, 1, 6, 2, 7, 3, 8, 4, 9,
+                                          5, 7, 7, 9, 9, 6, 6, 8, 8, 5]))
+end start_up

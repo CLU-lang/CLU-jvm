@@ -1,0 +1,63 @@
+Example 1: 0-1 1-2 2-0 3
+  colours needed: greedy 3, DSatur 3, exact 3
+    Edge 0-1 -> Colour 0, 1
+    Edge 1-2 -> Colour 1, 2
+    Edge 2-0 -> Colour 2, 0
+    Node 3   -> Colour 0
+    Number of nodes:   4
+    Number of edges:   3
+    Number of colours: 3
+
+Example 2: 1-6 1-7 1-8 2-5 2-7 2-8 3-5 3-6 3-8 4-5 4-6 4-7
+  colours needed: greedy 2, DSatur 2, exact 2
+    Edge 1-6 -> Colour 0, 1
+    Edge 1-7 -> Colour 0, 1
+    Edge 1-8 -> Colour 0, 1
+    Edge 2-5 -> Colour 0, 1
+    Edge 2-7 -> Colour 0, 1
+    Edge 2-8 -> Colour 0, 1
+    Edge 3-5 -> Colour 0, 1
+    Edge 3-6 -> Colour 0, 1
+    Edge 3-8 -> Colour 0, 1
+    Edge 4-5 -> Colour 0, 1
+    Edge 4-6 -> Colour 0, 1
+    Edge 4-7 -> Colour 0, 1
+    Number of nodes:   8
+    Number of edges:   12
+    Number of colours: 2
+
+Example 3: 1-4 1-6 1-8 3-2 3-6 3-8 5-2 5-4 5-8 7-2 7-4 7-6
+  colours needed: greedy 4, DSatur 2, exact 2
+    Edge 1-4 -> Colour 0, 1
+    Edge 1-6 -> Colour 0, 1
+    Edge 1-8 -> Colour 0, 1
+    Edge 3-2 -> Colour 0, 1
+    Edge 3-6 -> Colour 0, 1
+    Edge 3-8 -> Colour 0, 1
+    Edge 5-2 -> Colour 0, 1
+    Edge 5-4 -> Colour 0, 1
+    Edge 5-8 -> Colour 0, 1
+    Edge 7-2 -> Colour 0, 1
+    Edge 7-4 -> Colour 0, 1
+    Edge 7-6 -> Colour 0, 1
+    Number of nodes:   8
+    Number of edges:   12
+    Number of colours: 2
+
+Example 4: 1-6 7-1 8-1 5-2 2-7 2-8 3-5 6-3 3-8 4-5 4-6 4-7
+  colours needed: greedy 2, DSatur 2, exact 2
+    Edge 1-6 -> Colour 0, 1
+    Edge 7-1 -> Colour 1, 0
+    Edge 8-1 -> Colour 1, 0
+    Edge 5-2 -> Colour 1, 0
+    Edge 2-7 -> Colour 0, 1
+    Edge 2-8 -> Colour 0, 1
+    Edge 3-5 -> Colour 0, 1
+    Edge 6-3 -> Colour 1, 0
+    Edge 3-8 -> Colour 0, 1
+    Edge 4-5 -> Colour 0, 1
+    Edge 4-6 -> Colour 0, 1
+    Edge 4-7 -> Colour 0, 1
+    Number of nodes:   8
+    Number of edges:   12
+    Number of colours: 2

@@ -1,0 +1,138 @@
+% Rosetta Code: Percolation/Mean cluster density
+% https://rosettacode.org/wiki/Percolation/Mean_cluster_density
+% Each cell is 1 with probability 1/2 (the random numbers come from a
+% generator of the program's own, so the output is the same on every
+% run). The clusters are counted with a flood fill that marks every cell
+% of a cluster when its first cell is met in reading order. K is the mean
+% number of clusters per cell over t = 5 grids, computed exactly and
+% rounded to five decimals; the limit for large n is about 0.065770. A
+% 15 x 15 grid is shown first, its clusters lettered in the order they
+% are found, as in the Go solution.
+
+grid = array[array[int]]   % 0, 1, or the number of the cluster (from 2 on)
+
+rng = cluster is create, bit
+
+    rep = record[seed: int]
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+    end create
+
+    % 0 or 1, each with probability 1/2
+    bit = proc (r: cvt) returns (int)
+        hi: int := r.seed / 127773
+        lo: int := r.seed // 127773
+        s: int := 16807 * lo - 2836 * hi
+        if s <= 0 then s := s + 2147483647 end
+        r.seed := s
+        if s < 1073741824 then return (0) else return (1) end
+    end bit
+
+end rng
+
+make_grid = proc (n: int, g: rng) returns (grid)
+    c: grid := grid$new()
+    for r: int in int$from_to(1, n) do
+        row: array[int] := array[int]$new()
+        for k: int in int$from_to(1, n) do array[int]$addh(row, rng$bit(g)) end
+        grid$addh(c, row)
+    end
+    return (c)
+end make_grid
+
+% numbers the clusters 2, 3, ...; returns how many there are
+count_clusters = proc (c: grid) returns (int)
+    n: int := grid$size(c)
+    clusters: int := 0
+    stack: array[int] := array[int]$new()   % cells as (r - 1) * n + k - 1
+    for r: int in int$from_to(1, n) do
+        for k: int in int$from_to(1, n) do
+            if c[r][k] = 1 then
+                clusters := clusters + 1
+                mark: int := clusters + 1
+                c[r][k] := mark
+                array[int]$addh(stack, (r - 1) * n + k - 1)
+                while ~array[int]$empty(stack) do
+                    cell: int := array[int]$remh(stack)
+                    r0: int := cell / n + 1
+                    k0: int := cell // n + 1
+                    if r0 > 1 cand c[r0 - 1][k0] = 1 then
+                        c[r0 - 1][k0] := mark
+                        array[int]$addh(stack, cell - n)
+                    end
+                    if r0 < n cand c[r0 + 1][k0] = 1 then
+                        c[r0 + 1][k0] := mark
+                        array[int]$addh(stack, cell + n)
+                    end
+                    if k0 > 1 cand c[r0][k0 - 1] = 1 then
+                        c[r0][k0 - 1] := mark
+                        array[int]$addh(stack, cell - 1)
+                    end
+                    if k0 < n cand c[r0][k0 + 1] = 1 then
+                        c[r0][k0 + 1] := mark
+                        array[int]$addh(stack, cell + 1)
+                    end
+                end
+            end
+        end
+    end
+    return (clusters)
+end count_clusters
+
+% num / den, rounded to the given number of decimals, for 0 <= num < den
+fixed = proc (num, den, places: int) returns (string)
+    digits: array[int] := array[int]$new()
+    r: int := num
+    for i: int in int$from_to(1, places + 1) do
+        r := r * 10
+        array[int]$addh(digits, r / den)
+        r := r // den
+    end
+    round: int := array[int]$remh(digits)
+    carry: int := 0
+    if round >= 5 then carry := 1 end
+    for i: int in int$from_to_by(places, 1, -1) do
+        d: int := digits[i] + carry
+        carry := d / 10
+        digits[i] := d // 10
+    end
+    s: string := int$unparse(carry) || "."
+    for d: int in array[int]$elements(digits) do s := s || int$unparse(d) end
+    return (s)
+end fixed
+
+pad = proc (s: string, w: int) returns (string)
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end pad
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: rng := rng$create(20261218)
+    letters: string := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    c: grid := make_grid(15, g)
+    k: int := count_clusters(c)
+    stream$putl(po, "Found " || int$unparse(k) || " clusters in this 15 by 15 grid")
+    stream$putl(po, "")
+    for r: int in grid$indexes(c) do
+        line: string := int$unparse((r - 1) // 10) || ") "
+        for x: int in array[int]$elements(c[r]) do
+            ch: char := ' '
+            if x >= 2 then ch := letters[(x - 2) // string$size(letters) + 1] end
+            line := line || " " || string$c2s(ch)
+        end
+        while line[string$size(line)] = ' ' do
+            line := string$substr(line, 1, string$size(line) - 1)
+        end
+        stream$putl(po, line)
+    end
+    stream$putl(po, "")
+    t: int := 5
+    for n: int in array[int]$elements(array[int]$[4, 16, 64, 256, 1024]) do
+        total: int := 0
+        for i: int in int$from_to(1, t) do total := total + count_clusters(make_grid(n, g)) end
+        stream$putl(po, "t=" || pad(int$unparse(t), 3) || " p=0.50 n=" || pad(int$unparse(n), 5)
+                        || " sim=" || fixed(total, t * n * n, 5))
+    end
+end start_up

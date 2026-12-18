@@ -1,0 +1,9 @@
+{
+ "task": "Hamiltonian Cycle via Chv\u00e1tal Closure",
+ "url": "https://rosettacode.org/wiki/Hamiltonian_Cycle_via_Chv%C3%A1tal_Closure",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "4cb3530127d8c417d9e7e832e8fc7ba01f7deada",
+ "exit_status": 0,
+ "seconds": 1.09
+}

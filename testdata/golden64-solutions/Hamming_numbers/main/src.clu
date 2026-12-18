@@ -1,0 +1,52 @@
+% Rosetta Code: Hamming numbers
+% https://rosettacode.org/wiki/Hamming_numbers
+% Dijkstra's method: the sequence is built in increasing order from three
+% pointers into itself; the next number is the least of 2, 3 and 5 times
+% the numbers the pointers mark, and each pointer that produced it moves
+% on. The numbers are bigints, as the millionth has 84 digits. The output
+% follows the Java solution.
+
+big = bigint
+
+hamming = proc (n: int) returns (array[big])
+    two: big := big$i2bi(2)
+    three: big := big$i2bi(3)
+    five: big := big$i2bi(5)
+    h: array[big] := array[big]$predict(1, n)
+    array[big]$addh(h, big$i2bi(1))
+    i2: int := 1
+    i3: int := 1
+    i5: int := 1
+    x2: big := two
+    x3: big := three
+    x5: big := five
+    while array[big]$size(h) < n do
+        m: big := x2
+        if x3 < m then m := x3 end
+        if x5 < m then m := x5 end
+        array[big]$addh(h, m)
+        if x2 = m then
+            i2 := i2 + 1
+            x2 := h[i2] * two
+        end
+        if x3 = m then
+            i3 := i3 + 1
+            x3 := h[i3] * three
+        end
+        if x5 = m then
+            i5 := i5 + 1
+            x5 := h[i5] * five
+        end
+    end
+    return (h)
+end hamming
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    h: array[big] := hamming(1000000)
+    line: string := "Hamming(1 .. 20) ="
+    for i: int in int$from_to(1, 20) do line := line || " " || big$unparse(h[i]) end
+    stream$putl(po, line)
+    stream$putl(po, "Hamming(1691) = " || big$unparse(h[1691]))
+    stream$putl(po, "Hamming(1000000) = " || big$unparse(h[1000000]))
+end start_up

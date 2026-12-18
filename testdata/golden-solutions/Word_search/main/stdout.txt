@@ -1,0 +1,29 @@
+Attempts: 3
+Number of words: 25
+
+     0  1  2  3  4  5  6  7  8  9
+
+0    e  y  r  e  R  k  e  y  p  s
+1    s  t  t  x  m  O  s  g  y  c
+2    i  n  S  t  a  n  u  r  y  e
+3    l  a  c  r  z  E  o  u  a  n
+4    T  p  i  a  e  s  h  t  r  i
+5    T  a  e  l  s  m  d  i  o  c
+6    n  A  l  e  C  e  a  l  f  k
+7    l  a  c  g  t  w  o  O  c  w
+8    m  c  u  a  r  D  r  u  e  a
+9    a  s  n  l  c  o  h  f  E  r
+
+huck       (6,9)(9,6)     extralegal (3,0)(3,9)
+roadhouse  (6,8)(6,0)     accessory  (0,9)(8,1)
+nucleic    (2,9)(2,3)     liturgy    (7,6)(7,0)
+panty      (1,4)(1,0)     scenic     (9,0)(9,5)
+lise       (0,3)(0,0)     foray      (8,6)(8,2)
+mew        (5,5)(5,7)     maze       (4,1)(4,4)
+nair       (0,6)(3,3)     crt        (4,9)(4,7)
+few        (7,9)(9,7)     lam        (2,6)(0,8)
+not        (5,2)(7,4)     lac        (0,7)(2,7)
+war        (9,7)(9,9)     spy        (9,0)(7,0)
+tty        (3,2)(1,0)     acs        (1,7)(1,9)
+rye        (2,0)(0,0)     key        (5,0)(7,0)
+hoc        (6,9)(4,9)

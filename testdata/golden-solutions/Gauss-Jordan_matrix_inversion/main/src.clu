@@ -1,0 +1,211 @@
+% Rosetta Code: Gauss-Jordan matrix inversion
+% https://rosettacode.org/wiki/Gauss-Jordan_matrix_inversion
+% The matrix is extended by the identity matrix on its right and brought
+% to reduced row echelon form by Gauss-Jordan elimination; the right half
+% is then the inverse. The arithmetic is exact (rationals with bigint
+% numerator and denominator), so the inverse is exact too; a singular
+% matrix is recognized as one. The inverses of the Go solution's matrices
+% A and B are printed in its format, rounded to six decimals, then exactly
+% as fractions, together with the check that A times its inverse is the
+% identity.
+
+big = bigint
+
+frac = cluster is make, from_int, add, sub, mul, div, is_zero, equal, unparse, fixed
+
+    rep = struct[num, den: big]
+
+    gcd = proc (a, b: big) returns (big)
+        zero: big := big$i2bi(0)
+        a := big$abs(a)
+        b := big$abs(b)
+        while b ~= zero do a, b := b, a // b end
+        return (a)
+    end gcd
+
+    make = proc (n, d: big) returns (cvt)
+        zero: big := big$i2bi(0)
+        if d < zero then
+            n := -n
+            d := -d
+        end
+        g: big := gcd(n, d)
+        if g ~= zero then
+            n := n / g
+            d := d / g
+        end
+        return (rep${num: n, den: d})
+    end make
+
+    from_int = proc (i: int) returns (frac)
+        return (make(big$i2bi(i), big$i2bi(1)))
+    end from_int
+
+    add = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den + b.num * a.den, a.den * b.den))
+    end add
+
+    sub = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den - b.num * a.den, a.den * b.den))
+    end sub
+
+    mul = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.num, a.den * b.den))
+    end mul
+
+    div = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den, a.den * b.num))
+    end div
+
+    is_zero = proc (a: cvt) returns (bool)
+        return (a.num = big$i2bi(0))
+    end is_zero
+
+    equal = proc (a, b: cvt) returns (bool)
+        return (a.num = b.num cand a.den = b.den)
+    end equal
+
+    unparse = proc (a: cvt) returns (string)
+        if a.den = big$i2bi(1) then return (big$unparse(a.num)) end
+        return (big$unparse(a.num) || "/" || big$unparse(a.den))
+    end unparse
+
+    % rounded to d decimals, half away from zero
+    fixed = proc (a: cvt, d: int) returns (string)
+        scale: big := big$power(big$i2bi(10), big$i2bi(d))
+        n: big := big$abs(a.num)
+        q: big := (n * scale * big$i2bi(2) + a.den) / (big$i2bi(2) * a.den)
+        s: string := big$unparse(q)
+        while string$size(s) <= d do s := "0" || s end
+        k: int := string$size(s) - d
+        s := string$substr(s, 1, k) || "." || string$rest(s, k + 1)
+        if a.num < big$i2bi(0) cand q ~= big$i2bi(0) then return ("-" || s) end
+        return (s)
+    end fixed
+
+end frac
+
+row = array[frac]
+matrix = array[row]
+
+from_ints = proc (rows: sequence[sequence[int]]) returns (matrix)
+    m: matrix := matrix$new()
+    for r: sequence[int] in sequence[sequence[int]]$elements(rows) do
+        x: row := row$new()
+        for v: int in sequence[int]$elements(r) do row$addh(x, frac$from_int(v)) end
+        matrix$addh(m, x)
+    end
+    return (m)
+end from_ints
+
+inverse = proc (a: matrix) returns (matrix) signals (singular)
+    n: int := matrix$size(a)
+    % the augmented matrix [a | I]
+    m: matrix := matrix$new()
+    for i: int in int$from_to(1, n) do
+        x: row := row$copy1(a[i])
+        for j: int in int$from_to(1, n) do
+            if i = j then row$addh(x, frac$from_int(1)) else row$addh(x, frac$from_int(0)) end
+        end
+        matrix$addh(m, x)
+    end
+    for col: int in int$from_to(1, n) do
+        p: int := col
+        while p <= n cand frac$is_zero(m[p][col]) do p := p + 1 end
+        if p > n then signal singular end
+        t: row := m[p]
+        m[p] := m[col]
+        m[col] := t
+        pivot: frac := m[col][col]
+        for j: int in int$from_to(1, 2 * n) do m[col][j] := m[col][j] / pivot end
+        for i: int in int$from_to(1, n) do
+            f: frac := m[i][col]
+            if i ~= col cand ~frac$is_zero(f) then
+                for j: int in int$from_to(1, 2 * n) do m[i][j] := m[i][j] - f * m[col][j] end
+            end
+        end
+    end
+    inv: matrix := matrix$new()
+    for i: int in int$from_to(1, n) do
+        x: row := row$new()
+        for j: int in int$from_to(n + 1, 2 * n) do row$addh(x, m[i][j]) end
+        matrix$addh(inv, x)
+    end
+    return (inv)
+end inverse
+
+product = proc (a, b: matrix) returns (matrix)
+    p: matrix := matrix$new()
+    for i: int in matrix$indexes(a) do
+        x: row := row$new()
+        for j: int in row$indexes(b[1]) do
+            s: frac := frac$from_int(0)
+            for k: int in row$indexes(a[i]) do s := s + a[i][k] * b[k][j] end
+            row$addh(x, s)
+        end
+        matrix$addh(p, x)
+    end
+    return (p)
+end product
+
+pad = proc (s: string, w: int) returns (string)
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end pad
+
+% each value as with Go's "% f"
+print_decimal = proc (po: stream, m: matrix)
+    for x: row in matrix$elements(m) do
+        line: string := "["
+        for j: int in row$indexes(x) do
+            if j > 1 then line := line || " " end
+            s: string := frac$fixed(x[j], 6)
+            if s[1] ~= '-' then s := " " || s end
+            line := line || s
+        end
+        stream$putl(po, line || "]")
+    end
+end print_decimal
+
+print_exact = proc (po: stream, m: matrix)
+    for x: row in matrix$elements(m) do
+        line: string := ""
+        for v: frac in row$elements(x) do line := line || pad(frac$unparse(v), 8) end
+        stream$putl(po, line)
+    end
+end print_exact
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: matrix := from_ints(sequence[sequence[int]]$[sequence[int]$[1, 2, 3],
+                                                    sequence[int]$[4, 1, 6],
+                                                    sequence[int]$[7, 8, 9]])
+    b: matrix := from_ints(sequence[sequence[int]]$[sequence[int]$[2, -1, 0],
+                                                    sequence[int]$[-1, 2, -1],
+                                                    sequence[int]$[0, -1, 2]])
+    c: matrix := from_ints(sequence[sequence[int]]$[sequence[int]$[1, 2],
+                                                    sequence[int]$[2, 4]])
+    ia: matrix := inverse(a)
+    ib: matrix := inverse(b)
+    stream$putl(po, "Inverse of A is:")
+    stream$putl(po, "")
+    print_decimal(po, ia)
+    stream$putl(po, "")
+    stream$putl(po, "Inverse of B is:")
+    stream$putl(po, "")
+    print_decimal(po, ib)
+    stream$putl(po, "")
+    stream$putl(po, "Exactly:")
+    stream$putl(po, "")
+    print_exact(po, ia)
+    stream$putl(po, "")
+    print_exact(po, ib)
+    stream$putl(po, "")
+    stream$putl(po, "A times its inverse:")
+    print_exact(po, product(a, ia))
+    stream$putl(po, "")
+    stream$puts(po, "The inverse of [[1, 2], [2, 4]]: ")
+    begin
+        print_exact(po, inverse(c))
+    end except when singular: stream$putl(po, "none, the matrix is singular") end
+end start_up

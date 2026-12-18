@@ -1,0 +1,41 @@
+% Rosetta Code: Pythagorean triples
+% https://rosettacode.org/wiki/Pythagorean_triples
+% Every primitive triple is reached exactly once from (3, 4, 5) by the
+% three linear maps of Berggren's tree, and the perimeter grows from a
+% triple to its children, so the tree is cut where the perimeter exceeds
+% the largest limit. A primitive triple of perimeter p counts as
+% primitive for every limit L >= p, and accounts for L / p triples (its
+% multiples). One walk through the tree serves all limits, up to
+% 100,000,000 (the last extra credit asked for). The output follows the
+% Go solution.
+
+limits = proc () returns (sequence[int])
+    return (sequence[int]$[100, 1000, 10000, 100000, 1000000, 10000000, 100000000])
+end limits
+
+walk = proc (a, b, c: int, total, prims: array[int])
+    p: int := a + b + c
+    ls: sequence[int] := limits()
+    if p > sequence[int]$top(ls) then return end
+    for i: int in sequence[int]$indexes(ls) do
+        if p <= ls[i] then
+            prims[i] := prims[i] + 1
+            total[i] := total[i] + ls[i] / p
+        end
+    end
+    walk(a - 2 * b + 2 * c, 2 * a - b + 2 * c, 2 * a - 2 * b + 3 * c, total, prims)
+    walk(a + 2 * b + 2 * c, 2 * a + b + 2 * c, 2 * a + 2 * b + 3 * c, total, prims)
+    walk(-a + 2 * b + 2 * c, -2 * a + b + 2 * c, -2 * a + 2 * b + 3 * c, total, prims)
+end walk
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    n: int := sequence[int]$size(limits())
+    total: array[int] := array[int]$fill(1, n, 0)
+    prims: array[int] := array[int]$fill(1, n, 0)
+    walk(3, 4, 5, total, prims)
+    for i: int in sequence[int]$indexes(limits()) do
+        stream$putl(po, "Up to " || int$unparse(limits()[i]) || ":  " || int$unparse(total[i])
+                        || " triples, " || int$unparse(prims[i]) || " primitives")
+    end
+end start_up

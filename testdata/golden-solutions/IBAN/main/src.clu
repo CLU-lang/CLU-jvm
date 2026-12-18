@@ -1,0 +1,117 @@
+% Rosetta Code: IBAN
+% https://rosettacode.org/wiki/IBAN
+% Validates IBANs as the Java solution does, with its table of countries
+% and lengths: spaces are removed and letters made upper case; the IBAN
+% must consist of digits and letters and have the length of its country;
+% the first four characters are moved to the end, each letter becomes the
+% two digits 10 .. 35, and the resulting number must leave the remainder
+% 1 when divided by 97. The remainder is computed digit by digit, so no
+% bigints are needed. The test cases are those of the Java solution, with
+% the one containing non-ASCII letters changed to ASCII ones; then the
+% check digits of three accounts are computed.
+
+lengths = proc () returns (string)
+    return ("AL28 AD24 AT20 AZ28 BE16 BH22 BA20 BR29 BG22 "
+            || "HR21 CY28 CZ24 DK18 DO28 EE20 FO18 FI18 FR27 GE22 DE22 GI23 "
+            || "GL18 GT28 HU28 IS26 IE22 IL23 IT27 KZ20 KW30 LV21 LB28 LI21 "
+            || "LT20 LU20 MK19 MT31 MR27 MU30 MC27 MD24 ME22 NL18 NO15 PK24 "
+            || "PS29 PL28 PT25 RO24 SM27 SA24 RS22 SK24 SI19 ES24 SE24 CH21 "
+            || "TN24 TR26 AE23 GB22 VG24 GR27 CR21")
+end lengths
+
+% the length of an IBAN of the country, or 0 if it is not in the table
+country_length = proc (country: string) returns (int)
+    table: string := lengths()
+    for i: int in int$from_to_by(1, string$size(table), 5) do
+        if string$substr(table, i, 2) = country then
+            return (int$parse(string$substr(table, i + 2, 2)))
+        end
+    end
+    return (0)
+end country_length
+
+% spaces removed, letters in upper case
+normalize = proc (s: string) returns (string)
+    r: string := ""
+    for c: char in string$chars(s) do
+        if c >= 'a' cand c <= 'z' then
+            r := r || string$c2s(char$i2c(char$c2i(c) - 32))
+        elseif c ~= ' ' then
+            r := r || string$c2s(c)
+        end
+    end
+    return (r)
+end normalize
+
+% the value of a digit or letter (0 .. 35), or -1
+value = proc (c: char) returns (int)
+    if c >= '0' cand c <= '9' then return (char$c2i(c) - char$c2i('0'))
+    elseif c >= 'A' cand c <= 'Z' then return (char$c2i(c) - char$c2i('A') + 10)
+    else return (-1)
+    end
+end value
+
+% the remainder modulo 97 of the number the string stands for
+mod97 = proc (s: string) returns (int)
+    r: int := 0
+    for c: char in string$chars(s) do
+        v: int := value(c)
+        if v < 10 then r := (r * 10 + v) // 97 else r := (r * 100 + v) // 97 end
+    end
+    return (r)
+end mod97
+
+is_valid = proc (iban: string) returns (bool)
+    s: string := normalize(iban)
+    n: int := string$size(s)
+    if n < 4 then return (false) end
+    for c: char in string$chars(s) do
+        if value(c) < 0 then return (false) end
+    end
+    if country_length(string$substr(s, 1, 2)) ~= n then return (false) end
+    return (mod97(string$rest(s, 5) || string$substr(s, 1, 4)) = 1)
+end is_valid
+
+% the IBAN of a country and a BBAN, with its check digits computed
+make_iban = proc (country, bban: string) returns (string)
+    check: int := 98 - mod97(normalize(bban) || country || "00")
+    digits: string := int$unparse(check)
+    if check < 10 then digits := "0" || digits end
+    s: string := country || digits || normalize(bban)
+    % groups of four
+    r: string := ""
+    for i: int in int$from_to_by(1, string$size(s), 4) do
+        if i > 1 then r := r || " " end
+        r := r || string$substr(s, i, 4)
+    end
+    return (r)
+end make_iban
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for iban: string in array[string]$elements(array[string]$[
+            "GB82 WEST 1234 5698 7654 32",
+            "GB82 TEST 1234 5698 7654 32",
+            "GB81 WEST 1234 5698 7654 32",
+            "SA03 8000 0000 6080 1016 7519",
+            "CH93 0076 2011 6238 5295 7",
+            "XX00 0000",
+            "",
+            "DE",
+            "DE13 aou_ 1234 1234 1234 12",
+            "gb82 west 1234 5698 7654 32"]) do
+        verdict: string := "not valid"
+        if is_valid(iban) then verdict := "valid" end
+        stream$putl(po, iban || " is " || verdict || ".")
+    end
+    stream$putl(po, "")
+    for pair: array[string] in array[array[string]]$elements(array[array[string]]$[
+            array[string]$["GB", "WEST 1234 5698 7654 32"],
+            array[string]$["DE", "3704 0044 0532 0130 00"],
+            array[string]$["NO", "8601 1117 947"]]) do
+        iban: string := make_iban(pair[1], pair[2])
+        verdict: string := "not valid"
+        if is_valid(iban) then verdict := "valid" end
+        stream$putl(po, pair[1] || " " || pair[2] || " -> " || iban || " (" || verdict || ")")
+    end
+end start_up

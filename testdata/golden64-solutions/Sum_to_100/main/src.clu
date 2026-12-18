@@ -1,0 +1,126 @@
+% Rosetta Code: Sum to 100
+% https://rosettacode.org/wiki/Sum_to_100
+% All 2 * 3^8 = 13,122 expressions are generated: a sign (none or -)
+% before the 1, and +, - or nothing between each two digits. Their values
+% are sorted (a merge sort that keeps the order of generation among equal
+% values), which answers the questions of the task: the expressions for
+% 100, the positive sum with the most expressions, the lowest positive
+% number that is not a sum, and the ten highest sums (each with its first
+% expression). The output follows the Go solution.
+
+entry = struct[value: int, text: string]
+entries = array[entry]
+
+% the expressions in the order of generation
+generate = proc () returns (entries)
+    result: entries := entries$new()
+    for code: int in int$from_to(0, 2 * 6561 - 1) do
+        % code // 2: the sign of the 1; the base-3 digits of code / 2: the operators
+        text: string := ""
+        if code // 2 = 1 then text := "-" end
+        ops: int := code / 2
+        total: int := 0
+        sign: int := 1
+        if code // 2 = 1 then sign := -1 end
+        number: int := 1
+        text := text || "1"
+        for d: int in int$from_to(2, 9) do
+            op: int := ops // 3
+            ops := ops / 3
+            if op = 2 then
+                number := number * 10 + d
+                text := text || int$unparse(d)
+            else
+                total := total + sign * number
+                number := d
+                if op = 0 then
+                    sign := 1
+                    text := text || "+" || int$unparse(d)
+                else
+                    sign := -1
+                    text := text || "-" || int$unparse(d)
+                end
+            end
+        end
+        total := total + sign * number
+        entries$addh(result, entry${value: total, text: text})
+    end
+    return (result)
+end generate
+
+% a stable merge sort by value
+sort = proc (a: entries, lo, hi: int)
+    if lo >= hi then return end
+    mid: int := (lo + hi) / 2
+    sort(a, lo, mid)
+    sort(a, mid + 1, hi)
+    merged: entries := entries$new()
+    i: int := lo
+    j: int := mid + 1
+    while i <= mid cor j <= hi do
+        if j > hi cor (i <= mid cand a[i].value <= a[j].value) then
+            entries$addh(merged, a[i])
+            i := i + 1
+        else
+            entries$addh(merged, a[j])
+            j := j + 1
+        end
+    end
+    for k: int in entries$indexes(merged) do a[lo + k - 1] := merged[k] end
+end sort
+
+pad = proc (s: string, w: int) returns (string)
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end pad
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    e: entries := generate()
+    sort(e, 1, entries$size(e))
+    stream$putl(po, "All solutions that sum to 100:")
+    for x: entry in entries$elements(e) do
+        if x.value = 100 then stream$putl(po, pad("100", 10) || " = " || x.text) end
+    end
+    stream$putl(po, "")
+    % runs of equal values
+    best: int := 0
+    best_count: int := 0
+    lowest_missing: int := 0
+    expected: int := 1
+    i: int := 1
+    while i <= entries$size(e) do
+        j: int := i
+        while j < entries$size(e) cand e[j + 1].value = e[i].value do j := j + 1 end
+        v: int := e[i].value
+        if v > 0 then
+            if j - i + 1 > best_count then
+                best, best_count := v, j - i + 1
+            end
+            if lowest_missing = 0 then
+                if v = expected then expected := expected + 1 else lowest_missing := expected end
+            end
+        end
+        i := j + 1
+    end
+    stream$putl(po, "The positive sum with maximum number of solutions:")
+    stream$putl(po, pad(int$unparse(best), 10) || " has " || int$unparse(best_count)
+                    || " solutions")
+    stream$putl(po, "")
+    stream$putl(po, "The lowest positive number that can't be expressed:")
+    stream$putl(po, pad(int$unparse(lowest_missing), 10))
+    stream$putl(po, "")
+    % the ten highest distinct values, each with its first expression
+    top: entries := entries$new()
+    k: int := entries$size(e)
+    while entries$size(top) < 10 do
+        j: int := k
+        while j > 1 cand e[j - 1].value = e[k].value do j := j - 1 end
+        entries$addl(top, e[j])
+        k := j - 1
+    end
+    stream$putl(po, "The ten highest numbers that can be expressed:")
+    for x: entry in entries$elements(top) do
+        stream$putl(po, pad(int$unparse(x.value), 10) || " = " || x.text)
+    end
+end start_up

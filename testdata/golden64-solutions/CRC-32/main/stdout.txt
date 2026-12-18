@@ -1,0 +1,6 @@
+414fa339  "The quick brown fox jumps over the lazy dog"
+cbf43926  "123456789"
+00000000  ""
+e8b7be43  "a"
+352441c2  "abc"
+a7044261  "Rosetta Code"

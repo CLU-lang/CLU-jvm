@@ -1,0 +1,51 @@
+% Rosetta Code: CRC-32
+% https://rosettacode.org/wiki/CRC-32
+% The CRC-32 of ISO 3309, V.42, gzip and PNG: reflected (LSB first), with
+% the polynomial edb88320, the initial value ffffffff and the final value
+% complemented. A table of the 256 byte values is built first, then each
+% byte of the message takes one table lookup. The 32-bit words come from
+% the CLU-word32 library, so the results are the same with 32-bit and with
+% 64-bit integers. Besides the string of the task, it shows the standard
+% check value (the CRC of "123456789") and a few more strings.
+
+make_table = proc () returns (array[word32])
+    poly: word32 := word32$parse("edb88320")
+    one: word32 := word32$from_int(1)
+    zero: word32 := word32$from_int(0)
+    table: array[word32] := array[word32]$new()
+    for n: int in int$from_to(0, 255) do
+        c: word32 := word32$from_int(n)
+        for k: int in int$from_to(1, 8) do
+            if (c & one) ~= zero then
+                c := word32$xor(poly, word32$shr(c, 1))
+            else
+                c := word32$shr(c, 1)
+            end
+        end
+        array[word32]$addh(table, c)
+    end
+    return (table)
+end make_table
+
+crc32 = proc (s: string, table: array[word32]) returns (word32)
+    c: word32 := ~word32$from_int(0)
+    for ch: char in string$chars(s) do
+        index: int := word32$byte(word32$xor(c, word32$from_int(char$c2i(ch))), 0)
+        c := word32$xor(table[index + 1], word32$shr(c, 8))
+    end
+    return (~c)
+end crc32
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    table: array[word32] := make_table()
+    for s: string in array[string]$elements(array[string]$[
+            "The quick brown fox jumps over the lazy dog",
+            "123456789",
+            "",
+            "a",
+            "abc",
+            "Rosetta Code"]) do
+        stream$putl(po, word32$unparse(crc32(s, table)) || "  \"" || s || "\"")
+    end
+end start_up

@@ -1,0 +1,122 @@
+% Rosetta Code: Playfair cipher
+% https://rosettacode.org/wiki/Playfair_cipher
+% Standard input holds groups of three lines: the keyword, "y" to leave Q
+% out of the alphabet (otherwise J is merged with I), and the message.
+% The 5 x 5 table is filled with the letters of the keyword, then the
+% rest of the alphabet. The message is reduced to the letters of the
+% table and split into digraphs; a digraph of two equal letters gets an X
+% (a Z after an X) between them, and a lone last letter gets an X (or a
+% Z). A digraph in one row is replaced by the letters to the right, one
+% in one column by the letters below, any other by the letters in the
+% other corners of its rectangle, in its own rows. Decryption goes the
+% other way.
+
+upper = proc (c: char) returns (char)
+    if c >= 'a' cand c <= 'z' then return (char$i2c(char$c2i(c) - 32)) end
+    return (c)
+end upper
+
+% the letters of s that are in the alphabet, J as I unless Q is left out
+letters = proc (s: string, no_q: bool) returns (string)
+    r: string := ""
+    for c: char in string$chars(s) do
+        c := upper(c)
+        if c >= 'A' cand c <= 'Z' then
+            if no_q then
+                if c ~= 'Q' then r := r || string$c2s(c) end
+            else
+                if c = 'J' then c := 'I' end
+                r := r || string$c2s(c)
+            end
+        end
+    end
+    return (r)
+end letters
+
+% the table as a string of 25 letters, row by row
+make_table = proc (keyword: string, no_q: bool) returns (string)
+    t: string := ""
+    for c: char in string$chars(letters(keyword || "ABCDEFGHIJKLMNOPQRSTUVWXYZ", no_q)) do
+        if string$indexc(c, t) = 0 then t := t || string$c2s(c) end
+    end
+    return (t)
+end make_table
+
+digraphs = proc (s: string) returns (string)
+    r: string := ""
+    i: int := 1
+    while i <= string$size(s) do
+        a: char := s[i]
+        b: char
+        if i = string$size(s) cor s[i + 1] = a then
+            b := 'X'
+            if a = 'X' then b := 'Z' end
+            i := i + 1
+        else
+            b := s[i + 1]
+            i := i + 2
+        end
+        r := r || string$c2s(a) || string$c2s(b)
+    end
+    return (r)
+end digraphs
+
+% shift = 1 encrypts, shift = 4 decrypts
+transform = proc (t: string, pairs: string, shift: int) returns (string)
+    r: string := ""
+    for i: int in int$from_to_by(1, string$size(pairs), 2) do
+        p: int := string$indexc(pairs[i], t) - 1
+        q: int := string$indexc(pairs[i + 1], t) - 1
+        r1: int := p / 5
+        c1: int := p // 5
+        r2: int := q / 5
+        c2: int := q // 5
+        if r1 = r2 then
+            c1 := (c1 + shift) // 5
+            c2 := (c2 + shift) // 5
+        elseif c1 = c2 then
+            r1 := (r1 + shift) // 5
+            r2 := (r2 + shift) // 5
+        else
+            c1, c2 := c2, c1
+        end
+        if i > 1 then r := r || " " end
+        r := r || string$c2s(t[r1 * 5 + c1 + 1]) || string$c2s(t[r2 * 5 + c2 + 1])
+    end
+    return (r)
+end transform
+
+spaced = proc (pairs: string) returns (string)
+    r: string := ""
+    for i: int in int$from_to_by(1, string$size(pairs), 2) do
+        if i > 1 then r := r || " " end
+        r := r || string$substr(pairs, i, 2)
+    end
+    return (r)
+end spaced
+
+start_up = proc ()
+    pi: stream := stream$primary_input()
+    po: stream := stream$primary_output()
+    while true do
+        keyword: string := stream$getl(pi)
+            except when end_of_file: break end
+        no_q: bool := upper(stream$getl(pi)[1]) = 'Y'
+        message: string := stream$getl(pi)
+        t: string := make_table(keyword, no_q)
+        stream$putl(po, "Keyword: " || keyword)
+        if no_q then stream$putl(po, "Q left out") else stream$putl(po, "J = I") end
+        for r: int in int$from_to(0, 4) do
+            line: string := " "
+            for c: int in int$from_to(1, 5) do line := line || " " || string$c2s(t[r * 5 + c]) end
+            stream$putl(po, line)
+        end
+        pairs: string := digraphs(letters(message, no_q))
+        encoded: string := transform(t, pairs, 1)
+        stream$putl(po, "Original: " || message)
+        stream$putl(po, "Digraphs: " || spaced(pairs))
+        stream$putl(po, "Encoded:  " || encoded)
+        stream$putl(po, "Decoded:  " || transform(t, letters(encoded, no_q), 4))
+        stream$putl(po, "")
+    end
+end start_up

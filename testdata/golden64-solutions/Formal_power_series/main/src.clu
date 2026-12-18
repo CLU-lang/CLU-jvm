@@ -1,0 +1,212 @@
+% Rosetta Code: Formal power series
+% https://rosettacode.org/wiki/Formal_power_series
+% A power series is a lazy sequence of exact rational coefficients
+% (bigint numerator and denominator). It remembers the coefficients it
+% has computed, and computes the next ones only when asked, from the
+% series it is defined by: a finite list of coefficients, a sum,
+% difference, product or quotient of two series, a derivative or an
+% integral. A series can be created first and defined later, so series
+% may be defined in terms of each other or of themselves: sine and
+% cosine as the integrals of each other, and exp as 1 plus its own
+% integral. This works because the n-th coefficient of an integral only
+% needs the (n-1)-th coefficient of the integrand. The cluster provides
+% add, sub, mul and div, so series can be written with + - * /.
+
+big = bigint
+
+frac = cluster is make, from_int, add, sub, mul, div, minus, is_zero, equal, unparse
+
+    rep = struct[num, den: big]
+
+    gcd = proc (a, b: big) returns (big)
+        zero: big := big$i2bi(0)
+        a := big$abs(a)
+        b := big$abs(b)
+        while b ~= zero do a, b := b, a // b end
+        return (a)
+    end gcd
+
+    make = proc (n, d: big) returns (cvt)
+        zero: big := big$i2bi(0)
+        if d < zero then
+            n := -n
+            d := -d
+        end
+        g: big := gcd(n, d)
+        if g ~= zero then
+            n := n / g
+            d := d / g
+        end
+        return (rep${num: n, den: d})
+    end make
+
+    from_int = proc (i: int) returns (frac)
+        return (make(big$i2bi(i), big$i2bi(1)))
+    end from_int
+
+    add = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den + b.num * a.den, a.den * b.den))
+    end add
+
+    sub = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den - b.num * a.den, a.den * b.den))
+    end sub
+
+    mul = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.num, a.den * b.den))
+    end mul
+
+    div = proc (a, b: cvt) returns (frac) signals (zero_divide)
+        if b.num = big$i2bi(0) then signal zero_divide end
+        return (make(a.num * b.den, a.den * b.num))
+    end div
+
+    minus = proc (a: cvt) returns (cvt)
+        return (rep${num: -a.num, den: a.den})
+    end minus
+
+    is_zero = proc (a: cvt) returns (bool)
+        return (a.num = big$i2bi(0))
+    end is_zero
+
+    equal = proc (a, b: cvt) returns (bool)
+        return (a.num = b.num cand a.den = b.den)
+    end equal
+
+    unparse = proc (a: cvt) returns (string)
+        if a.den = big$i2bi(1) then return (big$unparse(a.num)) end
+        return (big$unparse(a.num) || "/" || big$unparse(a.den))
+    end unparse
+
+end frac
+
+series = cluster is coefficients, undefined, define, add, sub, mul, div, deriv,
+                    integ, coef, show
+
+    af = array[frac]
+    pair = struct[a, b: series]
+    def = oneof[none: null, finite: af, add, sub, mul, div: pair, deriv, integ: series]
+    rep = record[memo: af, def: def]
+
+    % the series with these coefficients, then zeros
+    coefficients = proc (cs: sequence[int]) returns (cvt)
+        a: af := af$new()
+        for c: int in sequence[int]$elements(cs) do af$addh(a, frac$from_int(c)) end
+        return (rep${memo: af$new(), def: def$make_finite(a)})
+    end coefficients
+
+    % a series to be defined later
+    undefined = proc () returns (cvt)
+        return (rep${memo: af$new(), def: def$make_none(nil)})
+    end undefined
+
+    % gives an undefined series the definition of another series
+    define = proc (s: cvt, d: cvt)
+        s.def := d.def
+    end define
+
+    add = proc (a, b: series) returns (cvt)
+        return (rep${memo: af$new(), def: def$make_add(pair${a: a, b: b})})
+    end add
+
+    sub = proc (a, b: series) returns (cvt)
+        return (rep${memo: af$new(), def: def$make_sub(pair${a: a, b: b})})
+    end sub
+
+    mul = proc (a, b: series) returns (cvt)
+        return (rep${memo: af$new(), def: def$make_mul(pair${a: a, b: b})})
+    end mul
+
+    div = proc (a, b: series) returns (cvt)
+        return (rep${memo: af$new(), def: def$make_div(pair${a: a, b: b})})
+    end div
+
+    deriv = proc (a: series) returns (cvt)
+        return (rep${memo: af$new(), def: def$make_deriv(a)})
+    end deriv
+
+    % the integral with the constant 0
+    integ = proc (a: series) returns (cvt)
+        return (rep${memo: af$new(), def: def$make_integ(a)})
+    end integ
+
+    % the coefficient of x^n
+    coef = proc (s: cvt, n: int) returns (frac) signals (undefined)
+        while af$size(s.memo) <= n do
+            af$addh(s.memo, next(s, af$size(s.memo)))
+                resignal undefined
+        end
+        return (s.memo[n + 1])
+    end coef
+
+    % coefficient i, all coefficients before it being known
+    next = proc (s: rep, i: int) returns (frac) signals (undefined)
+        zero: frac := frac$from_int(0)
+        tagcase s.def
+            tag none:
+                signal undefined
+            tag finite (a: af):
+                if i < af$size(a) then return (a[i + 1]) else return (zero) end
+            tag add (p: pair):
+                return (coef(p.a, i) + coef(p.b, i))
+            tag sub (p: pair):
+                return (coef(p.a, i) - coef(p.b, i))
+            tag mul (p: pair):
+                c: frac := zero
+                for k: int in int$from_to(0, i) do
+                    c := c + coef(p.a, k) * coef(p.b, i - k)
+                end
+                return (c)
+            tag div (p: pair):
+                % a = q b, so q_i = (a_i - sum of b_k q_(i-k), k = 1 .. i) / b_0
+                c: frac := coef(p.a, i)
+                for k: int in int$from_to(1, i) do
+                    c := c - coef(p.b, k) * s.memo[i - k + 1]
+                end
+                return (c / coef(p.b, 0))
+            tag deriv (a: series):
+                return (frac$from_int(i + 1) * coef(a, i + 1))
+            tag integ (a: series):
+                if i = 0 then return (zero) end
+                return (coef(a, i - 1) / frac$from_int(i))
+        end resignal undefined
+    end next
+
+    % the first n coefficients
+    show = proc (s: cvt, n: int) returns (string)
+        r: string := ""
+        for i: int in int$from_to(0, n - 1) do
+            if i > 0 then r := r || " " end
+            r := r || frac$unparse(coef(up(s), i))
+        end
+        return (r)
+    end show
+
+end series
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    one: series := series$coefficients(sequence[int]$[1])
+    sine: series := series$undefined()
+    cosine: series := series$undefined()
+    series$define(sine, series$integ(cosine))
+    series$define(cosine, one - series$integ(sine))
+    expo: series := series$undefined()
+    series$define(expo, one + series$integ(expo))
+    tangent: series := sine / cosine
+    n: int := 12
+    stream$putl(po, "The first " || int$unparse(n) || " coefficients of")
+    stream$putl(po, "sin:              " || series$show(sine, n))
+    stream$putl(po, "cos:              " || series$show(cosine, n))
+    stream$putl(po, "tan = sin / cos:  " || series$show(tangent, n))
+    stream$putl(po, "exp:              " || series$show(expo, n))
+    stream$putl(po, "d/dx tan:         " || series$show(series$deriv(tangent), n))
+    stream$putl(po, "1 + tan * tan:    " || series$show(one + tangent * tangent, n))
+    stream$putl(po, "sin^2 + cos^2:    " || series$show(sine * sine + cosine * cosine, n))
+    stream$putl(po, "exp * exp:        " || series$show(expo * expo, n))
+    stream$putl(po, "1 / (1 - x):      "
+                    || series$show(one / series$coefficients(sequence[int]$[1, -1]), n))
+    stream$putl(po, "(1 + x)^3:        "
+                    || series$show(series$coefficients(sequence[int]$[1, 1])
+                                   * series$coefficients(sequence[int]$[1, 2, 1]), n))
+end start_up

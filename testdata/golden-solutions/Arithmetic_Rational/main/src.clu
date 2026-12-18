@@ -1,0 +1,154 @@
+% Rosetta Code: Arithmetic/Rational
+% https://rosettacode.org/wiki/Arithmetic/Rational
+% A cluster frac of rational numbers, always kept in lowest terms with a
+% positive denominator. Its operations carry the names CLU's operator
+% syntax uses, so fracs can be written with + - * / // (modulo), unary
+% minus, < <= > >= = and ~=; abs, int_div (the floor of the quotient) and
+% the conversions are called by name. Sums and differences go over the
+% least common multiple of the denominators and products cancel
+% crosswise first, which keeps the numbers small. The test sums the
+% reciprocals of the divisors of every number below 2^19 and reports the
+% sums that are integers, in the format of the Go solution; the numbers
+% whose sum is 1 are perfect.
+
+gcd = proc (a, b: int) returns (int)
+    a := int$abs(a)
+    b := int$abs(b)
+    while b ~= 0 do a, b := b, a // b end
+    return (a)
+end gcd
+
+% the floor of a / b, for b > 0
+floor_div = proc (a, b: int) returns (int)
+    q: int := a / b
+    while q * b > a do q := q - 1 end
+    while (q + 1) * b <= a do q := q + 1 end
+    return (q)
+end floor_div
+
+frac = cluster is make, from_int, num, den, add, sub, mul, div, minus, abs, int_div,
+                  mod, lt, le, gt, ge, equal, similar, copy, unparse
+
+    rep = struct[num, den: int]
+
+    make = proc (n, d: int) returns (cvt) signals (zero_divide)
+        if d = 0 then signal zero_divide end
+        if d < 0 then
+            n := -n
+            d := -d
+        end
+        g: int := gcd(n, d)
+        return (rep${num: n / g, den: d / g})
+    end make
+
+    from_int = proc (i: int) returns (cvt)
+        return (rep${num: i, den: 1})
+    end from_int
+
+    num = proc (a: cvt) returns (int)
+        return (a.num)
+    end num
+
+    den = proc (a: cvt) returns (int)
+        return (a.den)
+    end den
+
+    add = proc (a, b: cvt) returns (frac)
+        g: int := gcd(a.den, b.den)
+        return (make(a.num * (b.den / g) + b.num * (a.den / g), a.den / g * b.den))
+    end add
+
+    sub = proc (a, b: frac) returns (frac)
+        return (a + -b)
+    end sub
+
+    mul = proc (a, b: cvt) returns (frac)
+        g1: int := gcd(a.num, b.den)
+        g2: int := gcd(b.num, a.den)
+        if g1 = 0 then g1 := 1 end
+        if g2 = 0 then g2 := 1 end
+        return (make((a.num / g1) * (b.num / g2), (a.den / g2) * (b.den / g1)))
+    end mul
+
+    div = proc (a, b: cvt) returns (frac) signals (zero_divide)
+        if b.num = 0 then signal zero_divide end
+        return (up(a) * make(b.den, b.num))
+    end div
+
+    minus = proc (a: cvt) returns (cvt)
+        return (rep${num: -a.num, den: a.den})
+    end minus
+
+    abs = proc (a: cvt) returns (cvt)
+        return (rep${num: int$abs(a.num), den: a.den})
+    end abs
+
+    % the floor of a / b
+    int_div = proc (a, b: frac) returns (int) signals (zero_divide)
+        q: frac := a / b
+            resignal zero_divide
+        return (floor_div(down(q).num, down(q).den))
+    end int_div
+
+    % a - b * floor(a / b)
+    mod = proc (a, b: frac) returns (frac) signals (zero_divide)
+        return (a - b * from_int(int_div(a, b)))
+            resignal zero_divide
+    end mod
+
+    lt = proc (a, b: frac) returns (bool)
+        return (down(a - b).num < 0)
+    end lt
+
+    le = proc (a, b: frac) returns (bool)
+        return (down(a - b).num <= 0)
+    end le
+
+    gt = proc (a, b: frac) returns (bool)
+        return (down(a - b).num > 0)
+    end gt
+
+    ge = proc (a, b: frac) returns (bool)
+        return (down(a - b).num >= 0)
+    end ge
+
+    equal = proc (a, b: cvt) returns (bool)
+        return (a.num = b.num cand a.den = b.den)
+    end equal
+
+    similar = proc (a, b: cvt) returns (bool)
+        return (a.num = b.num cand a.den = b.den)
+    end similar
+
+    copy = proc (a: cvt) returns (cvt)
+        return (a)
+    end copy
+
+    unparse = proc (a: cvt) returns (string)
+        if a.den = 1 then return (int$unparse(a.num)) end
+        return (int$unparse(a.num) || "/" || int$unparse(a.den))
+    end unparse
+
+end frac
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    one: frac := frac$from_int(1)
+    for candidate: int in int$from_to(2, 2 ** 19 - 1) do
+        sum: frac := frac$make(1, candidate)
+        f: int := 2
+        while f * f <= candidate do
+            if candidate // f = 0 then
+                sum := sum + frac$make(1, f)
+                if f * f ~= candidate then sum := sum + frac$make(1, candidate / f) end
+            end
+            f := f + 1
+        end
+        if frac$den(sum) = 1 then
+            perfect: string := ""
+            if sum = one then perfect := "perfect!" end
+            stream$putl(po, "Sum of recipr. factors of " || int$unparse(candidate) || " = "
+                            || frac$unparse(sum) || " exactly " || perfect)
+        end
+    end
+end start_up

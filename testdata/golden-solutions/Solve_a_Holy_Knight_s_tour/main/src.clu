@@ -1,0 +1,97 @@
+% Rosetta Code: Solve a Holy Knight's tour
+% https://rosettacode.org/wiki/Solve_a_Holy_Knight%27s_tour
+% A depth-first search as in the Go solution: from the square of number
+% k, the knight's moves are tried in a fixed order, and number k + 1 goes
+% on the first free square from which the rest of the tour can be
+% completed. The boards are given as strings, row by row: x is a free
+% square, s the start and any other character a square that is not part
+% of the board. The second board is the extra credit example of the Go
+% solution; the output is the same as Go's.
+
+board = array[array[int]]   % board[x][y]: -1 not on the board, 0 free, k > 0 the k-th move
+
+moves = proc () returns (sequence[int])
+    % pairs (dx, dy)
+    return (sequence[int]$[-1, -2, 1, -2, -1, 2, 1, 2, -2, -1, -2, 1, 2, -1, 2, 1])
+end moves
+
+solve = proc (b: board, size, x, y, k, count: int) returns (bool)
+    if k > count then return (true) end
+    m: sequence[int] := moves()
+    for i: int in int$from_to_by(1, sequence[int]$size(m), 2) do
+        x1: int := x + m[i]
+        y1: int := y + m[i + 1]
+        if x1 >= 0 cand x1 < size cand y1 >= 0 cand y1 < size cand b[x1][y1] = 0 then
+            b[x1][y1] := k
+            if solve(b, size, x1, y1, k + 1, count) then return (true) end
+            b[x1][y1] := 0
+        end
+    end
+    return (false)
+end solve
+
+find_solution = proc (po: stream, layout: string, size: int)
+    b: board := board$new()
+    board$set_low(b, 0)
+    for i: int in int$from_to(0, size - 1) do board$addh(b, array[int]$fill(0, size, -1)) end
+    x: int := 0
+    y: int := 0
+    count: int := 0
+    for j: int in int$from_to(0, size - 1) do
+        for i: int in int$from_to(0, size - 1) do
+            c: char := layout[j * size + i + 1]
+            if c = 'x' then
+                b[i][j] := 0
+                count := count + 1
+            elseif c = 's' then
+                b[i][j] := 1
+                count := count + 1
+                x, y := i, j
+            end
+        end
+    end
+    if ~solve(b, size, x, y, 2, count) then
+        stream$putl(po, "Cannot solve this puzzle!")
+        return
+    end
+    for j: int in int$from_to(0, size - 1) do
+        line: string := ""
+        for i: int in int$from_to(0, size - 1) do
+            v: int := b[i][j]
+            if v < 0 then
+                line := line || "--  "
+            elseif v < 10 then
+                line := line || "0" || int$unparse(v) || "  "
+            else
+                line := line || int$unparse(v) || "  "
+            end
+        end
+        stream$putl(po, line)
+    end
+end find_solution
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    find_solution(po, " xxx    " ||
+                      " x xx   " ||
+                      " xxxxxxx" ||
+                      "xxx  x x" ||
+                      "x x  xxx" ||
+                      "sxxxxxx " ||
+                      "  xx x  " ||
+                      "   xxx  ", 8)
+    stream$putl(po, "")
+    find_solution(po, ".....s.x....." ||
+                      ".....x.x....." ||
+                      "....xxxxx...." ||
+                      ".....xxx....." ||
+                      "..x..x.x..x.." ||
+                      "xxxxx...xxxxx" ||
+                      "..xx.....xx.." ||
+                      "xxxxx...xxxxx" ||
+                      "..x..x.x..x.." ||
+                      ".....xxx....." ||
+                      "....xxxxx...." ||
+                      ".....x.x....." ||
+                      ".....x.x.....", 13)
+end start_up

@@ -1,0 +1,260 @@
+% Rosetta Code: Christofides algorithm
+% https://rosettacode.org/wiki/Christofides_algorithm
+% The steps of the task: a minimum spanning tree (Prim's algorithm), the
+% vertices of odd degree in it, a minimum-weight perfect matching of
+% them, an Eulerian circuit of the tree and the matching together
+% (Hierholzer's algorithm), and the Hamiltonian circuit that skips the
+% vertices seen before. The cities are random points with integer
+% coordinates (from a generator of the program's own) and the distance
+% is the Manhattan distance, which is a metric, so all lengths are exact.
+% The matching is computed exactly, by dynamic programming over the
+% subsets of the odd vertices. For 14 cities the optimal tour is found
+% with the Held-Karp algorithm for comparison, so the ratio, which the
+% algorithm keeps at most 3/2, can be seen; for 20 cities the tree weight
+% is a lower bound of the optimum.
+
+ai = array[int]
+matrix = array[ai]
+
+rng = cluster is create, next
+
+    rep = record[seed: int]
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+    end create
+
+    % a number in 0 .. n - 1
+    next = proc (r: cvt, n: int) returns (int)
+        hi: int := r.seed / 127773
+        lo: int := r.seed // 127773
+        s: int := 16807 * lo - 2836 * hi
+        if s <= 0 then s := s + 2147483647 end
+        r.seed := s
+        return (s // n)
+    end next
+
+end rng
+
+zero_based = proc (n, v: int) returns (ai)
+    return (ai$fill(0, n, v))
+end zero_based
+
+% the parent of each vertex in a minimum spanning tree (-1 for vertex 0)
+prim = proc (d: matrix) returns (ai)
+    n: int := matrix$size(d)
+    parent: ai := zero_based(n, -1)
+    best: ai := zero_based(n, 1000000000)
+    done: array[bool] := array[bool]$fill(0, n, false)
+    best[0] := 0
+    for step: int in int$from_to(1, n) do
+        u: int := -1
+        for v: int in int$from_to(0, n - 1) do
+            if ~done[v] cand (u < 0 cor best[v] < best[u]) then u := v end
+        end
+        done[u] := true
+        for v: int in int$from_to(0, n - 1) do
+            if ~done[v] cand d[u][v] < best[v] then
+                best[v] := d[u][v]
+                parent[v] := u
+            end
+        end
+    end
+    return (parent)
+end prim
+
+% a minimum-weight perfect matching of the vertices odd, as pairs
+matching = proc (d: matrix, odd: ai) returns (ai)
+    k: int := ai$size(odd)
+    full: int := 2 ** k - 1
+    cost: ai := zero_based(full + 1, -1)   % the least cost of matching a set
+    choice: ai := zero_based(full + 1, 0)
+    cost[0] := 0
+    for set: int in int$from_to(1, full) do
+        % the lowest member of the set is matched with some other member
+        i: int := 0
+        while (set / 2 ** i) // 2 = 0 do i := i + 1 end
+        best: int := -1
+        for j: int in int$from_to(i + 1, k - 1) do
+            if (set / 2 ** j) // 2 = 1 then
+                rest: int := set - 2 ** i - 2 ** j
+                if cost[rest] >= 0 then
+                    c: int := cost[rest] + d[odd[i + 1]][odd[j + 1]]
+                    if best < 0 cor c < best then
+                        best := c
+                        choice[set] := j
+                    end
+                end
+            end
+        end
+        cost[set] := best
+    end
+    pairs: ai := ai$new()
+    set: int := full
+    while set > 0 do
+        i: int := 0
+        while (set / 2 ** i) // 2 = 0 do i := i + 1 end
+        j: int := choice[set]
+        ai$addh(pairs, odd[i + 1])
+        ai$addh(pairs, odd[j + 1])
+        set := set - 2 ** i - 2 ** j
+    end
+    return (pairs)
+end matching
+
+% an Eulerian circuit of the multigraph given by its edges (pairs)
+euler = proc (n: int, edges: ai) returns (ai)
+    adj: array[ai] := array[ai]$fill_copy(0, n, ai$new())   % edge numbers
+    m: int := ai$size(edges) / 2
+    for e: int in int$from_to(1, m) do
+        ai$addh(adj[edges[2 * e - 1]], e)
+        ai$addh(adj[edges[2 * e]], e)
+    end
+    used: array[bool] := array[bool]$fill(1, m, false)
+    stack: ai := ai$[0]
+    circuit: ai := ai$new()
+    while ~ai$empty(stack) do
+        v: int := ai$top(stack)
+        found: bool := false
+        while ~ai$empty(adj[v]) do
+            e: int := ai$remh(adj[v])
+            if ~used[e] then
+                used[e] := true
+                w: int := edges[2 * e - 1]
+                if w = v then w := edges[2 * e] end
+                ai$addh(stack, w)
+                found := true
+                break
+            end
+        end
+        if ~found then ai$addh(circuit, ai$remh(stack)) end
+    end
+    return (circuit)
+end euler
+
+held_karp = proc (d: matrix) returns (int)
+    n: int := matrix$size(d)
+    sets: int := 2 ** (n - 1)
+    infinity: int := 1000000000
+    dp: ai := ai$fill(0, sets * n, infinity)
+    for j: int in int$from_to(1, n - 1) do dp[2 ** (j - 1) * n + j] := d[0][j] end
+    for set: int in int$from_to(1, sets - 1) do
+        for j: int in int$from_to(1, n - 1) do
+            if (set / 2 ** (j - 1)) // 2 = 1 cand dp[set * n + j] < infinity then
+                for k: int in int$from_to(1, n - 1) do
+                    if (set / 2 ** (k - 1)) // 2 = 0 then
+                        next: int := (set + 2 ** (k - 1)) * n + k
+                        dp[next] := int$min(dp[next], dp[set * n + j] + d[j][k])
+                    end
+                end
+            end
+        end
+    end
+    best: int := infinity
+    for j: int in int$from_to(1, n - 1) do
+        best := int$min(best, dp[(sets - 1) * n + j] + d[j][0])
+    end
+    return (best)
+end held_karp
+
+list = proc (a: ai) returns (string)
+    s: string := ""
+    for i: int in ai$indexes(a) do
+        if i > ai$low(a) then s := s || " " end
+        s := s || int$unparse(a[i])
+    end
+    return (s)
+end list
+
+% p / q with two decimals, for p, q > 0
+ratio = proc (p, q: int) returns (string)
+    h: int := (200 * p + q) / (2 * q)
+    f: string := int$unparse(h // 100)
+    if string$size(f) < 2 then f := "0" || f end
+    return (int$unparse(h / 100) || "." || f)
+end ratio
+
+solve = proc (po: stream, n: int, g: rng)
+    xs: ai := zero_based(n, 0)
+    ys: ai := zero_based(n, 0)
+    for i: int in int$from_to(0, n - 1) do
+        xs[i] := rng$next(g, 100)
+        ys[i] := rng$next(g, 100)
+    end
+    d: matrix := matrix$fill_copy(0, n, zero_based(n, 0))
+    for i: int in int$from_to(0, n - 1) do
+        for j: int in int$from_to(0, n - 1) do
+            d[i][j] := int$abs(xs[i] - xs[j]) + int$abs(ys[i] - ys[j])
+        end
+    end
+    stream$putl(po, int$unparse(n) || " cities:")
+    line: string := " "
+    for i: int in int$from_to(0, n - 1) do
+        line := line || " " || int$unparse(i) || "=(" || int$unparse(xs[i]) || ","
+                || int$unparse(ys[i]) || ")"
+        if i // 7 = 6 cand i < n - 1 then
+            stream$putl(po, line)
+            line := " "
+        end
+    end
+    stream$putl(po, line)
+    parent: ai := prim(d)
+    edges: ai := ai$new()
+    degree: ai := zero_based(n, 0)
+    weight: int := 0
+    for v: int in int$from_to(1, n - 1) do
+        ai$addh(edges, parent[v])
+        ai$addh(edges, v)
+        degree[v] := degree[v] + 1
+        degree[parent[v]] := degree[parent[v]] + 1
+        weight := weight + d[parent[v]][v]
+    end
+    stream$putl(po, "  minimum spanning tree weight: " || int$unparse(weight))
+    odd: ai := ai$new()
+    for v: int in int$from_to(0, n - 1) do
+        if degree[v] // 2 = 1 then ai$addh(odd, v) end
+    end
+    stream$putl(po, "  odd-degree vertices: " || list(odd))
+    pairs: ai := matching(d, odd)
+    mw: int := 0
+    s: string := ""
+    for i: int in int$from_to_by(1, ai$size(pairs), 2) do
+        ai$addh(edges, pairs[i])
+        ai$addh(edges, pairs[i + 1])
+        mw := mw + d[pairs[i]][pairs[i + 1]]
+        if i > 1 then s := s || ", " end
+        s := s || int$unparse(pairs[i]) || "-" || int$unparse(pairs[i + 1])
+    end
+    stream$putl(po, "  minimum perfect matching: " || s || " (weight " || int$unparse(mw) || ")")
+    circuit: ai := euler(n, edges)
+    stream$putl(po, "  Eulerian circuit: " || list(circuit))
+    seen: array[bool] := array[bool]$fill(0, n, false)
+    tour: ai := ai$new()
+    for v: int in ai$elements(circuit) do
+        if ~seen[v] then
+            seen[v] := true
+            ai$addh(tour, v)
+        end
+    end
+    ai$addh(tour, tour[1])
+    length: int := 0
+    for i: int in int$from_to(1, ai$size(tour) - 1) do length := length + d[tour[i]][tour[i + 1]] end
+    stream$putl(po, "  tour: " || list(tour))
+    stream$putl(po, "  tour length: " || int$unparse(length))
+    if n <= 14 then
+        opt: int := held_karp(d)
+        stream$putl(po, "  optimal tour length (Held-Karp): " || int$unparse(opt)
+                        || ", ratio " || ratio(length, opt))
+    else
+        stream$putl(po, "  ratio to the tree weight, a lower bound of the optimum: "
+                        || ratio(length, weight))
+    end
+end solve
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: rng := rng$create(20261218)
+    solve(po, 14, g)
+    stream$putl(po, "")
+    solve(po, 20, g)
+end start_up

@@ -1,0 +1,95 @@
+% Rosetta Code: Straddling checkerboard
+% https://rosettacode.org/wiki/Straddling_checkerboard
+% A checkerboard is given as in the Go solution: a header of the ten
+% digits, a first row of eight letters and two blanks, and two rows that
+% start with the digit of a blank of the first row. A letter of the first
+% row is encrypted as its column digit, a letter of the other rows as the
+% row digit and the column digit. A digit of the message becomes the code
+% of the escape character "/" followed by the digit itself. Lower case
+% letters are encrypted as upper case ones; other characters that are not
+% on the board are dropped. The examples are those of the Go and the
+% Python solutions, each with its own board.
+
+board = struct[header: string, rows: sequence[string]]
+
+% the code of a character, or "" if it is not on the board
+code = proc (b: board, c: char) returns (string)
+    if c = ' ' then return ("") end
+    for r: int in int$from_to(1, 3) do
+        row: string := b.rows[r]
+        prefix: string := ""
+        if r > 1 then prefix := string$c2s(row[1]) end
+        for col: int in int$from_to(1, 10) do
+            if row[col + 1] = c then return (prefix || string$c2s(b.header[col])) end
+        end
+    end
+    return ("")
+end code
+
+encrypt = proc (b: board, text: string) returns (string)
+    escape: string := code(b, '/')
+    out: string := ""
+    for c: char in string$chars(text) do
+        if c >= '0' cand c <= '9' then
+            out := out || escape || string$c2s(c)
+        else
+            if c >= 'a' cand c <= 'z' then c := char$i2c(char$c2i(c) - 32) end
+            out := out || code(b, c)
+        end
+    end
+    return (out)
+end encrypt
+
+% the character in row r (1 .. 3) under the column digit d
+cell = proc (b: board, r: int, d: char) returns (char)
+    col: int := string$indexc(d, b.header)
+    return (b.rows[r][col + 1])
+end cell
+
+decrypt = proc (b: board, digits: string) returns (string)
+    out: string := ""
+    i: int := 1
+    while i <= string$size(digits) do
+        d: char := digits[i]
+        r: int := 1
+        if d = b.rows[2][1] then r := 2
+        elseif d = b.rows[3][1] then r := 3
+        end
+        if r = 1 then
+            out := out || string$c2s(cell(b, 1, d))
+        else
+            i := i + 1
+            c: char := cell(b, r, digits[i])
+            if c = '/' then
+                i := i + 1
+                c := digits[i]
+            end
+            out := out || string$c2s(c)
+        end
+        i := i + 1
+    end
+    return (out)
+end decrypt
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    go_board: board := board${header: "8752390146",
+                              rows: sequence[string]$[" ET AON RIS",
+                                                      "5BC/FGHJKLM",
+                                                      "0PQD.VWXYZU"]}
+    p: string := "you have put on 7.5 pounds since I saw you."
+    stream$putl(po, p)
+    c: string := encrypt(go_board, p)
+    stream$putl(po, c)
+    stream$putl(po, decrypt(go_board, c))
+    stream$putl(po, "")
+    python_board: board := board${header: "0123456789",
+                                  rows: sequence[string]$[" HOL MES RT",
+                                                          "3ABCDFGIJKN",
+                                                          "7PQUVWXYZ./"]}
+    p := "One night-it was on the twentieth of March, 1888-I was returning"
+    stream$putl(po, p)
+    c := encrypt(python_board, p)
+    stream$putl(po, "Encoded: " || c)
+    stream$putl(po, "Decoded: " || decrypt(python_board, c))
+end start_up

@@ -1,0 +1,67 @@
+% Rosetta Code: Greatest prime dividing the n-th cubefree number
+% https://rosettacode.org/wiki/Greatest_prime_dividing_the_n-th_cubefree_number
+% Two sieves up to a limit: one gives the greatest prime factor of every
+% number (each prime overwrites the entry of its multiples, so the last
+% and greatest prime stays), the other strikes out the multiples of the
+% cubes of the primes. The n-th cubefree number is about n * 1.202 (the
+% cubefree numbers have the density 1 / zeta(3)), so the limit
+% 12,100,000 covers the ten millionth one, the stretch goal. The output
+% follows the Wren solution.
+
+commas = proc (n: int) returns (string)
+    s: string := int$unparse(n)
+    r: string := ""
+    while string$size(s) > 3 do
+        r := "," || string$substr(s, string$size(s) - 2, 3) || r
+        s := string$substr(s, 1, string$size(s) - 3)
+    end
+    return (s || r)
+end commas
+
+pad = proc (s: string, w: int) returns (string)
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end pad
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    limit: int := 12100000
+    gpf: array[int] := array[int]$fill(1, limit, 0)   % 0 until a prime factor is found
+    cubefree: array[bool] := array[bool]$fill(1, limit, true)
+    for p: int in int$from_to(2, limit) do
+        if gpf[p] = 0 then
+            for m: int in int$from_to_by(p, limit, p) do gpf[m] := p end
+            if p <= limit / p / p then
+                for m: int in int$from_to_by(p * p * p, limit, p * p * p) do
+                    cubefree[m] := false
+                end
+            end
+        end
+    end
+    gpf[1] := 1
+    stream$putl(po, "First 100 terms of a[n]:")
+    n: int := 0
+    next_report: int := 1000
+    line: string := ""
+    for k: int in int$from_to(1, limit) do
+        if cubefree[k] then
+            n := n + 1
+            if n <= 100 then
+                line := line || pad(int$unparse(gpf[k]), 3)
+                if n // 10 = 0 then
+                    stream$putl(po, line)
+                    line := ""
+                else
+                    line := line || " "
+                end
+                if n = 100 then stream$putl(po, "") end
+            elseif n = next_report then
+                stream$putl(po, "The " || commas(n) || "th term of a[n] is " || commas(gpf[k])
+                                || ".")
+                if n = 10000000 then break end
+                stream$putl(po, "")
+                next_report := next_report * 10
+            end
+        end
+    end
+end start_up

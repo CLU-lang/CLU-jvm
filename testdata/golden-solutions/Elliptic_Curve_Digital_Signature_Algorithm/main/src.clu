@@ -1,0 +1,229 @@
+% Rosetta Code: Elliptic Curve Digital Signature Algorithm
+% https://rosettacode.org/wiki/Elliptic_Curve_Digital_Signature_Algorithm
+% The multiple-precision version: ECDSA on the curve secp256k1
+% (y^2 = x^3 + 7 over the 256-bit prime p, with the base point G of prime
+% order r), with bigints. Points are added and doubled in Jacobian
+% coordinates (x = X / Z^2, y = Y / Z^3), so a scalar multiplication
+% needs only one modular inverse, at the end; inverses are computed with
+% Fermat's little theorem, as p and r are prime. The message
+% representative is the SHA-256 hash of the message (from the
+% CLU-digest library). The random numbers come from a generator of the
+% program's own (Park-Miller, nine 31-bit values for each number), so the
+% output is the same on every run. A point that is not on the curve is
+% refused, as the task demands.
+
+big = bigint
+
+b = proc (i: int) returns (big)
+    return (big$i2bi(i))
+end b
+
+hex_big = proc (s: string) returns (big)
+    v: big := b(0)
+    for c: char in string$chars(s) do
+        d: int := string$indexc(c, "0123456789abcdef") - 1
+        v := v * b(16) + b(d)
+    end
+    return (v)
+end hex_big
+
+% a mod m in 0 .. m - 1, for m > 0
+md = proc (a, m: big) returns (big)
+    r: big := a // m
+    if r < b(0) then r := r + m end
+    return (r)
+end md
+
+powmod = proc (x, e, m: big) returns (big)
+    r: big := b(1)
+    x := md(x, m)
+    while e > b(0) do
+        if e // b(2) = b(1) then r := r * x // m end
+        x := x * x // m
+        e := e / b(2)
+    end
+    return (r)
+end powmod
+
+% the inverse modulo a prime m
+inverse = proc (x, m: big) returns (big)
+    return (powmod(x, m - b(2), m))
+end inverse
+
+% a point; z = 0 is the point at infinity
+point = struct[x, y, z: big]
+
+curve = struct[p, a, b: big]
+
+infinity = proc () returns (point)
+    return (point${x: b(1), y: b(1), z: b(0)})
+end infinity
+
+affine = proc (x, y: big) returns (point)
+    return (point${x: x, y: y, z: b(1)})
+end affine
+
+double = proc (e: curve, q: point) returns (point)
+    p: big := e.p
+    if q.z = b(0) cor q.y = b(0) then return (infinity()) end
+    yy: big := q.y * q.y // p
+    s: big := b(4) * q.x * yy // p
+    z2: big := q.z * q.z // p
+    m: big := (b(3) * q.x * q.x + e.a * z2 * z2) // p
+    x3: big := md(m * m - b(2) * s, p)
+    y3: big := md(m * (s - x3) - b(8) * yy * yy, p)
+    z3: big := b(2) * q.y * q.z // p
+    return (point${x: x3, y: y3, z: z3})
+end double
+
+add = proc (e: curve, q1, q2: point) returns (point)
+    p: big := e.p
+    if q1.z = b(0) then return (q2) end
+    if q2.z = b(0) then return (q1) end
+    z1z1: big := q1.z * q1.z // p
+    z2z2: big := q2.z * q2.z // p
+    u1: big := q1.x * z2z2 // p
+    u2: big := q2.x * z1z1 // p
+    s1: big := q1.y * z2z2 * q2.z // p
+    s2: big := q2.y * z1z1 * q1.z // p
+    if u1 = u2 then
+        if s1 = s2 then return (double(e, q1)) end
+        return (infinity())
+    end
+    h: big := md(u2 - u1, p)
+    r: big := md(s2 - s1, p)
+    hh: big := h * h // p
+    hhh: big := hh * h // p
+    x3: big := md(r * r - hhh - b(2) * u1 * hh, p)
+    y3: big := md(r * (u1 * hh - x3) - s1 * hhh, p)
+    z3: big := h * q1.z * q2.z // p
+    return (point${x: x3, y: y3, z: z3})
+end add
+
+multiply = proc (e: curve, k: big, q: point) returns (point)
+    r: point := infinity()
+    while k > b(0) do
+        if k // b(2) = b(1) then r := add(e, r, q) end
+        q := double(e, q)
+        k := k / b(2)
+    end
+    return (r)
+end multiply
+
+% the affine coordinates; signals infinite for the point at infinity
+coordinates = proc (e: curve, q: point) returns (big, big) signals (infinite)
+    if q.z = b(0) then signal infinite end
+    zi: big := inverse(q.z, e.p)
+    zi2: big := zi * zi // e.p
+    return (q.x * zi2 // e.p, q.y * zi2 * zi // e.p)
+end coordinates
+
+on_curve = proc (e: curve, x, y: big) returns (bool)
+    return (md(y * y - x * x * x - e.a * x - e.b, e.p) = b(0))
+end on_curve
+
+rng = cluster is create, next, below
+
+    rep = record[seed: int]
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+    end create
+
+    next = proc (r: cvt) returns (int)
+        hi: int := r.seed / 127773
+        lo: int := r.seed // 127773
+        s: int := 16807 * lo - 2836 * hi
+        if s <= 0 then s := s + 2147483647 end
+        r.seed := s
+        return (s)
+    end next
+
+    % a number in 1 .. n - 1
+    below = proc (r: rng, n: big) returns (big)
+        v: big := big$i2bi(0)
+        for i: int in int$from_to(1, 9) do
+            v := v * big$i2bi(2147483647) + big$i2bi(next(r))
+        end
+        return (v // (n - big$i2bi(1)) + big$i2bi(1))
+    end below
+
+end rng
+
+message_hash = proc (m: string) returns (big)
+    return (hex_big(digest$hex(digest$sha256(digest$string_bytes(m)))))
+end message_hash
+
+% the signature (c, d) of the message with the private key s
+sign = proc (e: curve, g: point, r: big, s: big, m: string, gen: rng) returns (big, big)
+    f: big := message_hash(m)
+    while true do
+        u: big := rng$below(gen, r)
+        x: big, y: big := coordinates(e, multiply(e, u, g))
+        c: big := x // r
+        if c ~= b(0) then
+            d: big := inverse(u, r) * (f + s * c) // r
+            if d ~= b(0) then return (c, d) end
+        end
+    end
+end sign
+
+verify = proc (e: curve, g: point, r: big, w: point, m: string, c, d: big) returns (bool)
+    if c < b(1) cor c >= r cor d < b(1) cor d >= r then return (false) end
+    f: big := message_hash(m)
+    h: big := inverse(d, r)
+    h1: big := f * h // r
+    h2: big := c * h // r
+    x: big, y: big := coordinates(e, add(e, multiply(e, h1, g), multiply(e, h2, w)))
+        except when infinite: return (false) end
+    return (x // r = c)
+end verify
+
+valid = proc (ok: bool) returns (string)
+    if ok then return ("valid") else return ("not valid") end
+end valid
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    e: curve := curve${p: hex_big("fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f"),
+                       a: b(0), b: b(7)}
+    gx: big := hex_big("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798")
+    gy: big := hex_big("483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8")
+    r: big := hex_big("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141")
+    stream$putl(po, "E: y^2 = x^3 + " || big$unparse(e.a) || "x + " || big$unparse(e.b)
+                    || " (mod " || big$unparse(e.p) || ")")
+    stream$putl(po, "base point G (" || big$unparse(gx) || ", " || big$unparse(gy) || ")")
+    stream$putl(po, "order(G, E) = " || big$unparse(r))
+    if ~on_curve(e, gx, gy) then
+        stream$putl(po, "G is not on E")
+        return
+    end
+    g: point := affine(gx, gy)
+    if multiply(e, r, g).z = b(0) then stream$putl(po, "rG is the point at infinity") end
+    stream$putl(po, "")
+    gen: rng := rng$create(20261218)
+    s: big := rng$below(gen, r)
+    wx: big, wy: big := coordinates(e, multiply(e, s, g))
+    w: point := affine(wx, wy)
+    stream$putl(po, "private key s = " || big$unparse(s))
+    stream$putl(po, "public key W = sG (" || big$unparse(wx) || ", " || big$unparse(wy) || ")")
+    if on_curve(e, wx, wy) then stream$putl(po, "W is on E") end
+    stream$putl(po, "")
+    m: string := "hello world"
+    stream$putl(po, "message: \"" || m || "\"")
+    stream$putl(po, "SHA-256: " || digest$hex(digest$sha256(digest$string_bytes(m))))
+    c: big, d: big := sign(e, g, r, s, m, gen)
+    stream$putl(po, "signature c = " || big$unparse(c))
+    stream$putl(po, "          d = " || big$unparse(d))
+    stream$putl(po, "")
+    stream$putl(po, "verify (\"hello world\", c, d):      " || valid(verify(e, g, r, w, m, c, d)))
+    stream$putl(po, "verify (\"hello planet\", c, d):     "
+                    || valid(verify(e, g, r, w, "hello planet", c, d)))
+    stream$putl(po, "verify (\"hello world\", c + 1, d):  "
+                    || valid(verify(e, g, r, w, m, c + b(1), d)))
+    stream$putl(po, "verify (\"hello world\", c, d + 1):  "
+                    || valid(verify(e, g, r, w, m, c, d + b(1))))
+    other: point := multiply(e, b(2), w)
+    stream$putl(po, "verify with the public key 2W:      "
+                    || valid(verify(e, g, r, other, m, c, d)))
+end start_up

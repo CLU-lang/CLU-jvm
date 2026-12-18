@@ -1,0 +1,130 @@
+% Rosetta Code: Faulhaber's triangle
+% https://rosettacode.org/wiki/Faulhaber%27s_triangle
+% Row p of the triangle holds the coefficients of n, n^2, ..., n^(p+1) in
+% the sum of k^p for k = 1 .. n; by Faulhaber's formula the coefficient
+% of n^(p+1-j) is C(p+1, j) B(j) / (p+1), with the Bernoulli numbers
+% B(j) (B(1) = +1/2), which come from the Akiyama-Tanigawa algorithm. All
+% arithmetic is exact, with bigint fractions; the sum of k^17 for
+% k = 1 .. 1000 is evaluated from row 17. The output is that of the Go
+% solution.
+
+big = bigint
+
+frac = cluster is make, from_int, add, sub, mul, div, is_zero, unparse, num, den
+
+    rep = struct[num, den: big]
+
+    gcd = proc (a, b: big) returns (big)
+        zero: big := big$i2bi(0)
+        a := big$abs(a)
+        b := big$abs(b)
+        while b ~= zero do a, b := b, a // b end
+        return (a)
+    end gcd
+
+    make = proc (n, d: big) returns (cvt)
+        zero: big := big$i2bi(0)
+        if d < zero then
+            n := -n
+            d := -d
+        end
+        g: big := gcd(n, d)
+        if g ~= zero then
+            n := n / g
+            d := d / g
+        end
+        return (rep${num: n, den: d})
+    end make
+
+    from_int = proc (i: int) returns (frac)
+        return (make(big$i2bi(i), big$i2bi(1)))
+    end from_int
+
+    add = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den + b.num * a.den, a.den * b.den))
+    end add
+
+    sub = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den - b.num * a.den, a.den * b.den))
+    end sub
+
+    mul = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.num, a.den * b.den))
+    end mul
+
+    div = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den, a.den * b.num))
+    end div
+
+    is_zero = proc (a: cvt) returns (bool)
+        return (a.num = big$i2bi(0))
+    end is_zero
+
+    unparse = proc (a: cvt) returns (string)
+        if a.den = big$i2bi(1) then return (big$unparse(a.num)) end
+        return (big$unparse(a.num) || "/" || big$unparse(a.den))
+    end unparse
+
+    num = proc (a: cvt) returns (big)
+        return (a.num)
+    end num
+
+    den = proc (a: cvt) returns (big)
+        return (a.den)
+    end den
+
+end frac
+
+% B(n) with B(1) = +1/2 (Akiyama-Tanigawa)
+bernoulli = proc (n: int) returns (frac)
+    a: array[frac] := array[frac]$fill(0, n + 1, frac$from_int(0))
+    for m: int in int$from_to(0, n) do
+        a[m] := frac$make(big$i2bi(1), big$i2bi(m + 1))
+        for j: int in int$from_to_by(m, 1, -1) do
+            a[j - 1] := frac$from_int(j) * (a[j - 1] - a[j])
+        end
+    end
+    return (a[0])
+end bernoulli
+
+binomial = proc (n, k: int) returns (big)
+    r: big := big$i2bi(1)
+    for i: int in int$from_to(1, k) do r := r * big$i2bi(n - k + i) / big$i2bi(i) end
+    return (r)
+end binomial
+
+% row p: the coefficients of n^1 .. n^(p+1)
+row = proc (p: int) returns (array[frac])
+    r: array[frac] := array[frac]$new()
+    for k: int in int$from_to(1, p + 1) do
+        j: int := p + 1 - k
+        c: frac := frac$make(binomial(p + 1, j), big$i2bi(1)) * bernoulli(j)
+        array[frac]$addh(r, c / frac$from_int(p + 1))
+    end
+    return (r)
+end row
+
+pad = proc (s: string, w: int) returns (string)
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end pad
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    for p: int in int$from_to(0, 9) do
+        line: string := ""
+        for c: frac in array[frac]$elements(row(p)) do
+            line := line || pad(frac$unparse(c), 5) || "  "
+        end
+        stream$putl(po, line)
+    end
+    stream$putl(po, "")
+    n: frac := frac$from_int(1000)
+    sum: frac := frac$from_int(0)
+    power: frac := frac$from_int(1)
+    for c: frac in array[frac]$elements(row(17)) do
+        power := power * n
+        sum := sum + c * power
+    end
+    stream$putl(po, frac$unparse(sum))
+end start_up

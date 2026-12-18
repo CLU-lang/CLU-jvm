@@ -1,0 +1,34 @@
+Probable primes below 100: 2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 61 67 71 73 79 83 89 97
+
+Carmichael numbers:
+  561 is composite
+  1105 is composite
+  1729 is composite
+  2465 is composite
+  2821 is composite
+  6601 is composite
+  8911 is composite
+  10585 is composite
+  15841 is composite
+  29341 is composite
+  41041 is composite
+  46657 is composite
+
+Mersenne numbers 2^p - 1:
+  2^11 - 1 = 2047 is composite
+  2^23 - 1 = 8388607 is composite
+  2^29 - 1 = 536870911 is composite
+  2^31 - 1 = 2147483647 is probably prime
+  2^61 - 1 = 2305843009213693951 is probably prime
+  2^67 - 1 = 147573952589676412927 is composite
+  2^89 - 1 = 618970019642690137449562111 is probably prime
+  2^101 - 1 = 2535301200456458802993406410751 is composite
+  2^107 - 1 = 162259276829213363391578010288127 is probably prime
+  2^127 - 1 = 170141183460469231731687303715884105727 is probably prime
+
+Others:
+  4294967297 is composite
+  3825123056546413051 is composite
+  318665857834031151167461 is composite
+  1000000000000000000000000000057 is probably prime
+  1000000000000000000000000000063 is composite

@@ -1,0 +1,140 @@
+% Rosetta Code: Textonyms
+% https://rosettacode.org/wiki/Textonyms
+% Reads unixdict.txt, turns every word that consists of letters only into
+% its key digits, and sorts the (digits, word) pairs by their digits with
+% a stable merge sort, so the words of each digit combination stay in
+% dictionary order. Runs of equal digits are the combinations; a run of
+% more than one word is a textonym. The report follows the Go solution;
+% then a few digit combinations and words are looked up, as in the Java
+% and Python solutions.
+
+pair = struct[digits, word: string]
+pairs = array[pair]
+
+keys = proc () returns (string)
+    % the digit of each letter a .. z
+    return ("22233344455566677778889999")
+end keys
+
+% the digits of a word, or "" if it has a character that is not a letter
+digits_of = proc (w: string) returns (string)
+    k: string := keys()
+    d: string := ""
+    for c: char in string$chars(w) do
+        if c >= 'A' cand c <= 'Z' then c := char$i2c(char$c2i(c) + 32) end
+        if c < 'a' cor c > 'z' then return ("") end
+        d := d || string$c2s(k[char$c2i(c) - char$c2i('a') + 1])
+    end
+    return (d)
+end digits_of
+
+sort = proc (a: pairs, lo, hi: int)
+    if lo >= hi then return end
+    mid: int := (lo + hi) / 2
+    sort(a, lo, mid)
+    sort(a, mid + 1, hi)
+    merged: pairs := pairs$new()
+    i: int := lo
+    j: int := mid + 1
+    while i <= mid cor j <= hi do
+        if j > hi cor (i <= mid cand a[i].digits <= a[j].digits) then
+            pairs$addh(merged, a[i])
+            i := i + 1
+        else
+            pairs$addh(merged, a[j])
+            j := j + 1
+        end
+    end
+    for k: int in pairs$indexes(merged) do a[lo + k - 1] := merged[k] end
+end sort
+
+% the words of the run that starts at i, and the index after it
+run = proc (a: pairs, i: int) returns (array[string], int)
+    words: array[string] := array[string]$new()
+    j: int := i
+    while j <= pairs$size(a) cand a[j].digits = a[i].digits do
+        array[string]$addh(words, a[j].word)
+        j := j + 1
+    end
+    return (words, j)
+end run
+
+join = proc (words: array[string]) returns (string)
+    s: string := ""
+    for i: int in array[string]$indexes(words) do
+        if i > 1 then s := s || ", " end
+        s := s || words[i]
+    end
+    return (s)
+end join
+
+% the words of a digit combination (none if there is none)
+lookup = proc (a: pairs, digits: string) returns (array[string])
+    lo: int := 1
+    hi: int := pairs$size(a)
+    while lo < hi do
+        mid: int := (lo + hi) / 2
+        if a[mid].digits < digits then lo := mid + 1 else hi := mid end
+    end
+    if lo <= pairs$size(a) cand a[lo].digits = digits then
+        words: array[string], next: int := run(a, lo)
+        return (words)
+    end
+    return (array[string]$new())
+end lookup
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    dict: stream := stream$open(file_name$parse("unixdict.txt"), "read")
+    a: pairs := pairs$new()
+    while true do
+        w: string := stream$getl(dict)
+            except when end_of_file: break end
+        d: string := digits_of(w)
+        if d ~= "" then pairs$addh(a, pair${digits: d, word: w}) end
+    end
+    stream$close(dict)
+    sort(a, 1, pairs$size(a))
+    combinations: int := 0
+    textonyms: int := 0
+    most: int := 0
+    i: int := 1
+    while i <= pairs$size(a) do
+        words: array[string], next: int := run(a, i)
+        combinations := combinations + 1
+        if array[string]$size(words) > 1 then textonyms := textonyms + 1 end
+        most := int$max(most, array[string]$size(words))
+        i := next
+    end
+    stream$putl(po, "There are " || int$unparse(pairs$size(a)) || " words in \"unixdict.txt\""
+                    || " which can be represented by the digit key mapping.")
+    stream$putl(po, "They require " || int$unparse(combinations)
+                    || " digit combinations to represent them.")
+    stream$putl(po, int$unparse(textonyms) || " digit combinations represent Textonyms.")
+    stream$putl(po, "")
+    stream$putl(po, "The numbers mapping to the most words map to " || int$unparse(most)
+                    || " words each:")
+    i := 1
+    while i <= pairs$size(a) do
+        words: array[string], next: int := run(a, i)
+        if array[string]$size(words) = most then
+            stream$putl(po, "\t " || a[i].digits || " maps to: " || join(words))
+        end
+        i := next
+    end
+    stream$putl(po, "")
+    for key: string in array[string]$elements(array[string]$["001", "228", "27484247",
+                                                             "7244967473642", "2468"]) do
+        words: array[string] := lookup(a, key)
+        if array[string]$empty(words) then
+            stream$putl(po, "Key " || key || " not found")
+        else
+            stream$putl(po, "Key " || key || " matches: " || join(words))
+        end
+    end
+    for w: string in array[string]$elements(array[string]$["rosetta", "code"]) do
+        d: string := digits_of(w)
+        stream$putl(po, "Word " || w || " is number " || d || " with textonyms: "
+                        || join(lookup(a, d)))
+    end
+end start_up

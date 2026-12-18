@@ -1,0 +1,51 @@
+% Rosetta Code: Mian-Chowla sequence
+% https://rosettacode.org/wiki/Mian-Chowla_sequence
+% The sums a(i) + a(j), i <= j, of the terms so far are marked in a table
+% of booleans. A candidate for the next term is accepted if none of its
+% sums with the terms so far, nor twice itself, is marked yet; its sums
+% are marked then. The table grows as needed. The output follows the Go
+% solution.
+
+mian_chowla = proc (n: int) returns (array[int])
+    a: array[int] := array[int]$new()
+    sums: array[bool] := array[bool]$fill(0, 1000, false)
+    c: int := 0
+    while array[int]$size(a) < n do
+        c := c + 1
+        while array[bool]$high(sums) < 2 * c do array[bool]$addh(sums, false) end
+        ok: bool := ~sums[2 * c]
+        if ok then
+            for x: int in array[int]$elements(a) do
+                if sums[x + c] then
+                    ok := false
+                    break
+                end
+            end
+        end
+        if ok then
+            for x: int in array[int]$elements(a) do sums[x + c] := true end
+            sums[2 * c] := true
+            array[int]$addh(a, c)
+        end
+    end
+    return (a)
+end mian_chowla
+
+list = proc (a: array[int], from, to: int) returns (string)
+    s: string := "["
+    for i: int in int$from_to(from, to) do
+        if i > from then s := s || " " end
+        s := s || int$unparse(a[i])
+    end
+    return (s || "]")
+end list
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: array[int] := mian_chowla(100)
+    stream$putl(po, "The first 30 terms of the Mian-Chowla sequence are:")
+    stream$putl(po, list(a, 1, 30))
+    stream$putl(po, "")
+    stream$putl(po, "Terms 91 to 100 of the Mian-Chowla sequence are:")
+    stream$putl(po, list(a, 91, 100))
+end start_up

@@ -1,0 +1,14 @@
+GB82 WEST 1234 5698 7654 32 is valid.
+GB82 TEST 1234 5698 7654 32 is not valid.
+GB81 WEST 1234 5698 7654 32 is not valid.
+SA03 8000 0000 6080 1016 7519 is valid.
+CH93 0076 2011 6238 5295 7 is valid.
+XX00 0000 is not valid.
+ is not valid.
+DE is not valid.
+DE13 aou_ 1234 1234 1234 12 is not valid.
+gb82 west 1234 5698 7654 32 is valid.
+
+GB WEST 1234 5698 7654 32 -> GB82 WEST 1234 5698 7654 32 (valid)
+DE 3704 0044 0532 0130 00 -> DE89 3704 0044 0532 0130 00 (valid)
+NO 8601 1117 947 -> NO93 8601 1117 947 (valid)

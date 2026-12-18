@@ -1,0 +1,9 @@
+{
+ "task": "Solve a Holy Knight's tour",
+ "url": "https://rosettacode.org/wiki/Solve_a_Holy_Knight%27s_tour",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "4cb3530127d8c417d9e7e832e8fc7ba01f7deada",
+ "exit_status": 0,
+ "seconds": 2.26
+}

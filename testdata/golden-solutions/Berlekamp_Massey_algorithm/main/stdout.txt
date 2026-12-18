@@ -1,0 +1,18 @@
+The example of the task:
+  sequence:              0 0 1 1 0 1 0
+  connection polynomial: 1 + x + x^2 + x^4 over GF(2)
+  linear complexity:     4
+  continued:             0 0 1 1 0 1 0 0
+
+The output of the LFSR with C(x) = 1 + x^3 + x^5:
+  sequence:              1 0 0 1 1 1 1 1 0 0 0 1 1 0 1 1 1 0 1 0
+  connection polynomial: 1 + x^3 + x^5 over GF(2)
+  linear complexity:     5
+  continued:             1 0 0 0 0 1 0 0 1 0 1 1
+
+The Fibonacci numbers modulo 101:
+  sequence:              0 1 1 2 3 5 8 13 21 34 55 89
+  connection polynomial: 1 + 100x + 100x^2 over GF(101)
+  linear complexity:     2
+  continued:             43 31 74 4 78 82 59 40 99 38 36 74
+

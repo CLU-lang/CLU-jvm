@@ -1,0 +1,153 @@
+% Rosetta Code: Word search
+% https://rosettacode.org/wiki/Word_search
+% The method of the Java and Go solutions: the letters of the message
+% ROSETTACODE are placed first, one in each ninth of the grid; then the
+% words of unixdict.txt (lower case letters only, 3 to 10 of them) are
+% taken in a random order, and each is put at the first position and
+% direction, from a random start, where it fits (crossing equal letters
+% is allowed). The grid is done when no cell is free; if that happens
+% with fewer than 25 words, or never, a new grid is started. The random
+% numbers come from a generator of the program's own, so the output is
+% the same on every run. Coordinates are (column, row) of the first and
+% the last letter, as in the task.
+
+rng = cluster is create, next
+
+    rep = record[seed: int]
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+    end create
+
+    % a number in 0 .. n - 1
+    next = proc (r: cvt, n: int) returns (int)
+        hi: int := r.seed / 127773
+        lo: int := r.seed // 127773
+        s: int := 16807 * lo - 2836 * hi
+        if s <= 0 then s := s + 2147483647 end
+        r.seed := s
+        return (s // n)
+    end next
+
+end rng
+
+grid = array[array[char]]   % ' ' is a free cell
+
+dx = proc () returns (sequence[int])
+    return (sequence[int]$[1, 0, 1, 1, -1, 0, -1, -1])
+end dx
+
+dy = proc () returns (sequence[int])
+    return (sequence[int]$[0, 1, 1, -1, 0, -1, -1, 1])
+end dy
+
+read_words = proc () returns (array[string])
+    words: array[string] := array[string]$new()
+    s: stream := stream$open(file_name$parse("unixdict.txt"), "read")
+    while true do
+        w: string := stream$getl(s)
+            except when end_of_file: break end
+        ok: bool := string$size(w) >= 3 cand string$size(w) <= 10
+        for c: char in string$chars(w) do
+            if c < 'a' cor c > 'z' then ok := false end
+        end
+        if ok then array[string]$addh(words, w) end
+    end
+    stream$close(s)
+    return (words)
+end read_words
+
+% places the word at (c, r) in direction d if it fits; returns the new letters
+try_location = proc (g: grid, w: string, d, c, r: int) returns (int)
+    n: int := string$size(w)
+    x: int := dx()[d]
+    y: int := dy()[d]
+    c2: int := c + (n - 1) * x
+    r2: int := r + (n - 1) * y
+    if c2 < 0 cor c2 > 9 cor r2 < 0 cor r2 > 9 then return (0) end
+    new: int := 0
+    for i: int in int$from_to(0, n - 1) do
+        cell: char := g[r + i * y][c + i * x]
+        if cell = ' ' then new := new + 1
+        elseif cell ~= w[i + 1] then return (0)
+        end
+    end
+    if new = 0 then return (0) end
+    for i: int in int$from_to(0, n - 1) do g[r + i * y][c + i * x] := w[i + 1] end
+    return (new)
+end try_location
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g0: rng := rng$create(20261218)
+    words: array[string] := read_words()
+    message: string := "ROSETTACODE"
+    attempt: int := 0
+    while true do
+        attempt := attempt + 1
+        g: grid := grid$fill_copy(0, 10, array[char]$fill(0, 10, ' '))
+        gap: int := 100 / string$size(message)
+        for i: int in int$from_to(1, string$size(message)) do
+            pos: int := (i - 1) * gap + rng$next(g0, gap)
+            g[pos / 10][pos // 10] := message[i]
+        end
+        % shuffle the words
+        for i: int in int$from_to_by(array[string]$size(words), 2, -1) do
+            j: int := rng$next(g0, i) + 1
+            t: string := words[i]
+            words[i] := words[j]
+            words[j] := t
+        end
+        free: int := 100 - string$size(message)
+        solutions: array[string] := array[string]$new()
+        for w: string in array[string]$elements(words) do
+            d0: int := rng$next(g0, 8)
+            p0: int := rng$next(g0, 100)
+            placed: bool := false
+            for k: int in int$from_to(0, 7) do
+                d: int := (d0 + k) // 8 + 1
+                for m: int in int$from_to(0, 99) do
+                    p: int := (p0 + m) // 100
+                    new: int := try_location(g, w, d, p // 10, p / 10)
+                    if new > 0 then
+                        free := free - new
+                        n: int := string$size(w) - 1
+                        s: string := w
+                        while string$size(s) < 10 do s := s || " " end
+                        array[string]$addh(solutions,
+                                           s || " (" || int$unparse(p // 10) || ","
+                                           || int$unparse(p / 10) || ")("
+                                           || int$unparse(p // 10 + n * dx()[d]) || ","
+                                           || int$unparse(p / 10 + n * dy()[d]) || ")")
+                        placed := true
+                        break
+                    end
+                end
+                if placed then break end
+            end
+            if free = 0 then break end
+        end
+        if free = 0 cand array[string]$size(solutions) >= 25 then
+            stream$putl(po, "Attempts: " || int$unparse(attempt))
+            stream$putl(po, "Number of words: " || int$unparse(array[string]$size(solutions)))
+            stream$putl(po, "")
+            stream$putl(po, "     0  1  2  3  4  5  6  7  8  9")
+            stream$putl(po, "")
+            for r: int in int$from_to(0, 9) do
+                line: string := int$unparse(r) || "  "
+                for c: int in int$from_to(0, 9) do line := line || "  " || string$c2s(g[r][c]) end
+                stream$putl(po, line)
+            end
+            stream$putl(po, "")
+            for i: int in int$from_to_by(1, array[string]$size(solutions), 2) do
+                line: string := solutions[i]
+                if i < array[string]$size(solutions) then
+                    while string$size(line) < 26 do line := line || " " end
+                    line := line || solutions[i + 1]
+                end
+                stream$putl(po, line)
+            end
+            return
+        end
+    end
+end start_up

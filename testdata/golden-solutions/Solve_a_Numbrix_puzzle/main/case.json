@@ -1,0 +1,9 @@
+{
+ "task": "Solve a Numbrix puzzle",
+ "url": "https://rosettacode.org/wiki/Solve_a_Numbrix_puzzle",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "4cb3530127d8c417d9e7e832e8fc7ba01f7deada",
+ "exit_status": 0,
+ "seconds": 0.33
+}

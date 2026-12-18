@@ -1,0 +1,15 @@
+There are 24978 words in "unixdict.txt" which can be represented by the digit key mapping.
+They require 22903 digit combinations to represent them.
+1473 digit combinations represent Textonyms.
+
+The numbers mapping to the most words map to 9 words each:
+	 269 maps to: amy, any, bmw, bow, box, boy, cow, cox, coy
+	 729 maps to: paw, pax, pay, paz, raw, ray, saw, sax, say
+
+Key 001 not found
+Key 228 matches: aau, act, bat, cat
+Key 27484247 not found
+Key 7244967473642 matches: schizophrenia, schizophrenic
+Key 2468 matches: ainu, chou
+Word rosetta is number 7673882 with textonyms: rosetta
+Word code is number 2633 with textonyms: bode, code, coed

@@ -1,0 +1,109 @@
+% Rosetta Code: Smith-Waterman algorithm
+% https://rosettacode.org/wiki/Smith%E2%80%93Waterman_algorithm
+% Local alignment with a linear gap penalty, as in the task description.
+% The matrix H is filled row by row; the traceback starts at the first
+% cell with the highest score and prefers the diagonal, then the step up,
+% then the step left, until it reaches a zero. Cells on the traceback path
+% are marked with *. The output is that of the Python solution: the
+% example of the task, and the example of the Wikipedia article (match
+% +3, mismatch -3, gap -2).
+
+matrix = array[array[int]]
+
+pad = proc (s: string, w: int) returns (string)
+    while string$size(s) < w do s := " " || s end
+    return (s)
+end pad
+
+reverse = proc (s: string) returns (string)
+    r: string := ""
+    for c: char in string$chars(s) do r := string$c2s(c) || r end
+    return (r)
+end reverse
+
+score = proc (a, b: char, match, mismatch: int) returns (int)
+    if a = b then return (match) else return (mismatch) end
+end score
+
+show = proc (po: stream, a, b: string, match, mismatch, gap: int)
+    rows: int := string$size(a)
+    cols: int := string$size(b)
+    h: matrix := matrix$fill_copy(0, rows + 1, array[int]$fill(0, cols + 1, 0))
+    best: int := 0
+    bi: int := 0
+    bj: int := 0
+    for i: int in int$from_to(1, rows) do
+        for j: int in int$from_to(1, cols) do
+            v: int := int$max(0, h[i - 1][j - 1] + score(a[i], b[j], match, mismatch))
+            v := int$max(v, int$max(h[i - 1][j] + gap, h[i][j - 1] + gap))
+            h[i][j] := v
+            if v > best then
+                best, bi, bj := v, i, j
+            end
+        end
+    end
+    % traceback; the path is collected backwards
+    top: string := ""
+    bottom: string := ""
+    pi: array[int] := array[int]$new()
+    pj: array[int] := array[int]$new()
+    i: int := bi
+    j: int := bj
+    while i > 0 cand j > 0 cand h[i][j] > 0 do
+        array[int]$addl(pi, i)
+        array[int]$addl(pj, j)
+        if h[i][j] = h[i - 1][j - 1] + score(a[i], b[j], match, mismatch) then
+            top := top || string$c2s(a[i])
+            bottom := bottom || string$c2s(b[j])
+            i, j := i - 1, j - 1
+        elseif h[i][j] = h[i - 1][j] + gap then
+            top := top || string$c2s(a[i])
+            bottom := bottom || "-"
+            i := i - 1
+        else
+            top := top || "-"
+            bottom := bottom || string$c2s(b[j])
+            j := j - 1
+        end
+    end
+    top := reverse(top)
+    bottom := reverse(bottom)
+
+    stream$putl(po, "A = " || a || ", B = " || b)
+    line: string := "        "
+    for c: char in string$chars(b) do line := line || pad(string$c2s(c), 4) end
+    stream$putl(po, line)
+    for r: int in int$from_to(0, rows) do
+        label: string := " "
+        if r > 0 then label := string$c2s(a[r]) end
+        line := pad(label, 3) || " "
+        for c: int in int$from_to(0, cols) do
+            mark: string := " "
+            for k: int in array[int]$indexes(pi) do
+                if pi[k] = r cand pj[k] = c then mark := "*" end
+            end
+            line := line || pad(int$unparse(h[r][c]), 3) || mark
+        end
+        stream$putl(po, line)
+    end
+    stream$putl(po, "Highest score: " || int$unparse(best))
+    stream$putl(po, "Alignment:     " || top)
+    bars: string := ""
+    for k: int in int$from_to(1, string$size(top)) do
+        if top[k] = bottom[k] then bars := bars || "|" else bars := bars || " " end
+    end
+    stream$putl(po, "               " || bars)
+    stream$putl(po, "               " || bottom)
+    path: string := "Path:"
+    for k: int in array[int]$indexes(pi) do
+        path := path || " (" || int$unparse(pi[k]) || "," || int$unparse(pj[k]) || ")"
+    end
+    stream$putl(po, path)
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    show(po, "ACACACTA", "AGCACACA", 2, -1, -2)
+    stream$putl(po, "")
+    show(po, "TGTTACGG", "GGTTGACTA", 3, -3, -2)
+end start_up

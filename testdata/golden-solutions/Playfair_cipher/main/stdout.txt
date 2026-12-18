@@ -1,0 +1,36 @@
+Keyword: Playfair example
+J = I
+  P L A Y F
+  I R E X M
+  B C D G H
+  K N O Q S
+  T U V W Z
+Original: Hide the gold...in the TREESTUMP!!!!
+Digraphs: HI DE TH EG OL DI NT HE TR EX ES TU MP
+Encoded:  BM OD ZB XD NA BE KU DM UI XM MO UV IF
+Decoded:  HI DE TH EG OL DI NT HE TR EX ES TU MP
+
+Keyword: Playfair example
+Q left out
+  P L A Y F
+  I R E X M
+  B C D G H
+  J K N O S
+  T U V W Z
+Original: Hide the gold...in the TREESTUMP!!!!
+Digraphs: HI DE TH EG OL DI NT HE TR EX ES TU MP
+Encoded:  BM ND ZB XD KY BE JV DM UI XM MN UV IF
+Decoded:  HI DE TH EG OL DI NT HE TR EX ES TU MP
+
+Keyword: monarchy
+J = I
+  M O N A R
+  C H Y B D
+  E F G I K
+  L P Q S T
+  U V W X Z
+Original: Instruments, a jazzy quiz
+Digraphs: IN ST RU ME NT SA IA ZX ZY QU IZ
+Encoded:  GA TL MZ CL RQ XB SB UZ WD LW KX
+Decoded:  IN ST RU ME NT SA IA ZX ZY QU IZ
+

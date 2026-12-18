@@ -1,0 +1,271 @@
+% Rosetta Code: Continued fraction/Arithmetic/G(matrix ng, continued fraction n1, continued fraction n2)
+% https://rosettacode.org/wiki/Continued_fraction/Arithmetic/G(matrix_ng,_continued_fraction_n1,_continued_fraction_n2)
+% A port of the Python solution. A continued fraction is a lazy sequence
+% of bigint terms that remembers the terms it has produced; its terms come
+% from a periodic pattern, from a rational number, or from the bivariate
+% matrix NG applied to two other continued fractions, as the task
+% describes. Like the Python solution, NG treats an operand as exhausted
+% once a coefficient reaches 2^512, and ends its own sequence at a term of
+% 2^64 or more, which stands for infinity; this is how sqrt(2) * sqrt(2)
+% comes out as [2]. The output is that of the Python solution, with the
+% sums, products and quotients of rationals of the Go solution added
+% (negative terms follow Python's floor division). Floor division as in
+% Python is written out, since CLU's division rounds differently for
+% negative divisors.
+
+big = bigint
+
+floor_div = proc (a, b: big) returns (big)
+    zero: big := big$i2bi(0)
+    one: big := big$i2bi(1)
+    if b < zero then
+        a := -a
+        b := -b
+    end
+    q: big := a / b
+    while a - q * b < zero do q := q - one end
+    while a - q * b >= b do q := q + one end
+    return (q)
+end floor_div
+
+cf = cluster is periodic, ratio, ng8, term, unparse
+
+    coefs = sequence[big]   % a12, a1, a2, a, b12, b1, b2, b
+    periodic_src = struct[first, rest: big]
+    ratio_src = record[n, d: big]
+    ng_src = record[c: coefs, x, y: cf, ix, iy: int, xover, yover: bool]
+    source = oneof[periodic: periodic_src, ratio: ratio_src, ng: ng_src]
+    rep = record[memo: array[big], done: bool, src: source]
+
+    % first, rest, rest, rest, ...
+    periodic = proc (first, rest: int) returns (cvt)
+        return (rep${memo: array[big]$new(), done: false,
+                     src: source$make_periodic(periodic_src${first: big$i2bi(first),
+                                                             rest: big$i2bi(rest)})})
+    end periodic
+
+    % the rational number n / d
+    ratio = proc (n, d: int) returns (cvt)
+        return (rep${memo: array[big]$new(), done: false,
+                     src: source$make_ratio(ratio_src${n: big$i2bi(n), d: big$i2bi(d)})})
+    end ratio
+
+    % (a12 x y + a1 x + a2 y + a) / (b12 x y + b1 x + b2 y + b)
+    ng8 = proc (a12, a1, a2, a, b12, b1, b2, b: int, x, y: cf) returns (cvt)
+        c: coefs := coefs$[big$i2bi(a12), big$i2bi(a1), big$i2bi(a2), big$i2bi(a),
+                           big$i2bi(b12), big$i2bi(b1), big$i2bi(b2), big$i2bi(b)]
+        return (rep${memo: array[big]$new(), done: false,
+                     src: source$make_ng(ng_src${c: c, x: x, y: y, ix: 0, iy: 0,
+                                                 xover: false, yover: false})})
+    end ng8
+
+    % term i, counted from 0; signals none if the fraction has fewer terms
+    term = proc (f: cvt, i: int) returns (big) signals (none)
+        while ~f.done cand array[big]$size(f.memo) <= i do
+            array[big]$addh(f.memo, next(f, array[big]$size(f.memo)))
+                except when none: f.done := true end
+        end
+        if i < array[big]$size(f.memo) then return (f.memo[i + 1]) end
+        signal none
+    end term
+
+    next = proc (f: rep, i: int) returns (big) signals (none)
+        tagcase f.src
+            tag periodic (p: periodic_src):
+                if i = 0 then return (p.first) else return (p.rest) end
+            tag ratio (r: ratio_src):
+                if r.d = big$i2bi(0) then signal none end
+                q: big := floor_div(r.n, r.d)
+                rest: big := r.n - q * r.d
+                r.n := r.d
+                r.d := rest
+                return (q)
+            tag ng (s: ng_src):
+                return (next_ng(s)) resignal none
+        end
+    end next
+
+    too_big = proc (c: coefs) returns (bool)
+        limit: big := big$power(big$i2bi(2), big$i2bi(512))
+        for v: big in coefs$elements(c) do
+            if big$abs(v) >= limit then return (true) end
+        end
+        return (false)
+    end too_big
+
+    absorb_x = proc (s: ng_src)
+        a12: big := s.c[1]
+        a1: big := s.c[2]
+        a2: big := s.c[3]
+        a: big := s.c[4]
+        b12: big := s.c[5]
+        b1: big := s.c[6]
+        b2: big := s.c[7]
+        b: big := s.c[8]
+        exhausted: coefs := coefs$[a12, a1, a12, a1, b12, b1, b12, b1]
+        if s.xover then
+            s.ix := s.ix + 1
+            s.c := exhausted
+            return
+        end
+        t: big := cf$term(s.x, s.ix)
+            except when none:
+                s.ix := s.ix + 1
+                s.c := exhausted
+                return
+            end
+        s.ix := s.ix + 1
+        new: coefs := coefs$[a2 + a12 * t, a + a1 * t, a12, a1,
+                             b2 + b12 * t, b + b1 * t, b12, b1]
+        if too_big(new) then
+            s.c := exhausted
+            s.xover := true
+        else
+            s.c := new
+        end
+    end absorb_x
+
+    absorb_y = proc (s: ng_src)
+        a12: big := s.c[1]
+        a1: big := s.c[2]
+        a2: big := s.c[3]
+        a: big := s.c[4]
+        b12: big := s.c[5]
+        b1: big := s.c[6]
+        b2: big := s.c[7]
+        b: big := s.c[8]
+        exhausted: coefs := coefs$[a12, a12, a2, a2, b12, b12, b2, b2]
+        if s.yover then
+            s.iy := s.iy + 1
+            s.c := exhausted
+            return
+        end
+        t: big := cf$term(s.y, s.iy)
+            except when none:
+                s.iy := s.iy + 1
+                s.c := exhausted
+                return
+            end
+        s.iy := s.iy + 1
+        new: coefs := coefs$[a1 + a12 * t, a12, a + a2 * t, a2,
+                             b1 + b12 * t, b12, b + b2 * t, b2]
+        if too_big(new) then
+            s.c := exhausted
+            s.yover := true
+        else
+            s.c := new
+        end
+    end absorb_y
+
+    next_ng = proc (s: ng_src) returns (big) signals (none)
+        zero: big := big$i2bi(0)
+        infinite: big := big$power(big$i2bi(2), big$i2bi(64))
+        while true do
+            a12: big := s.c[1]
+            a1: big := s.c[2]
+            a2: big := s.c[3]
+            a: big := s.c[4]
+            b12: big := s.c[5]
+            b1: big := s.c[6]
+            b2: big := s.c[7]
+            b: big := s.c[8]
+            if b = zero cand b1 = zero cand b2 = zero cand b12 = zero then
+                signal none
+            elseif b = zero cand b2 = zero then
+                absorb_x(s)
+            elseif b = zero cor b2 = zero then
+                absorb_y(s)
+            elseif b1 = zero then
+                absorb_x(s)
+            else
+                q: big := floor_div(a, b)
+                same: bool := b12 ~= zero cand q = floor_div(a1, b1)
+                               cand q = floor_div(a2, b2) cand q = floor_div(a12, b12)
+                if same then
+                    s.c := coefs$[b12, b1, b2, b, a12 - b12 * q, a1 - b1 * q,
+                                  a2 - b2 * q, a - b * q]
+                    if big$abs(q) >= infinite then signal none end
+                    return (q)
+                end
+                % compare |a1/b1 - a/b| with |a2/b2 - a/b| over the
+                % common denominator b b1 b2
+                n: big := a * b1 * b2
+                n1: big := a1 * b * b2
+                n2: big := a2 * b * b1
+                if big$abs(n1 - n) > big$abs(n2 - n) then
+                    absorb_x(s)
+                else
+                    absorb_y(s)
+                end
+            end
+        end
+    end next_ng
+
+    % the first 20 terms, as [a0;a1,a2,...]
+    unparse = proc (f: cf) returns (string)
+        s: string := "["
+        i: int := 0
+        while true do
+            t: big := term(f, i)
+                except when none: return (s || "]") end
+            if i = 20 then return (s || ",...]") end
+            if i = 1 then s := s || ";"
+            elseif i > 1 then s := s || ","
+            end
+            s := s || big$unparse(t)
+            i := i + 1
+        end
+    end unparse
+
+end cf
+
+cf_add = proc (x, y: cf) returns (cf)
+    return (cf$ng8(0, 1, 1, 0, 0, 0, 0, 1, x, y))
+end cf_add
+
+cf_sub = proc (x, y: cf) returns (cf)
+    return (cf$ng8(0, 1, -1, 0, 0, 0, 0, 1, x, y))
+end cf_sub
+
+cf_mul = proc (x, y: cf) returns (cf)
+    return (cf$ng8(1, 0, 0, 0, 0, 0, 0, 1, x, y))
+end cf_mul
+
+cf_div = proc (x, y: cf) returns (cf)
+    return (cf$ng8(0, 1, 0, 0, 0, 0, 1, 0, x, y))
+end cf_div
+
+show = proc (po: stream, name: string, f: cf, note: string)
+    stream$putl(po, name || " =>  " || cf$unparse(f) || note)
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    golden_ratio: cf := cf$periodic(1, 1)
+    silver_ratio: cf := cf$periodic(2, 2)
+    sqrt2: cf := cf$periodic(1, 2)
+    one: cf := cf$ratio(1, 1)
+    two: cf := cf$ratio(2, 1)
+    show(po, "      golden ratio", golden_ratio, "")
+    show(po, "      silver ratio", silver_ratio, "")
+    show(po, "           sqrt(2)", sqrt2, "")
+    show(po, "             13/11", cf$ratio(13, 11), "")
+    show(po, "              22/7", cf$ratio(22, 7), "")
+    show(po, "                 1", one, "")
+    show(po, "                 2", two, "")
+    show(po, "                 3", cf$ratio(3, 1), "")
+    show(po, "                 4", cf$ratio(4, 1), "")
+    show(po, "        22/7 + 1/2", cf_add(cf$ratio(22, 7), cf$ratio(1, 2)), "")
+    show(po, "      13/11 * 22/7", cf_mul(cf$ratio(13, 11), cf$ratio(22, 7)), "")
+    show(po, "      13/11 - 22/7", cf_sub(cf$ratio(13, 11), cf$ratio(22, 7)), "")
+    show(po, "     484/49 / 22/7", cf_div(cf$ratio(484, 49), cf$ratio(22, 7)), "")
+    show(po, " (1 + 1/sqrt(2))/2", cf_div(cf_add(one, cf_div(one, sqrt2)), two), "   method 1")
+    show(po, " (1 + 1/sqrt(2))/2", cf$ng8(1, 0, 0, 1, 0, 0, 0, 8, silver_ratio, silver_ratio),
+         "   method 2")
+    show(po, " (1 + 1/sqrt(2))/2", cf_div(cf_div(cf_div(silver_ratio, sqrt2), sqrt2), sqrt2),
+         "   method 3")
+    show(po, " sqrt(2) + sqrt(2)", cf_add(sqrt2, sqrt2), "")
+    show(po, " sqrt(2) - sqrt(2)", cf_sub(sqrt2, sqrt2), "")
+    show(po, " sqrt(2) * sqrt(2)", cf_mul(sqrt2, sqrt2), "")
+    show(po, " sqrt(2) / sqrt(2)", cf_div(sqrt2, sqrt2), "")
+end start_up

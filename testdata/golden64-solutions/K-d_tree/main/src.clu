@@ -1,0 +1,159 @@
+% Rosetta Code: K-d tree
+% https://rosettacode.org/wiki/K-d_tree
+% The tree is built by the median strategy: the points are sorted by the
+% coordinate of the current axis, the median becomes the node, and the
+% two halves become its subtrees, split by the next axis. The nearest
+% neighbor search descends to the side of the target first and visits the
+% other side only if the splitting plane is closer than the best point so
+% far; every node it touches counts as visited. The random points have
+% integer coordinates below 10,000 (from a generator of the program's
+% own), so distances are compared exactly as squared distances, which
+% are shown; each result is checked against a search through all points.
+
+point = array[int]
+points = array[point]
+
+kd = cluster is build, nearest
+
+    node = record[p: point, axis: int, left, right: kd]
+    rep = oneof[empty: null, node: node]
+
+    build = proc (ps: points, k: int) returns (cvt)
+        return (down(make(ps, 1, points$size(ps), 0, k)))
+    end build
+
+    % the tree of ps[lo .. hi], split by axis first
+    make = proc (ps: points, lo, hi, axis, k: int) returns (kd)
+        if lo > hi then return (up(rep$make_empty(nil))) end
+        sort(ps, lo, hi, axis)
+        mid: int := (lo + hi) / 2
+        next: int := (axis + 1) // k
+        return (up(rep$make_node(node${p: ps[mid], axis: axis,
+                                       left: make(ps, lo, mid - 1, next, k),
+                                       right: make(ps, mid + 1, hi, next, k)})))
+    end make
+
+    % sorts ps[lo .. hi] by coordinate axis (a merge sort)
+    sort = proc (ps: points, lo, hi, axis: int)
+        if lo >= hi then return end
+        mid: int := (lo + hi) / 2
+        sort(ps, lo, mid, axis)
+        sort(ps, mid + 1, hi, axis)
+        merged: points := points$new()
+        i: int := lo
+        j: int := mid + 1
+        while i <= mid cor j <= hi do
+            if j > hi cor (i <= mid cand ps[i][axis + 1] <= ps[j][axis + 1]) then
+                points$addh(merged, ps[i])
+                i := i + 1
+            else
+                points$addh(merged, ps[j])
+                j := j + 1
+            end
+        end
+        for m: int in points$indexes(merged) do ps[lo + m - 1] := merged[m] end
+    end sort
+
+    % the nearest point, its squared distance and the number of nodes visited
+    nearest = proc (t: cvt, target: point) returns (point, int, int)
+        best: array[point] := array[point]$new()
+        dist: array[int] := array[int]$[-1, 0]   % best squared distance, visits
+        search(up(t), target, best, dist)
+        return (best[1], dist[1], dist[2])
+    end nearest
+
+    search = proc (t: kd, target: point, best: array[point], dist: array[int])
+        tagcase down(t)
+            tag empty:
+            tag node (n: node):
+                dist[2] := dist[2] + 1
+                d: int := distance2(n.p, target)
+                if dist[1] < 0 cor d < dist[1] then
+                    if array[point]$empty(best) then array[point]$addh(best, n.p)
+                    else best[1] := n.p
+                    end
+                    dist[1] := d
+                end
+                diff: int := target[n.axis + 1] - n.p[n.axis + 1]
+                near: kd := n.left
+                far: kd := n.right
+                if diff > 0 then near, far := n.right, n.left end
+                search(near, target, best, dist)
+                if diff * diff < dist[1] then search(far, target, best, dist) end
+        end
+    end search
+
+end kd
+
+distance2 = proc (a, b: point) returns (int)
+    s: int := 0
+    for i: int in point$indexes(a) do s := s + (a[i] - b[i]) * (a[i] - b[i]) end
+    return (s)
+end distance2
+
+rng = cluster is create, next
+
+    rep = record[seed: int]
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+    end create
+
+    % a number in 0 .. n - 1
+    next = proc (r: cvt, n: int) returns (int)
+        hi: int := r.seed / 127773
+        lo: int := r.seed // 127773
+        s: int := 16807 * lo - 2836 * hi
+        if s <= 0 then s := s + 2147483647 end
+        r.seed := s
+        return (s // n)
+    end next
+
+end rng
+
+show_point = proc (p: point) returns (string)
+    s: string := "("
+    for i: int in point$indexes(p) do
+        if i > 1 then s := s || ", " end
+        s := s || int$unparse(p[i])
+    end
+    return (s || ")")
+end show_point
+
+run = proc (po: stream, title: string, ps: points, target: point)
+    k: int := point$size(target)
+    copy: points := points$copy1(ps)
+    t: kd := kd$build(copy, k)
+    p: point, d: int, visits: int := kd$nearest(t, target)
+    best: int := -1
+    for q: point in points$elements(ps) do
+        if best < 0 cor distance2(q, target) < best then best := distance2(q, target) end
+    end
+    stream$putl(po, title)
+    stream$putl(po, "point:            " || show_point(target))
+    stream$putl(po, "nearest neighbor: " || show_point(p))
+    stream$putl(po, "squared distance: " || int$unparse(d))
+    stream$putl(po, "nodes visited:    " || int$unparse(visits))
+    if d = best then
+        stream$putl(po, "a search through all points finds the same distance")
+    else
+        stream$putl(po, "a search through all points finds a smaller distance")
+    end
+end run
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    wp: points := points$[point$[2, 3], point$[5, 4], point$[9, 6], point$[4, 7],
+                          point$[8, 1], point$[7, 2]]
+    run(po, "Wikipedia example data", wp, point$[9, 2])
+    g: rng := rng$create(20261218)
+    for n: int in array[int]$elements(array[int]$[1000, 100000]) do
+        ps: points := points$new()
+        for i: int in int$from_to(1, n) do
+            points$addh(ps, point$[rng$next(g, 10000), rng$next(g, 10000), rng$next(g, 10000)])
+        end
+        target: point := point$[rng$next(g, 10000), rng$next(g, 10000), rng$next(g, 10000)]
+        stream$putl(po, "")
+        run(po, int$unparse(n) || " random 3d points", ps, target)
+    end
+end start_up

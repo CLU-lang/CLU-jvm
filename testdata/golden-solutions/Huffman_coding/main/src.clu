@@ -1,0 +1,126 @@
+% Rosetta Code: Huffman coding
+% https://rosettacode.org/wiki/Huffman_coding
+% The tree is built from a list of nodes kept sorted by weight: the two
+% lightest nodes are joined until one is left. Ties go to the node that
+% entered the list first (leaves enter in the order of their character
+% codes, joined nodes after all others of their weight), so the codes do
+% not depend on the order of a hash table. The left branch is 0, the
+% right one 1. The table lists the symbols by weight, then by character;
+% then the string is encoded and decoded again.
+
+% a recursive type needs a cluster
+tree = cluster is leaf, join, is_leaf, symbol, left, right
+
+    pair = struct[left, right: tree]
+    rep = oneof[leaf: char, inner: pair]
+
+    leaf = proc (c: char) returns (cvt)
+        return (rep$make_leaf(c))
+    end leaf
+
+    join = proc (a, b: tree) returns (cvt)
+        return (rep$make_inner(pair${left: a, right: b}))
+    end join
+
+    is_leaf = proc (t: cvt) returns (bool)
+        return (rep$is_leaf(t))
+    end is_leaf
+
+    symbol = proc (t: cvt) returns (char)
+        return (rep$value_leaf(t))
+    end symbol
+
+    left = proc (t: cvt) returns (tree)
+        return (rep$value_inner(t).left)
+    end left
+
+    right = proc (t: cvt) returns (tree)
+        return (rep$value_inner(t).right)
+    end right
+
+end tree
+
+item = struct[weight: int, t: tree]
+
+% inserts an item behind all items of the same or a smaller weight (reml
+% moves the low bound of the list, so it is not always 1)
+insert = proc (list: array[item], x: item)
+    array[item]$addh(list, x)
+    i: int := array[item]$high(list) - 1
+    while i >= array[item]$low(list) cand list[i].weight > x.weight do
+        list[i + 1] := list[i]
+        i := i - 1
+    end
+    list[i + 1] := x
+end insert
+
+build = proc (counts: array[int]) returns (tree)
+    list: array[item] := array[item]$new()
+    for c: int in int$from_to(0, 255) do
+        if counts[c] > 0 then
+            insert(list, item${weight: counts[c], t: tree$leaf(char$i2c(c))})
+        end
+    end
+    while array[item]$size(list) > 1 do
+        a: item := array[item]$reml(list)
+        b: item := array[item]$reml(list)
+        insert(list, item${weight: a.weight + b.weight, t: tree$join(a.t, b.t)})
+    end
+    return (array[item]$bottom(list).t)
+end build
+
+% the code of each character
+assign = proc (t: tree, prefix: string, codes: array[string])
+    if tree$is_leaf(t) then
+        if prefix = "" then prefix := "0" end   % a single symbol
+        codes[char$c2i(tree$symbol(t))] := prefix
+    else
+        assign(tree$left(t), prefix || "0", codes)
+        assign(tree$right(t), prefix || "1", codes)
+    end
+end assign
+
+decode = proc (t: tree, bits: string) returns (string)
+    out: string := ""
+    pos: tree := t
+    for b: char in string$chars(bits) do
+        if b = '0' then pos := tree$left(pos) else pos := tree$right(pos) end
+        if tree$is_leaf(pos) then
+            out := out || string$c2s(tree$symbol(pos))
+            pos := t
+        end
+    end
+    return (out)
+end decode
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    text: string := "this is an example for huffman encoding"
+    counts: array[int] := array[int]$fill(0, 256, 0)
+    for c: char in string$chars(text) do
+        counts[char$c2i(c)] := counts[char$c2i(c)] + 1
+    end
+    t: tree := build(counts)
+    codes: array[string] := array[string]$fill(0, 256, "")
+    assign(t, "", codes)
+    stream$putl(po, "Symbol  Weight  Huffman code")
+    for w: int in int$from_to_by(string$size(text), 1, -1) do
+        for c: int in int$from_to(0, 255) do
+            if counts[c] = w then
+                s: string := "'" || string$c2s(char$i2c(c)) || "'"
+                weight: string := int$unparse(w)
+                while string$size(weight) < 6 do weight := " " || weight end
+                stream$putl(po, "  " || s || "   " || weight || "  " || codes[c])
+            end
+        end
+    end
+    bits: string := ""
+    for c: char in string$chars(text) do bits := bits || codes[char$c2i(c)] end
+    stream$putl(po, "")
+    stream$putl(po, "Encoded, " || int$unparse(string$size(bits)) || " bits instead of "
+                    || int$unparse(8 * string$size(text)) || ":")
+    for i: int in int$from_to_by(1, string$size(bits), 64) do
+        stream$putl(po, string$substr(bits, i, 64))
+    end
+    stream$putl(po, "Decoded: " || decode(t, bits))
+end start_up

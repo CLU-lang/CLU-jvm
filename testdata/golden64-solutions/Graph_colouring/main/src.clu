@@ -1,0 +1,178 @@
+% Rosetta Code: Graph colouring
+% https://rosettacode.org/wiki/Graph_colouring
+% Three ways of colouring each graph of the task: the greedy algorithm
+% (each node, in the order of the node numbers, gets the lowest colour no
+% neighbour has), DSatur (the next node is the one with the most
+% distinct colours among its neighbours, ties going to the higher degree,
+% then to the earlier node), and an exact search that tries 1, 2, 3, ...
+% colours until a colouring exists. The greedy algorithm needs four
+% colours for the third graph, a crown graph, whose nodes it takes in the
+% worst order; the others find two. The edges are shown with the colours
+% of the exact colouring.
+
+ai = array[int]
+
+graph = record[nodes: ai,          % the node numbers, in the order of appearance
+               edges: ai,          % pairs of indexes into nodes
+               adj: array[ai]]     % the neighbours of each node, as indexes
+
+parse = proc (desc: string) returns (graph)
+    g: graph := graph${nodes: ai$new(), edges: ai$new(), adj: array[ai]$new()}
+    word: string := ""
+    for c: char in string$chars(desc || " ") do
+        if c ~= ' ' then
+            word := word || string$c2s(c)
+        elseif word ~= "" then
+            dash: int := string$indexc('-', word)
+            if dash = 0 then
+                node_index(g, int$parse(word))
+            else
+                a: int := node_index(g, int$parse(string$substr(word, 1, dash - 1)))
+                b: int := node_index(g, int$parse(string$rest(word, dash + 1)))
+                ai$addh(g.edges, a)
+                ai$addh(g.edges, b)
+                ai$addh(g.adj[a], b)
+                ai$addh(g.adj[b], a)
+            end
+            word := ""
+        end
+    end
+    return (g)
+end parse
+
+% the index of node n, which is added if it is new
+node_index = proc (g: graph, n: int) returns (int)
+    for i: int in ai$indexes(g.nodes) do
+        if g.nodes[i] = n then return (i) end
+    end
+    ai$addh(g.nodes, n)
+    array[ai]$addh(g.adj, ai$new())
+    return (ai$high(g.nodes))
+end node_index
+
+% the lowest colour that no coloured neighbour of v has
+lowest_free = proc (g: graph, colour: ai, v: int) returns (int)
+    c: int := 0
+    while true do
+        taken: bool := false
+        for w: int in ai$elements(g.adj[v]) do
+            if colour[w] = c then taken := true end
+        end
+        if ~taken then return (c) end
+        c := c + 1
+    end
+end lowest_free
+
+count_colours = proc (colour: ai) returns (int)
+    m: int := -1
+    for c: int in ai$elements(colour) do m := int$max(m, c) end
+    return (m + 1)
+end count_colours
+
+greedy = proc (g: graph) returns (ai)
+    n: int := ai$size(g.nodes)
+    colour: ai := ai$fill(1, n, -1)
+    for step: int in int$from_to(1, n) do
+        % the uncoloured node with the lowest number
+        v: int := 0
+        for i: int in int$from_to(1, n) do
+            if colour[i] < 0 cand (v = 0 cor g.nodes[i] < g.nodes[v]) then v := i end
+        end
+        colour[v] := lowest_free(g, colour, v)
+    end
+    return (colour)
+end greedy
+
+dsatur = proc (g: graph) returns (ai)
+    n: int := ai$size(g.nodes)
+    colour: ai := ai$fill(1, n, -1)
+    for step: int in int$from_to(1, n) do
+        best: int := 0
+        best_sat: int := -1
+        for v: int in int$from_to(1, n) do
+            if colour[v] < 0 then
+                % the number of distinct colours among the neighbours
+                seen: ai := ai$new()
+                for w: int in ai$elements(g.adj[v]) do
+                    if colour[w] >= 0 then
+                        new: bool := true
+                        for c: int in ai$elements(seen) do
+                            if c = colour[w] then new := false end
+                        end
+                        if new then ai$addh(seen, colour[w]) end
+                    end
+                end
+                sat: int := ai$size(seen)
+                if sat > best_sat cor
+                   (sat = best_sat cand ai$size(g.adj[v]) > ai$size(g.adj[best])) then
+                    best, best_sat := v, sat
+                end
+            end
+        end
+        colour[best] := lowest_free(g, colour, best)
+    end
+    return (colour)
+end dsatur
+
+% colours nodes v .. n with at most k colours
+try = proc (g: graph, colour: ai, v, k: int) returns (bool)
+    if v > ai$size(g.nodes) then return (true) end
+    for c: int in int$from_to(0, k - 1) do
+        ok: bool := true
+        for w: int in ai$elements(g.adj[v]) do
+            if colour[w] = c then ok := false end
+        end
+        if ok then
+            colour[v] := c
+            if try(g, colour, v + 1, k) then return (true) end
+            colour[v] := -1
+        end
+    end
+    return (false)
+end try
+
+exact = proc (g: graph) returns (ai)
+    k: int := 1
+    while true do
+        colour: ai := ai$fill(1, ai$size(g.nodes), -1)
+        if try(g, colour, 1, k) then return (colour) end
+        k := k + 1
+    end
+end exact
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    examples: sequence[string] := sequence[string]$[
+        "0-1 1-2 2-0 3",
+        "1-6 1-7 1-8 2-5 2-7 2-8 3-5 3-6 3-8 4-5 4-6 4-7",
+        "1-4 1-6 1-8 3-2 3-6 3-8 5-2 5-4 5-8 7-2 7-4 7-6",
+        "1-6 7-1 8-1 5-2 2-7 2-8 3-5 6-3 3-8 4-5 4-6 4-7"]
+    for e: int in sequence[string]$indexes(examples) do
+        g: graph := parse(examples[e])
+        if e > 1 then stream$putl(po, "") end
+        stream$putl(po, "Example " || int$unparse(e) || ": " || examples[e])
+        stream$putl(po, "  colours needed: greedy " || int$unparse(count_colours(greedy(g)))
+                        || ", DSatur " || int$unparse(count_colours(dsatur(g)))
+                        || ", exact " || int$unparse(count_colours(exact(g))))
+        colour: ai := exact(g)
+        connected: array[bool] := array[bool]$fill(1, ai$size(g.nodes), false)
+        for i: int in int$from_to_by(1, ai$size(g.edges), 2) do
+            a: int := g.edges[i]
+            b: int := g.edges[i + 1]
+            connected[a] := true
+            connected[b] := true
+            stream$putl(po, "    Edge " || int$unparse(g.nodes[a]) || "-" || int$unparse(g.nodes[b])
+                            || " -> Colour " || int$unparse(colour[a]) || ", "
+                            || int$unparse(colour[b]))
+        end
+        for v: int in ai$indexes(g.nodes) do
+            if ~connected[v] then
+                stream$putl(po, "    Node " || int$unparse(g.nodes[v]) || "   -> Colour "
+                                || int$unparse(colour[v]))
+            end
+        end
+        stream$putl(po, "    Number of nodes:   " || int$unparse(ai$size(g.nodes)))
+        stream$putl(po, "    Number of edges:   " || int$unparse(ai$size(g.edges) / 2))
+        stream$putl(po, "    Number of colours: " || int$unparse(count_colours(colour)))
+    end
+end start_up

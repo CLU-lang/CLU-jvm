@@ -1,0 +1,10 @@
+Tiling found with the holes of attempt 1:
+
+F F N N N V V V
+L F F W N N Y V
+L F X W W Y Y V
+L X X X W W Y I
+L L X U U - Y I
+P Z Z - U T - I
+P P Z U U T - I
+P P Z Z T T T I

@@ -1,0 +1,138 @@
+% Rosetta Code: Deconvolution/1D
+% https://rosettacode.org/wiki/Deconvolution/1D
+% deconv builds the |G| x |H| system g = A h of the task and solves it by
+% Gauss-Jordan elimination in exact rational arithmetic (bigint numerator
+% and denominator), so no rounding error can creep in. The system is
+% overdetermined: after the elimination the rows beyond the |H| pivot rows
+% must have become 0 = 0, otherwise there is no solution and deconv
+% signals inconsistent. The output follows the Java solution.
+
+big = bigint
+
+frac = cluster is make, from_int, add, sub, mul, div, is_zero, to_int
+
+    rep = struct[num, den: big]
+
+    gcd = proc (a, b: big) returns (big)
+        zero: big := big$i2bi(0)
+        a := big$abs(a)
+        b := big$abs(b)
+        while b ~= zero do a, b := b, a // b end
+        return (a)
+    end gcd
+
+    make = proc (n, d: big) returns (cvt)
+        zero: big := big$i2bi(0)
+        if d < zero then
+            n := -n
+            d := -d
+        end
+        g: big := gcd(n, d)
+        if g ~= zero then
+            n := n / g
+            d := d / g
+        end
+        return (rep${num: n, den: d})
+    end make
+
+    from_int = proc (i: int) returns (frac)
+        return (make(big$i2bi(i), big$i2bi(1)))
+    end from_int
+
+    add = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den + b.num * a.den, a.den * b.den))
+    end add
+
+    sub = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den - b.num * a.den, a.den * b.den))
+    end sub
+
+    mul = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.num, a.den * b.den))
+    end mul
+
+    div = proc (a, b: cvt) returns (frac)
+        return (make(a.num * b.den, a.den * b.num))
+    end div
+
+    is_zero = proc (a: cvt) returns (bool)
+        return (a.num = big$i2bi(0))
+    end is_zero
+
+    to_int = proc (a: cvt) returns (int) signals (not_integer)
+        if a.den ~= big$i2bi(1) then signal not_integer end
+        return (big$bi2i(a.num))
+    end to_int
+
+end frac
+
+ai = array[int]
+row = array[frac]
+matrix = array[row]
+
+deconv = proc (g, f: ai) returns (ai) signals (inconsistent)
+    nh: int := ai$size(g) - ai$size(f) + 1
+    % the augmented system: row i is (A[i, 1..nh] | g[i])
+    m: matrix := matrix$new()
+    for i: int in int$from_to(1, ai$size(g)) do
+        r: row := row$new()
+        for j: int in int$from_to(1, nh) do
+            k: int := i - j + 1   % the index of f in this cell
+            if k >= 1 cand k <= ai$size(f) then
+                row$addh(r, frac$from_int(f[k]))
+            else
+                row$addh(r, frac$from_int(0))
+            end
+        end
+        row$addh(r, frac$from_int(g[i]))
+        matrix$addh(m, r)
+    end
+    % Gauss-Jordan elimination
+    for col: int in int$from_to(1, nh) do
+        p: int := col
+        while frac$is_zero(m[p][col]) do p := p + 1 end
+        t: row := m[p]
+        m[p] := m[col]
+        m[col] := t
+        pivot: frac := m[col][col]
+        for j: int in int$from_to(col, nh + 1) do m[col][j] := m[col][j] / pivot end
+        for i: int in matrix$indexes(m) do
+            factor: frac := m[i][col]
+            if i ~= col cand ~frac$is_zero(factor) then
+                for j: int in int$from_to(col, nh + 1) do
+                    m[i][j] := m[i][j] - factor * m[col][j]
+                end
+            end
+        end
+    end
+    for i: int in int$from_to(nh + 1, matrix$size(m)) do
+        if ~frac$is_zero(m[i][nh + 1]) then signal inconsistent end
+    end
+    h: ai := ai$new()
+    for i: int in int$from_to(1, nh) do
+        ai$addh(h, frac$to_int(m[i][nh + 1]))
+            except when not_integer: signal inconsistent end
+    end
+    return (h)
+end deconv
+
+show = proc (a: ai) returns (string)
+    s: string := "["
+    for i: int in ai$indexes(a) do
+        if i > 1 then s := s || ", " end
+        s := s || int$unparse(a[i])
+    end
+    return (s || "]")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    h: ai := ai$[-8, -9, -3, -1, -6, 7]
+    f: ai := ai$[-3, -6, -1, 8, -6, 3, -1, -9, -9, 3, -2, 5, 2, -2, -7, -1]
+    g: ai := ai$[24, 75, 71, -34, 3, 22, -45, 23, 245, 25, 52, 25, -67, -96, 96, 31, 55,
+                 36, 29, -43, -7]
+    stream$putl(po, "h = " || show(h))
+    stream$putl(po, "deconv(g, f) = " || show(deconv(g, f)))
+    stream$putl(po, "f = " || show(f))
+    stream$putl(po, "deconv(g, h) = " || show(deconv(g, h)))
+end start_up

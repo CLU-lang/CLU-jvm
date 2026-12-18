@@ -1,0 +1,63 @@
+% Rosetta Code: Weird numbers
+% https://rosettacode.org/wiki/Weird_numbers
+% A weird number is abundant but not semiperfect. The search goes over the
+% even numbers only (no odd weird number is known, and none is below
+% 10^21), and a number is tested for semiperfectness only if it is
+% abundant. The subset sum search takes the divisors from the largest
+% down and gives up on a branch when the divisors left cannot reach the
+% target. The output follows the Go solution.
+
+ai = array[int]
+
+proper_divisors = proc (n: int) returns (ai)
+    small: ai := ai$[1]
+    large: ai := ai$new()
+    i: int := 2
+    while i * i <= n do
+        if n // i = 0 then
+            ai$addh(small, i)
+            if i * i ~= n then ai$addl(large, n / i) end
+        end
+        i := i + 1
+    end
+    for d: int in ai$elements(large) do ai$addh(small, d) end
+    return (small)
+end proper_divisors
+
+% Is there a subset of ds[1..k] (increasing) that sums to target?
+% rest[k] is the sum of ds[1..k].
+subset_sum = proc (ds, rest: ai, k, target: int) returns (bool)
+    if target = 0 then return (true) end
+    if k = 0 cor rest[k] < target then return (false) end
+    if rest[k] = target then return (true) end
+    d: int := ds[k]
+    if d <= target cand subset_sum(ds, rest, k - 1, target - d) then return (true) end
+    return (subset_sum(ds, rest, k - 1, target))
+end subset_sum
+
+is_weird = proc (n: int) returns (bool)
+    ds: ai := proper_divisors(n)
+    rest: ai := ai$new()
+    sum: int := 0
+    for d: int in ai$elements(ds) do
+        sum := sum + d
+        ai$addh(rest, sum)
+    end
+    if sum <= n then return (false) end   % not abundant
+    return (~subset_sum(ds, rest, ai$size(ds), n))
+end is_weird
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "The first 25 weird numbers are:")
+    found: int := 0
+    n: int := 2
+    while found < 25 do
+        if is_weird(n) then
+            stream$puts(po, int$unparse(n) || " ")
+            found := found + 1
+        end
+        n := n + 2
+    end
+    stream$putl(po, "")
+end start_up

@@ -1,0 +1,239 @@
+% Rosetta Code: Pentomino tiling
+% https://rosettacode.org/wiki/Pentomino_tiling
+% Four cells of the 8 x 8 board are chosen at random (with a generator of
+% the program's own, so the output is the same on every run), then the
+% twelve pentominoes are placed by a depth-first search: the first free
+% cell in reading order must be covered by some orientation of some
+% unused piece. After each placement, every region of free cells must
+% have a size divisible by 5, which cuts the search short. If the holes
+% leave no tiling (or the search takes too long) new holes are drawn.
+% The orientations of each piece (up to eight) are generated from one
+% drawing by rotating and reflecting it.
+
+cell = struct[r, c: int]
+shape = array[cell]           % sorted in reading order, the first at (0, ?)
+board = array[array[char]]    % '.' free, '-' a hole, else the piece
+
+rng = cluster is create, next
+
+    rep = record[seed: int]
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+    end create
+
+    % a number in 0 .. n - 1
+    next = proc (r: cvt, n: int) returns (int)
+        hi: int := r.seed / 127773
+        lo: int := r.seed // 127773
+        s: int := 16807 * lo - 2836 * hi
+        if s <= 0 then s := s + 2147483647 end
+        r.seed := s
+        return (s // n)
+    end next
+
+end rng
+
+ss = sequence[string]
+
+drawings = proc () returns (sequence[ss])
+    return (sequence[ss]$[ss$[".FF", "FF.", ".F."],
+                          ss$["I", "I", "I", "I", "I"],
+                          ss$["L.", "L.", "L.", "LL"],
+                          ss$[".N", "NN", "N.", "N."],
+                          ss$["PP", "PP", "P."],
+                          ss$["TTT", ".T.", ".T."],
+                          ss$["U.U", "UUU"],
+                          ss$["..V", "..V", "VVV"],
+                          ss$["..W", ".WW", "WW."],
+                          ss$[".X.", "XXX", ".X."],
+                          ss$[".Y", "YY", ".Y", ".Y"],
+                          ss$["ZZ.", ".Z.", ".ZZ"]])
+end drawings
+
+% the cells moved to row 0 and column 0 and sorted in reading order
+normalize = proc (cells: shape) returns (shape)
+    min_r: int := cells[1].r
+    min_c: int := cells[1].c
+    for x: cell in shape$elements(cells) do
+        min_r := int$min(min_r, x.r)
+        min_c := int$min(min_c, x.c)
+    end
+    s: shape := shape$new()
+    for x: cell in shape$elements(cells) do
+        y: cell := cell${r: x.r - min_r, c: x.c - min_c}
+        i: int := shape$size(s)
+        shape$addh(s, y)
+        while i >= 1 cand (s[i].r > y.r cor (s[i].r = y.r cand s[i].c > y.c)) do
+            s[i + 1] := s[i]
+            i := i - 1
+        end
+        s[i + 1] := y
+    end
+    return (s)
+end normalize
+
+same = proc (a, b: shape) returns (bool)
+    for i: int in shape$indexes(a) do
+        if a[i].r ~= b[i].r cor a[i].c ~= b[i].c then return (false) end
+    end
+    return (true)
+end same
+
+orientations = proc (drawing: sequence[string]) returns (array[shape])
+    base: shape := shape$new()
+    for r: int in sequence[string]$indexes(drawing) do
+        for c: int in int$from_to(1, string$size(drawing[r])) do
+            if drawing[r][c] ~= '.' then shape$addh(base, cell${r: r, c: c}) end
+        end
+    end
+    result: array[shape] := array[shape]$new()
+    for t: int in int$from_to(0, 7) do
+        s: shape := shape$new()
+        for x: cell in shape$elements(base) do
+            r: int := x.r
+            c: int := x.c
+            if t >= 4 then r, c := c, r end
+            if t // 2 = 1 then r := -r end
+            if t // 4 >= 2 then c := -c end
+            shape$addh(s, cell${r: r, c: c})
+        end
+        s := normalize(s)
+        new: bool := true
+        for o: shape in array[shape]$elements(result) do
+            if same(o, s) then new := false end
+        end
+        if new then array[shape]$addh(result, s) end
+    end
+    return (result)
+end orientations
+
+% do all regions of free cells have sizes divisible by 5?
+regions_ok = proc (b: board) returns (bool)
+    seen: array[array[bool]] := array[array[bool]]$new()
+    for r: int in int$from_to(1, 8) do
+        array[array[bool]]$addh(seen, array[bool]$fill(1, 8, false))
+    end
+    stack: array[cell] := array[cell]$new()
+    for r: int in int$from_to(1, 8) do
+        for c: int in int$from_to(1, 8) do
+            if b[r][c] = '.' cand ~seen[r][c] then
+                size: int := 0
+                seen[r][c] := true
+                array[cell]$addh(stack, cell${r: r, c: c})
+                while ~array[cell]$empty(stack) do
+                    x: cell := array[cell]$remh(stack)
+                    size := size + 1
+                    for d: int in int$from_to(1, 4) do
+                        r1: int := x.r
+                        c1: int := x.c
+                        if d = 1 then r1 := r1 - 1
+                        elseif d = 2 then r1 := r1 + 1
+                        elseif d = 3 then c1 := c1 - 1
+                        else c1 := c1 + 1
+                        end
+                        if r1 >= 1 cand r1 <= 8 cand c1 >= 1 cand c1 <= 8 cand b[r1][c1] = '.'
+                             cand ~seen[r1][c1] then
+                            seen[r1][c1] := true
+                            array[cell]$addh(stack, cell${r: r1, c: c1})
+                        end
+                    end
+                end
+                if size // 5 ~= 0 then return (false) end
+            end
+        end
+    end
+    return (true)
+end regions_ok
+
+% places the pieces not used yet; signals too_long after a number of steps
+solve = proc (b: board, pieces: array[array[shape]], names: string, used: array[bool],
+              steps: array[int]) returns (bool) signals (too_long)
+    steps[1] := steps[1] + 1
+    if steps[1] > 100000 then signal too_long end
+    % the first free cell
+    fr: int := 0
+    fc: int := 0
+    for r: int in int$from_to(1, 8) do
+        for c: int in int$from_to(1, 8) do
+            if b[r][c] = '.' then
+                fr, fc := r, c
+                break
+            end
+        end
+        if fr > 0 then break end
+    end
+    if fr = 0 then return (true) end
+    for p: int in array[array[shape]]$indexes(pieces) do
+        if ~used[p] then
+            for s: shape in array[shape]$elements(pieces[p]) do
+                dr: int := fr - s[1].r
+                dc: int := fc - s[1].c
+                fits: bool := true
+                for x: cell in shape$elements(s) do
+                    r: int := x.r + dr
+                    c: int := x.c + dc
+                    if r < 1 cor r > 8 cor c < 1 cor c > 8 cor b[r][c] ~= '.' then
+                        fits := false
+                        break
+                    end
+                end
+                if fits then
+                    for x: cell in shape$elements(s) do b[x.r + dr][x.c + dc] := names[p] end
+                    used[p] := true
+                    if regions_ok(b) cand solve(b, pieces, names, used, steps) then
+                        return (true)
+                    end
+                        resignal too_long
+                    used[p] := false
+                    for x: cell in shape$elements(s) do b[x.r + dr][x.c + dc] := '.' end
+                end
+            end
+        end
+    end
+    return (false)
+end solve
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    pieces: array[array[shape]] := array[array[shape]]$new()
+    names: string := "FILNPTUVWXYZ"   % in the order of the drawings
+    for d: ss in sequence[ss]$elements(drawings()) do
+        array[array[shape]]$addh(pieces, orientations(d))
+    end
+    g: rng := rng$create(20261218)
+    attempt: int := 0
+    while true do
+        attempt := attempt + 1
+        b: board := board$new()
+        for r: int in int$from_to(1, 8) do board$addh(b, array[char]$fill(1, 8, '.')) end
+        holes: int := 0
+        while holes < 4 do
+            r: int := rng$next(g, 8) + 1
+            c: int := rng$next(g, 8) + 1
+            if b[r][c] = '.' then
+                b[r][c] := '-'
+                holes := holes + 1
+            end
+        end
+        used: array[bool] := array[bool]$fill(1, 12, false)
+        solved: bool := false
+        solved := regions_ok(b) cand solve(b, pieces, names, used, array[int]$[0])
+            except when too_long: end
+        if solved then
+            stream$putl(po, "Tiling found with the holes of attempt " || int$unparse(attempt)
+                            || ":")
+            stream$putl(po, "")
+            for row: array[char] in board$elements(b) do
+                line: string := ""
+                for c: int in array[char]$indexes(row) do
+                    if c > 1 then line := line || " " end
+                    line := line || string$c2s(row[c])
+                end
+                stream$putl(po, line)
+            end
+            return
+        end
+        stream$putl(po, "Attempt " || int$unparse(attempt) || ": no tiling")
+    end
+end start_up

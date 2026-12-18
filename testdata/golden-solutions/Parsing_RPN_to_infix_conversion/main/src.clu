@@ -1,0 +1,71 @@
+% Rosetta Code: Parsing/RPN to infix conversion
+% https://rosettacode.org/wiki/Parsing/RPN_to_infix_conversion
+% A stack of infix expressions, each with the precedence of its outermost
+% operator (a number gets the highest). An operator takes the two top
+% expressions; the left one is put in parentheses if it binds less
+% tightly than the operator, or equally tightly when the operator is
+% right associative (^), the right one if it binds less tightly, or
+% equally tightly when the operator is left associative. The stack is
+% shown after each token; the output is that of the Java solution.
+
+expr = struct[text: string, prec: int]
+stack = array[expr]
+
+precedence = proc (op: string) returns (int)
+    if op = "^" then return (4)
+    elseif op = "*" cor op = "/" then return (3)
+    elseif op = "+" cor op = "-" then return (2)
+    else return (9)   % an operand
+    end
+end precedence
+
+tokens = proc (s: string) returns (array[string])
+    r: array[string] := array[string]$new()
+    word: string := ""
+    for c: char in string$chars(s || " ") do
+        if c = ' ' then
+            if word ~= "" then array[string]$addh(r, word) end
+            word := ""
+        else
+            word := word || string$c2s(c)
+        end
+    end
+    return (r)
+end tokens
+
+show = proc (st: stack) returns (string)
+    s: string := "["
+    for i: int in stack$indexes(st) do
+        if i > 1 then s := s || ", " end
+        s := s || st[i].text
+    end
+    return (s || "]")
+end show
+
+convert = proc (po: stream, rpn: string)
+    stream$putl(po, "Postfix : " || rpn)
+    st: stack := stack$new()
+    for t: string in array[string]$elements(tokens(rpn)) do
+        p: int := precedence(t)
+        if p = 9 then
+            stack$addh(st, expr${text: t, prec: 9})
+        else
+            right: expr := stack$remh(st)
+            left: expr := stack$remh(st)
+            l: string := left.text
+            r: string := right.text
+            if left.prec < p cor (left.prec = p cand t = "^") then l := "(" || l || ")" end
+            if right.prec < p cor (right.prec = p cand t ~= "^") then r := "(" || r || ")" end
+            stack$addh(st, expr${text: l || " " || t || " " || r, prec: p})
+        end
+        stream$putl(po, t || " -> " || show(st))
+    end
+    stream$putl(po, "Infix : " || stack$top(st).text)
+end convert
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    convert(po, "3 4 2 * 1 5 - 2 3 ^ ^ / +")
+    stream$putl(po, "")
+    convert(po, "1 2 + 3 4 + ^ 5 6 + ^")
+end start_up

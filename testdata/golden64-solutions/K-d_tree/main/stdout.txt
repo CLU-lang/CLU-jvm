@@ -1,0 +1,20 @@
+Wikipedia example data
+point:            (9, 2)
+nearest neighbor: (8, 1)
+squared distance: 2
+nodes visited:    4
+a search through all points finds the same distance
+
+1000 random 3d points
+point:            (6881, 6278, 583)
+nearest neighbor: (6668, 5885, 1339)
+squared distance: 771354
+nodes visited:    42
+a search through all points finds the same distance
+
+100000 random 3d points
+point:            (3587, 7392, 887)
+nearest neighbor: (3568, 7323, 839)
+squared distance: 7426
+nodes visited:    18
+a search through all points finds the same distance

@@ -1,0 +1,127 @@
+% Rosetta Code: Miller-Rabin primality test
+% https://rosettacode.org/wiki/Miller-Rabin_primality_test
+% The probabilistic test of the task pseudocode on bigints, with k = 10
+% random bases. The bases come from a generator of the program's own (the
+% Park-Miller "minimal standard" generator, computed with Schrage's method
+% so it stays within 31 bits), so the output is the same on every run.
+% The test numbers: the primes below 100, Carmichael numbers, Mersenne
+% numbers, a Fermat number and two strong pseudoprimes to many small
+% bases.
+
+big = bigint
+
+rng = cluster is create, next
+
+    rep = record[seed: int]
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+    end create
+
+    % the next value in 1 .. 2^31 - 2
+    next = proc (r: cvt) returns (int)
+        hi: int := r.seed / 127773
+        lo: int := r.seed // 127773
+        s: int := 16807 * lo - 2836 * hi
+        if s <= 0 then s := s + 2147483647 end
+        r.seed := s
+        return (s)
+    end next
+
+end rng
+
+% a random bigint in 2 .. n - 2, for n > 4
+random_base = proc (g: rng, n: big) returns (big)
+    r: big := big$i2bi(0)
+    limit: big := n * big$i2bi(2147483647)
+    m: big := big$i2bi(1)
+    while m < limit do
+        r := r * big$i2bi(2147483647) + big$i2bi(rng$next(g))
+        m := m * big$i2bi(2147483647)
+    end
+    return (r // (n - big$i2bi(3)) + big$i2bi(2))
+end random_base
+
+powmod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := b // m
+    while e > zero do
+        if e // two ~= zero then r := r * b // m end
+        b := b * b // m
+        e := e / two
+    end
+    return (r)
+end powmod
+
+% false: composite; true: probably prime
+miller_rabin = proc (n: big, k: int, g: rng) returns (bool)
+    zero: big := big$i2bi(0)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    if n < two then return (false) end
+    if n < big$i2bi(4) then return (true) end
+    if n // two = zero then return (false) end
+    n1: big := n - one
+    d: big := n1
+    s: int := 0
+    while d // two = zero do
+        d := d / two
+        s := s + 1
+    end
+    for i: int in int$from_to(1, k) do
+        x: big := powmod(random_base(g, n), d, n)
+        if x = one cor x = n1 then continue end
+        composite: bool := true
+        for j: int in int$from_to(1, s - 1) do
+            x := x * x // n
+            if x = one then return (false) end
+            if x = n1 then
+                composite := false
+                break
+            end
+        end
+        if composite then return (false) end
+    end
+    return (true)
+end miller_rabin
+
+verdict = proc (b: bool) returns (string)
+    if b then return ("probably prime") else return ("composite") end
+end verdict
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    g: rng := rng$create(20261218)
+    k: int := 10
+    stream$puts(po, "Probable primes below 100:")
+    for i: int in int$from_to(1, 99) do
+        if miller_rabin(big$i2bi(i), k, g) then stream$puts(po, " " || int$unparse(i)) end
+    end
+    stream$putl(po, "")
+    stream$putl(po, "")
+    stream$putl(po, "Carmichael numbers:")
+    for c: int in array[int]$elements(array[int]$[561, 1105, 1729, 2465, 2821, 6601, 8911,
+                                                     10585, 15841, 29341, 41041, 46657]) do
+        stream$putl(po, "  " || int$unparse(c) || " is "
+                        || verdict(miller_rabin(big$i2bi(c), k, g)))
+    end
+    stream$putl(po, "")
+    stream$putl(po, "Mersenne numbers 2^p - 1:")
+    for p: int in array[int]$elements(array[int]$[11, 23, 29, 31, 61, 67, 89, 101, 107, 127]) do
+        m: big := big$power(big$i2bi(2), big$i2bi(p)) - big$i2bi(1)
+        stream$putl(po, "  2^" || int$unparse(p) || " - 1 = " || big$unparse(m) || " is "
+                        || verdict(miller_rabin(m, k, g)))
+    end
+    stream$putl(po, "")
+    stream$putl(po, "Others:")
+    for s: string in array[string]$elements(array[string]$[
+            "4294967297",                       % 2^32 + 1 = 641 * 6700417
+            "3825123056546413051",              % strong pseudoprime to bases 2 .. 23
+            "318665857834031151167461",         % strong pseudoprime to bases 2 .. 37
+            "1000000000000000000000000000057",  % the least prime above 10^30
+            "1000000000000000000000000000063"]) do
+        stream$putl(po, "  " || s || " is " || verdict(miller_rabin(big$parse(s), k, g)))
+    end
+end start_up

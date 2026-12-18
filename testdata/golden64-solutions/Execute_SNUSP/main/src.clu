@@ -1,0 +1,91 @@
+% Rosetta Code: Execute SNUSP
+% https://rosettacode.org/wiki/Execute_SNUSP
+% An interpreter for Core SNUSP ($ \ / + - < > , . ! ?) and Modular SNUSP
+% (@ and #). The program is a list of rows; execution starts at the first
+% $ (or at the top left corner) moving right and ends when the
+% instruction pointer leaves the program or # finds the call stack empty.
+% @ pushes the current position and direction; # pops them and skips the
+% instruction after the @. Cells are bytes (arithmetic modulo 256), the
+% data store has 100 cells, and , stores 0 at the end of the input. Runs
+% the Hello World program of the Python solution and the modular echo
+% program of the Julia solution, which echoes the first two characters
+% of its input.
+
+as = array[string]
+
+frame = struct[row, col, dir: int]
+
+% dir: 0 right, 1 down, 2 left, 3 up
+snusp = proc (code: as, cells: int)
+    po: stream := stream$primary_output()
+    pi: stream := stream$primary_input()
+    data: array[int] := array[int]$fill(0, cells, 0)
+    dp: int := 0
+    row: int := 1
+    col: int := 1
+    for r: int in as$indexes(code) do
+        c: int := string$indexc('$', code[r])
+        if c > 0 then
+            row, col := r, c
+            break
+        end
+    end
+    dir: int := 0
+    stack: array[frame] := array[frame]$new()
+    while row >= 1 cand row <= as$size(code) cand col >= 1 cand col <= string$size(code[row]) do
+        op: char := code[row][col]
+        if op = '>' then
+            dp := dp + 1
+        elseif op = '<' then
+            dp := dp - 1
+        elseif op = '+' then
+            data[dp] := (data[dp] + 1) // 256
+        elseif op = '-' then
+            data[dp] := (data[dp] + 255) // 256
+        elseif op = '.' then
+            stream$putc(po, char$i2c(data[dp]))
+        elseif op = ',' then
+            data[dp] := char$c2i(stream$getc(pi))
+                except when end_of_file: data[dp] := 0 end
+        elseif op = '/' then
+            dir := 3 - dir   % right <-> up, down <-> left
+        elseif op = '\\' then
+            % right <-> down, left <-> up
+            if dir // 2 = 0 then dir := dir + 1 else dir := dir - 1 end
+        elseif op = '!' then
+            row, col := step(row, col, dir)
+        elseif op = '?' then
+            if data[dp] = 0 then row, col := step(row, col, dir) end
+        elseif op = '@' then
+            array[frame]$addh(stack, frame${row: row, col: col, dir: dir})
+        elseif op = '#' then
+            if array[frame]$empty(stack) then break end
+            f: frame := array[frame]$remh(stack)
+            row, col, dir := f.row, f.col, f.dir
+            row, col := step(row, col, dir)
+        end
+        row, col := step(row, col, dir)
+    end
+end snusp
+
+step = proc (row, col, dir: int) returns (int, int)
+    if dir = 0 then return (row, col + 1)
+    elseif dir = 1 then return (row + 1, col)
+    elseif dir = 2 then return (row, col - 1)
+    else return (row - 1, col)
+    end
+end step
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    hello: as := as$["/++++!/===========?\\>++.>+.+++++++..+++\\",
+                     "\\+++\\ | /+>+++++++>/ /++++++++++<<.++>./",
+                     "$+++/ | \\+++++++++>\\ \\+++++.>.+++.-----\\",
+                     "      \\==-<<<<+>+++/ /=.>.+>.--------.-/"]
+    echo2: as := as$["       /==!/======ECHO==,==.==#",
+                     "       |   |",
+                     "$==>==@/==@/==<==#"]
+    snusp(hello, 100)    % prints a newline of its own
+    snusp(echo2, 100)
+    stream$putl(po, "")
+end start_up

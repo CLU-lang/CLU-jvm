@@ -1,0 +1,168 @@
+% Rosetta Code: Held-Karp algorithm
+% https://rosettacode.org/wiki/Held%E2%80%93Karp_algorithm
+% dp(S, j) is the least cost of a path from city 0 through the cities of
+% S (a set of cities other than 0, coded as the bits of an integer) that
+% ends at j in S. It is computed for growing sets from the recurrence of
+% the task, with the city before j remembered so the tour can be traced
+% back. The bits are tested and set with division and addition by powers
+% of 2. The first example is the four-city matrix of the Go solution;
+% then two asymmetric random instances (from a generator of the
+% program's own): one of 8 cities, checked against a search through all
+% 5,040 tours, and one of 15 cities.
+
+ai = array[int]
+matrix = array[ai]
+
+rng = cluster is create, next
+
+    rep = record[seed: int]
+
+    create = proc (seed: int) returns (cvt)
+        return (rep${seed: seed})
+    end create
+
+    % a number in 0 .. n - 1
+    next = proc (r: cvt, n: int) returns (int)
+        hi: int := r.seed / 127773
+        lo: int := r.seed // 127773
+        s: int := 16807 * lo - 2836 * hi
+        if s <= 0 then s := s + 2147483647 end
+        r.seed := s
+        return (s // n)
+    end next
+
+end rng
+
+member = proc (set, j: int) returns (bool)
+    return ((set / 2 ** (j - 1)) // 2 = 1)
+end member
+
+% the least cost and a tour of that cost (starting and ending at 0)
+held_karp = proc (c: matrix) returns (int, ai)
+    n: int := matrix$size(c)
+    sets: int := 2 ** (n - 1)            % the subsets of the cities 1 .. n - 1
+    infinity: int := 1000000000
+    dp: ai := ai$fill(0, sets * n, infinity)
+    parent: ai := ai$fill(0, sets * n, -1)
+    for j: int in int$from_to(1, n - 1) do dp[2 ** (j - 1) * n + j] := c[0][j] end
+    for set: int in int$from_to(1, sets - 1) do
+        for j: int in int$from_to(1, n - 1) do
+            if member(set, j) cand dp[set * n + j] < infinity then
+                for k: int in int$from_to(1, n - 1) do
+                    if ~member(set, k) then
+                        next: int := set + 2 ** (k - 1)
+                        cost: int := dp[set * n + j] + c[j][k]
+                        if cost < dp[next * n + k] then
+                            dp[next * n + k] := cost
+                            parent[next * n + k] := j
+                        end
+                    end
+                end
+            end
+        end
+    end
+    all: int := sets - 1
+    best: int := infinity
+    last: int := 0
+    for j: int in int$from_to(1, n - 1) do
+        if dp[all * n + j] + c[j][0] < best then
+            best := dp[all * n + j] + c[j][0]
+            last := j
+        end
+    end
+    tour: ai := ai$[0]
+    set: int := all
+    while last > 0 do
+        ai$addl(tour, last)
+        p: int := parent[set * n + last]
+        set := set - 2 ** (last - 1)
+        last := p
+    end
+    ai$addl(tour, 0)
+    result: ai := ai$new()   % addl moved the low bound; start again at 1
+    for city: int in ai$elements(tour) do ai$addh(result, city) end
+    return (best, result)
+end held_karp
+
+% the least tour cost by trying all orders of the cities 1 .. n - 1
+brute_force = proc (c: matrix, order: ai, k: int) returns (int)
+    n: int := matrix$size(c)
+    if k = n - 1 then
+        cost: int := c[0][order[1]] + c[order[n - 1]][0]
+        for i: int in int$from_to(1, n - 2) do cost := cost + c[order[i]][order[i + 1]] end
+        return (cost)
+    end
+    best: int := 1000000000
+    for i: int in int$from_to(k + 1, n - 1) do
+        t: int := order[k + 1]
+        order[k + 1] := order[i]
+        order[i] := t
+        best := int$min(best, brute_force(c, order, k + 1))
+        order[i] := order[k + 1]
+        order[k + 1] := t
+    end
+    return (best)
+end brute_force
+
+from_rows = proc (rows: sequence[sequence[int]]) returns (matrix)
+    m: matrix := matrix$new()
+    matrix$set_low(m, 0)
+    for r: sequence[int] in sequence[sequence[int]]$elements(rows) do
+        row: ai := ai$predict(0, sequence[int]$size(r))
+        for x: int in sequence[int]$elements(r) do ai$addh(row, x) end
+        matrix$addh(m, row)
+    end
+    return (m)
+end from_rows
+
+random_matrix = proc (n: int, g: rng) returns (matrix)
+    m: matrix := matrix$new()
+    matrix$set_low(m, 0)
+    for i: int in int$from_to(0, n - 1) do
+        row: ai := ai$predict(0, n)
+        for j: int in int$from_to(0, n - 1) do
+            if i = j then ai$addh(row, 0) else ai$addh(row, rng$next(g, 100) + 1) end
+        end
+        matrix$addh(m, row)
+    end
+    return (m)
+end random_matrix
+
+show_tour = proc (t: ai, sep: string) returns (string)
+    s: string := "["
+    for i: int in ai$indexes(t) do
+        if i > 1 then s := s || sep end
+        s := s || int$unparse(t[i])
+    end
+    return (s || "]")
+end show_tour
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    c: matrix := from_rows(sequence[sequence[int]]$[sequence[int]$[0, 2, 9, 10],
+                                                    sequence[int]$[1, 0, 6, 4],
+                                                    sequence[int]$[15, 7, 0, 8],
+                                                    sequence[int]$[6, 3, 12, 0]])
+    cost: int, tour: ai := held_karp(c)
+    stream$putl(po, "Minimum tour cost: " || int$unparse(cost))
+    stream$putl(po, "Tour: " || show_tour(tour, " "))
+    g: rng := rng$create(20261218)
+    for n: int in array[int]$elements(array[int]$[8, 15]) do
+        m: matrix := random_matrix(n, g)
+        cost, tour := held_karp(m)
+        stream$putl(po, "")
+        stream$putl(po, int$unparse(n) || " cities with random costs from 1 to 100:")
+        stream$putl(po, "Minimum tour cost: " || int$unparse(cost))
+        stream$putl(po, "Tour: " || show_tour(tour, " "))
+        check: int := 0
+        for i: int in int$from_to(1, n) do
+            check := check + m[tour[i]][tour[i + 1]]
+        end
+        stream$putl(po, "Sum of the costs along the tour: " || int$unparse(check))
+        if n <= 8 then
+            order: ai := ai$new()
+            for i: int in int$from_to(1, n - 1) do ai$addh(order, i) end
+            stream$putl(po, "Least cost of all tours: " || int$unparse(brute_force(m, order, 0)))
+        end
+    end
+end start_up

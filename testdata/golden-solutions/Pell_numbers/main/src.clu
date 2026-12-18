@@ -1,0 +1,152 @@
+% Rosetta Code: Pell numbers
+% https://rosettacode.org/wiki/Pell_numbers
+% The Pell numbers P(n) and the Pell-Lucas numbers Q(n) satisfy
+% x(n) = 2 x(n-1) + x(n-2); with H(n) = Q(n) / 2 the rational
+% approximations of sqrt(2) are H(n) / P(n), the Newman-Shank-Williams
+% numbers are H(2k + 1), and the near isosceles right triangles are
+% (a, a + 1, P(n)) with a = (H(n) - 1) / 2 for odd n >= 3. All of them
+% are bigints. The decimals are computed exactly and rounded to 16
+% places. P(n) can only be prime for prime n (or n = 2), and those are
+% tested with the Miller-Rabin test with the first 12 primes as bases,
+% which proves primality below 3.1 * 10^23 and makes it very probable
+% beyond. The output follows the Go solution, in ASCII.
+
+big = bigint
+ab = array[big]
+
+b = proc (i: int) returns (big)
+    return (big$i2bi(i))
+end b
+
+% x(0), x(1), ..., x(n - 1) of x(k) = 2 x(k-1) + x(k-2)
+pell_like = proc (x0, x1, n: int) returns (ab)
+    xs: ab := ab$predict(0, n)
+    ab$addh(xs, b(x0))
+    ab$addh(xs, b(x1))
+    while ab$size(xs) < n do
+        k: int := ab$high(xs)
+        ab$addh(xs, b(2) * xs[k] + xs[k - 1])
+    end
+    return (xs)
+end pell_like
+
+powmod = proc (base, e, m: big) returns (big)
+    r: big := b(1)
+    base := base // m
+    while e > b(0) do
+        if e // b(2) = b(1) then r := r * base // m end
+        base := base * base // m
+        e := e / b(2)
+    end
+    return (r)
+end powmod
+
+is_prime = proc (n: big) returns (bool)
+    bases: sequence[int] := sequence[int]$[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]
+    if n < b(2) then return (false) end
+    for p: int in sequence[int]$elements(bases) do
+        if n = b(p) then return (true) end
+        if n // b(p) = b(0) then return (false) end
+    end
+    d: big := n - b(1)
+    s: int := 0
+    while d // b(2) = b(0) do
+        d := d / b(2)
+        s := s + 1
+    end
+    for p: int in sequence[int]$elements(bases) do
+        x: big := powmod(b(p), d, n)
+        if x = b(1) cor x = n - b(1) then continue end
+        composite: bool := true
+        for i: int in int$from_to(1, s - 1) do
+            x := x * x // n
+            if x = n - b(1) then
+                composite := false
+                break
+            end
+        end
+        if composite then return (false) end
+    end
+    return (true)
+end is_prime
+
+small_prime = proc (n: int) returns (bool)
+    if n < 2 then return (false) end
+    i: int := 2
+    while i * i <= n do
+        if n // i = 0 then return (false) end
+        i := i + 1
+    end
+    return (true)
+end small_prime
+
+% n / d rounded to 16 decimal places, for n, d > 0
+decimal = proc (n, d: big) returns (string)
+    scale: big := big$power(b(10), b(16))
+    q: big := (n * scale * b(2) + d) / (b(2) * d)
+    s: string := big$unparse(q)
+    while string$size(s) < 17 do s := "0" || s end
+    k: int := string$size(s) - 16
+    return (string$substr(s, 1, k) || "." || string$rest(s, k + 1))
+end decimal
+
+list = proc (xs: ab, from, to: int) returns (string)
+    s: string := "["
+    for i: int in int$from_to(from, to) do
+        if i > from then s := s || " " end
+        s := s || big$unparse(xs[i])
+    end
+    return (s || "]")
+end list
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    p: ab := pell_like(0, 1, 200)
+    q: ab := pell_like(2, 2, 200)
+    h: ab := ab$predict(0, 200)
+    for x: big in ab$elements(q) do ab$addh(h, x / b(2)) end
+
+    stream$putl(po, "The first 20 Pell numbers are:")
+    stream$putl(po, list(p, 0, 19))
+    stream$putl(po, "")
+    stream$putl(po, "The first 20 Pell-Lucas numbers are:")
+    stream$putl(po, list(q, 0, 19))
+    stream$putl(po, "")
+    stream$putl(po, "The first 20 rational approximations of sqrt(2) ("
+                    || decimal(h[100], p[100]) || ") are:")
+    for i: int in int$from_to(1, 20) do
+        r: string := big$unparse(h[i]) || "/" || big$unparse(p[i])
+        while string$size(r) < 18 do r := r || " " end
+        stream$putl(po, r || "~ " || decimal(h[i], p[i]))
+    end
+    stream$putl(po, "")
+    indices: array[int] := array[int]$new()
+    n: int := 2
+    while array[int]$size(indices) < 15 do
+        if small_prime(n) cand is_prime(p[n]) then array[int]$addh(indices, n) end
+        n := n + 1
+    end
+    stream$putl(po, "The first 15 Pell primes are:")
+    for i: int in array[int]$elements(indices) do stream$putl(po, big$unparse(p[i])) end
+    stream$putl(po, "")
+    stream$putl(po, "Indices of the first 15 Pell primes are:")
+    s: string := "["
+    for i: int in array[int]$indexes(indices) do
+        if i > 1 then s := s || " " end
+        s := s || int$unparse(indices[i])
+    end
+    stream$putl(po, s || "]")
+    stream$putl(po, "")
+    nsw: ab := ab$new()
+    for k: int in int$from_to(0, 19) do ab$addh(nsw, h[2 * k + 1]) end
+    stream$putl(po, "First 20 Newman-Shank-Williams numbers:")
+    stream$putl(po, list(nsw, 1, 20))
+    stream$putl(po, "")
+    stream$putl(po, "First 20 near isosceles right triangles:")
+    for k: int in int$from_to(1, 20) do
+        i: int := 2 * k + 1
+        a: big := (h[i] - b(1)) / b(2)
+        stream$putl(po, "(" || big$unparse(a) || ", " || big$unparse(a + b(1)) || ", "
+                        || big$unparse(p[i]) || ")")
+    end
+end start_up

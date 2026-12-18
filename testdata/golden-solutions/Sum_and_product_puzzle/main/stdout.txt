@@ -1,0 +1,4 @@
+There are 2352 pairs where x + y <= 100 (and 1 < x < y)
+S starts with 145 possible pairs.
+P then has 86 possible pairs.
+Answer: 4 and 13

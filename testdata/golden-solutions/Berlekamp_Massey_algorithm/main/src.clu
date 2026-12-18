@@ -1,0 +1,139 @@
+% Rosetta Code: Berlekamp-Massey algorithm
+% https://rosettacode.org/wiki/Berlekamp%E2%80%93Massey_algorithm
+% The algorithm over the prime field GF(p), as Massey described it: the
+% connection polynomial C(x) is corrected by a multiple of x^m B(x),
+% where B(x) is the polynomial before the last change of the length L,
+% whenever the next element of the sequence differs from the one C
+% predicts. Inverses come from Fermat's little theorem. Shown: the
+% example of the task over GF(2), the output of a known LFSR over GF(2)
+% (from which the LFSR is recovered), and the Fibonacci numbers modulo
+% the prime 101; in each case the recurrence found then continues the
+% sequence. The task says that its example sequence 0 0 1 1 0 1 0 gives
+% C(x) = 1 + x + x^3 of length 3, but that LFSR would continue 0 0 1 1 1:
+% the shortest LFSRs for the sequence have length 4 (a search through all
+% LFSRs up to that length confirms it), and 1 + x + x^2 + x^4 is one.
+
+ai = array[int]
+
+powmod = proc (b, e, m: int) returns (int)
+    r: int := 1
+    b := b // m
+    while e > 0 do
+        if e // 2 = 1 then r := r * b // m end
+        b := b * b // m
+        e := e / 2
+    end
+    return (r)
+end powmod
+
+% the connection polynomial (coefficients from x^0 up) and L
+berlekamp_massey = proc (s: ai, p: int) returns (ai, int)
+    c: ai := ai$fill(0, ai$size(s) + 1, 0)
+    b: ai := ai$fill(0, ai$size(s) + 1, 0)
+    c[0] := 1
+    b[0] := 1
+    l: int := 0
+    m: int := 1
+    last: int := 1   % the discrepancy at the last change of l
+    for n: int in int$from_to(0, ai$size(s) - 1) do
+        d: int := s[n]
+        for i: int in int$from_to(1, l) do d := (d + c[i] * s[n - i]) // p end
+        if d = 0 then
+            m := m + 1
+        else
+            coef: int := d * powmod(last, p - 2, p) // p
+            t: ai := ai$copy(c)
+            for i: int in int$from_to(0, ai$high(b) - m) do
+                c[i + m] := (c[i + m] - coef * b[i]) // p
+            end
+            if 2 * l <= n then
+                l := n + 1 - l
+                b := t
+                last := d
+                m := 1
+            else
+                m := m + 1
+            end
+        end
+    end
+    poly: ai := ai$predict(0, l + 1)
+    for i: int in int$from_to(0, l) do ai$addh(poly, c[i]) end
+    return (poly, l)
+end berlekamp_massey
+
+polynomial = proc (c: ai) returns (string)
+    s: string := ""
+    for i: int in ai$indexes(c) do
+        if c[i] ~= 0 then
+            term: string
+            if i = 0 then term := int$unparse(c[i])
+            else
+                term := "x"
+                if i > 1 then term := term || "^" || int$unparse(i) end
+                if c[i] ~= 1 then term := int$unparse(c[i]) || term end
+            end
+            if s ~= "" then s := s || " + " end
+            s := s || term
+        end
+    end
+    return (s)
+end polynomial
+
+% the sequence continued to n elements by the recurrence of c
+extend = proc (s: ai, c: ai, n, p: int) returns (ai)
+    r: ai := ai$copy(s)
+    while ai$size(r) < n do
+        k: int := ai$size(r)
+        v: int := 0
+        for i: int in int$from_to(1, ai$high(c)) do v := (v - c[i] * r[k - i]) // p end
+        ai$addh(r, v)
+    end
+    return (r)
+end extend
+
+join = proc (s: ai, from: int) returns (string)
+    r: string := ""
+    for i: int in int$from_to(from, ai$high(s)) do
+        if i > from then r := r || " " end
+        r := r || int$unparse(s[i])
+    end
+    return (r)
+end join
+
+zero_based = proc (s: sequence[int]) returns (ai)
+    a: ai := ai$predict(0, sequence[int]$size(s))
+    for x: int in sequence[int]$elements(s) do ai$addh(a, x) end
+    return (a)
+end zero_based
+
+show = proc (po: stream, title: string, s: ai, p: int, more: int)
+    c: ai, l: int := berlekamp_massey(s, p)
+    stream$putl(po, title)
+    stream$putl(po, "  sequence:              " || join(s, 0))
+    stream$putl(po, "  connection polynomial: " || polynomial(c) || " over GF("
+                    || int$unparse(p) || ")")
+    stream$putl(po, "  linear complexity:     " || int$unparse(l))
+    stream$putl(po, "  continued:             " || join(extend(s, c, ai$size(s) + more, p),
+                                                      ai$size(s)))
+    stream$putl(po, "")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    show(po, "The example of the task:", zero_based(sequence[int]$[0, 0, 1, 1, 0, 1, 0]), 2, 8)
+
+    % the LFSR s(n) = s(n-3) + s(n-5) over GF(2), i.e. C(x) = 1 + x^3 + x^5
+    s: ai := zero_based(sequence[int]$[1, 0, 0, 1, 1])
+    while ai$size(s) < 20 do
+        k: int := ai$size(s)
+        ai$addh(s, (s[k - 3] + s[k - 5]) // 2)
+    end
+    show(po, "The output of the LFSR with C(x) = 1 + x^3 + x^5:", s, 2, 12)
+
+    f: ai := zero_based(sequence[int]$[0, 1])
+    while ai$size(f) < 12 do
+        k: int := ai$size(f)
+        ai$addh(f, (f[k - 1] + f[k - 2]) // 101)
+    end
+    show(po, "The Fibonacci numbers modulo 101:", f, 101, 12)
+end start_up

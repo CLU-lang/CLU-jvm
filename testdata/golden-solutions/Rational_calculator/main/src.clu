@@ -1,0 +1,268 @@
+% Rosetta Code: Rational calculator
+% https://rosettacode.org/wiki/Rational_calculator
+% Reads one expression per line from standard input and prints its value
+% as a fraction and, unless it is an integer, as a decimal with the
+% recurring part in parentheses (the bonus task). Values are exact
+% rationals with bigint numerator and denominator. The grammar, parsed by
+% recursive descent:
+%   expr    = term { ("+" | "-") term }
+%   term    = unary { ("*" | "/") unary }
+%   unary   = ("+" | "-" | "abs") unary | primary
+%   primary = number | "@" | "(" expr ")"
+%   number  = digits [ "." [ digits ] [ "(" digits ")" ] ]
+% so numbers may be written in recurring notation too: 0.(3) is 1/3 and
+% 0.(9) is 1. "@" is the previous result (0 at first).
+
+big = bigint
+
+rat = cluster is make, from_int, num, den, add, sub, mul, div, minus, abs, decimal,
+                 unparse
+
+    rep = struct[num, den: big]
+
+    gcd = proc (a, b: big) returns (big)
+        zero: big := big$i2bi(0)
+        a := big$abs(a)
+        b := big$abs(b)
+        while b ~= zero do a, b := b, a // b end
+        return (a)
+    end gcd
+
+    make = proc (n, d: big) returns (cvt) signals (zero_divide)
+        zero: big := big$i2bi(0)
+        if d = zero then signal zero_divide end
+        if d < zero then
+            n := -n
+            d := -d
+        end
+        g: big := gcd(n, d)
+        return (rep${num: n / g, den: d / g})
+    end make
+
+    from_int = proc (i: int) returns (rat)
+        return (make(big$i2bi(i), big$i2bi(1)))
+    end from_int
+
+    num = proc (a: cvt) returns (big)
+        return (a.num)
+    end num
+
+    den = proc (a: cvt) returns (big)
+        return (a.den)
+    end den
+
+    add = proc (a, b: cvt) returns (rat)
+        return (make(a.num * b.den + b.num * a.den, a.den * b.den))
+    end add
+
+    sub = proc (a, b: cvt) returns (rat)
+        return (make(a.num * b.den - b.num * a.den, a.den * b.den))
+    end sub
+
+    mul = proc (a, b: cvt) returns (rat)
+        return (make(a.num * b.num, a.den * b.den))
+    end mul
+
+    div = proc (a, b: cvt) returns (rat) signals (zero_divide)
+        return (make(a.num * b.den, a.den * b.num))
+            resignal zero_divide
+    end div
+
+    minus = proc (a: cvt) returns (cvt)
+        return (rep${num: -a.num, den: a.den})
+    end minus
+
+    abs = proc (a: cvt) returns (cvt)
+        return (rep${num: big$abs(a.num), den: a.den})
+    end abs
+
+    % the decimal expansion, with the recurring part in parentheses
+    decimal = proc (a: cvt) returns (string)
+        zero: big := big$i2bi(0)
+        ten: big := big$i2bi(10)
+        sign: string := ""
+        if a.num < zero then sign := "-" end
+        n: big := big$abs(a.num)
+        s: string := sign || big$unparse(n / a.den)
+        r: big := n // a.den
+        if r = zero then return (s) end
+        digits: string := ""
+        seen: array[big] := array[big]$new()   % the remainder before each digit
+        while r ~= zero do
+            for i: int in array[big]$indexes(seen) do
+                if seen[i] = r then
+                    return (s || "." || string$substr(digits, 1, i - 1) || "("
+                            || string$rest(digits, i) || ")")
+                end
+            end
+            array[big]$addh(seen, r)
+            r := r * ten
+            digits := digits || big$unparse(r / a.den)
+            r := r // a.den
+        end
+        return (s || "." || digits)
+    end decimal
+
+    unparse = proc (a: cvt) returns (string)
+        if a.den = big$i2bi(1) then return (big$unparse(a.num)) end
+        return (big$unparse(a.num) || "/" || big$unparse(a.den))
+    end unparse
+
+end rat
+
+% the parser state: the line and the position of the next character
+parser = record[line: string, pos: int, last: rat]
+
+skip_blanks = proc (p: parser)
+    while p.pos <= string$size(p.line) cand p.line[p.pos] = ' ' do p.pos := p.pos + 1 end
+end skip_blanks
+
+% the next character after blanks, or '\000' at the end
+peek = proc (p: parser) returns (char)
+    skip_blanks(p)
+    if p.pos > string$size(p.line) then return ('\000') end
+    return (p.line[p.pos])
+end peek
+
+is_digit = proc (c: char) returns (bool)
+    return (c >= '0' cand c <= '9')
+end is_digit
+
+digits = proc (p: parser) returns (string)
+    s: string := ""
+    while p.pos <= string$size(p.line) cand is_digit(p.line[p.pos]) do
+        s := s || string$c2s(p.line[p.pos])
+        p.pos := p.pos + 1
+    end
+    return (s)
+end digits
+
+expr = proc (p: parser) returns (rat) signals (error(string))
+    v: rat := term(p)
+        resignal error
+    while true do
+        c: char := peek(p)
+        if c = '+' then
+            p.pos := p.pos + 1
+            v := v + term(p)
+                resignal error
+        elseif c = '-' then
+            p.pos := p.pos + 1
+            v := v - term(p)
+                resignal error
+        else
+            return (v)
+        end
+    end
+end expr
+
+term = proc (p: parser) returns (rat) signals (error(string))
+    v: rat := unary(p)
+        resignal error
+    while true do
+        c: char := peek(p)
+        if c = '*' then
+            p.pos := p.pos + 1
+            v := v * unary(p)
+                resignal error
+        elseif c = '/' then
+            p.pos := p.pos + 1
+            v := v / unary(p)
+                except when zero_divide: signal error("division by zero")
+                       when error (why: string): signal error(why)
+                end
+        else
+            return (v)
+        end
+    end
+end term
+
+unary = proc (p: parser) returns (rat) signals (error(string))
+    c: char := peek(p)
+    if c = '+' then
+        p.pos := p.pos + 1
+        return (unary(p))
+            resignal error
+    elseif c = '-' then
+        p.pos := p.pos + 1
+        return (-unary(p))
+            resignal error
+    elseif string$substr(p.line, p.pos, 3) = "abs" then
+        p.pos := p.pos + 3
+        return (rat$abs(unary(p)))
+            resignal error
+    end
+    return (primary(p))
+        resignal error
+end unary
+
+primary = proc (p: parser) returns (rat) signals (error(string))
+    c: char := peek(p)
+    if c = '@' then
+        p.pos := p.pos + 1
+        return (p.last)
+    elseif c = '(' then
+        p.pos := p.pos + 1
+        v: rat := expr(p)
+            resignal error
+        if peek(p) ~= ')' then signal error("missing )") end
+        p.pos := p.pos + 1
+        return (v)
+    elseif is_digit(c) then
+        return (number(p))
+    elseif c = '\000' then
+        signal error("unexpected end of the expression")
+    end
+    signal error("unexpected character " || string$c2s(c))
+end primary
+
+% digits [ "." [ digits ] [ "(" digits ")" ] ]
+number = proc (p: parser) returns (rat) signals (error(string))
+    whole: string := digits(p)
+    fixed: string := ""
+    recurring: string := ""
+    if p.pos <= string$size(p.line) cand p.line[p.pos] = '.' then
+        p.pos := p.pos + 1
+        fixed := digits(p)
+        if p.pos <= string$size(p.line) cand p.line[p.pos] = '(' then
+            p.pos := p.pos + 1
+            recurring := digits(p)
+            if recurring = "" cor p.pos > string$size(p.line) cor p.line[p.pos] ~= ')' then
+                signal error("bad recurring part")
+            end
+            p.pos := p.pos + 1
+        end
+    end
+    one: big := big$i2bi(1)
+    ten: big := big$i2bi(10)
+    scale: big := big$power(ten, big$i2bi(string$size(fixed)))
+    % whole.fixed = (whole fixed) / 10^|fixed|
+    v: rat := rat$make(big$parse(whole || fixed), scale)
+    if recurring ~= "" then
+        % 0.000(rrr) = rrr / (10^|fixed| (10^|rrr| - 1))
+        period: big := big$power(ten, big$i2bi(string$size(recurring))) - one
+        v := v + rat$make(big$parse(recurring), scale * period)
+    end
+    return (v)
+end number
+
+start_up = proc ()
+    pi: stream := stream$primary_input()
+    po: stream := stream$primary_output()
+    last: rat := rat$from_int(0)
+    while true do
+        line: string := stream$getl(pi)
+            except when end_of_file: break end
+        stream$putl(po, "> " || line)
+        p: parser := parser${line: line, pos: 1, last: last}
+        begin
+            v: rat := expr(p)
+            if peek(p) ~= '\000' then
+                exit error("unexpected character " || string$c2s(p.line[p.pos]))
+            end
+            stream$putl(po, "= " || rat$unparse(v))
+            if rat$den(v) ~= big$i2bi(1) then stream$putl(po, "= " || rat$decimal(v)) end
+            last := v
+        end except when error (why: string): stream$putl(po, "error: " || why) end
+    end
+end start_up
