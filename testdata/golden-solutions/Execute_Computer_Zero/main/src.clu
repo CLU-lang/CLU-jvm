@@ -1,0 +1,226 @@
+% Rosetta Code: Execute Computer/Zero
+% https://rosettacode.org/wiki/Execute_Computer/Zero
+% An assembler and an emulator for Computer/zero. Each source line is one
+% of the 32 bytes of memory: an optional label, then an instruction with
+% its operand (a number or a label) or just a number, then an optional
+% comment after ';'. A line with only a comment is a zero byte. An
+% instruction byte holds the opcode in its top three bits and the address
+% in the low five. The program runs in the same memory as its data, so it
+% can change itself, as the linked-list example does. Arithmetic is modulo
+% 256. The five sample programs of the reference page are followed by
+% three tests of the wrap-around.
+
+opcodes = sequence[string]$["NOP", "LDA", "STA", "ADD", "SUB", "BRZ", "JMP", "STP"]
+
+words = proc (s: string) returns (array[string])
+    w: array[string] := array[string]$new()
+    word: string := ""
+    for c: char in string$chars(s || " ") do
+        if c ~= ' ' then
+            word := word || string$c2s(c)
+        elseif ~string$empty(word) then
+            array[string]$addh(w, word)
+            word := ""
+        end
+    end
+    return (w)
+end words
+
+% the line without its comment, split into words and without its label
+statement = proc (line: string, labels: array[string], address: int) returns (array[string])
+    i: int := string$indexc(';', line)
+    if i > 0 then line := string$substr(line, 1, i - 1) end
+    w: array[string] := words(line)
+    if ~array[string]$empty(w) cand string$indexc(':', w[1]) = string$size(w[1]) then
+        labels[address] := string$substr(w[1], 1, string$size(w[1]) - 1)
+        rest: array[string] := array[string]$new()
+        for k: int in int$from_to(2, array[string]$size(w)) do array[string]$addh(rest, w[k]) end
+        return (rest)
+    end
+    return (w)
+end statement
+
+value = proc (word: string, labels: array[string]) returns (int) signals (bad_operand(string))
+    for a: int in array[string]$indexes(labels) do
+        if labels[a] = word then return (a) end
+    end
+    return (int$parse(word))
+        except when bad_format: signal bad_operand(word) end
+end value
+
+assemble = proc (source: sequence[string]) returns (array[int]) signals (bad_operand(string))
+    labels: array[string] := array[string]$fill(0, 32, "")
+    statements: array[array[string]] := array[array[string]]$new()
+    for line: string in sequence[string]$elements(source) do
+        array[array[string]]$addh(statements,
+                                  statement(line, labels, array[array[string]]$size(statements)))
+    end
+    memory: array[int] := array[int]$fill(0, 32, 0)
+    for a: int in array[array[string]]$indexes(statements) do
+        w: array[string] := statements[a]
+        if array[string]$empty(w) then continue end
+        op: int := -1
+        for k: int in sequence[string]$indexes(opcodes) do
+            if opcodes[k] = w[1] then op := k - 1 end
+        end
+        if op < 0 then
+            memory[a - 1] := value(w[1], labels) // 256
+        else
+            operand: int := 0
+            if array[string]$size(w) > 1 then operand := value(w[2], labels) end
+            memory[a - 1] := op * 32 + operand // 32
+        end
+    end resignal bad_operand
+    return (memory)
+end assemble
+
+run = proc (memory: array[int]) returns (int)
+    acc: int := 0
+    pc: int := 0
+    while true do
+        op: int := memory[pc] / 32
+        address: int := memory[pc] // 32
+        pc := (pc + 1) // 32
+        if op = 1 then
+            acc := memory[address]
+        elseif op = 2 then
+            memory[address] := acc
+        elseif op = 3 then
+            acc := (acc + memory[address]) // 256
+        elseif op = 4 then
+            acc := (acc - memory[address]) // 256
+        elseif op = 5 then
+            if acc = 0 then pc := address end
+        elseif op = 6 then
+            pc := address
+        elseif op = 7 then
+            return (acc)
+        end
+    end
+end run
+
+padl = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := " " || s end
+    return (s)
+end padl
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    programs: sequence[sequence[string]] := sequence[sequence[string]]$[
+        sequence[string]$[
+            "        LDA   x",
+            "        ADD   y       ; accumulator = x + y",
+            "        STP",
+            "x:            2",
+            "y:            2"],
+        sequence[string]$[
+            "loop:   LDA   prodt",
+            "        ADD   x",
+            "        STA   prodt",
+            "        LDA   y",
+            "        SUB   one",
+            "        STA   y",
+            "        BRZ   done",
+            "        JMP   loop",
+            "done:   LDA   prodt   ; to display it",
+            "        STP",
+            "x:            8",
+            "y:            7",
+            "prodt:        0",
+            "one:          1"],
+        sequence[string]$[
+            "loop:   LDA   n",
+            "        STA   temp",
+            "        ADD   m",
+            "        STA   n",
+            "        LDA   temp",
+            "        STA   m",
+            "        LDA   count",
+            "        SUB   one",
+            "        BRZ   done",
+            "        STA   count",
+            "        JMP   loop",
+            "done:   LDA   n       ; to display it",
+            "        STP",
+            "m:            1",
+            "n:            1",
+            "temp:         0",
+            "count:        8       ; valid range: 1-11",
+            "one:          1"],
+        sequence[string]$[
+            "start:  LDA   load",
+            "        ADD   car     ; head of list",
+            "        STA   ldcar",
+            "        ADD   one",
+            "        STA   ldcdr   ; next CONS cell",
+            "ldcar:  NOP",
+            "        STA   value",
+            "ldcdr:  NOP",
+            "        BRZ   done    ; 0 stands for NIL",
+            "        STA   car",
+            "        JMP   start",
+            "done:   LDA   value   ; CAR of last CONS",
+            "        STP",
+            "load:   LDA   0",
+            "value:        0",
+            "car:          28",
+            "one:          1",
+            "                    ; order of CONS cells",
+            "                    ; in memory",
+            "                    ; does not matter",
+            "            6",
+            "            0       ; 0 stands for NIL",
+            "            2       ; (CADR ls)",
+            "            26      ; (CDDR ls) -- etc.",
+            "            5",
+            "            20",
+            "            3",
+            "            30",
+            "            1       ; value of (CAR ls)",
+            "            22      ; points to (CDR ls)",
+            "            4",
+            "            24"],
+        sequence[string]$[
+            "p:            0       ; NOP in first round",
+            "c:            0",
+            "start:  STP           ; wait for p's move",
+            "pmove:  NOP",
+            "        LDA   pmove",
+            "        SUB   cmove",
+            "        BRZ   same",
+            "        LDA   pmove",
+            "        STA   cmove   ; tit for tat",
+            "        BRZ   cdeft",
+            "        LDA   c       ; p defected, c did not",
+            "        ADD   three",
+            "        STA   c",
+            "        JMP   start",
+            "cdeft:  LDA   p",
+            "        ADD   three",
+            "        STA   p",
+            "        JMP   start",
+            "same:   LDA   pmove",
+            "        STA   cmove   ; tit for tat",
+            "        LDA   p",
+            "        ADD   one",
+            "        ADD   pmove",
+            "        STA   p",
+            "        LDA   c",
+            "        ADD   one",
+            "        ADD   pmove",
+            "        STA   c",
+            "        JMP   start",
+            "cmove:        0       ; co-operate initially",
+            "one:          1",
+            "three:        3"],
+        sequence[string]$["LDA  3", "SUB  4", "STP  0", "     0", "     255"],
+        sequence[string]$["LDA  3", "SUB  4", "STP  0", "     0", "     1"],
+        sequence[string]$["LDA  3", "ADD  4", "STP  0", "     1", "     255"]]
+    names: sequence[string] := sequence[string]$["2+2", "7*8", "fibonacci", "linkedList",
+                                                 "prisoner", "0-255", "0-1", "1+255"]
+    for i: int in sequence[string]$indexes(names) do
+        stream$putl(po, padl(names[i], 12) || ": " || padl(int$unparse(run(assemble(programs[i]))), 3))
+    end except when bad_operand (w: string):
+        stream$putl(po, "bad operand: " || w)
+    end
+end start_up

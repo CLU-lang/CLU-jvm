@@ -1,0 +1,20 @@
+Real states only:
+ 1  North Carolina + South Dakota = North Dakota + South Carolina
+
+Real and fictitious states:
+ 1  Kory New + New Kory = New York + Wen Kory
+ 2  Kory New + New Kory = New York + York New
+ 3  Kory New + New Kory = Wen Kory + York New
+ 4  Kory New + New York = New Kory + Wen Kory
+ 5  Kory New + New York = New Kory + York New
+ 6  Kory New + New York = Wen Kory + York New
+ 7  Kory New + Wen Kory = New Kory + New York
+ 8  Kory New + Wen Kory = New Kory + York New
+ 9  Kory New + Wen Kory = New York + York New
+10  Kory New + York New = New Kory + New York
+11  Kory New + York New = New Kory + Wen Kory
+12  Kory New + York New = New York + Wen Kory
+13  New Kory + New York = Wen Kory + York New
+14  New Kory + Wen Kory = New York + York New
+15  New Kory + York New = New York + Wen Kory
+16  North Carolina + South Dakota = North Dakota + South Carolina

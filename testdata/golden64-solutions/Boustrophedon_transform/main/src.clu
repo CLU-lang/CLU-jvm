@@ -1,0 +1,84 @@
+% Rosetta Code: Boustrophedon transform
+% https://rosettacode.org/wiki/Boustrophedon_transform
+% The boustrophedon triangle, one row at a time, with bigints:
+% T(k, 0) = a(k) and T(k, n) = T(k, n - 1) + T(k - 1, k - n); the
+% transform is b(k) = T(k, k). Only the previous row is kept. Shows the
+% first 15 terms for each sequence, and for the stretch goal the first and
+% last 20 digits and the digit count of the 1000th term.
+
+big = bigint
+
+transform = proc (a: array[big]) returns (array[big])
+    b: array[big] := array[big]$[a[0]]
+    array[big]$set_low(b, 0)
+    prev: array[big] := array[big]$[a[0]]
+    array[big]$set_low(prev, 0)
+    for k: int in int$from_to(1, array[big]$high(a)) do
+        row: array[big] := array[big]$[a[k]]
+        array[big]$set_low(row, 0)
+        for n: int in int$from_to(1, k) do
+            array[big]$addh(row, row[n - 1] + prev[k - n])
+        end
+        array[big]$addh(b, row[k])
+        prev := row
+    end
+    return (b)
+end transform
+
+primes = proc (n: int) returns (array[big])
+    p: array[big] := array[big]$new()
+    array[big]$set_low(p, 0)
+    limit: int := 8000
+    composite: array[bool] := array[bool]$fill(2, limit - 1, false)
+    for i: int in int$from_to(2, limit) do
+        if ~composite[i] then
+            if array[big]$size(p) < n then array[big]$addh(p, big$i2bi(i)) end
+            for j: int in int$from_to_by(i * i, limit, i) do composite[j] := true end
+        end
+    end
+    return (p)
+end primes
+
+show = proc (po: stream, title: string, a: array[big])
+    b: array[big] := transform(a)
+    stream$putl(po, "From " || title || ":")
+    stream$puts(po, "   ")
+    for k: int in int$from_to(0, 14) do stream$puts(po, " " || big$unparse(b[k])) end
+    stream$putl(po, "")
+    s: string := big$unparse(b[999])
+    n: int := string$size(s)
+    stream$putl(po, "    1000-th: " || string$substr(s, 1, 20) || " ... "
+                    || string$rest(s, n - 19) || ", " || int$unparse(n) || " digits")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    n: int := 1000
+    one_zeros: array[big] := array[big]$fill(0, n, big$i2bi(0))
+    one_zeros[0] := big$i2bi(1)
+    show(po, "1, 0, 0, ...", one_zeros)
+    show(po, "1, 1, 1, ...", array[big]$fill(0, n, big$i2bi(1)))
+    flip: array[big] := array[big]$new()
+    array[big]$set_low(flip, 0)
+    for k: int in int$from_to(0, n - 1) do
+        if k // 2 = 0 then
+            array[big]$addh(flip, big$i2bi(1))
+        else
+            array[big]$addh(flip, big$i2bi(-1))
+        end
+    end
+    show(po, "1, -1, 1, -1, ...", flip)
+    show(po, "primes", primes(n))
+    fib: array[big] := array[big]$[big$i2bi(1), big$i2bi(1)]
+    array[big]$set_low(fib, 0)
+    while array[big]$size(fib) < n do
+        array[big]$addh(fib, fib[array[big]$high(fib)] + fib[array[big]$high(fib) - 1])
+    end
+    show(po, "fibonaccis", fib)
+    fact: array[big] := array[big]$[big$i2bi(1)]
+    array[big]$set_low(fact, 0)
+    for k: int in int$from_to(1, n - 1) do
+        array[big]$addh(fact, fact[k - 1] * big$i2bi(k))
+    end
+    show(po, "factorials", fact)
+end start_up

@@ -1,0 +1,160 @@
+% Rosetta Code: Autogram checker
+% https://rosettacode.org/wiki/Autogram_checker
+% The sentence is split into words at spaces and hyphens, without the
+% commas, full stops and colons at their ends. A number phrase ("twenty
+% eight", "one hundred and ninety", "single") followed by a word that names
+% a character ("e's", "es", "z", "commas", "apostrophes", "hyphens", "!")
+% claims a count for that character; followed by "letters" it claims the
+% number of letters. The claims are compared with the counts of the
+% letters, and for sentences 3 and 7 also of the commas, apostrophes,
+% hyphens and exclamation marks. Capitals, spaces and full stops do not
+% count.
+
+number_words = sequence[string]$["single", "one", "two", "three", "four", "five", "six",
+                                 "seven", "eight", "nine", "ten", "eleven", "twelve",
+                                 "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+                                 "eighteen", "nineteen", "twenty", "thirty", "forty",
+                                 "fifty", "sixty", "seventy", "eighty", "ninety"]
+number_values = sequence[int]$[1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+                                17, 18, 19, 20, 30, 40, 50, 60, 70, 80, 90]
+
+lower = proc (s: string) returns (string)
+    r: string := ""
+    for c: char in string$chars(s) do
+        if c >= 'A' cand c <= 'Z' then c := char$i2c(char$c2i(c) + 32) end
+        r := r || string$c2s(c)
+    end
+    return (r)
+end lower
+
+is_letter = proc (c: char) returns (bool)
+    return (c >= 'a' cand c <= 'z')
+end is_letter
+
+words = proc (s: string) returns (array[string])
+    w: array[string] := array[string]$new()
+    word: string := ""
+    for c: char in string$chars(s || " ") do
+        if c ~= ' ' cand c ~= '-' then
+            word := word || string$c2s(c)
+        else
+            while ~string$empty(word) cand string$indexc(word[string$size(word)], ",.:") > 0 do
+                word := string$substr(word, 1, string$size(word) - 1)
+            end
+            if ~string$empty(word) then array[string]$addh(w, word) end
+            word := ""
+        end
+    end
+    return (w)
+end words
+
+word_value = proc (w: string) returns (int)
+    for i: int in sequence[string]$indexes(number_words) do
+        if number_words[i] = w then return (number_values[i]) end
+    end
+    return (0)
+end word_value
+
+% the number of the phrase that starts at word i, and the index after it
+number = proc (w: array[string], i: int) returns (int, int)
+    n: int := 0
+    while i <= array[string]$size(w) do
+        if word_value(w[i]) > 0 then
+            n := n + word_value(w[i])
+        elseif w[i] = "hundred" cand n > 0 then
+            n := n * 100
+        elseif w[i] = "and" cand i > 1 cand w[i - 1] = "hundred" then
+        else
+            break
+        end
+        i := i + 1
+    end
+    return (n, i)
+end number
+
+% the character the word names, or -1
+named = proc (w: string) returns (int)
+    n: int := string$size(w)
+    if n >= 1 cand n <= 3 cand is_letter(w[1]) cand
+       (n = 1 cor (n = 2 cand w[2] = 's') cor (n = 3 cand string$rest(w, 2) = "'s")) then
+        return (char$c2i(w[1]))
+    end
+    if w = "!" then return (char$c2i('!')) end
+    if w = "comma" cor w = "commas" then return (char$c2i(',')) end
+    if w = "apostrophe" cor w = "apostrophes" then return (char$c2i('\'')) end
+    if w = "hyphen" cor w = "hyphens" then return (char$c2i('-')) end
+    return (-1)
+end named
+
+check = proc (po: stream, sentence: string, punctuation: bool)
+    s: string := lower(sentence)
+    actual: array[int] := array[int]$fill(0, 256, 0)
+    letters: int := 0
+    for c: char in string$chars(s) do
+        if is_letter(c) then
+            letters := letters + 1
+            actual[char$c2i(c)] := actual[char$c2i(c)] + 1
+        elseif punctuation cand string$indexc(c, ",'-!") > 0 then
+            actual[char$c2i(c)] := actual[char$c2i(c)] + 1
+        end
+    end
+    claimed: array[int] := array[int]$fill(0, 256, 0)
+    claimed_letters: int := -1
+    w: array[string] := words(s)
+    i: int := 1
+    while i <= array[string]$size(w) do
+        n: int
+        j: int
+        n, j := number(w, i)
+        if n > 0 cand j <= array[string]$size(w) then
+            if named(w[j]) >= 0 then
+                claimed[named(w[j])] := n
+                j := j + 1
+            elseif w[j] = "letters" then
+                claimed_letters := n
+                j := j + 1
+            end
+            i := j
+        else
+            i := i + 1
+        end
+    end
+    wrong: string := ""
+    for c: int in int$from_to(0, 255) do
+        if actual[c] ~= claimed[c] then
+            times: string := " times"
+            if actual[c] = 1 then times := " time" end
+            wrong := wrong || "; " || string$c2s(char$i2c(c)) || " occurs "
+                     || int$unparse(actual[c]) || times || ", claimed " || int$unparse(claimed[c])
+        end
+    end
+    if claimed_letters >= 0 cand claimed_letters ~= letters then
+        wrong := wrong || "; " || int$unparse(letters) || " letters, claimed "
+                 || int$unparse(claimed_letters)
+    end
+    what: string := "letters"
+    if punctuation then what := "letters and punctuation" end
+    if string$empty(wrong) then
+        stream$putl(po, "   is an autogram (" || what || ")")
+    else
+        stream$putl(po, "   is not an autogram (" || what || "): " || string$rest(wrong, 3))
+    end
+end check
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    sentences: sequence[string] := sequence[string]$[
+        "This sentence employs two a's, two c's, two d's, twenty-eight e's, five f's, three g's, eight h's, eleven i's, three l's, two m's, thirteen n's, nine o's, two p's, five r's, twenty-five s's, twenty-three t's, six v's, ten w's, two x's, five y's, and one z.",
+        "This sentence employs two a's, two c's, two d's, twenty eight e's, five f's, three g's, eight h's, eleven i's, three l's, two m's, thirteen n's, nine o's, two p's, five r's, twenty five s's, twenty three t's, six v's, ten w's, two x's, five y's, and one z.",
+        "Only the fool would take trouble to verify that his sentence was composed of ten a's, three b's, four c's, four d's, forty-six e's, sixteen f's, four g's, thirteen h's, fifteen i's, two k's, nine l's, four m's, twenty-five n's, twenty-four o's, five p's, sixteen r's, forty-one s's, thirty-seven t's, ten u's, eight v's, eight w's, four x's, eleven y's, twenty-seven commas, twenty-three apostrophes, seven hyphens and, last but not least, a single !",
+        "This pangram contains four as, one b, two cs, one d, thirty es, six fs, five gs, seven hs, eleven is, one j, one k, two ls, two ms, eighteen ns, fifteen os, two ps, one q, five rs, twenty-seven ss, eighteen ts, two us, seven vs, eight ws, two xs, three ys, & one z.",
+        "This sentence contains one hundred and ninety-seven letters: four a's, one b, three c's, five d's, thirty-four e's, seven f's, one g, six h's, twelve i's, three l's, twenty-six n's, ten o's, ten r's, twenty-nine s's, nineteen t's, six u's, seven v's, four w's, four x's, five y's, and one z.",
+        "Thirteen e's, five f's, two g's, five h's, eight i's, two l's, three n's, six o's, six r's, twenty s's, twelve t's, three u's, four v's, six w's, four x's, two y's.",
+        "Fifteen e's, seven f's, four g's, six h's, eight i's, four n's, five o's, six r's, eighteen s's, eight t's, four u's, three v's, two w's, three x's.",
+        "Sixteen e's, five f's, three g's, six h's, nine i's, five n's, four o's, six r's, eighteen s's, eight t's, three u's, three v's, two w's, four z's."]
+    for i: int in sequence[string]$indexes(sentences) do
+        stream$putl(po, int$unparse(i) || ". " || sentences[i])
+        check(po, sentences[i], i = 3 cor i = 7)
+        stream$putl(po, "")
+    end
+end start_up

@@ -1,0 +1,110 @@
+% Rosetta Code: Continued fraction/Arithmetic/G(matrix ng, continued fraction n)
+% https://rosettacode.org/wiki/Continued_fraction/Arithmetic/G(matrix_ng,_continued_fraction_n)
+% The baby NG of the task: the state [a1 a; b1 b] stands for
+% (a1 * x + a) / (b1 * x + b). A term is output when the integer parts of
+% a1 / b1 and a / b agree; otherwise a term of x is taken in, and when x
+% has no more terms, infinity is. The result is complete when b1 and b
+% are both 0. A continued fraction is given by its terms and the length
+% of a repeating tail, so sqrt(2) = [1; 2, 2, ...] is exact and the
+% results for it are cut off after 20 terms.
+
+cf = cluster is from_rational, periodic, next
+
+    % terms[1 .. size] are taken in turn; at the end the last period
+    % terms repeat, or the fraction ends if period is 0
+    rep = record[terms: array[int], period: int, pos: int]
+
+    from_rational = proc (n, d: int) returns (cvt)
+        terms: array[int] := array[int]$new()
+        while d ~= 0 do
+            array[int]$addh(terms, n / d)
+            r: int := n // d
+            n := d
+            d := r
+        end
+        return (rep${terms: terms, period: 0, pos: 1})
+    end from_rational
+
+    periodic = proc (terms: sequence[int], period: int) returns (cvt)
+        return (rep${terms: sequence[int]$s2a(terms), period: period, pos: 1})
+    end periodic
+
+    next = proc (x: cvt) returns (int) signals (done)
+        if x.pos > array[int]$size(x.terms) then
+            if x.period = 0 then signal done end
+            x.pos := x.pos - x.period
+        end
+        x.pos := x.pos + 1
+        return (x.terms[x.pos - 1])
+    end next
+end cf
+
+% at most limit terms of (a1 * x + a) / (b1 * x + b), and whether there
+% are more
+ng = proc (a1, a, b1, b: int, x: cf, limit: int) returns (array[int], bool)
+    terms: array[int] := array[int]$new()
+    while b1 ~= 0 cor b ~= 0 do
+        if array[int]$size(terms) = limit then return (terms, true) end
+        if b1 ~= 0 cand b ~= 0 cand a1 / b1 = a / b then
+            t: int := a / b
+            array[int]$addh(terms, t)
+            na1: int := b1
+            na: int := b
+            b1 := a1 - b1 * t
+            b := a - b * t
+            a1 := na1
+            a := na
+        else
+            % the terms of x are not negative, so -1 can mark infinity
+            t: int
+            t := cf$next(x)
+                except when done:
+                           % infinity comes in
+                           a := a1
+                           b := b1
+                           t := -1
+                end
+            if t >= 0 then
+                na1: int := a + a1 * t
+                nb1: int := b + b1 * t
+                a := a1
+                b := b1
+                a1 := na1
+                b1 := nb1
+            end
+        end
+    end
+    return (terms, false)
+end ng
+
+show = proc (po: stream, title: string, terms: array[int], more: bool)
+    s: string := "["
+    for i: int in array[int]$indexes(terms) do
+        if i = 2 then
+            s := s || ";"
+        elseif i > 2 then
+            s := s || ","
+        end
+        s := s || int$unparse(terms[i])
+    end
+    if more then s := s || ",..." end
+    while string$size(title) < 22 do title := title || " " end
+    stream$putl(po, title || "-> " || s || "]")
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    terms: array[int]
+    more: bool
+    terms, more := ng(2, 1, 0, 2, cf$from_rational(13, 11), 20)
+    show(po, "[1;5,2] + 1/2", terms, more)
+    terms, more := ng(2, 1, 0, 2, cf$from_rational(22, 7), 20)
+    show(po, "[3;7] + 1/2", terms, more)
+    terms, more := ng(1, 0, 0, 4, cf$from_rational(22, 7), 20)
+    show(po, "[3;7] divided by 4", terms, more)
+    terms, more := ng(0, 1, 1, 0, cf$periodic(sequence[int]$[1, 2], 1), 20)
+    show(po, "1/sqrt(2)", terms, more)
+    % (1 + 1/x) / 2 = (x + 1) / (2x)
+    terms, more := ng(1, 1, 2, 0, cf$periodic(sequence[int]$[1, 2], 1), 20)
+    show(po, "(1 + 1/sqrt(2))/2", terms, more)
+end start_up

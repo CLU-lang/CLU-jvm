@@ -1,0 +1,152 @@
+% Rosetta Code: Topological sort
+% https://rosettacode.org/wiki/Topological_sort
+% Kahn's algorithm, taken one level at a time: each level holds the
+% libraries whose dependencies are all in earlier levels, so the libraries
+% of one level can be compiled together. Self dependencies are ignored, and
+% libraries that only appear as dependencies are added. What is left when
+% no level can be formed any more is un-orderable.
+
+graph = cluster is parse, levels
+    rep = record[names: array[string], deps: array[array[int]]]
+
+    % Each line holds a library followed by the libraries it depends on.
+    parse = proc (lines: sequence[string]) returns (cvt)
+        g: rep := rep${names: array[string]$new(), deps: array[array[int]]$new()}
+        for line: string in sequence[string]$elements(lines) do
+            words: array[string] := split(line)
+            lib: int := index(g, words[1])
+            for k: int in int$from_to(2, array[string]$size(words)) do
+                d: int := index(g, words[k])
+                if d ~= lib & ~contains(g.deps[lib], d) then
+                    array[int]$addh(g.deps[lib], d)
+                end
+            end
+        end
+        return (g)
+    end parse
+
+    index = proc (g: rep, name: string) returns (int)
+        for i: int in array[string]$indexes(g.names) do
+            if g.names[i] = name then return (i) end
+        end
+        array[string]$addh(g.names, name)
+        array[array[int]]$addh(g.deps, array[int]$new())
+        return (array[string]$high(g.names))
+    end index
+
+    % Yields the levels of the compile order with their names sorted; the
+    % names that are left over are in left when the iterator ends.
+    levels = iter (gc: cvt, left: array[string]) yields (array[string])
+        g: rep := gc
+        n: int := array[string]$size(g.names)
+        level: array[int] := array[int]$fill(1, n, 0)
+        done: int := 0
+        current: int := 1
+        while done < n do
+            ready: array[string] := array[string]$new()
+            for i: int in int$from_to(1, n) do
+                if level[i] = 0 cand all_before(g.deps[i], level, current) then
+                    array[string]$addh(ready, g.names[i])
+                end
+            end
+            if array[string]$empty(ready) then break end
+            for i: int in int$from_to(1, n) do
+                if level[i] = 0 cand all_before(g.deps[i], level, current) then
+                    level[i] := current
+                end
+            end
+            done := done + array[string]$size(ready)
+            current := current + 1
+            yield (sorted(ready))
+        end
+        for i: int in int$from_to(1, n) do
+            if level[i] = 0 then array[string]$addh(left, g.names[i]) end
+        end
+        sort(left)
+    end levels
+
+    all_before = proc (deps: array[int], level: array[int], current: int) returns (bool)
+        for d: int in array[int]$elements(deps) do
+            if level[d] = 0 cor level[d] >= current then return (false) end
+        end
+        return (true)
+    end all_before
+end graph
+
+contains = proc (a: array[int], x: int) returns (bool)
+    for y: int in array[int]$elements(a) do
+        if y = x then return (true) end
+    end
+    return (false)
+end contains
+
+split = proc (s: string) returns (array[string])
+    words: array[string] := array[string]$new()
+    word: string := ""
+    for c: char in string$chars(s || " ") do
+        if c ~= ' ' then
+            word := word || string$c2s(c)
+        elseif ~string$empty(word) then
+            array[string]$addh(words, word)
+            word := ""
+        end
+    end
+    return (words)
+end split
+
+sorted = proc (a: array[string]) returns (array[string])
+    sort(a)
+    return (a)
+end sorted
+
+sort = proc (a: array[string])
+    for i: int in int$from_to(array[string]$low(a) + 1, array[string]$high(a)) do
+        x: string := a[i]
+        j: int := i - 1
+        while j >= array[string]$low(a) cand a[j] > x do
+            a[j + 1] := a[j]
+            j := j - 1
+        end
+        a[j + 1] := x
+    end
+end sort
+
+show = proc (po: stream, lines: sequence[string])
+    left: array[string] := array[string]$new()
+    n: int := 0
+    for level: array[string] in graph$levels(graph$parse(lines), left) do
+        n := n + 1
+        stream$puts(po, int$unparse(n) || ":")
+        for name: string in array[string]$elements(level) do stream$puts(po, " " || name) end
+        stream$putl(po, "")
+    end
+    if ~array[string]$empty(left) then
+        stream$puts(po, "un-orderable:")
+        for name: string in array[string]$elements(left) do stream$puts(po, " " || name) end
+        stream$putl(po, "")
+    end
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    data: sequence[string] := sequence[string]$[
+        "des_system_lib   std synopsys std_cell_lib des_system_lib dw02 dw01 ramlib ieee",
+        "dw01             ieee dw01 dware gtech",
+        "dw02             ieee dw02 dware",
+        "dw03             std synopsys dware dw03 dw02 dw01 ieee gtech",
+        "dw04             dw04 ieee dw01 dware gtech",
+        "dw05             dw05 ieee dware",
+        "dw06             dw06 ieee dware",
+        "dw07             ieee dware",
+        "dware            ieee dware",
+        "gtech            ieee gtech",
+        "ramlib           std ieee",
+        "std_cell_lib     ieee std_cell_lib",
+        "synopsys"]
+    stream$putl(po, "Compile order (the libraries of one line can be compiled together):")
+    show(po, data)
+    stream$putl(po, "")
+    stream$putl(po, "With dw04 added to the dependencies of dw01:")
+    data := sequence[string]$replace(data, 2, data[2] || " dw04")
+    show(po, data)
+end start_up

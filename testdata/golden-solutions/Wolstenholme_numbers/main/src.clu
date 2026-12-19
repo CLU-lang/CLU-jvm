@@ -1,0 +1,100 @@
+% Rosetta Code: Wolstenholme numbers
+% https://rosettacode.org/wiki/Wolstenholme_numbers
+% H(n, 2) = 1 + 1/4 + ... + 1/n^2 is kept as a reduced fraction of
+% bigints; its numerator is the n-th Wolstenholme number. The primality
+% test is Miller-Rabin with the 12 bases 2 .. 37, which is exact below
+% 3.3 * 10^24, more than the first four prime Wolstenholme numbers need
+% (the fourth has 17 digits). The stretch goals are left out: the fifth
+% prime has 104 digits, and the 10,000th number 8693.
+
+big = bigint
+
+gcd = proc (a, b: big) returns (big)
+    zero: big := big$i2bi(0)
+    while b ~= zero do
+        t: big := a // b
+        a := b
+        b := t
+    end
+    return (a)
+end gcd
+
+powmod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := b // m
+    while e > zero do
+        if e // two ~= zero then r := r * b // m end
+        b := b * b // m
+        e := e / two
+    end
+    return (r)
+end powmod
+
+% exact for n < 3.3 * 10^24
+is_prime = proc (n: big) returns (bool)
+    zero: big := big$i2bi(0)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    if n < two then return (false) end
+    bases: sequence[int] := sequence[int]$[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]
+    for a: int in sequence[int]$elements(bases) do
+        if n = big$i2bi(a) then return (true) end
+        if n // big$i2bi(a) = zero then return (false) end
+    end
+    n1: big := n - one
+    d: big := n1
+    s: int := 0
+    while d // two = zero do
+        d := d / two
+        s := s + 1
+    end
+    for a: int in sequence[int]$elements(bases) do
+        x: big := powmod(big$i2bi(a), d, n)
+        if x = one cor x = n1 then continue end
+        composite: bool := true
+        for j: int in int$from_to(1, s - 1) do
+            x := x * x // n
+            if x = n1 then
+                composite := false
+                break
+            end
+        end
+        if composite then return (false) end
+    end
+    return (true)
+end is_prime
+
+% the Wolstenholme numbers, from the first on
+wolstenholme = iter () yields (big)
+    num: big := big$i2bi(0)
+    den: big := big$i2bi(1)
+    n: int := 1
+    while true do
+        sq: big := big$i2bi(n) * big$i2bi(n)
+        num := num * sq + den
+        den := den * sq
+        g: big := gcd(num, den)
+        num := num / g
+        den := den / g
+        yield (num)
+        n := n + 1
+    end
+end wolstenholme
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    primes: array[big] := array[big]$new()
+    count: int := 0
+    stream$putl(po, "First 20 Wolstenholme numbers:")
+    for w: big in wolstenholme() do
+        count := count + 1
+        if count <= 20 then stream$putl(po, big$unparse(w)) end
+        if is_prime(w) then array[big]$addh(primes, w) end
+        if count >= 20 cand array[big]$size(primes) >= 4 then break end
+    end
+    stream$putl(po, "")
+    stream$putl(po, "First 4 Wolstenholme primes:")
+    for i: int in int$from_to(1, 4) do stream$putl(po, big$unparse(primes[i])) end
+end start_up

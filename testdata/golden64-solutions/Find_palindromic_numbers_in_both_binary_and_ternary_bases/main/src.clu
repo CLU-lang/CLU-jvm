@@ -1,0 +1,110 @@
+% Rosetta Code: Find palindromic numbers in both binary and ternary bases
+% https://rosettacode.org/wiki/Find_palindromic_numbers_in_both_binary_and_ternary_bases
+% The ternary palindromes are made in increasing order, length by length,
+% from their first half and middle digit, and each one is tested for a
+% binary palindrome. The sixth number has 37 bits, more than an int holds
+% with 32 bits, so a number is kept in two parts, hi * 2^18 + lo, both of
+% which stay small. A bigint is used only to print the decimal value.
+% Each line shows the number in decimal, binary and ternary.
+
+num = record[hi: int, lo: int]
+
+lo_bits = 18
+
+% the number whose ternary digits are given, most significant first
+from_ternary = proc (digits: array[int]) returns (num)
+    base: int := 2 ** lo_bits
+    hi: int := 0
+    lo: int := 0
+    for d: int in array[int]$elements(digits) do
+        t: int := 3 * lo + d
+        lo := t // base
+        hi := 3 * hi + t / base
+    end
+    return (num${hi: hi, lo: lo})
+end from_ternary
+
+binary = proc (n: num) returns (string)
+    s: string := ""
+    lo: int := n.lo
+    for i: int in int$from_to(1, lo_bits) do
+        s := int$unparse(lo // 2) || s
+        lo := lo / 2
+    end
+    hi: int := n.hi
+    while hi > 0 do
+        s := int$unparse(hi // 2) || s
+        hi := hi / 2
+    end
+    % drop the leading zeros
+    i: int := 1
+    while i < string$size(s) cand s[i] = '0' do i := i + 1 end
+    return (string$rest(s, i))
+end binary
+
+decimal = proc (n: num) returns (string)
+    return (bigint$unparse(bigint$i2bi(n.hi) * bigint$i2bi(2 ** lo_bits) + bigint$i2bi(n.lo)))
+end decimal
+
+is_palindrome = proc (s: string) returns (bool)
+    n: int := string$size(s)
+    for i: int in int$from_to(1, n / 2) do
+        if s[i] ~= s[n + 1 - i] then return (false) end
+    end
+    return (true)
+end is_palindrome
+
+% Yields the ternary palindromes in increasing order, as digit arrays.
+ternary_palindromes = iter () yields (array[int])
+    len: int := 1
+    while true do
+        half: int := len / 2
+        first: array[int] := array[int]$fill(1, half, 0)
+        if half > 0 then first[1] := 1 end
+        while true do
+            if len // 2 = 1 then
+                for mid: int in int$from_to(0, 2) do yield (palindrome(first, mid, true)) end
+            else
+                yield (palindrome(first, 0, false))
+            end
+            % the next first half: count up in base 3
+            i: int := half
+            while i >= 1 cand first[i] = 2 do
+                first[i] := 0
+                i := i - 1
+            end
+            if i < 1 then break end
+            first[i] := first[i] + 1
+        end
+        len := len + 1
+    end
+end ternary_palindromes
+
+palindrome = proc (first: array[int], mid: int, odd: bool) returns (array[int])
+    p: array[int] := array[int]$copy(first)
+    if odd then array[int]$addh(p, mid) end
+    for i: int in int$from_to_by(array[int]$size(first), 1, -1) do
+        array[int]$addh(p, first[i])
+    end
+    return (p)
+end palindrome
+
+ternary = proc (digits: array[int]) returns (string)
+    s: string := ""
+    for d: int in array[int]$elements(digits) do s := s || int$unparse(d) end
+    return (s)
+end ternary
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    found: int := 0
+    for t: array[int] in ternary_palindromes() do
+        n: num := from_ternary(t)
+        b: string := binary(n)
+        if is_palindrome(b) then
+            stream$putl(po, decimal(n) || ", " || b || ", " || ternary(t))
+            found := found + 1
+            if found = 6 then break end
+        end
+    end
+end start_up

@@ -3,4 +3,7 @@
 # 30 seconds of CPU time or more, too close to the time limit of 60 seconds when other cases
 # run at the same time. The names hold for the 32-bit and the 64-bit set.
 Amicable_pairs/prog1
+Arithmetic_Rational/main
+Hamming_numbers/main
 Prime_triangle/main
+Solve_a_Holy_Knight_s_tour/main

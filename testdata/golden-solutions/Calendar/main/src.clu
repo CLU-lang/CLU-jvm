@@ -1,0 +1,105 @@
+% Rosetta Code: Calendar
+% https://rosettacode.org/wiki/Calendar
+% A text calendar for any year of the Gregorian calendar, for any page
+% width from 20 characters up. Each month is a block of 20 columns and 8
+% lines (name, weekdays, six weeks). As many months as fit go side by
+% side, a number that divides 12, with up to 4 spaces between them, and
+% the whole is centered on the page. A place-holder stands for Snoopy.
+% Shown for 1969 on the IBM 3278 model 4 (80 columns, at most 43 lines)
+% and on the line printer (132 columns).
+
+month_names = sequence[string]$["January", "February", "March", "April", "May", "June", "July",
+                                "August", "September", "October", "November", "December"]
+
+leap = proc (y: int) returns (bool)
+    return (y // 4 = 0 cand (y // 100 ~= 0 cor y // 400 = 0))
+end leap
+
+days_in = proc (y, m: int) returns (int)
+    own days: sequence[int] := sequence[int]$[31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if m = 2 cand leap(y) then return (29) end
+    return (days[m])
+end days_in
+
+% 0 = Sunday .. 6 = Saturday (Sakamoto's method)
+weekday = proc (y, m, d: int) returns (int)
+    own t: sequence[int] := sequence[int]$[0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+    if m < 3 then y := y - 1 end
+    return ((y + y / 4 - y / 100 + y / 400 + t[m] + d) // 7)
+end weekday
+
+center = proc (s: string, width: int) returns (string)
+    left: int := (width - string$size(s)) / 2
+    return (spaces(left) || s || spaces(width - left - string$size(s)))
+end center
+
+spaces = proc (n: int) returns (string)
+    s: string := ""
+    for i: int in int$from_to(1, n) do s := s || " " end
+    return (s)
+end spaces
+
+% the 8 lines of a month, each 20 columns wide
+month_block = proc (y, m: int) returns (array[string])
+    lines: array[string] := array[string]$[center(month_names[m], 20), "Su Mo Tu We Th Fr Sa"]
+    line: string := spaces(3 * weekday(y, m, 1))
+    for d: int in int$from_to(1, days_in(y, m)) do
+        if d < 10 then line := line || " " end
+        line := line || int$unparse(d)
+        if string$size(line) = 20 then
+            array[string]$addh(lines, line)
+            line := ""
+        else
+            line := line || " "
+        end
+    end
+    if ~string$empty(line) then array[string]$addh(lines, line) end
+    while array[string]$size(lines) < 8 do array[string]$addh(lines, "") end
+    for i: int in array[string]$indexes(lines) do
+        lines[i] := lines[i] || spaces(20 - string$size(lines[i]))
+    end
+    return (lines)
+end month_block
+
+trim = proc (s: string) returns (string)
+    n: int := string$size(s)
+    while n > 0 cand s[n] = ' ' do n := n - 1 end
+    return (string$substr(s, 1, n))
+end trim
+
+calendar = proc (po: stream, y, width: int)
+    per_row: int := 1
+    for n: int in sequence[int]$elements(sequence[int]$[2, 3, 4, 6, 12]) do
+        if 20 * n + (n - 1) <= width then per_row := n end
+    end
+    gap: int := 0
+    if per_row > 1 then gap := int$min(4, (width - 20 * per_row) / (per_row - 1)) end
+    used: int := 20 * per_row + gap * (per_row - 1)
+    margin: string := spaces((width - used) / 2)
+    stream$putl(po, trim(center("[Snoopy picture]", width)))
+    stream$putl(po, "")
+    stream$putl(po, trim(center(int$unparse(y), width)))
+    for first: int in int$from_to_by(1, 12, per_row) do
+        stream$putl(po, "")
+        blocks: array[array[string]] := array[array[string]]$new()
+        for m: int in int$from_to(first, first + per_row - 1) do
+            array[array[string]]$addh(blocks, month_block(y, m))
+        end
+        for i: int in int$from_to(1, 8) do
+            line: string := margin
+            for b: int in array[array[string]]$indexes(blocks) do
+                if b > 1 then line := line || spaces(gap) end
+                line := line || blocks[b][i]
+            end
+            stream$putl(po, trim(line))
+        end
+    end
+end calendar
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    calendar(po, 1969, 80)
+    stream$putl(po, "")
+    stream$putl(po, "")
+    calendar(po, 1969, 132)
+end start_up

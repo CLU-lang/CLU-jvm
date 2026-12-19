@@ -1,0 +1,118 @@
+% Rosetta Code: State name puzzle
+% https://rosettacode.org/wiki/State_name_puzzle
+% Every pair of different names gets a key: the letters of both names in
+% lower case and sorted. Two pairs with the same key and four different
+% names solve the puzzle. The pairs are sorted by key, so the pairs with
+% the same key stand together. Duplicate names are dropped first.
+
+pair = record[key: string, a: string, b: string]
+
+% the letters of s in lower case and sorted
+letters = proc (s: string) returns (string)
+    count: array[int] := array[int]$fill(0, 26, 0)
+    for c: char in string$chars(s) do
+        if c >= 'A' cand c <= 'Z' then c := char$i2c(char$c2i(c) + 32) end
+        if c >= 'a' cand c <= 'z' then
+            i: int := char$c2i(c) - char$c2i('a')
+            count[i] := count[i] + 1
+        end
+    end
+    r: string := ""
+    for i: int in int$from_to(0, 25) do
+        for k: int in int$from_to(1, count[i]) do
+            r := r || string$c2s(char$i2c(char$c2i('a') + i))
+        end
+    end
+    return (r)
+end letters
+
+sort_strings = proc (a: array[string])
+    for i: int in int$from_to(2, array[string]$size(a)) do
+        x: string := a[i]
+        j: int := i - 1
+        while j >= 1 cand a[j] > x do
+            a[j + 1] := a[j]
+            j := j - 1
+        end
+        a[j + 1] := x
+    end
+end sort_strings
+
+pair_lt = proc (p, q: pair) returns (bool)
+    if p.key ~= q.key then return (p.key < q.key) end
+    if p.a ~= q.a then return (p.a < q.a) end
+    return (p.b < q.b)
+end pair_lt
+
+solve = proc (po: stream, states: sequence[string])
+    names: array[string] := array[string]$new()
+    for s: string in sequence[string]$elements(states) do
+        known: bool := false
+        for t: string in array[string]$elements(names) do
+            if t = s then known := true end
+        end
+        if ~known then array[string]$addh(names, s) end
+    end
+    sort_strings(names)
+    pairs: array[pair] := array[pair]$new()
+    for i: int in array[string]$indexes(names) do
+        for j: int in int$from_to(i + 1, array[string]$size(names)) do
+            p: pair := pair${key: letters(names[i] || names[j]), a: names[i], b: names[j]}
+            k: int := array[pair]$size(pairs)
+            array[pair]$addh(pairs, p)
+            while k >= 1 cand pair_lt(p, pairs[k]) do
+                pairs[k + 1] := pairs[k]
+                k := k - 1
+            end
+            pairs[k + 1] := p
+        end
+    end
+    lines: array[string] := array[string]$new()
+    first: int := 1
+    while first <= array[pair]$size(pairs) do
+        last: int := first
+        while last < array[pair]$size(pairs) cand pairs[last + 1].key = pairs[first].key do
+            last := last + 1
+        end
+        for i: int in int$from_to(first, last) do
+            for j: int in int$from_to(i + 1, last) do
+                p: pair := pairs[i]
+                q: pair := pairs[j]
+                if p.a ~= q.a & p.a ~= q.b & p.b ~= q.a & p.b ~= q.b then
+                    array[string]$addh(lines, p.a || " + " || p.b || " = " || q.a || " + " || q.b)
+                end
+            end
+        end
+        first := last + 1
+    end
+    sort_strings(lines)
+    for i: int in array[string]$indexes(lines) do
+        n: string := int$unparse(i)
+        if i < 10 then n := " " || n end
+        stream$putl(po, n || "  " || lines[i])
+    end
+end solve
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    states: sequence[string] := sequence[string]$[
+        "Alabama", "Alaska", "Arizona", "Arkansas",
+        "California", "Colorado", "Connecticut", "Delaware",
+        "Florida", "Georgia", "Hawaii", "Idaho", "Illinois",
+        "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana",
+        "Maine", "Maryland", "Massachusetts", "Michigan",
+        "Minnesota", "Mississippi", "Missouri", "Montana",
+        "Nebraska", "Nevada", "New Hampshire", "New Jersey",
+        "New Mexico", "New York", "North Carolina", "North Dakota",
+        "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "Rhode Island",
+        "South Carolina", "South Dakota", "Tennessee", "Texas",
+        "Utah", "Vermont", "Virginia",
+        "Washington", "West Virginia", "Wisconsin", "Wyoming"]
+    fictitious: sequence[string] := sequence[string]$[
+        "New Kory", "Wen Kory", "York New", "Kory New", "New Kory"]
+    stream$putl(po, "Real states only:")
+    solve(po, states)
+    stream$putl(po, "")
+    stream$putl(po, "Real and fictitious states:")
+    solve(po, states || fictitious)
+end start_up

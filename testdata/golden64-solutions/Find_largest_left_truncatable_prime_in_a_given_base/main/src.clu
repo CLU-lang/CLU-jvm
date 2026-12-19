@@ -1,0 +1,121 @@
+% Rosetta Code: Find largest left truncatable prime in a given base
+% https://rosettacode.org/wiki/Find_largest_left_truncatable_prime_in_a_given_base
+% The left-truncatable primes of a base are built one digit at a time: each
+% one-digit prime is a start, and a digit d in 1 .. base - 1 put in front
+% of a left-truncatable prime p of k digits gives d * base^k + p, which is
+% kept if it is prime. The last level that is not empty holds the largest
+% one. Primality: trial division by the primes below 100, then a
+% Miller-Rabin test with the 12 primes 2 .. 37 as bases, which is exact
+% below 3.3 * 10^24 and probabilistic above. Bases 3 to 11 are shown;
+% base 12 alone has 170,053 such primes, more than this program wants to
+% test.
+
+big = bigint
+
+powmod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := b // m
+    while e > zero do
+        if e // two ~= zero then r := r * b // m end
+        b := b * b // m
+        e := e / two
+    end
+    return (r)
+end powmod
+
+small_primes = proc () returns (sequence[int])
+    return (sequence[int]$[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47,
+                           53, 59, 61, 67, 71, 73, 79, 83, 89, 97])
+end small_primes
+
+is_prime = proc (n: big) returns (bool)
+    own primes: sequence[int] := small_primes()
+    zero: big := big$i2bi(0)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    if n < two then return (false) end
+    for p: int in sequence[int]$elements(primes) do
+        pb: big := big$i2bi(p)
+        if n = pb then return (true) end
+        if n // pb = zero then return (false) end
+    end
+    n1: big := n - one
+    d: big := n1
+    s: int := 0
+    while d // two = zero do
+        d := d / two
+        s := s + 1
+    end
+    for i: int in int$from_to(1, 12) do
+        x: big := powmod(big$i2bi(primes[i]), d, n)
+        if x = one cor x = n1 then continue end
+        composite: bool := true
+        for j: int in int$from_to(1, s - 1) do
+            x := x * x // n
+            if x = n1 then
+                composite := false
+                break
+            end
+        end
+        if composite then return (false) end
+    end
+    return (true)
+end is_prime
+
+% the digits of n in the base, with letters above 9
+in_base = proc (n: big, base: int) returns (string)
+    digits: string := "0123456789abcdefghijklmnopqrstuvwxyz"
+    b: big := big$i2bi(base)
+    s: string := ""
+    while n > big$i2bi(0) do
+        s := string$c2s(digits[big$bi2i(n // b) + 1]) || s
+        n := n / b
+    end
+    return (s)
+end in_base
+
+largest = proc (base: int) returns (big, int)
+    level: array[big] := array[big]$new()
+    for d: int in int$from_to(2, base - 1) do
+        if is_prime(big$i2bi(d)) then array[big]$addh(level, big$i2bi(d)) end
+    end
+    count: int := array[big]$size(level)
+    place: big := big$i2bi(base)
+    while true do
+        next: array[big] := array[big]$new()
+        for p: big in array[big]$elements(level) do
+            for d: int in int$from_to(1, base - 1) do
+                q: big := big$i2bi(d) * place + p
+                if is_prime(q) then array[big]$addh(next, q) end
+            end
+        end
+        if array[big]$empty(next) then break end
+        count := count + array[big]$size(next)
+        level := next
+        place := place * big$i2bi(base)
+    end
+    best: big := level[1]
+    for p: big in array[big]$elements(level) do
+        if p > best then best := p end
+    end
+    return (best, count)
+end largest
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "base  count  largest left-truncatable prime (and its digits in the base)")
+    for base: int in int$from_to(3, 11) do
+        best: big
+        count: int
+        best, count := largest(base)
+        stream$putl(po, padl(int$unparse(base), 4) || padl(int$unparse(count), 7) || "  "
+                        || big$unparse(best) || " (" || in_base(best, base) || ")")
+    end
+end start_up
+
+padl = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := " " || s end
+    return (s)
+end padl

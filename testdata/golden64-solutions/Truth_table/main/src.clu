@@ -1,0 +1,163 @@
+% Rosetta Code: Truth table
+% https://rosettacode.org/wiki/Truth_table
+% Reads Boolean expressions, one per line, and prints the truth table of
+% each; an empty line ends the session. The variables are names of
+% letters, digits and underscores, in the order of their first appearance;
+% the operators are ! (not), & (and), ^ (exclusive or) and | (or), from the
+% highest precedence to the lowest, and parentheses. The parser turns the
+% expression into postfix code, which is run for every row. As the input
+% is not typed at a terminal, each line read is echoed after the prompt.
+
+% postfix code: a variable is its number, an operator a negative code
+not_op = -1
+and_op = -2
+xor_op = -3
+or_op = -4
+binary_ops = "&^|"
+
+compiler = cluster is compile
+    rep = record[text: string, pos: int, names: array[string], code: array[int]]
+
+    compile = proc (text: string) returns (array[string], array[int]) signals (bad_expression)
+        begin
+            c: rep := rep${text: text, pos: 1, names: array[string]$new(), code: array[int]$new()}
+            expr(c, 4)
+            skip(c)
+            if c.pos <= string$size(c.text) then signal bad_expression end
+            return (c.names, c.code)
+        end resignal bad_expression
+    end compile
+
+    skip = proc (c: rep)
+        while c.pos <= string$size(c.text) cand c.text[c.pos] = ' ' do c.pos := c.pos + 1 end
+    end skip
+
+    % operators of the level and above: 4 |, 3 ^, 2 &, 1 ! and operands
+    expr = proc (c: rep, level: int) signals (bad_expression)
+        begin
+            if level = 1 then
+                primary(c)
+                return
+            end
+            expr(c, level - 1)
+            while true do
+                skip(c)
+                if c.pos > string$size(c.text) cor c.text[c.pos] ~= binary_ops[level - 1] then break end
+                c.pos := c.pos + 1
+                expr(c, level - 1)
+                array[int]$addh(c.code, -level)
+            end
+        end resignal bad_expression
+    end expr
+
+    primary = proc (c: rep) signals (bad_expression)
+        begin
+            skip(c)
+            if c.pos > string$size(c.text) then signal bad_expression end
+            ch: char := c.text[c.pos]
+            if ch = '!' then
+                c.pos := c.pos + 1
+                primary(c)
+                array[int]$addh(c.code, not_op)
+            elseif ch = '(' then
+                c.pos := c.pos + 1
+                expr(c, 4)
+                skip(c)
+                if c.pos > string$size(c.text) cor c.text[c.pos] ~= ')' then signal bad_expression end
+                c.pos := c.pos + 1
+            elseif name_char(ch) then
+                start: int := c.pos
+                while c.pos <= string$size(c.text) cand name_char(c.text[c.pos]) do
+                    c.pos := c.pos + 1
+                end
+                array[int]$addh(c.code, variable(c, string$substr(c.text, start, c.pos - start)))
+            else
+                signal bad_expression
+            end
+        end resignal bad_expression
+    end primary
+
+    variable = proc (c: rep, name: string) returns (int)
+        for i: int in array[string]$indexes(c.names) do
+            if c.names[i] = name then return (i) end
+        end
+        array[string]$addh(c.names, name)
+        return (array[string]$size(c.names))
+    end variable
+
+    name_char = proc (ch: char) returns (bool)
+        return ((ch >= 'a' cand ch <= 'z') cor (ch >= 'A' cand ch <= 'Z')
+                cor (ch >= '0' cand ch <= '9') cor ch = '_')
+    end name_char
+end compiler
+
+run = proc (code: array[int], values: array[bool]) returns (bool)
+    stack: array[bool] := array[bool]$new()
+    for op: int in array[int]$elements(code) do
+        if op > 0 then
+            array[bool]$addh(stack, values[op])
+        elseif op = not_op then
+            array[bool]$addh(stack, ~array[bool]$remh(stack))
+        else
+            b: bool := array[bool]$remh(stack)
+            a: bool := array[bool]$remh(stack)
+            if op = and_op then
+                array[bool]$addh(stack, a & b)
+            elseif op = xor_op then
+                array[bool]$addh(stack, a ~= b)
+            else
+                array[bool]$addh(stack, a | b)
+            end
+        end
+    end
+    return (array[bool]$remh(stack))
+end run
+
+bit = proc (b: bool) returns (string)
+    if b then return ("1") else return ("0") end
+end bit
+
+table = proc (po: stream, text: string)
+    names: array[string]
+    code: array[int]
+    names, code := compiler$compile(text)
+        except when bad_expression:
+                   stream$putl(po, "not a Boolean expression: " || text)
+                   return
+        end
+    stream$putl(po, "")
+    for name: string in array[string]$elements(names) do stream$puts(po, name || " ") end
+    stream$putl(po, ": " || text)
+    n: int := array[string]$size(names)
+    values: array[bool] := array[bool]$fill(1, n, false)
+    for row: int in int$from_to(0, 2 ** n - 1) do
+        for i: int in int$from_to(1, n) do
+            values[i] := (row / 2 ** (n - i)) // 2 = 1
+            stream$puts(po, bit(values[i]) || " ")
+        end
+        stream$putl(po, ": " || bit(run(code, values)))
+    end
+end table
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    pi: stream := stream$primary_input()
+    first: bool := true
+    while true do
+        if ~first then stream$putl(po, "") end
+        first := false
+        stream$puts(po, "Boolean expression: ")
+        line: string := ""
+        if ~stream$empty(pi) then line := stream$getl(pi) end
+        stream$putl(po, line)
+        while ~string$empty(line) cand line[string$size(line)] = ' ' do
+            line := string$substr(line, 1, string$size(line) - 1)
+        end
+        if string$empty(line) then
+            stream$putl(po, "")
+            stream$putl(po, "Thank you")
+            break
+        end
+        table(po, line)
+    end
+end start_up

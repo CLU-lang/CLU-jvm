@@ -1,0 +1,9 @@
+{
+ "task": "Find palindromic numbers in both binary and ternary bases",
+ "url": "https://rosettacode.org/wiki/Find_palindromic_numbers_in_both_binary_and_ternary_bases",
+ "unit": "main",
+ "oracle": "oracle32",
+ "oracle_commit": "4cb3530127d8c417d9e7e832e8fc7ba01f7deada",
+ "exit_status": 0,
+ "seconds": 3.61
+}

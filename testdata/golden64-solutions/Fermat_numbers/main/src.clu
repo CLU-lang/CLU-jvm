@@ -1,0 +1,138 @@
+% Rosetta Code: Fermat numbers
+% https://rosettacode.org/wiki/Fermat_numbers
+% F(n) = 2^(2^n) + 1 on bigints. Pepin's test decides whether F(n) is
+% prime: for n >= 1, F(n) is prime exactly when 3^((F(n) - 1) / 2) is -1
+% modulo F(n). The composite ones are factored with Pollard's rho method,
+% and each factor is checked with a Miller-Rabin test whose bases 2 .. 37
+% make it exact below 3.3 * 10^24. F(5) and F(6) split quickly; the
+% smallest factor of F(7) has 17 digits, which is out of reach of
+% Pollard's rho here, so F(7) .. F(9) are only shown to be composite.
+
+big = bigint
+
+fermat = proc (n: int) returns (big)
+    f: big := big$i2bi(2)
+    for i: int in int$from_to(1, n) do f := f * f end
+    return (f + big$i2bi(1))
+end fermat
+
+powmod = proc (b, e, m: big) returns (big)
+    zero: big := big$i2bi(0)
+    two: big := big$i2bi(2)
+    r: big := big$i2bi(1)
+    b := b // m
+    while e > zero do
+        if e // two ~= zero then r := r * b // m end
+        b := b * b // m
+        e := e / two
+    end
+    return (r)
+end powmod
+
+gcd = proc (a, b: big) returns (big)
+    zero: big := big$i2bi(0)
+    while b ~= zero do
+        t: big := a // b
+        a := b
+        b := t
+    end
+    return (a)
+end gcd
+
+pepin = proc (f: big) returns (bool)
+    one: big := big$i2bi(1)
+    return (powmod(big$i2bi(3), (f - one) / big$i2bi(2), f) = f - one)
+end pepin
+
+% exact for n < 3.3 * 10^24
+is_prime = proc (n: big) returns (bool)
+    one: big := big$i2bi(1)
+    two: big := big$i2bi(2)
+    n1: big := n - one
+    d: big := n1
+    s: int := 0
+    while d // two = big$i2bi(0) do
+        d := d / two
+        s := s + 1
+    end
+    for a: int in sequence[int]$elements(sequence[int]$[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]) do
+        ab: big := big$i2bi(a)
+        if ab = n then return (true) end
+        if n // ab = big$i2bi(0) then return (false) end
+        x: big := powmod(ab, d, n)
+        if x = one cor x = n1 then continue end
+        composite: bool := true
+        for j: int in int$from_to(1, s - 1) do
+            x := x * x // n
+            if x = n1 then
+                composite := false
+                break
+            end
+        end
+        if composite then return (false) end
+    end
+    return (true)
+end is_prime
+
+% a proper divisor of the odd composite n
+rho = proc (n: big) returns (big)
+    one: big := big$i2bi(1)
+    c: big := one
+    while true do
+        x: big := big$i2bi(2)
+        y: big := x
+        d: big := one
+        while d = one do
+            x := (x * x + c) // n
+            y := (y * y + c) // n
+            y := (y * y + c) // n
+            d := gcd(big$abs(x - y), n)
+        end
+        if d ~= n then return (d) end
+        c := c + one
+    end
+end rho
+
+factors = proc (n: big) returns (array[big])
+    if is_prime(n) then return (array[big]$[n]) end
+    d: big := rho(n)
+    f: array[big] := factors(d)
+    for p: big in array[big]$elements(factors(n / d)) do array[big]$addh(f, p) end
+    % insertion sort
+    for i: int in int$from_to(2, array[big]$size(f)) do
+        p: big := f[i]
+        j: int := i - 1
+        while j >= 1 cand f[j] > p do
+            f[j + 1] := f[j]
+            j := j - 1
+        end
+        f[j + 1] := p
+    end
+    return (f)
+end factors
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, "The first 10 Fermat numbers:")
+    for n: int in int$from_to(0, 9) do
+        stream$putl(po, "F(" || int$unparse(n) || ") = " || big$unparse(fermat(n)))
+    end
+    stream$putl(po, "")
+    stream$putl(po, "Prime factors:")
+    for n: int in int$from_to(0, 9) do
+        f: big := fermat(n)
+        line: string := "F(" || int$unparse(n) || "): "
+        if n = 0 cor pepin(f) then
+            line := line || "prime"
+        elseif n <= 6 then
+            sep: string := ""
+            for p: big in array[big]$elements(factors(f)) do
+                line := line || sep || big$unparse(p)
+                sep := " x "
+            end
+        else
+            line := line || "composite (Pepin's test), no factor searched"
+        end
+        stream$putl(po, line)
+    end
+end start_up

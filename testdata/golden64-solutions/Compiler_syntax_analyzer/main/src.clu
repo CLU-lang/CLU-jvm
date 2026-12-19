@@ -1,0 +1,244 @@
+% Rosetta Code: Compiler/syntax analyzer
+% https://rosettacode.org/wiki/Compiler/syntax_analyzer
+% Reads the tokens of the lexical analyzer from standard input and writes
+% the abstract syntax tree in flattened form. Statements are parsed by
+% recursive descent, expressions by precedence climbing, as in the
+% pseudocode of the task. The input is the token list of the prime number
+% program of the task page.
+
+tree = cluster is empty, leaf, node, print
+
+    leaf_part = struct[kind, value: string]
+    node_part = struct[kind: string, left, right: tree]
+    rep = oneof[empty: null, leaf: leaf_part, node: node_part]
+
+    empty = proc () returns (cvt)
+        return (rep$make_empty(nil))
+    end empty
+
+    leaf = proc (kind, value: string) returns (cvt)
+        return (rep$make_leaf(leaf_part${kind: kind, value: value}))
+    end leaf
+
+    node = proc (kind: string, left, right: tree) returns (cvt)
+        return (rep$make_node(node_part${kind: kind, left: left, right: right}))
+    end node
+
+    print = proc (t: cvt, po: stream)
+        tagcase t
+            tag empty:
+                stream$putl(po, ";")
+            tag leaf (l: leaf_part):
+                stream$putl(po, padr(l.kind, 14) || l.value)
+            tag node (n: node_part):
+                stream$putl(po, n.kind)
+                tree$print(n.left, po)
+                tree$print(n.right, po)
+        end
+    end print
+end tree
+
+padr = proc (s: string, n: int) returns (string)
+    while string$size(s) < n do s := s || " " end
+    return (s)
+end padr
+
+token = record[name, value: string, line, column: int]
+
+% A token line: line, column, token name and, for Identifier, Integer and
+% String, the value; a string value keeps its quotes and escapes.
+read_tokens = proc (pi: stream) returns (array[token])
+    toks: array[token] := array[token]$new()
+    while ~stream$empty(pi) do
+        line: string := stream$getl(pi)
+        w: array[string] := array[string]$new()
+        word: string := ""
+        quote: int := 0
+        for i: int in int$from_to(1, string$size(line) + 1) do
+            c: char := ' '
+            if i <= string$size(line) then c := line[i] end
+            if c = '"' cand array[string]$size(w) = 3 then
+                quote := i
+                break
+            end
+            if c ~= ' ' then
+                word := word || string$c2s(c)
+            elseif ~string$empty(word) then
+                array[string]$addh(w, word)
+                word := ""
+            end
+        end
+        if array[string]$size(w) < 3 then continue end
+        value: string := ""
+        if quote > 0 then
+            value := string$rest(line, quote)
+        elseif array[string]$size(w) > 3 then
+            value := w[4]
+        end
+        array[token]$addh(toks, token${name: w[3], value: value,
+                                       line: int$parse(w[1]), column: int$parse(w[2])})
+    end
+    return (toks)
+end read_tokens
+
+parser = cluster is create, parse
+
+    rep = record[toks: array[token], pos: int]
+
+    create = proc (toks: array[token]) returns (cvt)
+        return (rep${toks: toks, pos: 1})
+    end create
+
+    tok = proc (p: rep) returns (string)
+        return (p.toks[p.pos].name)
+    end tok
+
+    next = proc (p: rep)
+        if p.pos < array[token]$size(p.toks) then p.pos := p.pos + 1 end
+    end next
+
+    expect = proc (p: rep, what, name: string) signals (error(string))
+        if tok(p) = name then
+            next(p)
+            return
+        end
+        t: token := p.toks[p.pos]
+        signal error("Syntax error in line " || int$unparse(t.line) || ", column "
+                     || int$unparse(t.column) || ": " || what || ": expecting '"
+                     || name || "', found '" || t.name || "'")
+    end expect
+
+    accept = proc (p: rep, name: string) returns (bool)
+        if tok(p) = name then
+            next(p)
+            return (true)
+        end
+        return (false)
+    end accept
+
+    % the node kind and the precedence of a binary operator, or "" and -1
+    binary = proc (name: string) returns (string, int)
+        own names: sequence[string] := sequence[string]$[
+            "Op_multiply", "Op_divide", "Op_mod", "Op_add", "Op_subtract",
+            "Op_less", "Op_lessequal", "Op_greater", "Op_greaterequal",
+            "Op_equal", "Op_notequal", "Op_and", "Op_or"]
+        own kinds: sequence[string] := sequence[string]$[
+            "Multiply", "Divide", "Mod", "Add", "Subtract",
+            "Less", "LessEqual", "Greater", "GreaterEqual",
+            "Equal", "NotEqual", "And", "Or"]
+        own prec: sequence[int] := sequence[int]$[13, 13, 13, 12, 12, 10, 10, 10, 10, 9, 9, 5, 4]
+        for i: int in sequence[string]$indexes(names) do
+            if names[i] = name then return (kinds[i], prec[i]) end
+        end
+        return ("", -1)
+    end binary
+
+    expr = proc (p: rep, min: int) returns (tree) signals (error(string))
+        begin
+            x: tree
+            name: string := tok(p)
+            if name = "LeftParen" then
+                x := paren_expr(p)
+            elseif name = "Op_add" then
+                next(p)
+                x := expr(p, 14)
+            elseif name = "Op_subtract" then
+                next(p)
+                x := tree$node("Negate", expr(p, 14), tree$empty())
+            elseif name = "Op_not" then
+                next(p)
+                x := tree$node("Not", expr(p, 14), tree$empty())
+            elseif name = "Identifier" cor name = "Integer" then
+                x := tree$leaf(name, p.toks[p.pos].value)
+                next(p)
+            else
+                expect(p, "Primary", "an expression")
+            end
+            while true do
+                kind: string
+                q: int
+                kind, q := binary(tok(p))
+                if q < min then break end
+                next(p)
+                x := tree$node(kind, x, expr(p, q + 1))
+            end
+            return (x)
+        end resignal error
+    end expr
+
+    paren_expr = proc (p: rep) returns (tree) signals (error(string))
+        begin
+            expect(p, "paren_expr", "LeftParen")
+            x: tree := expr(p, 0)
+            expect(p, "paren_expr", "RightParen")
+            return (x)
+        end resignal error
+    end paren_expr
+
+    stmt = proc (p: rep) returns (tree) signals (error(string))
+        begin
+            t: tree := tree$empty()
+            if accept(p, "Keyword_if") then
+                e: tree := paren_expr(p)
+                s: tree := stmt(p)
+                other: tree := tree$empty()
+                if accept(p, "Keyword_else") then other := stmt(p) end
+                t := tree$node("If", e, tree$node("If", s, other))
+            elseif accept(p, "Keyword_putc") then
+                t := tree$node("Prtc", paren_expr(p), tree$empty())
+                expect(p, "Putc", "Semicolon")
+            elseif accept(p, "Keyword_print") then
+                expect(p, "Print", "LeftParen")
+                while true do
+                    e: tree
+                    if tok(p) = "String" then
+                        e := tree$node("Prts", tree$leaf("String", p.toks[p.pos].value), tree$empty())
+                        next(p)
+                    else
+                        e := tree$node("Prti", expr(p, 0), tree$empty())
+                    end
+                    t := tree$node("Sequence", t, e)
+                    if ~accept(p, "Comma") then break end
+                end
+                expect(p, "Print", "RightParen")
+                expect(p, "Print", "Semicolon")
+            elseif accept(p, "Semicolon") then
+            elseif tok(p) = "Identifier" then
+                v: tree := tree$leaf("Identifier", p.toks[p.pos].value)
+                next(p)
+                expect(p, "assign", "Op_assign")
+                t := tree$node("Assign", v, expr(p, 0))
+                expect(p, "assign", "Semicolon")
+            elseif accept(p, "Keyword_while") then
+                e: tree := paren_expr(p)
+                t := tree$node("While", e, stmt(p))
+            elseif accept(p, "LeftBrace") then
+                while tok(p) ~= "RightBrace" cand tok(p) ~= "End_of_input" do
+                    t := tree$node("Sequence", t, stmt(p))
+                end
+                expect(p, "Lbrace", "RightBrace")
+            elseif tok(p) = "End_of_input" then
+            else
+                expect(p, "Stmt", "a statement")
+            end
+            return (t)
+        end resignal error
+    end stmt
+
+    parse = proc (pc: cvt) returns (tree) signals (error(string))
+        begin
+            t: tree := tree$empty()
+            while true do
+                t := tree$node("Sequence", t, stmt(pc))
+                if tok(pc) = "End_of_input" then break end
+            end
+            return (t)
+        end resignal error
+    end parse
+end parser
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    tree$print(parser$parse(parser$create(read_tokens(stream$primary_input()))), po)
+        except when error (msg: string): stream$putl(po, msg) end
+end start_up
