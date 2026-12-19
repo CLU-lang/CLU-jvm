@@ -147,7 +147,7 @@ release of [CLU-jvm](https://github.com/CLU-lang/CLU-jvm/releases) and install i
 *Extensions: Install from VSIX...* in the command palette, or on the command line:
 
 ```
-code --install-extension clu-0.6.0.vsix
+code --install-extension clu-1.0.0.vsix
 ```
 
 The sources of CLU-jvm and of this extension are at

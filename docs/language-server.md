@@ -66,7 +66,7 @@ dependencies besides JUnit for its tests.
 
 - Language id `clu`, alias `CLU`, file extensions `.clu`, `.spc` and `.equ`.
 - Extension name `clu`, display name `CLU`, publisher `clu-jvm`, version
-  `0.6.0`.
+  `1.0.0`.
 - `engines.vscode` at the version that `vscode-languageclient` 10 needs.
 - **Defaults for CLU files** (`configurationDefaults`):
   - `files.encoding: iso88591`. CLU characters are 8 bits wide, and the
@@ -158,9 +158,9 @@ The snippets use the project layout.
 2. `npm ci` and then `npm run package` in `vscode/`: `tools/copy-server.js`
    copies the jar to `vscode/server/` and the license of the repository
    (Apache 2.0) next to the manifest, and `vsce package` writes
-   `vscode/clu-0.6.0.vsix`, about 2 MB.
+   `vscode/clu-1.0.0.vsix`, about 2 MB.
 
-The extension is installed with `code --install-extension vscode/clu-0.6.0.vsix`.
+The extension is installed with `code --install-extension vscode/clu-1.0.0.vsix`.
 
 ## 4. The language server
 
@@ -774,7 +774,7 @@ Editor support was built in this order:
    highlighting of fields, tags and exception names; rename of fields and tags
    of a type written once, and of exits; the call hierarchy; folding and
    selection ranges, document links and workspace symbols; go to type
-   definition and linked editing (0.6.0).
+   definition and linked editing (1.0.0).
 
 ## 6. Tests
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0
+## 1.0.0
 
 - A debugger (F5, or *CLU: Debug File* next to the run button): breakpoints, Step Over, Step
   Into and Step Out, Pause, the call stack with the bodies of `for` loops over iterators,
@@ -14,7 +14,7 @@
   operations and fields that fit; *Set Value* changes variables, array elements and record
   components. Function breakpoints stop where a routine begins, in every instance (`sort`,
   `box$get`) or in one (`sort[int]`).
-- The version of the extension now follows the version of clu-jvm; there is no 0.4.0 or 0.5.0.
+- The version of the extension now follows the version of clu-jvm, so it goes from 0.3.0 to 1.0.0.
 - Formatting (*Format Document*, `Shift+Alt+F`, and *Format Selection*): the lines are
   indented in the layout of the CLU programs on Rosetta Code, with `end` aligned with the line
   that opens the construct. An `except` indented deeper than its statement, as in the

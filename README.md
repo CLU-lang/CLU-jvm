@@ -191,8 +191,8 @@ apply to the run command and to the server alike.
 ```
 ./mvnw package                         # builds target/clu-jvm.jar
 cd vscode && npm ci && npm test        # client and grammar tests
-npm run package                        # copies the jar, writes clu-0.6.0.vsix
-code --install-extension clu-0.6.0.vsix
+npm run package                        # copies the jar, writes clu-1.0.0.vsix
+code --install-extension clu-1.0.0.vsix
 ```
 
 ## Technical details
