@@ -1,7 +1,7 @@
-% CLU-digest: the message digests SHA-256 (FIPS 180-4) and RIPEMD-160.
+% CLU digest: the message digests SHA-256 (FIPS 180-4) and RIPEMD-160.
 %
 % Messages and digests are arrays of bytes: array[int] with every element in
-% 0 .. 255, starting at any low bound. Needs the CLU-word32 library.
+% 0 .. 255, starting at any low bound. Needs the CLU word32 library.
 %
 %   digest$sha256(m)        the 32 bytes of the SHA-256 digest of m
 %   digest$ripemd160(m)     the 20 bytes of the RIPEMD-160 digest of m

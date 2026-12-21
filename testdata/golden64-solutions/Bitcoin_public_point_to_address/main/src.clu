@@ -1,7 +1,7 @@
 % Rosetta Code: Bitcoin/public point to address
 % https://rosettacode.org/wiki/Bitcoin/public_point_to_address
-% SHA-256 and RIPEMD-160 come from the CLU-digest library (on top of
-% CLU-word32), which works with 32-bit and 64-bit integers alike; Base58Check
+% SHA-256 and RIPEMD-160 come from the CLU digest library (on top of
+% CLU word32), which works with 32-bit and 64-bit integers alike; Base58Check
 % is written out here. The hashes are checked against known test vectors
 % first.
 

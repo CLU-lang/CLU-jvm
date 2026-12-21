@@ -218,9 +218,9 @@ clu --lib OUT ... <program.jar>                     run a compiled program
 - **Interface tests:** the canonical interface of each library unit is
   compared with a stored `.spc`, and PCLU must accept that `.spc` with `spec`
   and compile the program against it.
-- **Real libraries:** CLU-word32 and CLU-digest (oracle repository,
+- **Real libraries:** CLU word32 and CLU digest (oracle repository,
   `libraries/`) are tested against outputs computed in Python (`word32_ops`,
-  `digest_vectors`) and used by seven solutions. A program names its libraries
+  `digest_vectors`) and used by ten solutions. A program names its libraries
   in a `libs.txt` file; this is a convention of the test scripts only, the
   command line takes the files with `--lib`.
 

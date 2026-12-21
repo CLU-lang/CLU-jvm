@@ -1,8 +1,8 @@
 % Rosetta Code: MD5
 % https://rosettacode.org/wiki/MD5
 % MD5 (RFC 1321) written out in CLU. The 32-bit words and their operations
-% come from the CLU-word32 library, the padding and the hexadecimal output
-% from CLU-digest; both give the same results with 32-bit and with 64-bit
+% come from the CLU word32 library, the padding and the hexadecimal output
+% from CLU digest; both give the same results with 32-bit and with 64-bit
 % integers. The constants are those of the RFC (the sine table is given, as
 % single precision reals could not compute it). Shows the digest of "The
 % quick brown fox jumped over the lazy dog's back" and the test suite of the

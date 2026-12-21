@@ -1,4 +1,4 @@
-% CLU-word32: unsigned 32-bit words.
+% CLU word32: unsigned 32-bit words.
 %
 % A word32 is an immutable value in 0 .. 2^32 - 1. Arithmetic is modulo 2^32,
 % comparisons are unsigned. Inside, a word is kept as two 16-bit halves, so no

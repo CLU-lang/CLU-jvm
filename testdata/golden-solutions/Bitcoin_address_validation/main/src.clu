@@ -3,7 +3,7 @@
 % Decodes the base58 address into 25 bytes (invalid if a character is not
 % in the alphabet or the number does not fit), and compares the last four
 % bytes with the first four of a double SHA-256 digest of the first 21.
-% SHA-256 comes from the CLU-digest library (on top of CLU-word32), which
+% SHA-256 comes from the CLU digest library (on top of CLU word32), which
 % works with 32-bit and 64-bit integers alike.
 
 bytes = array[int]

@@ -311,7 +311,7 @@ in the file (see "Compiling programs" for the libraries a program may need):
     plink -opt -o prog prog.o
     ./prog
 
-**A library compiled once.** CLU-word32 (`libraries/word32`) uses the bit
+**A library compiled once.** CLU word32 (`libraries/word32`) uses the bit
 operations of `useful`. Compile it once, and dump the type library with its
 interface:
 
@@ -338,6 +338,28 @@ units together, so that they always agree:
 
     pclu -merge '~CLU/lib/useful' -spec word32 prog -opt -compile word32 prog
     plink -opt -o prog word32.o prog.o
+
+**Two libraries.** CLU digest (`libraries/digest`) builds on CLU word32. List
+both libraries before the program, in one session:
+
+    pclu -merge '~CLU/lib/useful' -spec word32 digest prog -opt -compile word32 digest prog
+    plink -opt -o prog word32.o digest.o prog.o
+
+To compile the libraries once, compile them alone. A program then reads
+their headings again with `-spec` and compiles only itself:
+
+    pclu -merge '~CLU/lib/useful' -spec word32 digest -opt -compile word32 digest
+    pclu -merge '~CLU/lib/useful' -spec word32 digest prog -opt -compile prog
+    plink -opt -o prog word32.o digest.o prog.o
+
+`-spec word32.spc digest.spc prog` takes the interface files instead of the
+sources. A single dump holds both libraries:
+`pclu -merge '~CLU/lib/useful' -spec word32 digest -dump digest -opt -compile
+word32 digest` writes `digest.lib`, and a program compiles with
+`pclu -merge '~CLU/lib/useful' -merge lib/digest -spec prog -opt -compile prog`
+and links `lib/word32.o lib/digest.o prog.o`. A program that uses no
+operation of `useful` itself compiles without `-merge '~CLU/lib/useful'`; the
+libraries still need it.
 
 The JVM implementation takes the same library as a source or as an interface:
 `clu --lib libraries/word32/word32.clu prog.clu`, or

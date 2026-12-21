@@ -1,7 +1,7 @@
 % Rosetta Code: RIPEMD-160
 % https://rosettacode.org/wiki/RIPEMD-160
-% RIPEMD-160 comes from the CLU-digest library, which writes it out in CLU
-% on top of the 32-bit words of CLU-word32; both give the same results with
+% RIPEMD-160 comes from the CLU digest library, which writes it out in CLU
+% on top of the 32-bit words of CLU word32; both give the same results with
 % 32-bit and with 64-bit integers. Shows the digest of "Rosetta Code" and the
 % test vectors of the RIPEMD-160 home page.
 

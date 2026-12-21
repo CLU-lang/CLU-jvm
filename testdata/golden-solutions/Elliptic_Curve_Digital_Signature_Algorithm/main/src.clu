@@ -7,7 +7,7 @@
 % needs only one modular inverse, at the end; inverses are computed with
 % Fermat's little theorem, as p and r are prime. The message
 % representative is the SHA-256 hash of the message (from the
-% CLU-digest library). The random numbers come from a generator of the
+% CLU digest library). The random numbers come from a generator of the
 % program's own (Park-Miller, nine 31-bit values for each number), so the
 % output is the same on every run. A point that is not on the curve is
 % refused, as the task demands.

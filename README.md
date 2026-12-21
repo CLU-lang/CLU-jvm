@@ -151,8 +151,8 @@ clu --lib word32 --lib digest.jar prog.jar
   older than its sources falls back to analyzing and generating the library;
   `-Dclu.jvm.bundled=false` does so on purpose.
 
-Two libraries are written this way: CLU-word32 (unsigned 32-bit words) and
-CLU-digest (SHA-256, RIPEMD-160). Seven Rosetta Code solutions use them;
+Two libraries are written this way: CLU word32 (unsigned 32-bit words) and
+CLU digest (SHA-256, RIPEMD-160). Ten Rosetta Code solutions use them;
 their golden cases (`testdata/golden-solutions/<task>/main/lib/`) and the
 unit cases `word32_ops` and `digest_vectors` bring a copy of the libraries
 along.

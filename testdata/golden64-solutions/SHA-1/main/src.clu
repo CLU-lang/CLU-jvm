@@ -1,8 +1,8 @@
 % Rosetta Code: SHA-1
 % https://rosettacode.org/wiki/SHA-1
 % SHA-1 (FIPS 180-4) from scratch. The 32-bit words and their operations
-% come from the CLU-word32 library, the padding and the hexadecimal output
-% from CLU-digest; both give the same results with 32-bit and with 64-bit
+% come from the CLU word32 library, the padding and the hexadecimal output
+% from CLU digest; both give the same results with 32-bit and with 64-bit
 % integers.
 
 sha1 = proc (message: string) returns (string)

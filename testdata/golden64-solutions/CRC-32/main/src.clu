@@ -4,7 +4,7 @@
 % the polynomial edb88320, the initial value ffffffff and the final value
 % complemented. A table of the 256 byte values is built first, then each
 % byte of the message takes one table lookup. The 32-bit words come from
-% the CLU-word32 library, so the results are the same with 32-bit and with
+% the CLU word32 library, so the results are the same with 32-bit and with
 % 64-bit integers. Besides the string of the task, it shows the standard
 % check value (the CRC of "123456789") and a few more strings.
 

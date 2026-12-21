@@ -2,8 +2,8 @@
 % https://rosettacode.org/wiki/MD5/Implementation
 % MD5 (RFC 1321) coded directly from the specification. CLU has no unsigned
 % 32-bit integers, so the words and their modular arithmetic come from the
-% CLU-word32 library; the padding and the hexadecimal output come from
-% CLU-digest (its sha256 and ripemd160 are not used). The results are the
+% CLU word32 library; the padding and the hexadecimal output come from
+% CLU digest (its sha256 and ripemd160 are not used). The results are the
 % same with 32-bit and with 64-bit integers.
 
 md5 = proc (msg: string) returns (string)

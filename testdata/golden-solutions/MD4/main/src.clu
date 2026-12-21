@@ -1,8 +1,8 @@
 % Rosetta Code: MD4
 % https://rosettacode.org/wiki/MD4
 % MD4 (RFC 1320) from scratch, with the test vectors of the RFC. The 32-bit
-% words and their operations come from the CLU-word32 library, the padding
-% and the hexadecimal output from CLU-digest; both give the same results
+% words and their operations come from the CLU word32 library, the padding
+% and the hexadecimal output from CLU digest; both give the same results
 % with 32-bit and with 64-bit integers.
 
 md4 = proc (msg: string) returns (string)
