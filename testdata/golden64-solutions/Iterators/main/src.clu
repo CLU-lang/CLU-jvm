@@ -1,0 +1,87 @@
+% Iterators: in CLU an iterator is a control abstraction. It yields the
+% elements of a container one at a time to a for loop, so the loop does
+% not depend on how the container is implemented.
+
+% An immutable singly linked list with a forward and a backward iterator.
+list = cluster [t: type] is from_seq, elements, backward
+    rep = oneof[empty: null, cons: cell]
+    cell = struct[head: t, tail: list[t]]
+
+    from_seq = proc (s: sequence[t]) returns (cvt)
+        l: rep := rep$make_empty(nil)
+        for i: int in int$from_to_by(sequence[t]$size(s), 1, -1) do
+            l := rep$make_cons(cell${head: s[i], tail: up(l)})
+        end
+        return(l)
+    end from_seq
+
+    elements = iter (l: cvt) yields (t)
+        while true do
+            tagcase l
+                tag empty: return
+                tag cons (c: cell): yield(c.head)
+                                    l := down(c.tail)
+            end
+        end
+    end elements
+
+    % Recursive: yield the tail backward, then the head.
+    backward = iter (l: cvt) yields (t)
+        tagcase l
+            tag cons (c: cell): for x: t in backward(c.tail) do yield(x) end
+                                yield(c.head)
+            others:
+        end
+    end backward
+end list
+
+array_backward = iter [t: type] (a: array[t]) yields (t)
+    for i: int in int$from_to_by(array[t]$high(a), array[t]$low(a), -1) do
+        yield(a[i])
+    end
+end array_backward
+
+% Print the elements that the iterator it yields from c at the positions
+% in pick, or all of them if pick is empty.
+show = proc [t: type] (c: t, it: itertype (t) yields (string),
+                       pick: sequence[int])
+    po: stream := stream$primary_output()
+    n: int := 0
+    sep: string := ""
+    for s: string in it(c) do
+        n := n + 1
+        want: bool := sequence[int]$empty(pick)
+        for p: int in sequence[int]$elements(pick) do
+            want := want cor p = n
+        end
+        if want then
+            stream$puts(po, sep || s)
+            sep := " "
+        end
+    end
+    stream$putl(po, "")
+end show
+
+start_up = proc ()
+    as = array[string]
+    ls = list[string]
+    po: stream := stream$primary_output()
+    days: as := as$["Sunday", "Monday", "Tuesday", "Wednesday",
+                    "Thursday", "Friday", "Saturday"]
+    colors: ls := ls$from_seq(sequence[string]$["Red", "Orange", "Yellow",
+                                                "Green", "Blue", "Purple"])
+    all: sequence[int] := sequence[int]$[]
+    some: sequence[int] := sequence[int]$[1, 4, 5]
+
+    stream$putl(po, "All elements:")
+    show[as](days, as$elements, all)
+    show[ls](colors, ls$elements, all)
+
+    stream$putl(po, "\nFirst, fourth, and fifth elements:")
+    show[as](days, as$elements, some)
+    show[ls](colors, ls$elements, some)
+
+    stream$putl(po, "\nLast, fourth to last, and fifth to last elements:")
+    show[as](days, array_backward[string], some)
+    show[ls](colors, ls$backward, some)
+end start_up

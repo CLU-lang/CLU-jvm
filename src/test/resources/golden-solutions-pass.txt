@@ -124,6 +124,7 @@ Intersecting_number_wheels/main
 Inverted_index/main
 Isograms_and_heterograms/main
 Iterated_digits_squaring/main
+Iterators/main
 JSON/main
 JSON_pointer/main
 Jaro-Winkler_distance/main

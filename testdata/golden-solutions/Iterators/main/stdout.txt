@@ -1,0 +1,11 @@
+All elements:
+Sunday Monday Tuesday Wednesday Thursday Friday Saturday
+Red Orange Yellow Green Blue Purple
+
+First, fourth, and fifth elements:
+Sunday Wednesday Thursday
+Red Green Blue
+
+Last, fourth to last, and fifth to last elements:
+Saturday Wednesday Tuesday
+Purple Yellow Orange
