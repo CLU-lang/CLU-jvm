@@ -1,0 +1,68 @@
+% Rosetta Code: Abstract type
+% https://rosettacode.org/wiki/Abstract_type
+% CLU has abstract data types but no inheritance. Every cluster is abstract
+% in the sense of information hiding: its rep is known only inside the
+% cluster, and a user can do nothing with a value but call the operations
+% listed in the cluster's header. The part of an interface is played by a
+% where clause, which lists the operations a type parameter must have; any
+% type that has them fits, without declaring so. Procedures with such a
+% clause are the partially implemented type: they add behavior on top of
+% the operations they require, for every type that has them.
+
+rectangle = cluster is create, name, area
+    rep = struct[w, h: real]
+
+    create = proc (w, h: real) returns (cvt)
+        return (rep${w: w, h: h})
+    end create
+
+    name = proc (r: cvt) returns (string)
+        return ("rectangle")
+    end name
+
+    area = proc (r: cvt) returns (real)
+        return (r.w * r.h)
+    end area
+end rectangle
+
+circle = cluster is create, name, area
+    rep = real   % the radius
+
+    create = proc (r: real) returns (cvt)
+        return (r)
+    end create
+
+    name = proc (c: cvt) returns (string)
+        return ("circle")
+    end name
+
+    area = proc (c: cvt) returns (real)
+        return (3.141593 * c * c)
+    end area
+end circle
+
+% The interface "shape" is name and area. describe and larger are
+% implemented once, for every shape.
+describe = proc [t: type] (s: t) returns (string)
+        where t has name: proctype (t) returns (string),
+                    area: proctype (t) returns (real)
+    return ("a " || t$name(s) || " of area " || f_form(t$area(s), 2, 2))
+end describe
+
+larger = proc [s, t: type] (a: s, b: t) returns (string)
+        where s has name: proctype (s) returns (string),
+                    area: proctype (s) returns (real),
+              t has name: proctype (t) returns (string),
+                    area: proctype (t) returns (real)
+    if s$area(a) >= t$area(b) then return (s$name(a)) end
+    return (t$name(b))
+end larger
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    r: rectangle := rectangle$create(3.0, 4.0)
+    c: circle := circle$create(2.0)
+    stream$putl(po, describe[rectangle](r))
+    stream$putl(po, describe[circle](c))
+    stream$putl(po, "the larger one is the " || larger[rectangle, circle](r, c))
+end start_up

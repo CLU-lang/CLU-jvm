@@ -1,0 +1,56 @@
+% Rosetta Code: Binomial transform
+% https://rosettacode.org/wiki/Binomial_transform
+% Both transforms sum C(n, k) * a[k] over k = 0..n; the inverse gives the
+% terms the sign (-1)^(n-k). C(n, k) is updated from C(n, k-1) as k runs,
+% and the sums are bigints, since they outgrow 32 bits.
+
+big = bigint
+seq = array[big]
+
+transform = proc (a: seq, inverse: bool) returns (seq)
+    b: seq := seq$new()
+    for n: int in int$from_to(0, seq$size(a) - 1) do
+        sum: big := big$i2bi(0)
+        c: big := big$i2bi(1)   % C(n, k)
+        for k: int in int$from_to(0, n) do
+            if inverse cand (n - k) // 2 = 1 then
+                sum := sum - c * a[k + 1]
+            else
+                sum := sum + c * a[k + 1]
+            end
+            c := c * big$i2bi(n - k) / big$i2bi(k + 1)
+        end
+        seq$addh(b, sum)
+    end
+    return (b)
+end transform
+
+show = proc (po: stream, title: string, a: seq)
+    stream$putl(po, title)
+    s: string := ""
+    for x: big in seq$elements(a) do s := s || " " || big$unparse(x) end
+    stream$putl(po, string$rest(s, 2))
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    names: sequence[string] := sequence[string]$["Catalan number sequence",
+                                                 "Prime flip-flop sequence",
+                                                 "Fibonacci number sequence",
+                                                 "Padovan number sequence"]
+    data: sequence[sequence[int]] := sequence[sequence[int]]$[
+        sequence[int]$[1, 1, 2, 5, 14, 42, 132, 429, 1430, 4862, 16796, 58786, 208012,
+                       742900, 2674440],
+        sequence[int]$[0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0],
+        sequence[int]$[0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377],
+        sequence[int]$[1, 0, 0, 1, 0, 1, 1, 1, 2, 2, 3, 4, 5, 7, 9]]
+    for i: int in sequence[string]$indexes(names) do
+        a: seq := seq$new()
+        for x: int in sequence[int]$elements(data[i]) do seq$addh(a, big$i2bi(x)) end
+        if i > 1 then stream$putl(po, "") end
+        show(po, names[i] || ":", a)
+        show(po, "Forward binomial transform:", transform(a, false))
+        show(po, "Inverse binomial transform:", transform(a, true))
+        show(po, "Round trip:", transform(transform(a, false), true))
+    end
+end start_up

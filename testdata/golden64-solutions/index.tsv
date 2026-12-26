@@ -3,6 +3,7 @@ slug	unit	exit_status
 ADFGVX_cipher	main	0
 ASCII_art_diagram_converter	main	0
 AVL_tree	main	0
+Abstract_type	main	0
 Achilles_numbers	main	0
 Aho_Corasick_algorithm	main	0
 Algebraic_data_types	main	0
@@ -11,19 +12,23 @@ Almkvist-Giullera_formula_for_pi	main	0
 Anagram_generator	main	0
 Anagrams_Deranged_anagrams	main	0
 Anaprimes	main	0
+Anonymous_recursion	main	0
 Arithmetic_Rational	main	0
 Arithmetic_evaluation	main	0
 Arithmetic_numbers	main	0
 Autogram_checker	main	0
 Balanced_ternary	main	0
+Base64_decode_data	main	0
 Berlekamp_Massey_algorithm	main	0
 Bernoulli_numbers	main	0
 Bernstein_basis_polynomials	main	0
 Bifid_cipher	main	0
+Binomial_transform	main	0
 Bioinformatics_Global_alignment	main	0
 Bioinformatics_Sequence_mutation	main	0
 Bitcoin_address_validation	main	0
 Bitcoin_public_point_to_address	main	0
+Bitmap	main	0
 Bitwise_IO	main	0
 Blossom_algorithm	main	0
 Bor_vka_algorithm	main	0
@@ -41,6 +46,7 @@ Check_Machin-like_formulas	main	0
 Chernick_s_Carmichael_numbers	main	0
 Cheryl_s_birthday	main	0
 Christofides_algorithm	main	0
+Church_numerals	main	0
 Circular_primes	main	0
 Cistercian_numerals	main	0
 Closest-pair_problem	main	0
@@ -57,6 +63,8 @@ Continued_fraction_Arithmetic_Construct_from_rational_number	main	0
 Continued_fraction_Arithmetic_G_matrix_ng_continued_fraction_n	main	0
 Continued_fraction_Arithmetic_G_matrix_ng_continued_fraction_n1_continued_fraction_n2	main	0
 Convex_hull	main	0
+Conway_s_Game_of_Life	main	0
+Cramer_s_rule	main	0
 Cullen_and_Woodall_numbers	main	0
 Curzon_numbers	main	0
 Cut_a_rectangle	main	0
@@ -64,6 +72,7 @@ Cycles_of_a_permutation	main	0
 Cyclops_numbers	main	0
 Cyclotomic_polynomial	main	0
 Deconvolution_1D	main	0
+Deconvolution_2D	main	0
 Deming_s_funnel	main	0
 Determinant_and_permanent	main	0
 Determine_if_two_triangles_overlap	main	0
@@ -89,6 +98,7 @@ Extensible_prime_generator	main	0
 Faces_from_a_mesh	main	0
 Factorial_base_numbers_indexing_permutations_of_a_collection	main	0
 Factorial_primes	main	0
+Fast_Fourier_transform	main	0
 Faulhaber_s_formula	main	0
 Faulhaber_s_triangle	main	0
 Fermat_numbers	main	0

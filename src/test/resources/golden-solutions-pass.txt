@@ -3,6 +3,7 @@
 ADFGVX_cipher/main
 ASCII_art_diagram_converter/main
 AVL_tree/main
+Abstract_type/main
 Achilles_numbers/main
 Aho_Corasick_algorithm/main
 Algebraic_data_types/main
@@ -11,19 +12,23 @@ Almkvist-Giullera_formula_for_pi/main
 Anagram_generator/main
 Anagrams_Deranged_anagrams/main
 Anaprimes/main
+Anonymous_recursion/main
 Arithmetic_Rational/main
 Arithmetic_evaluation/main
 Arithmetic_numbers/main
 Autogram_checker/main
 Balanced_ternary/main
+Base64_decode_data/main
 Berlekamp_Massey_algorithm/main
 Bernoulli_numbers/main
 Bernstein_basis_polynomials/main
 Bifid_cipher/main
+Binomial_transform/main
 Bioinformatics_Global_alignment/main
 Bioinformatics_Sequence_mutation/main
 Bitcoin_address_validation/main
 Bitcoin_public_point_to_address/main
+Bitmap/main
 Bitwise_IO/main
 Blossom_algorithm/main
 Bor_vka_algorithm/main
@@ -41,6 +46,7 @@ Check_Machin-like_formulas/main
 Chernick_s_Carmichael_numbers/main
 Cheryl_s_birthday/main
 Christofides_algorithm/main
+Church_numerals/main
 Circular_primes/main
 Cistercian_numerals/main
 Closest-pair_problem/main
@@ -57,6 +63,8 @@ Continued_fraction_Arithmetic_Construct_from_rational_number/main
 Continued_fraction_Arithmetic_G_matrix_ng_continued_fraction_n/main
 Continued_fraction_Arithmetic_G_matrix_ng_continued_fraction_n1_continued_fraction_n2/main
 Convex_hull/main
+Conway_s_Game_of_Life/main
+Cramer_s_rule/main
 Cullen_and_Woodall_numbers/main
 Curzon_numbers/main
 Cut_a_rectangle/main
@@ -64,6 +72,7 @@ Cycles_of_a_permutation/main
 Cyclops_numbers/main
 Cyclotomic_polynomial/main
 Deconvolution_1D/main
+Deconvolution_2D/main
 Deming_s_funnel/main
 Determinant_and_permanent/main
 Determine_if_two_triangles_overlap/main
@@ -89,6 +98,7 @@ Extensible_prime_generator/main
 Faces_from_a_mesh/main
 Factorial_base_numbers_indexing_permutations_of_a_collection/main
 Factorial_primes/main
+Fast_Fourier_transform/main
 Faulhaber_s_formula/main
 Faulhaber_s_triangle/main
 Fermat_numbers/main

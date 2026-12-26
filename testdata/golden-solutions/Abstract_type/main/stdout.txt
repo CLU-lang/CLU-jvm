@@ -1,0 +1,3 @@
+a rectangle of area 12.00
+a circle of area 12.57
+the larger one is the circle

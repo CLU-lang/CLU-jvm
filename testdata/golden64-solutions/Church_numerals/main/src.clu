@@ -1,0 +1,81 @@
+% Rosetta Code: Church numerals
+% https://rosettacode.org/wiki/Church_numerals
+% A Church numeral is a function, and the functions built here capture the
+% values they were built from: succ n is \f. \x. f (n f x). CLU has no
+% closures, so the program makes them explicit. A value of the cluster fn
+% is a closure: a tag that says which lambda it is, and the values it
+% captured. apply carries out the lambdas
+%     zero  = \f. \x. x              succ n = \f. \x. f (n f x)
+%     m + n = \f. \x. m f (n f x)    m * n  = \f. m (n f)
+%     m ^ n = n m
+% to_int applies a numeral to the function inc and the number 0, which are
+% values of fn too, so that everything can be applied to everything.
+
+fn = cluster is apply, zero, succ, add, mul, power, from_int, to_int
+    nf = struct[n, f: fn]
+    mn = struct[m, n: fn]
+    mnf = struct[m, n, f: fn]
+    rep = oneof[zero, ident, inc: null,   % \f. \x. x;  \x. x;  \x. x + 1
+                number: int,              % a number, not a function
+                succ: fn,                 % \f. \x. f (n f x)
+                succ_f: nf,               % \x. f (n f x)
+                add: mn,                  % \f. \x. m f (n f x)
+                add_f: mnf,               % \x. m f (n f x)
+                mul: mn]                  % \f. m (n f)
+
+    apply = proc (g: cvt, x: fn) returns (fn)
+        tagcase g
+            tag zero: return (up(rep$make_ident(nil)))
+            tag ident: return (x)
+            tag inc: return (up(rep$make_number(rep$value_number(down(x)) + 1)))
+            tag number: signal failure("a number is not a function")
+            tag succ (n: fn): return (up(rep$make_succ_f(nf${n: n, f: x})))
+            tag succ_f (c: nf): return (apply(c.f, apply(apply(c.n, c.f), x)))
+            tag add (c: mn): return (up(rep$make_add_f(mnf${m: c.m, n: c.n, f: x})))
+            tag add_f (c: mnf): return (apply(apply(c.m, c.f), apply(apply(c.n, c.f), x)))
+            tag mul (c: mn): return (apply(c.m, apply(c.n, x)))
+        end
+    end apply
+
+    zero = proc () returns (cvt)
+        return (rep$make_zero(nil))
+    end zero
+
+    succ = proc (n: fn) returns (cvt)
+        return (rep$make_succ(n))
+    end succ
+
+    add = proc (m, n: fn) returns (cvt)
+        return (rep$make_add(mn${m: m, n: n}))
+    end add
+
+    mul = proc (m, n: fn) returns (cvt)
+        return (rep$make_mul(mn${m: m, n: n}))
+    end mul
+
+    power = proc (m, n: fn) returns (fn)
+        return (apply(n, m))
+    end power
+
+    from_int = proc (i: int) returns (fn)
+        n: fn := zero()
+        for k: int in int$from_to(1, i) do n := succ(n) end
+        return (n)
+    end from_int
+
+    to_int = proc (n: fn) returns (int)
+        inc: fn := up(rep$make_inc(nil))
+        return (rep$value_number(down(apply(apply(n, inc), up(rep$make_number(0))))))
+    end to_int
+end fn
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    three: fn := fn$succ(fn$succ(fn$succ(fn$zero())))
+    four: fn := fn$succ(three)
+    stream$putl(po, "3 + 4 = " || int$unparse(fn$to_int(three + four)))
+    stream$putl(po, "3 * 4 = " || int$unparse(fn$to_int(three * four)))
+    stream$putl(po, "4 ^ 3 = " || int$unparse(fn$to_int(four ** three)))
+    stream$putl(po, "3 ^ 4 = " || int$unparse(fn$to_int(three ** four)))
+    stream$putl(po, "from_int(11) gives back " || int$unparse(fn$to_int(fn$from_int(11))))
+end start_up

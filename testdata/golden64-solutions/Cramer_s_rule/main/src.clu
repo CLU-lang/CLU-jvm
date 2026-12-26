@@ -1,0 +1,67 @@
+% Rosetta Code: Cramer's rule
+% https://rosettacode.org/wiki/Cramer%27s_rule
+% The determinants are computed exactly, in integers, by expansion along
+% the first row. Each unknown is the quotient of two of them; it is shown
+% as a fraction in lowest terms when the division does not come out even.
+
+row = array[int]
+matrix = array[row]
+
+det = proc (m: matrix) returns (int)
+    n: int := matrix$size(m)
+    if n = 1 then return (m[1][1]) end
+    d: int := 0
+    sign: int := 1
+    for j: int in int$from_to(1, n) do
+        minor: matrix := matrix$new()
+        for i: int in int$from_to(2, n) do
+            r: row := row$new()
+            for k: int in int$from_to(1, n) do
+                if k ~= j then row$addh(r, m[i][k]) end
+            end
+            matrix$addh(minor, r)
+        end
+        d := d + sign * m[1][j] * det(minor)
+        sign := -sign
+    end
+    return (d)
+end det
+
+gcd = proc (a, b: int) returns (int)
+    while b ~= 0 do a, b := b, a // b end
+    return (int$abs(a))
+end gcd
+
+quotient = proc (a, b: int) returns (string)
+    if b < 0 then a, b := -a, -b end
+    g: int := gcd(a, b)
+    a, b := a / g, b / g
+    if b = 1 then return (int$unparse(a)) end
+    return (int$unparse(a) || "/" || int$unparse(b))
+end quotient
+
+cramer = proc (a: matrix, d: row) returns (array[string]) signals (singular)
+    da: int := det(a)
+    if da = 0 then signal singular end
+    x: array[string] := array[string]$new()
+    for j: int in matrix$indexes(a) do
+        aj: matrix := matrix$copy(a)
+        for i: int in matrix$indexes(aj) do aj[i][j] := d[i] end
+        array[string]$addh(x, quotient(det(aj), da))
+    end
+    return (x)
+end cramer
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    a: matrix := matrix$[row$[2, -1, 5, 1],
+                         row$[3, 2, 2, -6],
+                         row$[1, 3, 3, -1],
+                         row$[5, -2, -3, 3]]
+    d: row := row$[-3, -32, -47, 49]
+    names: string := "wxyz"
+    x: array[string] := cramer(a, d)
+    for i: int in array[string]$indexes(x) do
+        stream$putl(po, string$c2s(names[i]) || " = " || x[i])
+    end
+end start_up

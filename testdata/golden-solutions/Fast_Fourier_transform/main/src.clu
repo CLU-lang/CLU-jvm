@@ -1,0 +1,84 @@
+% Rosetta Code: Fast Fourier transform
+% https://rosettacode.org/wiki/Fast_Fourier_transform
+% The recursive Cooley-Tukey FFT for input lengths that are powers of two.
+% CLU has no complex numbers, so the cluster complex provides them; as it
+% names its operations add, sub and mul, the operators +, - and * apply to
+% complex values too.
+
+complex = cluster is create, polar, add, sub, mul, abs, unparse
+    rep = struct[re, im: real]
+
+    create = proc (re, im: real) returns (cvt)
+        return (rep${re: re, im: im})
+    end create
+
+    polar = proc (r, t: real) returns (cvt)   % r * e^(it)
+        return (rep${re: r * cos(t), im: r * sin(t)})
+    end polar
+
+    add = proc (a, b: cvt) returns (cvt)
+        return (rep${re: a.re + b.re, im: a.im + b.im})
+    end add
+
+    sub = proc (a, b: cvt) returns (cvt)
+        return (rep${re: a.re - b.re, im: a.im - b.im})
+    end sub
+
+    mul = proc (a, b: cvt) returns (cvt)
+        return (rep${re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re})
+    end mul
+
+    abs = proc (a: cvt) returns (real)
+        return (sqrt(a.re * a.re + a.im * a.im))
+    end abs
+
+    unparse = proc (a: cvt) returns (string)
+        im: string := fmt(real$abs(a.im))
+        if a.im < 0.0 cand im ~= "0.000" then return (fmt(a.re) || " - " || im || "i") end
+        return (fmt(a.re) || " + " || im || "i")
+    end unparse
+end complex
+
+% three decimals; a value that rounds to zero is shown as 0.000
+fmt = proc (x: real) returns (string)
+    s: string := f_form(x, 1, 3)
+    if s = "-0.000" then return ("0.000") end
+    return (s)
+end fmt
+
+vec = array[complex]
+
+fft = proc (x: vec) returns (vec)
+    n: int := vec$size(x)
+    if n = 1 then return (vec$copy1(x)) end
+    even: vec := vec$new()
+    odd: vec := vec$new()
+    for i: int in vec$indexes(x) do
+        if i // 2 = 1 then vec$addh(even, x[i]) else vec$addh(odd, x[i]) end
+    end
+    even := fft(even)
+    odd := fft(odd)
+    y: vec := vec$fill(1, n, complex$create(0.0, 0.0))
+    for k: int in int$from_to(1, n / 2) do
+        t: complex := complex$polar(1.0, -2.0 * 3.141593 * real$i2r(k - 1) / real$i2r(n))
+                      * odd[k]
+        y[k] := even[k] + t
+        y[k + n / 2] := even[k] - t
+    end
+    return (y)
+end fft
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    x: vec := vec$new()
+    for r: real in sequence[real]$elements(sequence[real]$[1.0, 1.0, 1.0, 1.0,
+                                                          0.0, 0.0, 0.0, 0.0]) do
+        vec$addh(x, complex$create(r, 0.0))
+    end
+    stream$putl(po, "FFT of 1 1 1 1 0 0 0 0:")
+    y: vec := fft(x)
+    for c: complex in vec$elements(y) do stream$putl(po, complex$unparse(c)) end
+    s: string := "Magnitudes:"
+    for c: complex in vec$elements(y) do s := s || " " || fmt(complex$abs(c)) end
+    stream$putl(po, s)
+end start_up

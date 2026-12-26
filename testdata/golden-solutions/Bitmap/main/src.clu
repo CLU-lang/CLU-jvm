@@ -1,0 +1,67 @@
+% Rosetta Code: Bitmap
+% https://rosettacode.org/wiki/Bitmap
+% A bitmap keeps its pixels row by row in a single array of width * height
+% colors, so pixel (x, y) is element y * width + x, counted from 0. A color
+% is an immutable struct and may be shared by any number of pixels. CLU
+% has no uninitialized storage: create fills a new bitmap with black.
+
+color = struct[r, g, b: int]   % each component 0 .. 255
+
+bitmap = cluster is create, width, height, fill, set_pixel, get_pixel
+    rep = record[w, h: int, pixels: array[color]]
+
+    create = proc (w, h: int) returns (cvt) signals (bad_size)
+        if w < 1 cor h < 1 then signal bad_size end
+        black: color := color${r: 0, g: 0, b: 0}
+        return (rep${w: w, h: h, pixels: array[color]$fill(0, w * h, black)})
+    end create
+
+    width = proc (b: cvt) returns (int)
+        return (b.w)
+    end width
+
+    height = proc (b: cvt) returns (int)
+        return (b.h)
+    end height
+
+    fill = proc (b: cvt, c: color)
+        for i: int in array[color]$indexes(b.pixels) do b.pixels[i] := c end
+    end fill
+
+    set_pixel = proc (b: cvt, x, y: int, c: color) signals (bounds)
+        b.pixels[index(b, x, y)] := c resignal bounds
+    end set_pixel
+
+    get_pixel = proc (b: cvt, x, y: int) returns (color) signals (bounds)
+        return (b.pixels[index(b, x, y)]) resignal bounds
+    end get_pixel
+
+    index = proc (b: rep, x, y: int) returns (int) signals (bounds)
+        if x < 0 cor x >= b.w cor y < 0 cor y >= b.h then signal bounds end
+        return (y * b.w + x)
+    end index
+end bitmap
+
+unparse = proc (c: color) returns (string)
+    return ("(" || int$unparse(c.r) || ", " || int$unparse(c.g) || ", "
+            || int$unparse(c.b) || ")")
+end unparse
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    img: bitmap := bitmap$create(4, 3)
+    bitmap$fill(img, color${r: 0, g: 0, b: 255})
+    bitmap$set_pixel(img, 1, 1, color${r: 255, g: 0, b: 0})
+    bitmap$set_pixel(img, 3, 2, color${r: 255, g: 255, b: 0})
+    stream$putl(po, "A " || int$unparse(bitmap$width(img)) || " x "
+                    || int$unparse(bitmap$height(img)) || " bitmap:")
+    for y: int in int$from_to(0, bitmap$height(img) - 1) do
+        line: string := ""
+        for x: int in int$from_to(0, bitmap$width(img) - 1) do
+            line := line || " " || unparse(bitmap$get_pixel(img, x, y))
+        end
+        stream$putl(po, line)
+    end
+    bitmap$get_pixel(img, 4, 0)
+        except when bounds: stream$putl(po, "pixel (4, 0) is outside the bitmap") end
+end start_up

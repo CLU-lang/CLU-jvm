@@ -1,0 +1,38 @@
+% Rosetta Code: Base64 decode data
+% https://rosettacode.org/wiki/Base64_decode_data
+% Each character of the alphabet carries six bits. They are collected until
+% a byte is complete, so four characters give three bytes. A "=" ends the
+% data: a group with one "=" carries two bytes, one with two carries a
+% single byte. Characters outside the alphabet, such as line breaks, are
+% skipped.
+
+decode = proc (s: string) returns (string)
+    alphabet: string := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    bytes: array[char] := array[char]$new()
+    bits: int := 0   % the pending bits
+    n: int := 0      % and their number
+    for c: char in string$chars(s) do
+        if c = '=' then break end
+        v: int := string$indexc(c, alphabet) - 1
+        if v >= 0 then
+            bits := bits * 64 + v
+            n := n + 6
+            if n >= 8 then
+                n := n - 8
+                array[char]$addh(bytes, char$i2c(bits / 2 ** n))
+                bits := bits // 2 ** n
+            end
+        end
+    end
+    return (string$ac2s(bytes))
+end decode
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    stream$putl(po, decode("VG8gZXJyIGlzIGh1bWFuLCBidXQgdG8gcmVhbGx5IGZvdWwgdGhpbmdzIHVw"
+                           || "IHlvdSBuZWVkIGEgY29tcHV0ZXIuCiAgICAtLSBQYXVsIFIuIEVocmxpY2g="))
+    stream$putl(po, "")
+    for s: string in sequence[string]$elements(sequence[string]$["TWFu", "TWE=", "TQ=="]) do
+        stream$putl(po, s || " -> " || decode(s))
+    end
+end start_up

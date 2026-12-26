@@ -1,0 +1,181 @@
+% Rosetta Code: Deconvolution/2D+
+% https://rosettacode.org/wiki/Deconvolution/2D%2B
+% An array of any dimension is kept as its shape and its elements in one
+% flat array, row by row; parse reads the nested lists of the test data and
+% infers the dimension from them. Since g(n) is the sum of f(m) h(n - m),
+% the elements of h can be found one by one in that row-by-row order:
+%     h(n) = (g(n) - sum of f(m) h(n - m) over m ~= 0) / f(0)
+% because every h(n - m) in the sum comes earlier. This needs f(0) ~= 0,
+% which holds for the test data. The equations beyond the unknowns are
+% checked at the end by convolving f with the result, which must give g.
+
+ai = array[int]
+tensor = struct[shape, data: ai]   % data is indexed from 0
+
+parse = proc (s: string) returns (tensor)
+    shape: ai := ai$new()
+    counts: ai := ai$new()   % the elements of the open list at each depth
+    data: ai := ai$create(0)
+    depth: int := 0
+    i: int := 1
+    while i <= string$size(s) do
+        c: char := s[i]
+        if c = '[' then
+            depth := depth + 1
+            if depth > ai$size(counts) then
+                ai$addh(counts, 0)
+                ai$addh(shape, 0)
+            end
+            counts[depth] := 0
+        elseif c = ']' then
+            shape[depth] := counts[depth]
+            depth := depth - 1
+            if depth > 0 then counts[depth] := counts[depth] + 1 end
+        elseif c = '-' cor '0' <= c cand c <= '9' then
+            j: int := i + 1
+            while j <= string$size(s) cand '0' <= s[j] cand s[j] <= '9' do j := j + 1 end
+            ai$addh(data, int$parse(string$substr(s, i, j - i)))
+            counts[depth] := counts[depth] + 1
+            i := j - 1
+        end
+        i := i + 1
+    end
+    return (tensor${shape: shape, data: data})
+end parse
+
+% the multi-index (from 0) of the element at flat position p
+position = proc (p: int, shape: ai) returns (ai)
+    n: ai := ai$fill(1, ai$size(shape), 0)
+    for d: int in int$from_to_by(ai$size(shape), 1, -1) do
+        n[d] := p // shape[d]
+        p := p / shape[d]
+    end
+    return (n)
+end position
+
+% the flat position of multi-index n, or -1 if n is outside the shape
+offset = proc (n, shape: ai) returns (int)
+    p: int := 0
+    for d: int in ai$indexes(shape) do
+        if n[d] < 0 cor n[d] >= shape[d] then return (-1) end
+        p := p * shape[d] + n[d]
+    end
+    return (p)
+end offset
+
+% the number of elements
+volume = proc (shape: ai) returns (int)
+    v: int := 1
+    for n: int in ai$elements(shape) do v := v * n end
+    return (v)
+end volume
+
+conv = proc (f, h: tensor) returns (tensor)
+    shape: ai := ai$new()
+    for d: int in ai$indexes(f.shape) do ai$addh(shape, f.shape[d] + h.shape[d] - 1) end
+    g: tensor := tensor${shape: shape, data: ai$fill(0, volume(shape), 0)}
+    for p: int in ai$indexes(f.data) do
+        m: ai := position(p, f.shape)
+        for q: int in ai$indexes(h.data) do
+            n: ai := position(q, h.shape)
+            for d: int in ai$indexes(n) do n[d] := n[d] + m[d] end
+            r: int := offset(n, shape)
+            g.data[r] := g.data[r] + f.data[p] * h.data[q]
+        end
+    end
+    return (g)
+end conv
+
+deconv = proc (g, f: tensor) returns (tensor) signals (no_solution)
+    shape: ai := ai$new()
+    for d: int in ai$indexes(g.shape) do ai$addh(shape, g.shape[d] - f.shape[d] + 1) end
+    h: tensor := tensor${shape: shape, data: ai$fill(0, volume(shape), 0)}
+    if f.data[0] = 0 then signal no_solution end
+    for p: int in ai$indexes(h.data) do
+        n: ai := position(p, shape)
+        sum: int := g.data[offset(n, g.shape)]
+        for q: int in int$from_to(1, ai$high(f.data)) do
+            m: ai := position(q, f.shape)
+            for d: int in ai$indexes(m) do m[d] := n[d] - m[d] end
+            r: int := offset(m, shape)
+            if r >= 0 then sum := sum - f.data[q] * h.data[r] end
+        end
+        if sum // f.data[0] ~= 0 then signal no_solution end
+        h.data[p] := sum / f.data[0]
+    end
+    if ~ai$similar(conv(f, h).data, g.data) then signal no_solution end
+    return (h)
+end deconv
+
+% the elements from flat position p on, as nested lists from depth d down
+unparse = proc (t: tensor, d: int, p: int) returns (string)
+    if d > ai$size(t.shape) then return (int$unparse(t.data[p])) end
+    stride: int := 1   % the number of elements in one element of this list
+    for e: int in int$from_to(d + 1, ai$size(t.shape)) do stride := stride * t.shape[e] end
+    s: string := "["
+    for i: int in int$from_to(0, t.shape[d] - 1) do
+        if i > 0 then s := s || ", " end
+        s := s || unparse(t, d + 1, p + i * stride)
+    end
+    return (s || "]")
+end unparse
+
+% one element of the outermost list per line
+show = proc (po: stream, name: string, t: tensor)
+    stride: int := volume(t.shape) / t.shape[1]
+    stream$puts(po, name || " = [")
+    for i: int in int$from_to(0, t.shape[1] - 1) do
+        stream$puts(po, "\n    " || unparse(t, 2, i * stride))
+        if i < t.shape[1] - 1 then stream$puts(po, ",") end
+    end
+    stream$putl(po, "]")
+end show
+
+yes = proc (a, b: tensor) returns (string)
+    if ai$similar(a.shape, b.shape) cand ai$similar(a.data, b.data) then return ("true") end
+    return ("false")
+end yes
+
+test = proc (po: stream, hs, fs, gs: string)
+    h: tensor := parse(hs)
+    f: tensor := parse(fs)
+    g: tensor := parse(gs)
+    dh: tensor := deconv(g, f)
+    df: tensor := deconv(g, h)
+    d: string := int$unparse(ai$size(g.shape))
+    stream$putl(po, "dimension " || d || ": deconv(g, f) = h is " || yes(dh, h)
+                    || ", deconv(g, h) = f is " || yes(df, f))
+    if d = "3" then
+        stream$putl(po, "")
+        show(po, "deconv(g, f)", dh)
+        show(po, "deconv(g, h)", df)
+    end
+end test
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    test(po, "[-8, 2, -9, -2, 9, -8, -2]",
+         "[ 6, -9, -7, -5]",
+         "[-48, 84, -16, 95, 125, -70, 7, 29, 54, 10]")
+    test(po, "[[-8, 1, -7, -2, -9, 4], [4, 5, -5, 2, 7, -1], [-6, -3, -3, -6, 9, 5]]",
+         "[[-5, 2, -2, -6, -7], [9, 7, -6, 5, -7], [1, -1, 9, 2, -7], [5, 9, -9, 2, -5],"
+         || " [-8, 5, -2, 8, 5]]",
+         "[[40, -21, 53, 42, 105, 1, 87, 60, 39, -28],"
+         || " [-92, -64, 19, -167, -71, -47, 128, -109, 40, -21],"
+         || " [58, 85, -93, 37, 101, -14, 5, 37, -76, -56],"
+         || " [-90, -135, 60, -125, 68, 53, 223, 4, -36, -48],"
+         || " [78, 16, 7, -199, 156, -162, 29, 28, -103, -10],"
+         || " [-62, -89, 69, -61, 66, 193, -61, 71, -8, -30],"
+         || " [48, -6, 21, -9, -150, -22, -56, 32, 85, 25]]")
+    test(po, "[[[-6, -8, -5, 9], [-7, 9, -6, -8], [2, -7, 9, 8]],"
+             || " [[7, 4, 4, -6], [9, 9, 4, -4], [-3, 7, -2, -3]]]",
+         "[[[-9, 5, -8], [3, 5, 1]], [[-1, -7, 2], [-5, -6, 6]], [[8, 5, 8],[-2, -6, -4]]]",
+         "[[[54, 42, 53, -42, 85, -72], [45, -170, 94, -36, 48, 73],"
+         || " [-39, 65, -112, -16, -78, -72], [6, -11, -6, 62, 49, 8]],"
+         || " [[-57, 49, -23, 52, -135, 66], [-23, 127, -58, -5, -118, 64],"
+         || " [87, -16, 121, 23, -41, -12], [-19, 29, 35, -148, -11, 45]],"
+         || " [[-55, -147, -146, -31, 55, 60], [-88, -45, -28, 46, -26, -144],"
+         || " [-12, -107, -34, 150, 249, 66], [11, -15, -34, 27, -78, -50]],"
+         || " [[56, 67, 108, 4, 2, -48], [58, 67, 89, 32, 32, -8],"
+         || " [-42, -31, -103, -30, -23, -8], [6, 4, -26, -10, 26, 12]]]")
+end start_up

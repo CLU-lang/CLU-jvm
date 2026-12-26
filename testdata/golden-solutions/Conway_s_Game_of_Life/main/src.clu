@@ -1,0 +1,57 @@
+% Rosetta Code: Conway's Game of Life
+% https://rosettacode.org/wiki/Conway%27s_Game_of_Life
+% A board is an array of strings, "#" for a live cell and "." for a dead
+% one. Looking up a cell beyond the edge signals bounds, and alive turns
+% that into a dead cell. The generations are printed side by side.
+
+board = array[string]
+
+alive = proc (b: board, r, c: int) returns (bool)
+    return (b[r][c] = '#')
+        except when bounds: return (false) end
+end alive
+
+step = proc (b: board) returns (board)
+    next: board := board$new()
+    for r: int in board$indexes(b) do
+        row: array[char] := array[char]$new()
+        for c: int in int$from_to(1, string$size(b[r])) do
+            n: int := 0
+            for dr: int in int$from_to(-1, 1) do
+                for dc: int in int$from_to(-1, 1) do
+                    if (dr ~= 0 cor dc ~= 0) cand alive(b, r + dr, c + dc) then
+                        n := n + 1
+                    end
+                end
+            end
+            if n = 3 cor n = 2 cand alive(b, r, c) then
+                array[char]$addh(row, '#')
+            else
+                array[char]$addh(row, '.')
+            end
+        end
+        board$addh(next, string$ac2s(row))
+    end
+    return (next)
+end step
+
+show = proc (po: stream, title: string, b: board, generations: int)
+    stream$putl(po, title)
+    gens: array[board] := array[board]$[b]
+    for i: int in int$from_to(2, generations) do
+        array[board]$addh(gens, step(array[board]$top(gens)))
+    end
+    for r: int in board$indexes(b) do
+        line: string := ""
+        for g: board in array[board]$elements(gens) do line := line || "   " || g[r] end
+        stream$putl(po, string$rest(line, 4))
+    end
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    show(po, "Blinker, 3 generations:", board$["...", "###", "..."], 3)
+    stream$putl(po, "")
+    show(po, "Glider, 5 generations:",
+         board$[".#....", "..#...", "###...", "......", "......", "......"], 5)
+end start_up
