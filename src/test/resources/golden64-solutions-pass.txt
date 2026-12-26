@@ -159,6 +159,7 @@ MD5/main
 MD5_Implementation/main
 Magic_numbers/main
 Magic_squares_of_singly_even_order/main
+Man_or_boy_test/main
 Matrix_chain_multiplication/main
 Mayan_calendar/main
 Metallic_ratios/main
