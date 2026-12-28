@@ -45,7 +45,9 @@ import org.junit.jupiter.api.io.TempDir;
  * unless the symbol cannot be renamed by design ({@code start_up}, {@code rep}, operations used
  * through operators or selectors), and the renamed program must print the same as the original
  * when the interpreter runs it. A smaller sample renames to the name of another symbol of the
- * same unit: then the rename must be refused, or the program must still print the same.
+ * same unit: then the rename must be refused, or the program must still print the same. The
+ * rename of an operation that a where clause requires may be refused by the check, since the
+ * other types passed for the parameter keep the old name.
  *
  * <p>Every n-th field or tag name in a type of the main units is renamed as well, and so is
  * every when arm that catches only exits. A field rename may be refused when the type is
@@ -243,6 +245,12 @@ class RenameCorpusTest {
                     outcomes.merge("field refused by design", 1, Integer::sum);
                 } else if (r.kind() == Kind.FIELD && !r.clash() && why.startsWith("after the rename")) {
                     outcomes.merge("field refused by the check", 1, Integer::sum);
+                    checkRefusals.add(place + ": " + why);
+                } else if (r.kind() == Kind.NAME && !r.clash() && why.startsWith("after the rename")
+                        && why.matches("(?s).*has no operation \\w+, which .* requires.*")) {
+                    // An operation that a where clause of a generic routine or cluster requires:
+                    // the other types that the program passes for the parameter keep the old name.
+                    outcomes.merge("operation required by a where clause, refused by the check", 1, Integer::sum);
                     checkRefusals.add(place + ": " + why);
                 } else if (r.clash()) {
                     outcomes.merge("clash refused", 1, Integer::sum);
