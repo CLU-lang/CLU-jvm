@@ -1,0 +1,47 @@
+% Multiple distinct objects. CLU variables denote objects, and assignment
+% and argument passing share them. array$fill puts the same object in
+% every slot, which is the common error the task describes, while
+% array$fill_copy puts a separate copy in each slot. For arrays, = is
+% object identity, so it tells shared and distinct elements apart.
+
+ai = array[int]
+aai = array[ai]
+
+% n distinct objects for any type, each made by a constructor.
+distinct = proc [t: type] (n: int, make: proctype () returns (t))
+             returns (array[t])
+    a: array[t] := array[t]$new()
+    for i: int in int$from_to(1, n) do
+        array[t]$addh(a, make())
+    end
+    return(a)
+end distinct
+
+empty_list = proc () returns (ai)
+    return(ai$new())
+end empty_list
+
+show = proc (name: string, a: aai)
+    po: stream := stream$primary_output()
+    ai$addh(a[1], 42)    % change the first element only
+    stream$puts(po, name || ":")
+    for x: ai in aai$elements(a) do
+        stream$puts(po, " [")
+        for i: int in ai$indexes(x) do
+            if i > 1 then stream$puts(po, ", ") end
+            stream$puts(po, int$unparse(x[i]))
+        end
+        stream$puts(po, "]")
+    end
+    if a[1] = a[2]
+       then stream$putl(po, "   a[1] = a[2]")
+       else stream$putl(po, "   a[1] ~= a[2]")
+    end
+end show
+
+start_up = proc ()
+    n: int := 4
+    show("fill (one shared object)", aai$fill(1, n, ai$new()))
+    show("fill_copy (distinct)", aai$fill_copy(1, n, ai$new()))
+    show("distinct (distinct)", distinct[ai](n, empty_list))
+end start_up

@@ -1,0 +1,101 @@
+% Tropical algebra overloading. CLU turns the infix operators into calls
+% of operations of the left operand's type: x + y is tropical$add(x, y),
+% x * y is tropical$mul(x, y), x ** n is tropical$power(x, n) and x = y is
+% tropical$equal(x, y). So a cluster that defines these operations gets
+% the operators, with the usual precedence. Here + is max and * is
+% addition, and -Inf is a separate value of the type.
+
+tropical = cluster is make, minus_inf, add, mul, power, equal, unparse
+    rep = oneof[minus_inf: null, finite: real]
+
+    make = proc (x: real) returns (cvt)
+        return(rep$make_finite(x))
+    end make
+
+    minus_inf = proc () returns (cvt)
+        return(rep$make_minus_inf(nil))
+    end minus_inf
+
+    add = proc (x, y: cvt) returns (cvt)
+        tagcase x
+            tag minus_inf: return(y)
+            tag finite (a: real):
+                tagcase y
+                    tag minus_inf: return(x)
+                    tag finite (b: real): return(rep$make_finite(real$max(a, b)))
+                end
+        end
+    end add
+
+    mul = proc (x, y: cvt) returns (cvt)
+        tagcase x
+            tag minus_inf: return(x)
+            tag finite (a: real):
+                tagcase y
+                    tag minus_inf: return(y)
+                    tag finite (b: real): return(rep$make_finite(a + b))
+                end
+        end
+    end mul
+
+    % Repeated *: x ** n is x * x * ... * x, n times, for n >= 1.
+    power = proc (x: cvt, n: int) returns (cvt) signals (nonpositive)
+        if n < 1 then signal nonpositive end
+        tagcase x
+            tag minus_inf: return(x)
+            tag finite (a: real): return(rep$make_finite(a * real$i2r(n)))
+        end
+    end power
+
+    equal = proc (x, y: cvt) returns (bool)
+        return(x = y)
+    end equal
+
+    unparse = proc (x: cvt) returns (string)
+        tagcase x
+            tag minus_inf: return("-Inf")
+            tag finite (a: real): return(fmt(a))
+        end
+    end unparse
+
+    % Up to three decimals, without trailing zeros: 1.5, -0.001, 35.
+    fmt = proc (a: real) returns (string)
+        m: int := real$r2i(real$abs(a) * 1000.0)
+        s: string := int$unparse(m / 1000)
+        f: int := m // 1000
+        if f > 0 then
+            d: string := int$unparse(1000 + f)    % "1" and three digits
+            n: int := 4
+            while d[n] = '0' do n := n - 1 end
+            s := s || "." || string$substr(d, 2, n - 1)
+        end
+        if a < 0.0 cand m > 0 then s := "-" || s end
+        return(s)
+    end fmt
+end tropical
+
+t = tropical
+
+show = proc (what: string, x: t)
+    stream$putl(stream$primary_output(), what || " = " || t$unparse(x))
+end show
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    inf: t := t$minus_inf()
+    show("2 * -2", t$make(2.0) * t$make(-2.0))
+    show("-0.001 + -Inf", t$make(-0.001) + inf)
+    show("0 * -Inf", t$make(0.0) * inf)
+    show("1.5 + -1", t$make(1.5) + t$make(-1.0))
+    show("-0.5 * 0", t$make(-0.5) * t$make(0.0))
+    show("5 ** 7", t$make(5.0) ** 7)
+    five: t := t$make(5.0)
+    eight: t := t$make(8.0)
+    seven: t := t$make(7.0)
+    show("5 * (8 + 7)", five * (eight + seven))
+    show("5 * 8 + 5 * 7", five * eight + five * seven)
+    if five * (eight + seven) = five * eight + five * seven
+       then stream$putl(po, "5 * (8 + 7) = 5 * 8 + 5 * 7 holds")
+       else stream$putl(po, "5 * (8 + 7) = 5 * 8 + 5 * 7 fails")
+    end
+end start_up

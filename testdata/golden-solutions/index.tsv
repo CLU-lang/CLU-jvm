@@ -59,6 +59,7 @@ Compiler_lexical_analyzer	main	0
 Compiler_syntax_analyzer	main	0
 Compiler_virtual_machine_interpreter	main	0
 Composite_numbers_k_with_no_single_digit_factors_whose_factors_are_all_substrings_of_k	main	0
+Constrained_genericity	main	0
 Continued_fraction_Arithmetic_Construct_from_rational_number	main	0
 Continued_fraction_Arithmetic_G_matrix_ng_continued_fraction_n	main	0
 Continued_fraction_Arithmetic_G_matrix_ng_continued_fraction_n1_continued_fraction_n2	main	0
@@ -92,6 +93,7 @@ Erd_s-Selfridge_categorization_of_primes	main	0
 Erd_s_Woods_numbers	main	0
 Esthetic_numbers	main	0
 Euclid-Mullin_sequence	main	0
+Exceptions_Catch_an_exception_thrown_in_a_nested_call	main	0
 Execute_Computer_Zero	main	0
 Execute_SNUSP	main	0
 Extensible_prime_generator	main	0
@@ -179,6 +181,7 @@ Minimal_steps_down_to_1	main	0
 Minimum_positive_multiple_in_base_10_using_only_0_and_1	main	0
 Modular_arithmetic	main	0
 Multi-base_primes	main	0
+Multiple_distinct_objects	main	0
 Multiplicative_order	main	0
 N-smooth_numbers	main	0
 Narcissistic_decimal_number	main	0
@@ -278,6 +281,7 @@ Tonelli-Shanks_algorithm	main	0
 Topological_sort	main	0
 Topswops	main	0
 Tree_datastructures	main	0
+Tropical_algebra_overloading	main	0
 Truth_table	main	0
 Tupper_s_self-referential_formula	main	0
 Twelve_statements	main	0

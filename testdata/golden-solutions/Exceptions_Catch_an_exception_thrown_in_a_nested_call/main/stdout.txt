@@ -1,0 +1,4 @@
+foo calls bar, call 1
+foo caught u0
+foo calls bar, call 2
+start_up caught failure: u1

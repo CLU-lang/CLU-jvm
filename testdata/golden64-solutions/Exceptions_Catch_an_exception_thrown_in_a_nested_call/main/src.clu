@@ -1,0 +1,37 @@
+% Exceptions/Catch an exception thrown in a nested call. In CLU the
+% exceptions that a procedure can signal are part of its type, and they
+% do not travel up the call chain on their own: each caller handles an
+% exception, or passes it on to its own caller with resignal. An exception
+% that a procedure neither handles nor resignals turns into a failure
+% exception, whose string names the exception. Every procedure may signal
+% failure, so failure is what reaches the callers further up.
+
+baz = proc () signals (u0, u1)
+    own calls: int := 0
+    calls := calls + 1
+    if calls = 1 then signal u0 else signal u1 end
+end baz
+
+bar = proc () signals (u0, u1)
+    baz()
+       resignal u0, u1
+end bar
+
+% foo handles u0 and does not list u1, so u1 becomes a failure here.
+foo = proc ()
+    po: stream := stream$primary_output()
+    for i: int in int$from_to(1, 2) do
+        stream$putl(po, "foo calls bar, call " || int$unparse(i))
+        bar()
+           except when u0: stream$putl(po, "foo caught u0")
+           end
+    end
+end foo
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+    foo()
+       except when failure (why: string):
+                  stream$putl(po, "start_up caught failure: " || why)
+       end
+end start_up

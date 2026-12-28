@@ -1,0 +1,9 @@
+{
+ "task": "Exceptions/Catch an exception thrown in a nested call",
+ "url": "https://rosettacode.org/wiki/Exceptions/Catch_an_exception_thrown_in_a_nested_call",
+ "unit": "main",
+ "oracle": "oracle64-jon",
+ "oracle_commit": "db71ab3c14a8a4ab3b3d03d62b2a725c3fcb65f4",
+ "exit_status": 0,
+ "seconds": 0.18
+}

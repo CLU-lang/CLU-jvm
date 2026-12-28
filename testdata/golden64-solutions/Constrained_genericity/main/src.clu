@@ -1,0 +1,90 @@
+% Constrained genericity. A where clause restricts the types that a
+% parameterized cluster accepts. foodbox[t] needs an operation eat on t
+% only so that it can be instantiated on eatable types; it never calls it.
+%
+% A type is eatable if it has an operation named eat whose type is
+% proctype (t). Nothing else is required: no interface, no base class and
+% no declaration in the type itself. Any cluster, written before or after
+% foodbox, qualifies by having such an operation. The check is made when
+% the program is compiled: foodbox[int] is rejected, since int has no
+% operation eat.
+
+foodbox = cluster [t: type] is create, put, size, elements
+        where t has eat: proctype (t)
+    rep = array[t]
+
+    create = proc () returns (cvt)
+        return(rep$new())
+    end create
+
+    put = proc (box: cvt, food: t)
+        rep$addh(box, food)
+    end put
+
+    size = proc (box: cvt) returns (int)
+        return(rep$size(box))
+    end size
+
+    elements = iter (box: cvt) yields (t)
+        for food: t in rep$elements(box) do
+            yield(food)
+        end
+    end elements
+end foodbox
+
+% Two eatable types that have nothing else in common.
+
+apple = cluster is create, eat
+    rep = string
+
+    create = proc (variety: string) returns (cvt)
+        return(variety)
+    end create
+
+    eat = proc (a: cvt)
+        stream$putl(stream$primary_output(), "Crunching a " || a || " apple")
+    end eat
+end apple
+
+soup = cluster is create, eat
+    rep = int
+
+    create = proc (spoons: int) returns (cvt)
+        return(spoons)
+    end create
+
+    eat = proc (s: cvt)
+        stream$putl(stream$primary_output(),
+                    "Eating soup, " || int$unparse(s) || " spoonfuls")
+    end eat
+end soup
+
+% A routine that does use eat needs the same constraint.
+
+eat_all = proc [t: type] (box: foodbox[t])
+        where t has eat: proctype (t)
+    for food: t in foodbox[t]$elements(box) do
+        t$eat(food)
+    end
+end eat_all
+
+start_up = proc ()
+    po: stream := stream$primary_output()
+
+    apples: foodbox[apple] := foodbox[apple]$create()
+    foodbox[apple]$put(apples, apple$create("Braeburn"))
+    foodbox[apple]$put(apples, apple$create("Cox"))
+
+    soups: foodbox[soup] := foodbox[soup]$create()
+    foodbox[soup]$put(soups, soup$create(12))
+
+    stream$putl(po, "Apples in the box: "
+                    || int$unparse(foodbox[apple]$size(apples)))
+    eat_all[apple](apples)
+    stream$putl(po, "Soups in the box: "
+                    || int$unparse(foodbox[soup]$size(soups)))
+    eat_all[soup](soups)
+
+    % Not eatable, so this would not compile:
+    % numbers: foodbox[int] := foodbox[int]$create()
+end start_up
